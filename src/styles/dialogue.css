@@ -1,0 +1,146 @@
+/* v1.1 — settings overlay (文字速度 / 声音), 回看 in the dialogue overlay, 剧情回顾 (story log).
+   Loaded after style.css. */
+
+/* the HUD now holds three buttons (说明 · 设置 · 声音) */
+:root { --hud-w:164px; }
+@media (max-width:819px) {
+  :root { --hud-w:142px; }
+  .hud { gap:6px; }
+  .hud .icon-btn { width:40px; height:40px; }
+}
+
+/* ---------- transcript lines (回看, 剧情回顾, the text-speed preview) ---------- */
+.log-lines { display:flex; flex-direction:column; gap:10px; }
+.log-line { margin:0; display:grid; grid-template-columns:4.2em minmax(0,1fr); gap:0 12px; font-size:16px; line-height:1.7; color:var(--text); text-wrap:pretty; padding-right:calc(var(--orph, 0) * 1em); }
+.log-line .who { font-weight:700; letter-spacing:.03em; text-align:right; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.log-line .said { min-width:0; overflow-wrap:anywhere; }
+.log-line.narr { display:block; padding-left:calc(4.2em + 12px); color:var(--muted); font-size:15px; }
+.log-line.now .said { text-shadow:0 0 14px rgba(57,230,255,.25); }
+.log-line.now { position:relative; }
+/* a name too long for the name column (「Latot la Noitcif」): a row of its own, in line with the text */
+@media (min-width:820px) {
+  .log-line.wide-who .who { grid-column:1 / -1; text-align:left; padding-left:calc(4.2em + 12px); overflow:visible; }
+  .log-line.wide-who .said { grid-column:2; }
+}
+.log-line.now::before { content:''; position:absolute; left:-10px; top:.55em; width:3px; height:.9em; border-radius:2px; background:var(--cyan); box-shadow:0 0 8px rgba(57,230,255,.7); }
+
+/* ---------- the dialogue text ----------
+   The whole line is in the box from the first character, one span per character; those not typed yet have
+   .off (they take their room but are not visible), so the rows do not change while the line is typed. The
+   caret is out of the flow, after all the text, and ui.js placeCaret moves it: it takes no width and touches
+   no line.
+   --orph (set by ui.js fitLastRow, also on .log-line) narrows the text by that many characters when the last
+   row would hold only one or two; text-wrap:pretty does the same where the browser has it. */
+.dlg-text { position:relative; text-wrap:pretty; padding-right:calc(var(--orph, 0) * 1em); }
+.dlg-box.narr .dlg-text { padding-right:calc(var(--orph, 0) * .5em); padding-left:calc(var(--orph, 0) * .5em); }
+.dlg-text > .off { visibility:hidden; }
+.dlg-text > .caret { position:absolute; left:0; top:0; margin:0; }
+.dlg-text > .caret[hidden] { display:none; }
+/* the line for screen readers (aria-live): in the page, not on screen */
+.dlg-live { position:absolute; width:1px; height:1px; margin:-1px; padding:0; border:0; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+
+/* ---------- 回看: a panel over the dialogue box ---------- */
+.dlg-actions [data-testid="dialogue-log"] { margin-left:0; }
+.dlg-log { position:absolute; inset:0; z-index:2; display:flex; align-items:flex-end; justify-content:center; padding:64px 12px max(14px, env(safe-area-inset-bottom)); cursor:default; }
+.dlg-log .backdrop { background:rgba(3,6,16,.6); }
+/* 「跳过」 after one Esc: 「再按一次 Esc 跳过」 (ui.js dialogueEsc) */
+.dlg-actions .btn.armed, .dlg-actions .btn.armed:hover:not(:disabled) { color:var(--amber); border-color:rgba(255,182,39,.6); background:var(--amber-dim); white-space:nowrap; }
+/* on a narrow card the armed label and the line counter do not both fit: the counter gives way for those 2 s */
+@media (max-width:380px) {
+  .dlg-actions:has(.btn.armed) .count { display:none; }
+  .dlg-actions:has(.btn.armed) [data-testid="dialogue-log"] { margin-left:auto; }
+  .dlg-actions .btn.armed { padding-left:8px; padding-right:8px; letter-spacing:0; }
+}
+.log-card {
+  position:relative; width:min(900px, 100%); max-height:100%; min-height:min(300px, 100%);
+  display:flex; flex-direction:column; overflow:hidden;
+  /* opaque: the dialogue line under the panel must not show through between the history lines */
+  background:rgb(10,16,34); border:1px solid var(--line-2); border-top:3px solid var(--cyan); border-radius:10px;
+  box-shadow:0 20px 60px rgba(0,0,0,.6); animation:rise .2s var(--ease);
+}
+.log-head { display:flex; align-items:center; gap:12px; padding:8px 8px 8px 18px; border-bottom:1px solid var(--line); }
+.log-head h2 { margin:0; font-size:17px; letter-spacing:.08em; }
+.log-head .log-count { font-family:var(--font-mono); font-size:12px; color:var(--muted); margin-right:auto; }
+.log-body { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; padding:16px 20px 20px; }
+.log-body:focus-visible { outline:2px solid var(--cyan); outline-offset:-2px; }
+
+/* ---------- settings ---------- */
+.set { align-items:center; justify-content:center; padding:14px; z-index:82; }
+.set-card {
+  position:relative; width:min(520px, 100%); max-height:min(92dvh, 760px);
+  background:rgba(10,16,34,.98); border:1px solid var(--line-2); border-radius:12px;
+  display:flex; flex-direction:column; overflow:hidden; box-shadow:0 30px 80px rgba(0,0,0,.6);
+  animation:rise .25s var(--ease);
+}
+.set-body { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:4px 18px 16px; }
+.set-sec { padding:16px 0; border-top:1px solid var(--line); }
+.set-sec:first-child { border-top:0; }
+.set-sec h3 { margin:0; font-size:16px; letter-spacing:.04em; }
+.set-desc, .set-note { margin:4px 0 0; color:var(--muted); font-size:13.5px; line-height:1.6; }
+.set-note { color:var(--warn); }
+.set-row { display:flex; align-items:center; gap:16px; }
+.set-row > div { flex:1; min-width:0; }
+.seg { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:0; margin-top:12px; border:1px solid var(--line-2); border-radius:var(--r); overflow:hidden; }
+.seg-btn {
+  min-height:44px; border:0; border-left:1px solid var(--line-2); background:transparent; color:var(--muted);
+  font-size:15px; font-weight:500; touch-action:manipulation; transition:background .15s, color .15s;
+}
+.seg-btn:first-child { border-left:0; }
+.seg-btn:hover { color:var(--text); background:rgba(255,255,255,.04); }
+.seg-btn[aria-pressed="true"] { background:var(--cyan-dim); color:var(--cyan); font-weight:700; box-shadow:inset 0 -2px 0 var(--cyan); }
+.seg-btn:focus-visible, .switch:focus-visible, .slog-head:focus-visible { outline:2px solid var(--cyan); outline-offset:-2px; }
+.set-preview { margin-top:12px; min-height:calc(1.7em + 20px); padding:10px 12px; grid-template-columns:auto minmax(0,1fr); border:1px dashed var(--line-2); border-radius:var(--r); background:rgba(0,0,0,.22); }
+.set-preview .caret { display:inline-block; width:.5em; height:1.05em; vertical-align:-.15em; background:var(--amber); margin-left:2px; animation:blink .8s steps(2) infinite; }
+.switch { flex:none; display:inline-flex; align-items:center; gap:10px; min-height:44px; padding:0 4px; border:0; background:transparent; color:var(--muted); font-size:14px; touch-action:manipulation; border-radius:var(--r); }
+.sw-track { position:relative; width:52px; height:30px; border-radius:15px; border:1px solid var(--line-2); background:rgba(255,255,255,.04); transition:background .15s, border-color .15s; }
+.sw-knob { position:absolute; top:3px; left:3px; width:22px; height:22px; border-radius:50%; background:var(--muted); transition:transform .15s var(--ease), background .15s; }
+.switch[aria-checked="true"] { color:var(--text); }
+.switch[aria-checked="true"] .sw-track { background:var(--cyan-dim); border-color:var(--cyan); }
+.switch[aria-checked="true"] .sw-knob { transform:translateX(22px); background:var(--cyan); box-shadow:0 0 10px rgba(57,230,255,.6); }
+.sw-label { min-width:1.2em; text-align:left; }
+
+/* ---------- 剧情回顾 ---------- */
+.sel-head .sel-story { margin-left:auto; }
+.slog { z-index:81; }
+.slog-card { width:min(760px, 100%); }
+.slog-total { font-family:var(--font-mono); font-size:12px; color:var(--muted); white-space:nowrap; }
+.slog-body { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; padding:8px 12px 20px; }
+.slog-item { border-bottom:1px solid var(--line); }
+.slog-item:last-child { border-bottom:0; }
+.slog-head {
+  width:100%; min-height:52px; display:flex; align-items:center; gap:10px; padding:8px 8px; text-align:left;
+  border:0; background:transparent; color:var(--text); font-size:15.5px; font-weight:600; border-radius:var(--r); touch-action:manipulation;
+}
+.slog-head:hover { background:rgba(255,255,255,.04); }
+.slog-head .chev { flex:none; width:18px; height:18px; color:var(--muted); transform:rotate(180deg); transition:transform .15s var(--ease); }
+.slog-head .chev svg { width:18px; height:18px; display:block; }
+.slog-head[aria-expanded="true"] .chev { transform:rotate(270deg); color:var(--cyan); }
+.slog-head .lbl { flex:1; min-width:0; line-height:1.4; }
+.slog-head .n { flex:none; font-family:var(--font-mono); font-size:12px; font-weight:400; color:var(--muted); }
+.slog-panel { padding:6px 8px 16px 12px; }
+.slog-acts { display:flex; justify-content:flex-end; margin-top:14px; }
+.slog-empty { padding:48px 16px; text-align:center; color:var(--muted); }
+.slog-empty .t { color:var(--text); font-size:17px; font-weight:600; margin:0 0 6px; }
+.slog-empty p { margin:0; }
+
+@media (max-width:819px) {
+  /* narrow screens: the name runs in before the text (no fixed name column, so long names are not cut) */
+  .log-line { display:block; font-size:15.5px; }
+  .log-line .who { display:inline; margin-right:8px; white-space:normal; }
+  .set-preview { display:block; }
+  .log-line.narr { padding-left:calc(var(--orph, 0) * .5em); padding-right:calc(var(--orph, 0) * .5em); text-align:center; font-size:14.5px; }
+  .log-body { padding:14px 14px 18px 18px; }
+  .dlg-log { padding-top:60px; }
+  .sel-head .sel-story { margin-left:0; }
+  .slog-body { padding:6px 8px 18px; }
+  .slog-panel { padding:4px 4px 14px 10px; }
+  .dlg-actions { gap:6px; }
+}
+/* short landscape (a phone on its side): use the height there is */
+@media (max-height:500px) {
+  .set, .slog { padding:8px; }
+  .set-card { max-height:calc(100dvh - 16px); }
+  .slog-card { height:calc(100dvh - 16px); }
+  .set-sec { padding:10px 0; }
+  .log-card { min-height:0; }
+}

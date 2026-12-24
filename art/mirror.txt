@@ -1,0 +1,4 @@
+# 这里写上槽位名（一行一个），游戏就把那张图左右镜像着显示。改完运行 node build.js。
+# 槽位名：delta xiaofu rewop latot title order。图要朝哪边，见 art/README.md。
+# 现在的 delta.webp 脸朝左，而 Δ 在对白里要朝右（朝着对白文字），所以把它镜像：
+delta

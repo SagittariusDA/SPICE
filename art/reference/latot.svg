@@ -1,0 +1,150 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160">
+<!-- SPICE：静电纪元 · 内置立绘 · Latot la Noitcif（latot） · v1.1 的旧造型，只作参考（大小、服装、画法；构图以 art/PROMPT-portraits.md 为准）。旧图本身画成了绿色全息；新图用普通颜色画（全息效果由游戏加）。新造型的要求见 art/PROMPT-portraits.md。 -->
+<style>@media (prefers-reduced-motion: no-preference){.pt-holo{animation:pt-holo 4.6s linear infinite}@keyframes pt-holo{0%,61%,66%,100%{opacity:1}62%{opacity:.55}63%{opacity:.95}64%{opacity:.4}65%{opacity:.9}}}</style>
+<defs>
+<radialGradient id="latot-bm" gradientUnits="userSpaceOnUse" cx="84" cy="160" r="110">
+<stop offset="0" stop-color="#3dff9a" stop-opacity="0.28"/>
+<stop offset="0.6" stop-color="#3dff9a" stop-opacity="0.06"/>
+<stop offset="1" stop-color="#3dff9a" stop-opacity="0"/>
+</radialGradient>
+<linearGradient id="latot-fg" gradientUnits="userSpaceOnUse" x1="56" y1="60" x2="100" y2="90">
+<stop offset="0" stop-color="#3dff9a" stop-opacity="0.5"/>
+<stop offset="0.55" stop-color="#3dff9a" stop-opacity="0.26"/>
+<stop offset="1" stop-color="#3dff9a" stop-opacity="0.08"/>
+</linearGradient>
+<linearGradient id="latot-lf" gradientUnits="userSpaceOnUse" x1="0" y1="116" x2="0" y2="94">
+<stop offset="0" stop-color="#3dff9a" stop-opacity="0.32"/>
+<stop offset="1" stop-color="#3dff9a" stop-opacity="0"/>
+</linearGradient>
+<pattern id="latot-sl" width="4" height="2.4" patternUnits="userSpaceOnUse">
+<rect width="4" height=".8" fill="#04140c" opacity=".55"/>
+</pattern>
+<filter id="latot-gw" x="-20%" y="-20%" width="140%" height="140%">
+<feGaussianBlur stdDeviation=".9" result="b"/>
+<feMerge>
+<feMergeNode in="b"/>
+<feMergeNode in="SourceGraphic"/>
+</feMerge>
+</filter>
+<path id="latot-a" d="M139.9 63Q142.6 73.9 128.6 76.6Q125.5 87.8 111 85.4Q102.6 95.7 90.8 87.5Q78.5 93.2 72.1 83Q53.6 86 54.7 71.6Q37.8 69 44.4 58.1Q33.3 48.9 45.7 40.3Q40.9 30.6 54.9 28Q53.8 14.2 70.4 15.6Q77.2 6.1 89.7 12.7Q100.8 3.2 108.7 14.6Q121.3 11.5 124.8 21.2Q138.2 22 138.2 31.6Q153.3 37.2 143.5 47.9Q152.1 56.7 139.9 63Z"/>
+<clipPath id="latot-ac">
+<use href="#latot-a"/>
+</clipPath>
+<path id="latot-f" d="M68 46C61 50 58.6 60 58.4 70C58.2 74 59 77 58.4 79C57 83 53.6 86 51.8 89.4C51.2 90.8 52 92 53.8 92.2C55 92.4 55.4 93.2 55 94.4C57.4 99.4 60.2 104 62.8 107.4C64.8 110.4 67.4 111.8 70.6 111.8C78.2 111.2 86 107.6 92 101C97 95 100 89 100 82C101 70 99 58 93 50C87 44 76 42 68 46Z"/>
+<clipPath id="latot-fc">
+<use href="#latot-f"/>
+</clipPath>
+<g id="latot-fig">
+<path d="M30 160C34 150 46 142 62 137L76 132L98 132C112 136 124 142 130 150C133 154 134 157 134 160Z" fill="#3dff9a" fill-opacity=".08" stroke="#3dff9a" stroke-width="1" stroke-opacity=".55"/>
+<path d="M76 132L83 160M98 132L94 160M62 137C66 144 68 152 69 160M112 138C108 146 106 152 105 160" fill="none" stroke="#3dff9a" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round" opacity=".45"/>
+<path d="M75 113L72 128L84 133L87 121ZM97 111L100 126L90 133L87 121Z" fill="#3dff9a" fill-opacity=".1" stroke="#9dffc9" stroke-width=".9" stroke-opacity=".8"/>
+<path d="M80 129L87 125.6L94 129L94 134L87 131L80 134Z" fill="#3dff9a" fill-opacity=".3" stroke="#9dffc9" stroke-width=".8"/>
+<path d="M74 104C76 112 76 120 74 126L98 126C96 118 95 110 96 100Z" fill="#3dff9a" fill-opacity=".14"/>
+<use href="#latot-a" fill="#e6fff2" fill-opacity=".1" stroke="#e6fff2" stroke-width="1.1" stroke-opacity=".7"/>
+<g clip-path="url(#latot-ac)">
+<path d="M81.7 24.3A5.7 5.7 0 0 1 70.8 20.8M76 58.4A3.7 3.7 0 0 1 69.2 61.5M109.8 20A4.5 4.5 0 0 1 110.9 28.8M74.6 41.9A5.7 5.7 0 0 1 63.8 38.6M85.7 27A6 6 0 0 1 88.3 15.2M128.5 23.2A5.8 5.8 0 0 1 124.6 34.2M137.2 43.8A5.4 5.4 0 0 1 126.6 41.5M104.1 68.3A5.6 5.6 0 0 1 106.1 57.2M94.9 76.9A5.4 5.4 0 0 1 84.1 78.1M110.5 27.2A6.2 6.2 0 0 1 116.5 16.4M76.9 60.7A3.7 3.7 0 0 1 73.2 67.1M121.8 52.2A3.6 3.6 0 0 1 128.7 50M132.7 23.2A5.5 5.5 0 0 1 128.2 33.1M72.1 43.9A3.9 3.9 0 0 1 64.4 46M88.2 23A5.9 5.9 0 0 1 89.7 11.2M106.8 23.5A6.1 6.1 0 0 1 103.3 35.2M126.9 35.4A4.6 4.6 0 0 1 120.8 42.4M104.3 75.3A4.6 4.6 0 0 1 100.9 83.9M132.4 67.3A4 4 0 0 1 128.2 74.1M47.7 44.3A4.9 4.9 0 0 1 57.3 42.1M66.6 50A3.9 3.9 0 0 1 72.8 54.6M59.2 53.4A5 5 0 0 1 68.4 57.4M103.9 74A6.1 6.1 0 0 1 115.9 71.3M60.5 62.2A5.3 5.3 0 0 1 52.6 55.2M82.8 67.5A6.2 6.2 0 0 1 91 58.1M117.2 55.8A5.3 5.3 0 0 1 126.9 51.4" fill="none" stroke="#e6fff2" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round" opacity=".35"/>
+</g>
+<path d="M52 30C46 26 42 20 41 14M60 22C58 14 60 8 64 4M136 30C142 26 146 22 148 16M140 60C146 62 150 66 152 72M44 62C38 64 34 68 33 74" fill="none" stroke="#e6fff2" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round" opacity=".5"/>
+<use href="#latot-f" fill="#06160f"/>
+<use href="#latot-f" fill="url(#latot-fg)"/>
+<path d="M93 50C87 44 76 42 68 46C61 50 58.6 60 58.4 70C58.2 74 59 77 58.4 79C57 83 53.6 86 51.8 89.4C51.2 90.8 52 92 53.8 92.2C55 92.4 55.4 93.2 55 94.4C57.4 99.4 60.2 104 62.8 107.4C64.8 110.4 67.4 111.8 70.6 111.8C78.2 111.2 86 107.6 92 101" fill="none" stroke="#9dffc9" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round" opacity=".9"/>
+<g clip-path="url(#latot-fc)">
+<rect x="50" y="92" width="56" height="24" fill="url(#latot-lf)"/>
+<path d="M86 62C94 74 96 92 88 110L104 110L104 58Z" fill="#000" opacity=".28"/>
+<path d="M84 86C87.6 90 89.4 95 89.6 100" fill="none" stroke="#3dff9a" stroke-width="0.7" stroke-linecap="round" stroke-linejoin="round" opacity=".45"/>
+<path d="M62 56C67 54.6 74 54.6 80 56M62 61C67 60 73 60 79 61" fill="none" stroke="#3dff9a" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round" opacity=".6"/>
+<path d="M66 46C72 42 80 42 86 46C80 45 72 46 66 50Z" fill="#9dffc9" opacity=".4"/>
+</g>
+<path d="M94 78C99 76 102 80 101.4 86C100.8 91 98 94 94 93Z" fill="#3dff9a" fill-opacity=".2" stroke="#9dffc9" stroke-width=".9" stroke-opacity=".8"/>
+<path d="M58 71C60 68.6 63.6 68 66.6 69L66 70.8C63.6 70.4 61 70.8 58.6 72.4ZM71 70C75 66.6 82 66.4 87 68.6L86.4 70.6C81.6 69 76 69.4 71.6 72Z" fill="#e6fff2" opacity=".85"/>
+<g fill="none" stroke="#9dffc9" stroke-width="1.1">
+<ellipse cx="61.6" cy="77" rx="4.4" ry="4.8"/>
+<circle cx="79" cy="77" r="6.2"/>
+</g>
+<path d="M66 76.6C68 75.6 70.6 75.6 72.8 76.4M85.2 76.2L94 78" fill="none" stroke="#9dffc9" stroke-width="0.9" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="61.4" cy="77.4" r="1.2" fill="#9dffc9"/>
+<circle cx="77.6" cy="77.6" r="1.5" fill="#9dffc9"/>
+<path d="M58.4 79C57 83 53.6 86 51.8 89.4M54.6 92.4C56 93 57.4 92.8 58.4 91.8" fill="none" stroke="#9dffc9" stroke-width="0.9" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M53 96C57 93.4 62 93 66 94.2C70 93 76 93.6 80 96.4C81.4 99 81 102 79.6 104C77.6 100.6 72 97.6 66 97.4C61 97.4 57 99.4 54.4 102C53 100.4 52.4 98 53 96Z" fill="#9dffc9" opacity=".4"/>
+<path d="M60 100.6C63 101.4 67 101.4 70.6 100.4" fill="none" stroke="#9dffc9" stroke-width="0.7" stroke-linecap="round" stroke-linejoin="round" opacity=".45"/>
+</g>
+<mask id="latot-mk" maskUnits="userSpaceOnUse" x="0" y="0" width="160" height="160">
+<rect width="160" height="160" fill="#fff"/>
+<rect y="70" width="160" height="12" fill="#000"/>
+<rect y="118" width="160" height="5" fill="#000"/>
+<rect y="30" width="160" height="3" fill="#000"/>
+</mask>
+<clipPath id="latot-b1">
+<rect y="70" width="160" height="12"/>
+</clipPath>
+<clipPath id="latot-b2">
+<rect y="118" width="160" height="5"/>
+</clipPath>
+<clipPath id="latot-b3">
+<rect y="30" width="160" height="3"/>
+</clipPath>
+<g id="latot-sv">
+<use href="#latot-a" fill="#fff" stroke="#fff" stroke-width="1.1"/>
+<use href="#latot-f" fill="#fff"/>
+<path d="M93 50C87 44 76 42 68 46C61 50 58.6 60 58.4 70C58.2 74 59 77 58.4 79C57 83 53.6 86 51.8 89.4C51.2 90.8 52 92 53.8 92.2C55 92.4 55.4 93.2 55 94.4C57.4 99.4 60.2 104 62.8 107.4C64.8 110.4 67.4 111.8 70.6 111.8C78.2 111.2 86 107.6 92 101" fill="none" stroke="#fff" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M94 78C99 76 102 80 101.4 86C100.8 91 98 94 94 93Z" fill="#fff" stroke="#fff" stroke-width=".9"/>
+<path d="M30 160C34 150 46 142 62 137L76 132L98 132C112 136 124 142 130 150C133 154 134 157 134 160Z" fill="#fff" stroke="#fff" stroke-width="1"/>
+<path d="M53 96C57 93.4 62 93 66 94.2C70 93 76 93.6 80 96.4C81.4 99 81 102 79.6 104C77.6 100.6 72 97.6 66 97.4C61 97.4 57 99.4 54.4 102C53 100.4 52.4 98 53 96Z" fill="#fff"/>
+<path d="M52 30C46 26 42 20 41 14M60 22C58 14 60 8 64 4M136 30C142 26 146 22 148 16M140 60C146 62 150 66 152 72M44 62C38 64 34 68 33 74" fill="none" stroke="#fff" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<clipPath id="latot-nb">
+<rect width="160" height="30"/>
+<rect y="33" width="160" height="37"/>
+<rect y="82" width="160" height="36"/>
+<rect y="123" width="160" height="37"/>
+</clipPath>
+<mask id="latot-sm" maskUnits="userSpaceOnUse" x="0" y="0" width="160" height="160">
+<path d="M44 160L70 96L100 96L126 160Z" fill="#fff"/>
+<g clip-path="url(#latot-nb)">
+<use href="#latot-sv"/>
+</g>
+<g clip-path="url(#latot-b1)">
+<use href="#latot-sv" x="-6"/>
+</g>
+<g clip-path="url(#latot-b2)">
+<use href="#latot-sv" x="5"/>
+</g>
+<g clip-path="url(#latot-b3)">
+<use href="#latot-sv" x="-3"/>
+</g>
+</mask>
+</defs>
+<!-- 以下是旧图自己画的全息效果：投影光束、错位的切片、挡住眼睛的噪点、扫描线、角标、条形码。新图用普通颜色只画人，游戏会加绿色全息、扫描线和闪烁。 -->
+<path d="M44 160L70 96L100 96L126 160Z" fill="url(#latot-bm)"/>
+<g class="pt-holo" filter="url(#latot-gw)">
+<use href="#latot-fig" mask="url(#latot-mk)"/>
+<g clip-path="url(#latot-b1)">
+<use href="#latot-fig" transform="translate(-6 0)" opacity=".75"/>
+</g>
+<g clip-path="url(#latot-b2)">
+<use href="#latot-fig" transform="translate(5 0)" opacity=".8"/>
+</g>
+<g clip-path="url(#latot-b3)">
+<use href="#latot-fig" transform="translate(-3 0)"/>
+</g>
+</g>
+<g fill="#3dff9a">
+<rect x="54" y="72" width="8" height="4" opacity=".55"/>
+<rect x="62" y="74" width="12" height="4" opacity=".3"/>
+<rect x="74" y="71" width="6" height="5" opacity=".6"/>
+<rect x="80" y="75" width="10" height="3" opacity=".4"/>
+<rect x="70" y="78" width="6" height="3" opacity=".5"/>
+<rect x="58" y="79" width="5" height="2" opacity=".35"/>
+<rect x="86" y="71" width="4" height="3" opacity=".5"/>
+</g>
+<rect width="160" height="160" fill="url(#latot-sl)" mask="url(#latot-sm)"/>
+<g fill="none" stroke="#3dff9a" opacity=".6">
+<path d="M8 26V8H26M134 8H152V26" fill="none" stroke="#3dff9a" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<g fill="#3dff9a" opacity=".5">
+<rect x="140" y="140" width="1.5" height="10"/>
+<rect x="143" y="140" width="3" height="10"/>
+<rect x="147.5" y="140" width="1" height="10"/>
+<rect x="150" y="140" width="2.4" height="10"/>
+</g>
+</svg>

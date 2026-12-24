@@ -1,0 +1,69 @@
+/* Languages (docs/CONTRACT.md §14). ui.js sets <html lang> (and data-lang); everything here follows it.
+   The game was laid out for Chinese; this file is what lets the same boxes hold other scripts:
+   - the font stack of each script, from fonts the systems already have (no font file is shipped);
+   - line breaking for text written in words (long words may break, with a hyphen where the browser knows how);
+   - the 语言 list of 设置. */
+
+/* ---- fonts. :root (style.css) is the Simplified Chinese stack; the editor reads --font-ui from <html>. */
+html:not(:lang(zh)) {   /* Latin, Cyrillic, Vietnamese, Turkish … */
+  --font-ui:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue","Noto Sans","Liberation Sans",Arial,sans-serif;
+}
+html:lang(zh-TW), html:lang(zh-HK), html:lang(zh-Hant) {
+  --font-ui:"PingFang TC","Microsoft JhengHei","Noto Sans TC","Noto Sans CJK TC",system-ui,sans-serif;
+}
+html:lang(ja) {
+  --font-ui:"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic UI","Yu Gothic","Meiryo","Noto Sans JP","Noto Sans CJK JP",system-ui,sans-serif;
+}
+html:lang(ko) {
+  --font-ui:"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR","Noto Sans CJK KR",system-ui,sans-serif;
+}
+html:lang(th) {
+  --font-ui:"Leelawadee UI","Thonburi","Noto Sans Thai","Noto Sans Thai UI",Tahoma,system-ui,sans-serif;
+}
+html:lang(hi) {
+  --font-ui:"Nirmala UI","Kohinoor Devanagari","Noto Sans Devanagari","Mangal",system-ui,sans-serif;
+}
+/* the marks above and below Thai and Devanagari letters need taller rows */
+html:lang(th) body, html:lang(hi) body { line-height:1.7; }
+html:lang(th) .btn, html:lang(hi) .btn, html:lang(th) .tab, html:lang(hi) .tab { line-height:1.35; }
+
+/* ---- text written in words: a word that is longer than its box breaks instead of running out of it, with
+   a hyphen where the browser has the language's rules. Korean keeps its words whole where it can. */
+html:not(:lang(zh)):not(:lang(ja)) body { overflow-wrap:break-word; }
+html:not(:lang(zh)):not(:lang(ja)):not(:lang(ko)):not(:lang(th)) :is(p, li, .txt, .dlg-text, .said, .pt-desc, .ds, .d, .set-desc, .tt-tip span, .pal-empty) { hyphens:auto; -webkit-hyphens:auto; }
+html:lang(ko) body { word-break:keep-all; }
+/* the wide tracking of the Chinese subtitle and headings is for square characters */
+html:not(:lang(zh)):not(:lang(ja)):not(:lang(ko)) .subtitle .zh { letter-spacing:.12em; }
+
+/* ---- 设置: the 语言 list */
+.set-lang-sec h3 { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+.set-globe { display:inline-flex; width:18px; height:18px; color:var(--cyan); }
+.set-globe svg { width:18px; height:18px; }
+.set-lang-en { font-weight:400; font-size:12px; color:var(--muted); font-family:var(--font-mono); }
+.set-lang {
+  flex:none; min-height:40px; max-width:100%; padding:6px 30px 6px 12px; font:inherit; font-size:15px; color:var(--text);
+  background:rgba(255,255,255,.05) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238b97bd' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9.5l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 8px center / 16px 16px;
+  border:1px solid var(--line-2, #2f4079); border-radius:8px; appearance:none; -webkit-appearance:none; cursor:pointer;
+}
+.set-lang:hover { border-color:var(--cyan); }
+.set-lang:focus-visible { outline:2px solid var(--cyan); outline-offset:2px; }
+.set-lang option { background:#0d142a; color:#e3ebff; }
+
+/* ---- boxes that held a few Chinese characters and now hold words */
+/* a side level's name takes two rows, its 支线 tag gives way to the stars */
+html:not(:lang(zh)) .side-btn .name { white-space:normal; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; }
+/* a button's label takes a second row before it runs out of the button */
+html:not(:lang(zh)) .btn { white-space:normal; line-height:1.2; padding-top:5px; padding-bottom:5px; text-align:center; }
+html:not(:lang(zh)) .btn .lbl { min-width:0; }
+html:not(:lang(zh)) .res-card.is-narrow .res-actions .btn { white-space:normal; flex:1 1 0; }
+html:not(:lang(zh)) .res-card.is-narrow .res-actions .res-more { flex:none; }
+/* 「6 / 19」 of a dialogue stays one piece; the three buttons share the row */
+.dlg-actions .count { flex:none; white-space:nowrap; }
+html:not(:lang(zh)) .dlg-actions .btn { flex:0 1 auto; min-width:0; }
+/* the line under the title screen is longer than one row on a phone: it follows the buttons instead of lying on them */
+html:not(:lang(zh)) .title-foot { position:static; grid-column:1 / -1; align-self:end; margin:18px 0 0 6px; }
+/* a phone's toolbar: the icon buttons keep their width, the run button's longer label takes two rows */
+@media (max-width:819px) {
+  html:not(:lang(zh)) .toolbar .btn:not(.run) { flex-shrink:0; }
+  html:not(:lang(zh)) .toolbar .run { flex:1 1 0; }
+}

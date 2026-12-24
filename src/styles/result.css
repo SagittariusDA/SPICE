@@ -1,0 +1,82 @@
+/* Round-4 fixes of the result card, the end card and the level-select footer (ui.js showResult, showEndCard,
+   showSelect). The card's base rules are in style.css ("result"). */
+
+/* R-3: a ★★★ row within the standard while ★★ is still missed: a grey tick and the reason, not a green ✓ */
+.res-tbl td.wait { color:var(--muted); white-space:nowrap; }
+.res-tbl td.wait .why { font-family:var(--font-ui); font-size:12px; }
+.res-tbl th { white-space:nowrap; }
+@media (max-width:420px) {
+  .res-tbl td.wait .why { display:block; font-size:11.5px; margin-right:-.5em; }
+}
+
+/* R-4: the cue of a card that is taller than its screen: it sits in the sticky row of buttons, names what is
+   further down (新零件、历史档案) and scrolls there */
+.res-more {
+  margin-right:auto; align-self:center; min-height:40px; padding:6px 12px;
+  display:inline-flex; align-items:center; gap:8px;
+  font:inherit; font-size:13px; color:var(--amber); cursor:pointer;
+  background:linear-gradient(rgba(255,182,39,.1), rgba(255,182,39,.1)), rgb(12,18,38); border:1px dashed rgba(255,182,39,.55); border-radius:999px;
+}
+.res-more[hidden] { display:none; }
+.res-more:hover { background:rgba(255,182,39,.16); }
+.res-more .arr { font-size:11px; animation:res-more-bob 1.1s ease-in-out infinite; }
+@keyframes res-more-bob { 50% { transform:translateY(3px); } }
+/* The row's layout follows the card's own width and nothing else (f5 RV-1): ui.js showResult (fitRow) sets
+   is-narrow under 560 px and is-tiny under 280 px, before it decides the cue. The card is narrower than the
+   screen on a phone on its side (the HUD keeps 150 px), so a media query on the screen's width is the wrong
+   switch. In every layout the row is as tall with the cue as without it, or taller: showing the cue can never
+   make the card fit again (that made the cue and the buttons flip every frame on a 360 px phone). */
+.res-card:not(.end-card) .res-actions { flex-wrap:nowrap; }
+.res-more { flex:0 1 auto; min-width:0; white-space:nowrap; overflow:hidden; }
+.res-more .lbl { min-width:0; overflow:hidden; text-overflow:ellipsis; }
+.res-more .arr { flex:none; }
+/* a narrow card: the short label 「更多」; both buttons share what is left of the one row */
+.res-more .lbl-s { display:none; }
+.res-card.is-narrow .res-more { flex:none; padding:6px 10px; gap:6px; }
+.res-card.is-narrow .res-more .lbl { display:none; }
+.res-card.is-narrow .res-more .lbl-s { display:inline; }
+.res-card.is-narrow .res-actions { gap:8px; }
+.res-card.is-narrow .res-actions .btn { flex:1 1 auto; min-width:0; padding-left:12px; padding-right:12px; white-space:nowrap; }
+/* a card too narrow for one row (a small window): the buttons wrap, and the cue has a row to itself */
+.res-card.is-tiny .res-actions { flex-wrap:wrap; }
+.res-card.is-tiny .res-more { flex:1 0 100%; justify-content:center; margin-right:0; }
+.res-card.is-tiny .res-tbl { font-size:12.5px; }
+.res-card.is-tiny .res-tbl th, .res-card.is-tiny .res-tbl td { padding-left:3px; padding-right:3px; }
+.res-card.is-tiny .res-tbl th { white-space:normal; }
+.res-card.is-tiny .res-unlock { flex-wrap:wrap; gap:8px; }
+.res-card.is-tiny .res-block, .res-card.is-tiny .res-top .k { overflow-wrap:anywhere; }
+/* while there is more, the sticky row's fade is taller, so the cut-off block visibly runs under it. The extra
+   fade lies over the card (a pseudo-element above the row), so it takes no room and moves nothing. */
+.res-card.has-more .res-actions::before {
+  content:''; position:absolute; left:0; right:0; bottom:100%; height:14px; pointer-events:none;
+  background:linear-gradient(180deg, rgba(10,16,34,0), rgba(10,16,34,.6));
+}
+.res-card.has-more .res-actions { background:linear-gradient(180deg, rgba(10,16,34,.6), rgba(10,16,34,.98) 12px); }
+
+/* R-5: the end card of the demo (over the level list) */
+.end-card { width:min(520px, 100%); text-align:center; }
+.end-total { display:flex; align-items:baseline; justify-content:center; gap:10px; margin:18px 0 6px; font-family:var(--font-mono); }
+.end-total .st { align-self:center; display:inline-flex; }
+.end-total .st svg { width:44px; height:44px; filter:drop-shadow(0 0 12px rgba(255,182,39,.7)); }
+.end-total b { font-size:52px; line-height:1; color:var(--amber); text-shadow:0 0 22px rgba(255,182,39,.45); }
+.end-total .of { font-size:22px; color:var(--muted); }
+.end-line { margin:8px 0 0; font-size:15px; line-height:1.7; }
+.end-next { margin:10px 0 0; font-size:13.5px; color:var(--muted); }
+.end-card .res-actions { justify-content:center; margin-top:14px; }
+.end-card .res-actions .btn { flex:1 1 150px; max-width:220px; }
+@media (max-height:500px) {
+  .end-total { margin:8px 0 2px; }
+  .end-total b { font-size:40px; }
+  .end-total .st svg { width:34px; height:34px; }
+  .end-line { font-size:14px; margin-top:4px; }
+  .end-next { margin-top:4px; }
+}
+
+/* R-6: the level list's closing note: the sentence follows the stars; 「通关小结」 opens the end card again */
+.ending-note { display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px; }
+.ending-note > span { flex:1 1 16em; }
+.ending-note .btn { flex:none; border-color:var(--line-2); }
+
+/* f6 G8: the pass card reaches the HUD's corner (a narrow phone): the HUD buttons are not shown while it is
+   open there (ui.js showResult syncHud), so nothing lies over the level's name */
+.hud.under-card { visibility:hidden; }

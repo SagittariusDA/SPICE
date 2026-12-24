@@ -1,0 +1,34 @@
+/* v1.1 hints-ui: the hint card's new parts, and the part info tooltip (CONTRACT §11) */
+
+/* ---- hint card: revealed hints stay to be re-read; a new one only on 「看第 k 条提示」 */
+.hint-card .hint-intro { margin:10px 0 8px; font-size:14px; line-height:1.7; color:var(--text); }
+.hint-card .hint-end { margin:2px 0 2px; font-size:13px; color:var(--muted); }
+.hint-card .hint-next { min-height:40px; margin-top:2px; }
+.hint-card ol { margin-bottom:8px; }
+.hint-card li.new { color:#fff3cf; }
+.hint-card li.new::marker { color:var(--warn); font-weight:700; }
+/* a formula run such as 与非(A, B) never breaks across lines (ui.js hintTextNodes) */
+.hint-card .nobr { white-space:nowrap; }
+
+/* ---- part info tooltip: 零件栏 buttons and parts on the canvas (hover / long-press / touch select) */
+.part-tip {
+  position:fixed; z-index:60; left:0; top:0; box-sizing:border-box;
+  width:max-content; max-width:min(300px, calc(100vw - 12px));
+  padding:8px 11px 9px; border-radius:8px;
+  background:rgb(10,16,36); border:1px solid var(--cyan); color:var(--text);
+  box-shadow:0 8px 26px rgba(0,0,0,.55), 0 0 14px rgba(57,230,255,.18);
+  font-size:13px; line-height:1.55;
+  pointer-events:none; user-select:none;
+  animation:part-tip-in .12s ease-out;
+}
+.part-tip[hidden] { display:none; }
+.part-tip .pt-h { display:flex; align-items:baseline; gap:8px; font-size:14px; }
+.part-tip .pt-h b { color:#fff; font-weight:700; }
+.part-tip .pt-h .mono { font-family:var(--font-mono); font-size:12px; color:var(--cyan); }
+.part-tip .pt-stat { margin-top:2px; color:var(--amber); font-size:13px; font-variant-numeric:tabular-nums; }
+.part-tip .pt-desc { margin-top:3px; color:var(--muted); }
+@keyframes part-tip-in { from { opacity:0; transform:translateY(2px); } }
+@media (prefers-reduced-motion: reduce) { .part-tip { animation:none; } }
+
+/* a long-press on a 零件栏 button shows the tip: no text selection or system callout over it */
+.pal-btn { -webkit-touch-callout:none; -webkit-user-select:none; }

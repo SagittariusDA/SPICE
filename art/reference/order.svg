@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160">
+<!-- SPICE：静电纪元 · 内置图标 · 工单图标（order） · v1.1 的旧造型，只作参考（大小、服装、画法；构图以 art/PROMPT-portraits.md 为准）。新造型的要求见 art/PROMPT-portraits.md。 -->
+<defs>
+<linearGradient id="order-bd" gradientUnits="userSpaceOnUse" x1="40" y1="30" x2="124" y2="146">
+<stop offset="0" stop-color="#3b4a78"/>
+<stop offset="0.5" stop-color="#24305a"/>
+<stop offset="1" stop-color="#141b36"/>
+</linearGradient>
+<linearGradient id="order-pp" gradientUnits="userSpaceOnUse" x1="50" y1="40" x2="112" y2="136">
+<stop offset="0" stop-color="#f4f1e8"/>
+<stop offset="0.6" stop-color="#dcd9cf"/>
+<stop offset="1" stop-color="#b8b6ad"/>
+</linearGradient>
+<linearGradient id="order-cl" gradientUnits="userSpaceOnUse" x1="60" y1="14" x2="100" y2="40">
+<stop offset="0" stop-color="#f2f6ff"/>
+<stop offset="0.4" stop-color="#a9b4cc"/>
+<stop offset="1" stop-color="#56617c"/>
+</linearGradient>
+</defs>
+<g transform="rotate(-7 80 84)">
+<rect x="34" y="26" width="92" height="122" rx="9" fill="#0a0f22"/>
+<rect x="36" y="27" width="88" height="119" rx="8" fill="url(#order-bd)"/>
+<path d="M124 38V136C124 141 121 145 116 145.6" fill="none" stroke="#39e6ff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" opacity=".9"/>
+<rect x="46" y="38" width="68" height="98" rx="2" fill="url(#order-pp)"/>
+<path d="M46 128L114 124L114 136L46 136Z" fill="#000" opacity=".08"/>
+<rect x="54" y="50" width="34" height="5" rx="1" fill="#24305a"/>
+<path d="M54 64H104M54 72H104M54 80H98M54 88H104M54 96H90" fill="none" stroke="#8a93ad" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<g transform="rotate(10 94 114)" opacity=".92">
+<circle cx="94" cy="114" r="12" fill="none" stroke="#ffb627" stroke-width="2"/>
+<path d="M96.4 104L88 116H93.6L91.2 124.6L100 112.4H94.6Z" fill="#ffb627"/>
+</g>
+<path d="M62 30C62 22 68 18 80 18C92 18 98 22 98 30L104 34V44H56V34Z" fill="url(#order-cl)"/>
+<circle cx="80" cy="26" r="3.4" fill="#1a2140"/>
+<path d="M56 44H104" fill="none" stroke="#2b3350" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+</svg>

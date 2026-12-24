@@ -1,0 +1,19 @@
+/* v1.1 portraits (src/portraits.js): micro-motion hooks of the new art.
+   .spark (小伏's static), .bolt (title arcs) and .delta-idle (title breathing) keep their rules in style.css. */
+
+/* Rewop: the visor's single eye sweeps along the slit; the broadcast's live dot blinks */
+.pt-scanx { animation:pt-scanx 3.2s ease-in-out infinite alternate; }
+@keyframes pt-scanx { 0%, 12% { transform:translateX(0); } 88%, 100% { transform:translateX(34px); } }
+.pt-rec { animation:pt-rec 1.6s steps(1, end) infinite; }
+@keyframes pt-rec { 50% { opacity:.15; } }
+
+/* Latot: an old projection that flickers now and then */
+.pt-holo { animation:pt-holo 4.6s linear infinite; }
+@keyframes pt-holo {
+  0%, 61%, 66%, 100% { opacity:1; }
+  62% { opacity:.55; } 63% { opacity:.95; } 64% { opacity:.4; } 65% { opacity:.9; }
+}
+
+/* Δ and 小伏 blink now and then (the closed lids are hidden the rest of the time) */
+.pt-blink { opacity:0; animation:pt-blink 5.2s linear infinite; }
+@keyframes pt-blink { 0%, 95.6%, 98.4%, 100% { opacity:0; } 96%, 98% { opacity:1; } }

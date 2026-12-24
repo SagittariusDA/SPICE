@@ -1,0 +1,52 @@
+/* Built-in pictures (src/artpack.js, docs/CONTRACT.md §12): art/<slot>.<ext> of the build, shown in place of the
+   drawings of portraits.js. The pictures are <img> elements (never inline SVG). */
+
+/* ---------- a picture in a portrait box: the dialogue box, the 任务 face ---------- */
+.ap-art { position:relative; display:block; width:100%; height:100%; user-select:none; -webkit-user-select:none; }
+.ap-pic { position:absolute; inset:0; display:block; }
+/* a slot named in art/mirror.txt: the picture and what is drawn on it (the scanlines) face the other way */
+.ap-flip { transform:scaleX(-1); }
+/* never distorted, never cropped: fitted inside the box, standing on its bottom edge */
+.ap-img { display:block; width:100%; height:100%; object-fit:contain; object-position:50% 100%; -webkit-user-drag:none; pointer-events:none; }
+.dlg-portrait .ap-art { filter:drop-shadow(0 8px 24px rgba(0,0,0,.6)); }
+.dlg-portrait.talk .ap-art { animation:talk .28s ease-in-out infinite alternate; }
+
+/* what the game draws over Rewop (an intercepted broadcast) and Latot (an archive hologram). The scanlines lie on
+   the picture only: they are masked by the picture itself (--ap-src), so a transparent background stays clear. */
+.ap-lines {
+  position:absolute; inset:0; pointer-events:none;
+  background:repeating-linear-gradient(0deg, rgba(5,6,14,.5) 0 1px, rgba(5,6,14,0) 1px 3px);
+  -webkit-mask:var(--ap-src) 50% 100% / contain no-repeat; mask:var(--ap-src) 50% 100% / contain no-repeat;
+}
+.ap-rewop .ap-img { filter:saturate(.82) contrast(1.06); }
+.ap-rewop .ap-lines { background:repeating-linear-gradient(0deg, rgba(20,4,24,.55) 0 1px, rgba(255,79,216,.05) 1px 3px); }
+.ap-hud { position:absolute; inset:0; pointer-events:none; }
+.ap-c { position:absolute; width:11%; height:11%; border:0 solid var(--magenta); opacity:.85; }
+.ap-c1 { left:5%; top:5%; border-left-width:2px; border-top-width:2px; }
+.ap-c2 { right:5%; top:5%; border-right-width:2px; border-top-width:2px; }
+.ap-c3 { left:5%; bottom:5%; border-left-width:2px; border-bottom-width:2px; }
+.ap-c4 { right:5%; bottom:5%; border-right-width:2px; border-bottom-width:2px; }
+.ap-rec { position:absolute; left:10%; top:10%; width:5.5%; height:5.5%; min-width:4px; min-height:4px; border-radius:50%; background:#ff3b4e; box-shadow:0 0 6px rgba(255,59,78,.8); }
+.ap-latot .ap-img { filter:grayscale(1) sepia(1) hue-rotate(78deg) saturate(2.6) brightness(1.08); opacity:.86; }
+.ap-latot .ap-lines { background:repeating-linear-gradient(0deg, rgba(4,20,12,.6) 0 1px, rgba(61,255,154,.06) 1px 3px); }
+.ap-latot { filter:drop-shadow(0 0 6px rgba(61,255,154,.35)); }
+.dlg-portrait .ap-latot { filter:drop-shadow(0 0 6px rgba(61,255,154,.35)) drop-shadow(0 8px 24px rgba(0,0,0,.6)); }
+
+/* the 任务 face (56 px): thinner marks */
+.brief .face .ap-lines { opacity:.55; } /* at 56 px full-strength scanlines hide the face */
+.brief .face .ap-c { border-width:0; }
+.brief .face .ap-c1 { border-left-width:1px; border-top-width:1px; }
+.brief .face .ap-c2 { border-right-width:1px; border-top-width:1px; }
+.brief .face .ap-c3 { border-left-width:1px; border-bottom-width:1px; }
+.brief .face .ap-c4 { border-right-width:1px; border-bottom-width:1px; }
+.brief .face .ap-rec { box-shadow:none; }
+
+/* ---------- the title figure, in front of the built-in backdrop (the Δ of traces and its arcs) ---------- */
+.ap-title { position:relative; display:block; width:min(100%, 440px); aspect-ratio:320 / 380; }
+.title-art .ap-title > svg, .ap-title > svg { position:absolute; inset:0; width:100%; height:100%; overflow:visible; }
+/* the picture is shown whole, down to the bottom edge of its box: nothing of it is faded or cut (CONTRACT §12) */
+.ap-title-fig { position:absolute; inset:0; display:block; }
+.ap-title-fig .ap-img { filter:drop-shadow(0 10px 28px rgba(0,0,0,.45)); }
+@media (max-width:819px) {
+  .title-art .ap-title { width:min(62vw, 240px); }
+}

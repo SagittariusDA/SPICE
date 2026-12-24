@@ -1,0 +1,291 @@
+# Sprint 1 review findings (fixed or being fixed by the fixers; see NOTES-fixes.md)
+
+## review:design
+Overall: The writing is mostly warm and fluent: Δ's dry military humour and 小伏's enthusiasm stay consistent, the setting's afros, lightning chasing, bubble-seat fitness and the battery-icon feud are all used, and all 16 history facts check out. The most important problems are in guidance and pacing. The XOR lessons say '不同时为 1', which Chinese readers parse as 'not both 1' (NAND); the dialogue or goal text hands over the answer in add-1, add-2, add-3 and mos-5; gate-4 and gate-6 repeat gate-2's 'append a NOT' idea; and two story transitions repeat themselves. The agreed tier order and the 'easy → hard within each tier' direction were checked against project memory (/channel_private/spice-game.md); my scratch scripts are scratch/rev-design.js, rev-story.js, rev-dialogue.js, rev-shots.js, rev-guidance.js, rev-toast.js and rev-build.js (the other scratch/rev-* files belong to a parallel reviewer), screenshots are shots/rev-*.png, and no src/ or dist/ file was changed.
+- **REV-1** [medium/levels, /home/user/spice-game/src/levels.js] The XOR lessons say 'A、B 不同时(为 1)' to mean 'A and B differ'. In standard Chinese, 'A、B 不同时为 1' means 'A and B are not both 1', which is NAND. Affected lines: add-1 hint 2 (line 737: '看 S 那一列：A、B 不同时为 1，这是哪个门？'), add-1 tutorial step 3 (line 743: 'S 在 A、B 不同时为 1：这是异或'), and the gate-5 goal and brief (lines 522-523: 'A 和 B 不同时 Y=1'). The game itself uses the phrase in the 'not simultaneously' sense at line 274 (mos-4: '绝不同时上岗'). A player who asks for hint 2 is pointed at the wrong gate.
+  - evidence: shots/rev-add1-tut3.png shows the live bubble 'S 在 A、B 不同时为 1：这是异或。放一个 XOR。'. scratch/rev-shots.js read the hint card: '看 S 那一列：A、B 不同时为 1，这是哪个门？'. 'A、B 不同时为 0' is the stock textbook phrase for 'not both zero' (for example, the condition in the general line equation Ax+By+C=0). With the real logic.js, node scratch/rev-design.js shows that following the natural reading (S = NAND(A,B), C = AND) gives passed=false.
+  - fix: Use 不一样 / 不相同 wherever XOR is meant:
+- levels.js:743 → 'S 在 A、B 不一样时为 1（一个 0、一个 1）：这是异或。放一个 XOR。'
+- :737 → '看 S 那一列：只有 A、B 不一样时才是 1，这是哪个门？C 那一列：两个都是 1 才为 1，又是哪个门？'
+- :523 → 'Y = A 异或 B：A 和 B 不一样时 Y=1。（高手挑战：只用 4 个与非门。）'
+- :522 → '…A、B 不一样时，报警灯 Y 亮。'
+- **REV-2** [medium/levels, /home/user/spice-game/src/levels.js] The difficulty curve saws up and down, and two gate levels teach nothing new.
+- Three of the eight gate levels use the same idea, 'append a NOT': AND = NAND+NOT (gate-2), NOR = OR+NOT (gate-4) and XNOR = XOR+NOT (gate-6).
+- gate-4's and gate-6's goal lines print the circuit ('Y = 非(A 或 B)', 'Y = 非(A 异或 B)'), and OR/XOR are in the palette. Both become 2-part, 4-wire levels sitting between gate-3 (De Morgan) and gate-5 (4-NAND XOR) or gate-7 (MUX).
+- The trivial answer also earns ★★★, so there is nothing to optimise.
+- In the adder tier, the boss level (关底) add-3 is the smallest circuit, with 2 parts against add-2's 3.
+This breaks the user's 'easy → hard within each tier' direction.
+  - evidence: node scratch/rev-design.js (real logic.js):
+- Reference wire counts across the gate tier: 3, 4, 5, 4, 9, 4, 8, 11. Adder tier parts: 2, 3, 2.
+- gate-4: OR+NOT, NOT+NOT+AND and 4×NAND all score cost 4 / delay 3 → ★★★. No better answer exists.
+- gate-6: XOR+NOT → ★★★ (cost 5, delay 4 = par). The smarter 2 NOT + 3 NAND XNOR (cost 5, delay 3) earns the same ★★★.
+- In the browser (scratch/rev-shots.js), the goal chips read 'Y = 非(A 或 B)…' with palette NAND,NOT,AND,OR and 'Y = 非(A 异或 B)…' with palette including XOR.
+The 'easy to hard per tier' direction comes from project memory (/channel_private/spice-game.md).
+  - fix: Give each of these levels its own idea; the unlock chain stays intact.
+- gate-4: palette ['NAND','NOT','AND'] (no OR). NOR must then come from De Morgan's other form, the exact formula gate-3's fact shows (非(A 或 B) = 非A 且 非B).
+  - Reference: NOT, NOT, AND (cost 4, delay 3, ★★★; checked on an in-memory clone).
+  - Goal: 'Y=1 只在两个探头都没发现时（A=0 且 B=0）。'
+  - Hints: '上一关的历史档案：非(A 或 B) = 非A 且 非B。' / '把 A、B 各自取反，再送进一个与门。' / '答案：NOT 接 A，NOT 接 B，两个结果接 AND，AND 接 Y。'
+  - Replace wrong[0] (OR only, now illegal) with NOT,NOT,NAND ('用了与非门：这是或门，结果全反了'); checked that it fails.
+- gate-6: make the reference NOT A, NOT B, NAND(A,B), NAND(¬A,¬B), NAND(both) (cost 5, delay 3).
+  - XOR+NOT then earns ★★; checked: stars=2. The new reference earns 3.
+  - Goal: 'A 和 B 一样时 Y=1。'
+  - Hint 1: '“一样”有两种：都是 1，或者都是 0。'
+- add-3: remove the spoken answer (REV-3) so the HA-on-bit-0 idea is the player's to find.
+- Update the par assertions in tests/levels.test.js.
+- **REV-3** [medium/levels, /home/user/spice-game/src/levels.js] The pre-level dialogue or the goal text often gives the solution before the player can try, which makes the 3-step hints pointless:
+- add-2, Δ (line 805): '两个半加器打头阵，一个或门在后面汇合。' This is the exact reference circuit.
+- add-3, 小伏 (line 859): '低位用半加器，高位用全加器，进位从低往高传！' This is the exact answer to the tier boss.
+- add-1 goal (line 716): 'S = A 异或 B，C = A 且 B', which is what hint 2 asks the player to work out.
+- mos-5, Δ (line 338): '上面一支并肩站，下面一支排成纵队' (parallel PMOS, series NMOS) on the boss level.
+- gate-2, Δ (line 428): '与非门加非门，够用了。'
+In add-2 and add-3, hints 1 and 2 together already give the whole design.
+  - evidence: In play order (scratch/rev-story.txt, and confirmed in the browser with scratch/rev-dialogue.js), these lines play just before the level, ahead of hint 1. add-2 example:
+- Dialogue: 'Δ：两个半加器打头阵，一个或门在后面汇合。'
+- Hint 1: '先用一个半加器算 A + B，再用第二个半加器把 CIN 加上去。'
+- Hint 3: '答案：X1=HA(A,B)；…X3=OR(…)'.
+The add-1 goal chip in the browser: 'A + B = 二进制 C S：S = A 异或 B，C = A 且 B。'
+  - fix: Let the dialogue ask the question and leave answers to the hints:
+- :805 → Δ '你已经会把两个数相加了。三个数，能不能拆成两次？'
+- :859-860 → 小伏 '我知道！从最低位开始算，进位往高处传！' / Δ '你抢了我的台词。……那每一位该用什么零件？'
+- :716 → 'A + B = 二进制两位数 C S（C 是进位，S 是本位）。'
+- :338 → Δ '先想清楚：什么时候 Y 必须接地，什么时候必须接电源。去吧。' (move the 并肩站/纵队 metaphor into hint 1)
+- :428 → Δ '两把钥匙都在，门才开。这叫“与”。我们没有与门，但手里的芯片够用。'
+- add-2 hint 1 → '三个数相加，可以先加两个，再加第三个。'
+- add-3 hint 1 → '从最低位算起：A0 + B0 下面没有进位，需要什么零件？'
+- **REV-4** [medium/levels, /home/user/spice-game/src/levels.js] Story transitions chain several segments, and two of them repeat themselves.
+- After mos-5 (level after-dialogue + mos tier outro), four ideas are said twice within seven lines:
+  - '四只管子，一个与非门' twice in three lines
+  - '封装起来' then '把它封进芯片'
+  - '从今天起，与非门就是一块砖' then '从现在起，NAND 就是一个零件'
+  - '和档案里那颗一模一样' then '就像档案里那些“量子门”芯片'
+- Entering add-1 (adder tier intro + add-1 before): 小伏 fails to count the batteries twice ('我数了三遍，三个答案' then '我数了，电池一共 7 节！……不对，9 节。……我放弃了。'). Δ also says the 'two fingers: 0 and 1' line twice, two lines apart.
+- Pacing: a new player reads 21 lines before the first tap (prologue 10 + tier intro 6 + mos-1 5). LEVELS.md asked for a ~8-line prologue. The mos-5→gate-1 transition is also 21 lines, and gate-8→add-1 is 17.
+  - evidence: node scratch/rev-dialogue.js (real browser, clicking dialogue-next).
+After mos-5:
+- '1 小伏：四只管子，一个与非门！…'
+- '2 Δ：封装起来。从今天起，与非门就是一块砖…'
+- '3 Δ：四只管子，一个与非门。把它封进芯片，印上编号。'
+- '6 Δ：从现在起，NAND 就是一个零件。…'
+After gate-8:
+- '12 Δ：二进制只要两根手指：0 和 1。够用了。'
+- '13 小伏：我数了，电池一共 7 节！…'
+- '14 Δ：数数是计算机最擅长的事。可它只认两根手指：0 和 1。'
+Title → 开始游戏 shows 21 lines before the tutorial.
+  - fix: - Keep mos-5 dialogueAfter (lines 341-342). Rewrite tierOutro.mos (lines 917-921) so it doesn't repeat:
+  - Δ '封进芯片，印上编号：L.N.-1。'
+  - 小伏 '和档案里那颗一模一样，就差“量子”两个字！'
+  - Latot '（档案批注）与非门是万能的积木。造好它，其余的都能垒出来。'
+  - narrator '新零件：与非门芯片。就像 1960 年代的工程师，从此按“门”来思考。'
+- add-1 dialogueBefore (lines 752-756): drop the first two lines and pick up from the tier intro:
+  - 小伏 '那 1 加 1 呢？两根手指不够了啊！'
+  - Δ '那就进位：1 加 1 等于“10”。读作“一零”，不是十。'
+  - 小伏 '一加一等于十……我的数学老师听了要哭的。'
+- Shorten the first session: cut mos-1 dialogueBefore to its last three lines ('桌上有个开关 A…' / '就一根线？…' / '每场战役都从第一条补给线开始。接上。'). The prologue and tier intro already set the scene.
+- **REV-5** [medium/levels, /home/user/spice-game/src/levels.js] The game never settles who the player is.
+- In the user's setting, the bald triangle ex-general is the protagonist and viewpoint character. LEVELS.md has 小伏 bringing jobs to Δ.
+- In the game, Δ is shown as '委托人' (the client who hires the player) on mos-2, mos-4 and gate-4.
+- Δ also orders '你' to build: mos-2 '你要在 A=1 时，把它狠狠拽到地', and mos-3 '你用 P 型管往上推', said to 小伏. 小伏 is herself the client of five levels.
+- So the player is neither Δ nor 小伏, and the protagonist is reduced to a quest-giver.
+- Related client problems: '委托人：诺伊特西夫档案' makes an archive a client. gate-7's client, 泡泡座椅改装师, never appears, and the brief says 抵抗小组 wants the job.
+  - evidence: In the browser, the mos-2 header crumb reads '晶体管 02 委托人：Δ' (scratch/rev-shots.js), and mos-5 reads '晶体管 05 委托人：诺伊特西夫档案' (scratch/rev-guidance.js). Source:
+- levels.js:144, 240, 482: client 'Δ'
+- levels.js:181, 229: Δ orders 你
+- levels.js:288: the archive as client
+- levels.js:612-613: gate-7 client vs brief
+- ui.js:619: builds '委托人：' + client
+  - fix: Settle it the way the setting says: the player is Δ.
+- ui.js:619: change '委托人：' to '委托：'. It reads naturally for people, places and archives alike.
+- Replace client 'Δ' with whoever actually needs the job: mos-2 '地下室安保', mos-4 '电池账本', gate-4 '地下室安保'.
+- mos-5 client: 'Latot 档案'. gate-7 client: '抵抗小组', or name the 改装师 in the dialogue.
+- Make Δ's build lines first-person plural:
+  - :181 '…我们要在 A=1 时，把它狠狠拽到地。'
+  - :229 '这次电阻往下拉。我们用 P 型管往上推：栅极为 0 时它才导通。'
+- The briefs can keep '你', which then means Δ.
+- **REV-6** [medium/levels, /home/user/spice-game/src/levels.js] Three story contradictions:
+- (a) The prologue says '城市地下，一间地下室亮着一盏 LEG 电池灯' (line 883). Ten lines later, 小伏 says 'Δ 叔，你这儿怎么黑成这样？' (line 128). The mos-1 brief says '地下室一片漆黑', and the level is about lighting the first lamp.
+- (b) In gate-4, Δ says the drones '专找不交电费的窗户' (line 507), but Rewop's epilogue promises '免费的电' (line 936).
+- (c) In mos-2, Δ justifies lights-out with '亮着的窗户是靶子' (line 180), but in gate-4 小伏 says '咱们这儿没有窗户啊' (line 508).
+  - evidence: In-browser capture of a fresh game via 开始游戏 (scratch/rev-dialogue.js):
+- Line 7: '旁白：城市地下，一间地下室亮着一盏 LEG 电池灯。…'
+- Line 17: '小伏：Δ 叔，你这儿怎么黑成这样？…'
+(b) and (c) come from the play-order dump in scratch/rev-story.txt.
+  - fix: - :883 → '城市地下，有一间不接电网的地下室。不连电网，就没有眼睛。'
+- :507 → '情况有变。电网开始派巡逻无人机，专找电网看不见的人家。'
+- :180 → '因为门缝里漏出来的光，就是靶子。门口传感器发现有人时给 1。'
+- **REV-7** [low/levels, /home/user/spice-game/src/levels.js] Some guidance depends on the order in which the player places or wires parts.
+- add-1 tutorial step 8 (line 748) says '把 A、B 接到 AND 的两个输入，输出接 C。' But it highlights the AND's output pin (pin:X2.Y) and finishes as soon as that one wire exists (until wire:X2.Y-OUT:C.P). A player who starts at the highlighted pin gets '点「运行」，看看 1+1 是不是等于 10。' with the AND's inputs still open, and the tutorial's run fails.
+- mos-5 hint 3 (line 330) names 'NMOS M3 … M4'. Hint 1 tells the player to build the NMOS pull-down first. If they do, their NMOS are M1/M2, and M3/M4 are their PMOS.
+  - evidence: node scratch/rev-guidance.js with real mouse drags:
+- After wiring the XOR and placing the AND, wiring only X2.Y→C moves the tutorial to 'step 9 ran'.
+- 'AND inputs wired? false'.
+- Run → '第 4 行没通过（A=1，B=1）输出 C 应为 1，实际为 0' (shots/rev-add1-tut8.png).
+SPICE.nextId for NMOS, NMOS, PMOS, PMOS gives 'M1=NMOS M2=NMOS M3=PMOS M4=PMOS'. Hint 3 says '…NMOS M3 的 D 接 Y…M4 的 G 接 B…'.
+  - fix: - levels.js:748 → split into three steps:
+  - {text:'把输入 A 连到 AND 的输入 A。', target:'pin:X2.A', until:'wire:IN:A.P-X2.A'}
+  - {text:'再把输入 B 连到 AND 的输入 B。', target:'pin:X2.B', until:'wire:IN:B.P-X2.B'}
+  - {text:'AND 的输出接到进位 C。', target:'pin:X2.Y', until:'wire:X2.Y-OUT:C.P'}
+- levels.js:330 → '答案：两只 PMOS 的 S 都接 VDD、D 都接 Y，栅极分别接 A、B；上面那只 NMOS 的 D 接 Y、G 接 A、S 接下面那只 NMOS 的 D；下面那只的 G 接 B、S 接 GND。'
+- **REV-8** [low/ui, /home/user/spice-game/src/ui.js] The result card and the manual say switch-mode ★★★ means '还要不浪费电流'. Yet mos-2 and mos-3 give ★★★ to their reference circuits, which waste current in one test row because of the level's built-in resistor (par staticRows = 1). Δ even says so in mos-2's after-dialogue: 'A=1 时，电流一直从电阻漏到地'.
+  - evidence: Browser, mos-2 reference solution (scratch/rev-shots.js, shots/rev-mos2-result.png):
+- 3 lit stars
+- Table row '静态耗电行 ★★★ 1 1 ✓'
+- Note '★★ 零件数不超过标准；★★★ 还要不浪费电流。'
+Source: ui.js:1210 (result note) and :1602 (manual). node scratch/rev-design.js: mos-2 and mos-3 have staticRows=1, par staticRows=1, stars=3.
+  - fix: - ui.js:1210 → sw ? '★★ 零件数不超过标准；★★★ 漏电的测试行也不比标准多。' : …
+- ui.js:1602 → '★★★ 晶体管关：漏电的测试行不比标准答案多（电阻一头接 1、一头接 0 就算漏电）；门电路关：延迟也不比标准答案长'
+- Optional: when par.staticRows > 0, append '（这一关的电阻是关卡自带的，漏电免不了。）'
+- **REV-9** [low/levels, /home/user/spice-game/src/levels.js] The epilogue's teaser doesn't match the agreed tier order.
+- The agreed order is 半加器 → 加/乘法器与运算器 → 时序与存储器 → CANCER → SPICE.
+- In the epilogue, Δ says '要造更大的机器，得先有一件工具' and then reveals CANCER. That makes CANCER look like the very next step, but it is two tiers away.
+- The closing line '下一层级：加/乘法器' cuts the agreed tier name short ('加/乘法器与运算器'). The level-select ending note does the same (ui.js:528).
+- The adder tier outro ('乘法、记忆、程序，都还在前面') is consistent.
+  - evidence: levels.js:939-944 and ui.js:528; epilogue block in scratch/rev-story.txt. The tier order comes from docs/LEVELS.md:27-28 and project memory (/channel_private/spice-game.md: '加/乘法器与运算器(ALU) -> 时序与存储器 -> CANCER -> SPICE').
+  - fix: - :940 → Δ '要造更大的机器，迟早得有一件工具：不用动烙铁，就能把电路算明白。'
+- After Latot's annotation, insert two lines: 小伏 '那我们现在就跑它！' / Δ '跑程序得先有一台会算、会记的机器。先从乘法和运算器造起。'
+- :944 → '未完待续 · 下一层级：加/乘法器与运算器'
+- Change ui.js:528 the same way.
+- **REV-10** [low/levels, /home/user/spice-game/src/levels.js] Several UI elements and concepts are called by two different names:
+- Tutorials say '调色板' (lines 169, 374), a calque of a colour palette. The toolbar's aria-label and the manual say '零件栏'.
+- Goals say '零件' ('最多 8 个零件'), but the editor toast for the 9th part says '本关最多只能放 8 个元件' (editor.js:375), and logic.js run errors say '元件太多了'.
+- Hints and tutorials say 「运行」 (lines 116, 125, 175, 749) or '运行，' (line 379), but the button is labelled 「运行测试」.
+- gate-1's tutorial says '…接的网络' (line 378), while the manual teaches '节点'.
+- The titles 'N 管下拉' and 'P 管上拉' appear on the level select before 'N 管' is ever defined.
+- The prologue says '泡泡座' (line 878); everywhere else it is '泡泡座椅'.
+- The archive is 'Latot 档案' in the brief and epilogue but '诺伊特西夫档案' as the client.
+  - evidence: grep counts over src/:
+- '调色板' 2× in levels.js vs '零件栏' 3× in ui.js
+- '元件' in editor.js and logic.js vs '零件' in levels.js and ui.js
+In the browser:
+- mos-2 tutorial '调色板里有 NMOS…', while the palette aria-label is '零件栏' and the run button label is '运行测试'
+- mos-5 goal chip '…最多 8 个零件。' vs toast '本关最多只能放 8 个元件' (shots/rev-mos5-toast.png)
+  - fix: Use one player-facing term per concept: 零件栏, 零件, 「运行测试」, 节点, 泡泡座椅, Latot 档案.
+- levels.js:169 → '零件栏里有 NMOS。点它，放一个到画布上。'
+- :374 → '从零件栏放一个与非门 NAND。'
+- :379 → '点「运行测试」，对照真值表检验。'
+- 「运行」 → 「运行测试」 at :116, :125, :175 and :749.
+- :378 → '…后面依次是它每只脚接的节点。'
+- editor.js:375 → '本关最多只能放 N 个零件'.
+- Define the short forms at first use: mos-2 brief '…一只 N 型晶体管（NMOS，简称 N 管）…', mos-3 brief '…P 型晶体管（PMOS，简称 P 管）…'.
+- :878 → '漂浮的泡泡座椅'. :288 client → 'Latot 档案'.
+- **REV-11** [low/levels, /home/user/spice-game/src/levels.js] A handful of lines are illogical or read as machine-written:
+- gate-6: '有人在门口敲了三下，又停了两下。' ('paused twice' makes no sense)
+- Epilogue: '我们一根根手搭导线'
+- gate-7 hint 2: '用与非门可以把“与”和“或”一起省掉' (nothing is removed; AND-OR becomes NAND-NAND)
+- add-2 fact: '全加器是 CPU 算术单元的基本单元' (单元 twice)
+- gate tier intro: '军队也只有一种士兵' (an odd claim from a general)
+- add-1 and add-2 briefs: '一位数', which normally means a decimal digit
+- gate-1 tutorial: '把输入 A 连到与非门的第一个输入 A' (two different A's in one sentence)
+- UI star goals: '延迟 ≤ 3 级门', and the unexplained jargon '静态耗电行'
+  - evidence: Sources: levels.js:598, 939, 645, 811, 903, 715, 768, 375, and ui.js:697-698, 1194. The star list '延迟 ≤ 3 级门' is visible in shots/rev-add1-tut3.png, and '静态耗电行' in shots/rev-mos2-result.png.
+  - fix: - :598 → '有人在门口敲了三下，停了停，又敲了两下。'
+- :939 → '我们这样一根一根地手工接线，太慢了，追不上他。'
+- :645 → '…两路再“或”起来。“先与后或”可以整个换成两级与非门——又是德·摩根。'
+- :811 → '全加器是 CPU 里做加法的基本积木。…'
+- :903 → '什么都能干。兵不在多，在于怎么排兵布阵。'
+- :715 → '…把两个一位二进制数 A、B 相加…'
+- :768 → '三个一位二进制数相加…'
+- :375 → '把左边的开关 A 连到与非门上面那只输入脚（A）。'
+- ui.js:698 → '延迟 ≤ N 级'
+- ui.js:697 and :1194: '静态耗电行' → '漏电的测试行'
+- **REV-12** [low/levels, /home/user/spice-game/src/levels.js] mos-4's only tutorial step (line 268) says '这关也能用电阻，但电阻会漏电，最多拿两颗星。试试一只 PMOS 加一只 NMOS。', but it targets palette:R. The glowing ring, the arrow and the '新' badge all point at the resistor, the part the text tells the player to avoid.
+  - evidence: node scratch/rev-shots.js printed 'ring around R palette? true'. shots/rev-mos4-tut.png shows the amber ring and arrow on '新 R'.
+  - fix: levels.js:268 → { text: '这关也能用电阻，但电阻会漏电，最多拿两颗星。试试一只 PMOS 加一只 NMOS。', target: 'palette:PMOS', until: 'placed:PMOS' } (or target: null).
+- **REV-13** [low/levels, /home/user/spice-game/src/levels.js] add-2 penalises the insight gate-8 just taught. gate-8 unlocks MAJ, and a full adder's COUT is exactly the majority of A, B and CIN. The natural design (S = XOR(XOR(A,B),CIN), COUT = MAJ(A,B,CIN)) is faster than par (delay 6 vs 8). But it costs 14 against par 13, so it earns only ★, and the level never mentions the link. MAJ is never worth placing in any later level.
+  - evidence: node scratch/rev-design.js:
+- 'add-2 alt XOR,XOR,MAJ passed=true stars=1', cost 14, delay 6 (par: cost 13, delay 8)
+- HA,XOR,MAJ: cost 15 → ★
+  - fix: Teach this as a trade-off instead of penalising it silently:
+- Add to add-2 dialogueAfter: Δ '发现没有？COUT 就是 A、B、CIN 的三人表决。用 MAJ 更快，但更贵——工程就是权衡。'
+- Or extend hint 2: '……（另一个角度：COUT 其实是三人表决，用 MAJ 更快但更贵。）'
+- If a star should reward the faster design, that is a change to the star rules in logic.js; record it as a design decision.
+- **REV-14** [low/levels, /home/user/spice-game/src/levels.js] All 16 history facts are accurate. I checked:
+- SPICE at Berkeley in the early 1970s; NMOS in the 8080; the 4004 as a 1971 PMOS chip
+- Wanlass's 1963 CMOS; Atalla and Kahng's 1959 MOSFET; the TI 7400 as a quad NAND
+- Shannon in 1937; De Morgan; the Apollo computer's 3-input NOR gates; Boole in 1854
+- Hamming in 1950; the XC2064 in 1985; Saturn V triple-modular voting
+- Stibitz's Model K in 1937; the 74181; ripple-carry vs carry-lookahead
+Two presentation issues remain:
+- (a) Tier era labels use English decade notation in a Chinese UI ('1947 – 1960s', '1960s', '1960s – 1970s'). They also don't fit the facts: the transistor tier's facts span 1959–1974, and the adder tier opens with 1937.
+- (b) Name rendering is inconsistent. 克劳德·香农, 德·摩根, 乔治·布尔, 理查德·汉明 and 乔治·斯蒂比兹 are in Chinese, but Frank Wanlass, Mohamed Atalla and Dawon Kahng are left in Latin script.
+  - evidence: The browser level select shows the tier eras ['1947 – 1960s', '1960s', '1960s – 1970s'] (shots/rev-select-era.png). Sources: levels.js:72-77, 283, 344.
+  - fix: - Eras: mos '1947 — 1970 年代', gate '1960 年代', adder '1930 — 1970 年代'.
+- :283 → '…仙童半导体的弗兰克·万拉斯（Frank Wanlass）…'
+- :344 → '…贝尔实验室的穆罕默德·阿塔拉（Mohamed Atalla）和姜大元（Dawon Kahng）…'
+- **REV-15** [low/ui, /home/user/spice-game/src/ui.js] Toasts live in the shared overlay host and survive screen changes:
+- A level's '已清空。撤销' toast (5 s) follows the player to the level select. Pressing 撤销 there silently does nothing, so the cleared circuit stays lost.
+- A mos-5 toast, '本关最多只能放 8 个元件', also appeared on mos-4, which has no part limit, and on the level select.
+  - evidence: node scratch/rev-toast.js: load the gate-1 solution, press 清空, press 关卡 0.8 s later. Output: 'on level select, toast still visible: true "已清空。撤销"'. Pressing 撤销 → 'saved gate-1 circuit comps = 0'. shots/rev-mos4-tut.png and shots/rev-select-era.png show the mos-5 toast on other screens. Source: ui.js:1655-1670 (toast) and :869 (the undo handler returns early when S.level !== lvl).
+  - fix: In teardownLevel(), and so on every screen change, remove the toast: `if (toastEl) { toastEl.remove(); toastEl = null; } clearTimeout(S.toastTimer);`. Alternatively, let the clear-undo write `before` into S.save.circuits[lvl.id] and persist() even after the player has left the level.
+
+## review:engine
+Overall: logic.js and levels.js are very solid. About 470k differential checks against independent evaluators written from the contract (random, mutation-based and exhaustive circuits in both modes) found no wrong verdict, cost, delay, staticRows or star result. All 63 reference/wrong circuits and 8,000 random ones round-trip through the netlist, 40k garbage inputs caused no crash, every wrong[] fails for its stated reason, and the integration claims reproduced (103/103 unit tests, 203/203 e2e, dist identical to a fresh build). The one important bug is netlist two-way sync in mos-2/mos-3: the parser pins the locked R0's pins to stale header net names, so a correctly typed netlist can show '✓ 已同步到画布' while the canvas keeps a short and Run fails.
+- **R1** [high/logic, src/logic.js] Netlist two-way sync breaks in mos-2/mos-3, the levels with a locked R0 (parseNetlist, ~lines 640-654). The parser puts locked pins on the net names from the previous header, and R0 is locked-wired to OUT:Y. Once Y's net has been merged with A, VDD or GND (one stray canvas wire, or one typed `V1 A Y`), no body text can separate it again. Typing the textbook body shows '✓ 已同步到画布' with no errors. Meanwhile the parser adds an IN:A.P-R0.2 wire that no line mentions, the deleted V line comes back, and Run fails.
+  - evidence: node /home/user/spice-game/scratch/rev-locked2.js: mos-2, canvas = reference + IN:A-OUT:Y gives header 'R0 vdd A 10k'. parseNetlist('M1 Y A 0 0 NMOS', canvas) returns 0 errors and 0 warnings, the regenerated body is 'M1 A A 0 0 NMOS / V1 A Y DC 0', and runLevel gives passed=false. The same text from an empty canvas passes. mos-3 behaves the same ('R0 A 0 10k'). Text-only trap (node -e): type 'M1 Y A 0 0 NMOS' (passes), then add 'V1 A Y', then delete it again: the circuit still fails. 'V1 Y 0' in mos-3 and 'V1 vdd 0' in mos-2 behave the same. In the browser on the shipped dist (/home/user/spice-game/scratch/rev-browser-netlist.js): status '✓ 已同步到画布', the body reverts, canvas wires are 'M1.G-IN:A.P M1.D-OUT:Y.P M1.S-GND.P IN:A.P-R0.2', and Run shows '第 1 行没通过（A=0）输出 Y 应为 1，实际为 0'. Screenshot: /home/user/spice-game/shots/rev-mos2-netlist-sync.png. No test covers this: e2e types netlists only on gate-2, and logic.test.js only tests wiring into locked parts.
+  - fix: In parseNetlist, name each locked pin from the level alone whenever a locked wire ties it to a fixed IO pin: analyse(level, fullCircuit(level, emptyCircuit())) gives mos-2 R0.1=vdd, R0.2=Y and mos-3 R0.1=Y, R0.2=0. Use the previous header's names only for locked pins on internal nets. Add a regression test: mos-2 with prev = solution + an IN:A-OUT:Y wire; parseNetlist('M1 Y A 0 0 NMOS', prev).circuit must pass runLevel.
+- **R2** [medium/levels, src/levels.js] add-1 tutorial step 8 (line 748) asks for three wires ('把 A、B 接到 AND 的两个输入，输出接 C'), but it highlights the AND's output pin (target pin:X2.Y) and completes on until 'wire:X2.Y-OUT:C.P' alone. A player who follows the highlight wires the output first, is told '点「运行」', and the run fails because both AND inputs are floating.
+  - evidence: node /home/user/spice-game/scratch/rev-browser-tut.js (dist, desktop): I followed steps 0-6 as instructed, then wired only X2.Y-OUT:C. state().tutorial went from index 7 to 8 (until 'ran', target 'run'). The netlist showed 'X2 0 0 C AND' and the live chip showed 'X2 的输入 A 没有连接，按 0 处理'. Run then showed '第 4 行没通过（A=1，B=1）输出 C 应为 1，实际为 0'. Screenshot: /home/user/spice-game/shots/rev-add1-tutorial-step.png.
+  - fix: Split the step into three, as gate-1 does: {target:'pin:X2.A', until:'wire:IN:A.P-X2.A'}, {target:'pin:X2.B', until:'wire:IN:B.P-X2.B'}, {target:'pin:X2.Y', until:'wire:X2.Y-OUT:C.P'}.
+- **R3** [low/logic, src/logic.js] The parser (~line 495) does not treat full-width '；' and '＊', which a Chinese IME types, as comment markers. A Chinese comment after a valid line becomes an 'unknown gate type' error.
+  - evidence: node /home/user/spice-game/scratch/rev-parse.js: gate-1 'X1 A A Y NAND ；注释' gives '不认识的门类型 “；注释”：本关可用的有 NAND'. A line '＊注释' gives '看不懂 “＊注释”：门电路关卡的正文只能写 X…'. Half-width ';' and '*' work.
+  - fix: Before tokenising, map '；' to ';' and a leading '＊' to '*' (or apply NFKC), or detect them and say '请用半角分号 ;'.
+- **R4** [low/logic, src/logic.js] In gate mode, node 0 means 'unconnected' (contract), but the parser also applies this silently where it cannot be what the player meant. `V1 A 0` disconnects every pin on net A, including the IN:A switch itself. A gate output written on node 0 is not joined to gate inputs also written on 0. Neither case gives a warning.
+  - evidence: /home/user/spice-game/scratch/rev-parse.js: gate-1 'X1 A A Y NAND\nV1 A 0' parses OK with wires=1 (only X1.Y-OUT:Y) and warnings []. node -e: gate-1 'X1 A B 0 NAND\nX2 0 0 Y NAND' gives wires 'IN:A.P-X1.A X2.Y-OUT:Y.P' and warnings [].
+  - fix: In gate mode, warn when a V line touches node 0 or an output pin sits on node 0, e.g. '门电路关卡里节点 0 表示“不连接”：V1 会把输入 A 断开'.
+- **R5** [low/logic, src/logic.js] Two parser messages send the player the wrong way. A gate the level forbids, written with the wrong node count, gets a node-count error instead of the palette error: in the X branch, the node count is checked (line 573) before the palette (line 577). And `V1 A Y DC` with the value missing says the voltage must be 0.
+  - evidence: /home/user/spice-game/scratch/rev-parse.js: gate-1 'X1 A A Y NOT' gives 'X1 是 NOT，需要 2 个节点（A Y），这里写了 3 个'; after fixing the count the player only then gets '本关不能使用 NOT'. mos-1 'V1 A Y DC' gives 'V1 的电压必须是 0…'.
+  - fix: Check inPalette(type) before the node count. For V lines whose last token is DC, report a missing value.
+- **R6** [low/logic, src/logic.js] When a V line causes a two-driver conflict, the error is attached to the gate's line rather than the V line (lines 698-706), so the gutter marks the wrong line.
+  - evidence: /home/user/spice-game/scratch/rev-parse.js: gate-1 'X1 A A Y NAND\nV1 Y A' gives '第 1 行：网络 Y 被两个输出同时驱动（输入 A、X1 的输出 Y）', but line 2 caused it.
+  - fix: If the drivers sit on different node names that a V line joined, report the line of that V line instead of max(pinLine).
+- **R7** [low/logic, src/logic.js] Feedback loops are judged differently in the two modes. In switch mode, a dangling CMOS ring oscillator (or an inverter fed by its own output) settles as status 'ok': its gates start floating and floating gates count as off (simSwitch gateOf), so the level passes. The same ring built from NOT gates fails gate mode with 电路振荡.
+  - evidence: node -e (scratch): mos-4 CMOS inverter + a dangling 3-stage, 6-transistor ring gives passed=true ★, status 'ok', M3-M8 state null and 6 '栅极悬空' warnings. gate-2 AND + a dangling 3-NOT ring gives passed=false '电路振荡，无法稳定'. In /home/user/spice-game/scratch/rev-latch.js the self-fed inverter also gives status ok.
+  - fix: Re-solve with floating loop gate nets seeded at 0 and at 1, and report oscillation if the two disagree. Or document that switch mode ignores floating loops; only ★ is at stake.
+- **R8** [low/logic, src/logic.js] In gate mode, a circuit with memory can pass or fail depending only on how its parts are numbered. Example: an SR latch held by a constant 1 (a NAND with floating inputs) gates the output. It passes gate-1 when the latch output is X3 and fails when the same latch is numbered the other way round, because the all-zero start and id-order sweeps (simGate) pick the latch state.
+  - evidence: node /home/user/spice-game/scratch/rev-latch.js: with Q = X3 the circuit gives passed=true ★. The same circuit with the X2/X3 roles swapped gives passed=false '输出 Y 应为 0，实际为 1'. A random search over 331 passing cyclic circuits (/home/user/spice-game/scratch/rev-cyclic.js) found no other state-dependent pass. These circuits cost more than par, so only ★ is affected.
+  - fix: After a stable result, settle again from all-1 gate outputs or in reverse sweep order. If the outputs differ, return a failure such as '电路有记忆：结果取决于上电状态'.
+- **R9** [low/logic, src/logic.js] Conflict messages call input switches 'outputs': wiring A to B in a gate level reports '两个输出接在了一起：输入 A、输入 B…'. Counts above two are written '被3个输出' (an Arabic numeral among Chinese).
+  - evidence: /home/user/spice-game/scratch/rev-wrong.js gate-2 'A wired to B' gives '两个输出接在了一起：输入 A、输入 B 连到了同一个网络 A'. Parser messages in /home/user/spice-game/scratch/rev-refuse.js include '网络 … 被3个输出同时驱动'.
+  - fix: Use '两个信号源接在了一起', or special-case conflicts between inputs only as '两个输入开关接在了一起'. Write counts as 三/四/多个.
+- **R10** [low/logic, src/logic.js] autoPlace breaks distance ties toward smaller y (PLACE_SPOTS sort, line 275), so the second part placed from the palette lands directly above the first. In the add-1 tutorial, the XOR (for S, top) is placed first and the AND (for C, bottom) second, so the AND sits above the XOR and the S/C output wires cross.
+  - evidence: node -e: autoPlace(add-1) places the 1st part at (500,300), the 2nd at (500,200) and the 3rd at (400,300). add-1's outputs are S at y=220 and C at y=380. /home/user/spice-game/shots/rev-add1-tutorial-step.png shows the AND above the XOR with crossing wires.
+  - fix: Break ties by larger y first, or reorder the add-1 tutorial so the AND (C) is placed before the XOR (S).
+
+## review:ux
+Overall: The game plays well end to end on desktop (1440x900, mouse) and on a 1024x768 touch tablet: mos-1, mos-2, gate-1 and gate-5 with their tutorials, plus hints, delete/clear/undo, netlist sync, mute, manual, back and reload persistence, all worked with real input and no console errors, and the title, dialogue and result screens look polished. The most serious problems are layout bugs on other screen sizes. In the 820-1199 px layout the toolbar pushes 运行测试 out of view (only a 2-3 px sliver on an 820x1180 portrait iPad, so touch players cannot run tests), and landscape phones are effectively unplayable. On portrait phones, tapping 任务 or 网表 during a tutorial leaves the tutorial bubble covering the tab bar, so the player can't get back to the circuit without closing the tutorial.
+- **R1-run-button-clipped** [high/style, src/style.css] In the two-column level layout (820 to 1199 px wide), and again around 1200 px, the toolbar row cannot wrap and keeps its labels. That pushes 运行测试 out of the clipped .p-main panel. At 820x1180 (iPad Air / 10th-gen iPad portrait) only a 2-3 px sliver of the run button shows, so a touch player cannot run tests and cannot progress. The only other way to run is Ctrl/Cmd+Enter, which needs a keyboard.
+  - evidence: node scratch/review-sweep.js against the rebuilt dist/SPICE-MVP.html measured how much of the run button is visible: 820x1180 2%, 844x390 20%, 900x700 62%, 915x412 74%, 1200x800 70%. The other 14 viewports tested (360x640 up to 1920x1080, including 1024x768, 1240x800, 1280x720 and 1440x900) show 100%. In /home/user/spice-game/shots/review-ux-clip-820x1180-mos-1.png the toolbar shows 删除/清空/适配/提示 0/3 and then just a cyan edge where 运行测试 should be. In /home/user/spice-game/shots/review-ux-clip-1200x800-gate-5.png the label is cut to '运行测'. Cause in style.css: line 349 `.toolbar{flex-wrap:nowrap}`, line 352 `.toolbar .run{min-width:132px}`, button labels are hidden only inside @media (max-width:819px) (lines 557-561), and .panel is overflow:hidden (line 220).
+  - fix: Switch to the compact toolbar based on the toolbar's own width instead of the viewport width. For example: `.p-main{container-type:inline-size}` plus `@container (max-width:640px){ .toolbar .btn .lbl{display:none} .toolbar .run{min-width:0;flex:1} .toolbar .run .lbl{display:inline} .toolbar .grow{display:none} }`. Alternatively, let the toolbar wrap and give the run button its own full-width row. Add an e2e check that the run button's rect is fully visible at 820x1180, 900x700 and 1200x800.
+- **R2-tutorial-bubble-traps-phone-tabs** [high/ui, src/ui.js] On phones (narrower than 820 px), tapping the 任务 or 网表 tab during a tutorial step that targets the canvas hides the canvas. placeTutorial still gets an off-screen rect for the hidden target and moves the bubble to the top of the screen, where it covers the whole 任务/电路/网表 tab bar, and its arrow points at the top-left corner. Tapping 电路 then does nothing, so the player cannot get back to the circuit. The only ways out are 关闭教程 (which marks the tutorial as seen permanently, with no way to replay it) or skipping every remaining step. This happens on the very first level.
+  - evidence: node scratch/review-tabswitch3.js (390x844, real CDP touch, mos-1 tutorial step 1/7 targeting input:A): after tapping 任务, the bubble moves to x10 y39, 320x123. elementFromPoint at the 电路 tab centre returns 'div.txt in tutorial'. After tapping 电路 the active tab is still 任务. node scratch/review-tabswitch2.js (mos-2 step 2/7, after tapping 网表): all three tab centres are under the bubble (x10 y30, 320x147), and tapping 电路 leaves 网表 active. While the canvas is hidden, SPICE.UI.debug.targetRect('pin:M1.G') returns {x:-54,y:-14,w:28,h:28}. Screenshots: /home/user/spice-game/shots/review-ux-tabswitch3-mos1-info.png and /home/user/spice-game/shots/review-ux-tabswitch-net.png. At 1024x768 the bubble does not cover the tabs.
+  - fix: In tutTargetRect/placeTutorial, treat a target as hidden when its panel is not displayed (the canvas host has zero size, or .lv[data-tab] is not 'main' in the narrow layout). In that case hide the arrow, dock the bubble at the bottom, and offer a '回到电路' button (or switch back to the 电路 tab automatically). Also always add the .lv-head and .lv-tabs rects to the avoid list so the bubble can never cover navigation.
+- **R3-landscape-phones-unplayable** [high/style, src/style.css] Phones in landscape get the wide two-column layout (when width is at least 820) or the single-column layout, and neither accounts for the short height. The canvas becomes a thin strip and disappears completely on levels with a large palette. At 844x390 the board is drawn at 187x112 px and 80% of the run button is clipped. On add-3 the canvas has zero height, so that level cannot be played at all. At this scale the IN switch is about 18 px wide and tapping its centre starts a wire instead of flipping it, so step 1 of the mos-1 tutorial fails unless the player discovers pinch-zoom.
+  - evidence: node scratch/review-land.js (844x390 touch): header 61 px, palette 72 px, canvas 452x124, toolbar 61 px, view scale 0.187. In /home/user/spice-game/shots/review-ux-land-mos1-tut0.png the tutorial bubble covers most of the canvas column and the run button is a cyan sliver. node scratch/review-land2.js: a fresh tap at the IN:A switch centre leaves A=0 and starts a pending wire from IN:A.P. A tap 5 px left of centre flips the switch; taps 9 and 12 px left start wires. After pinching to 2.5x, a centre tap flips it. node scratch/review-sweep.js: add-3 has canvas height 0 at 844x390 (/home/user/spice-game/shots/review-ux-clip-844x390-add-3.png shows the palette filling the panel and the goal chip covering the toolbar). The add-3 board is 68x41 px at 667x375 and 43x26 px at 740x360. The result card's 下一关 button is at y=605 on a 390 px tall screen (/home/user/spice-game/shots/review-ux-ovl-land-result.png).
+  - fix: Add a layout for short viewports, e.g. @media (max-height:500px): use the single-column tab layout at any width, shrink the header, make the palette one horizontally scrolling row or a vertical rail beside the canvas, use the compact toolbar, and give .canvas-wrap a minimum height (around 55vh). In src/editor.js, make a tap inside an IN switch body flip the switch unless the tap is within about 0.35 R of the pin, so switches still work at small scales.
+- **R4-delete-badge-trap-phone** [medium/editor, src/editor.js] On a phone, a just-placed NMOS gets its red x delete badge drawn 22 px from its G pin, which is exactly where the mos-2 tutorial tells the player to tap next. A tap 12 px off the pin deletes the transistor with no toast and no undo, and the tutorial keeps pointing at a pin that no longer exists. On tablet and phone the badge also draws over the transistor symbol and nearby wires.
+  - evidence: node scratch/review-badge.js phone (390x844 touch, mos-2): the badge centre is 22.0 px from M1.G. Taps 0, 6, 8 and 10 px from G toward the badge start a wire; taps at 12 and 14 px delete M1. node scratch/review-badge2.js: after the 12 px tap the parts are IN:A, OUT:Y, VDD, GND, R0 (M1 is gone), no toast appears, and the tutorial is still {index:1, target:'pin:M1.G'}, shown floating over empty space in /home/user/spice-game/shots/review-ux-badge2-after-delete.png. Placing a new NMOS recovers. On the 1024x768 tablet the badge is 51.9 px from G and taps up to 14 px off do not delete. Close-up: /home/user/spice-game/shots/review-ux-badge-phone-selected-nmos.png.
+  - fix: In _badgeWorld, for touch input require the badge to be at least badge radius + PIN_HIT_TOUCH_PX (about 44 CSS px) from every pin. Where no spot qualifies, don't draw or hit-test the badge; the toolbar 删除 button still works. Also consider an undo toast for single deletions (as 清空 already has) and hiding the badge during tutorial wiring steps.
+- **R5-tutorial-restarts-from-step-1** [medium/ui, src/ui.js] If the player leaves a level mid-tutorial (back button or reload) and returns, the circuit is restored but maybeStartTutorial restarts at step 1: '调色板里有 NMOS。点它，放一个到画布上。', even though the NMOS is already on the board. Doing what it says adds a second transistor, and the level then scores only 1 star because the part count is 2 against a limit of 1.
+  - evidence: node scratch/review-verify2.js (1024x768 touch): in mos-2, placing an NMOS moves the tutorial to index 1 ('wire:M1.G-IN:A.P'). After pressing 关卡 and reopening mos-2, the parts are IN:A, OUT:Y, VDD, GND, R0, M1, but the tutorial is back at index 0 ('placed:NMOS') with that bubble text. node scratch/review-reload-debug.js and review-misc.js show the same after a full page reload with M1 placed and G wired. Finishing the tutorial as instructed leaves M1 and M2, and the result is 1 star with '还能更好' (/home/user/spice-game/shots/review-ux-misc-reload-mid-tutorial.png, /home/user/spice-game/shots/review-ux-misc-reload-mid-tutorial-result.png).
+  - fix: Save the current tutorial step together with the level's circuit, or when starting the tutorial, skip past steps whose 'until' condition (placed:TYPE, wire:A-B, toggled) is already met by the restored circuit.
+- **R6-phone-board-too-small** [medium/editor, src/editor.js] On portrait phones and portrait tablets the fixed 1000x600 board is letterboxed inside the canvas. At 390x844 it is drawn at 364x218 px inside a 376x595 canvas, leaving about 60% of the canvas empty. Labels such as VDD, R0 10k, GND and the pin letters render at about 5-7 px, and pins sit so close together that a small miss connects to the wrong one. The tutorial bubble is also placed on top of the circuit (in mos-2 step 4/7 it covers the transistor, VDD and R0) while the empty space above and below the board goes unused.
+  - evidence: SPICE.UI.debug.editor().getView() at 390x844 gives scale 0.364: board 364x218 inside a 376x595 canvas. At 820x1180 the board is 416x250 inside a 428x914 canvas. node scratch/review-precision.js: the NAND input pins are 15 px apart on the phone, and a touch 8 px off X1.A connects to X1.B. On the 1024x768 tablet they are 24 px apart and taps up to 10 px off still hit A. Screenshots: /home/user/spice-game/shots/review-ux-phone-mos2-tut3.png (bubble over the circuit, empty canvas above and below) and /home/user/spice-game/shots/review-ux-clip-820x1180-mos-1.png (tiny board in a tall canvas, switches about 20 px).
+  - fix: Fit the initial view to the bounding box of the level's parts plus a margin (or at least to the canvas height on portrait screens) instead of the whole 1000x600 board. Keep label text at least about 10 CSS px. Have placeTutorial prefer positions in empty canvas areas that don't overlap any part.
+- **R7-undo-toast-covers-run** [medium/style, src/style.css] After 清空, the undo toast is fixed at the bottom centre of the screen, on top of the toolbar. On a 1024x768 tablet its 撤销 button sits over the centre of 运行测试 for about 5 s, so tapping run right after clearing restores the cleared circuit and no run starts.
+  - evidence: node scratch/review-verify2.js (1024x768 touch, mos-2): the part count goes from 6 to 5 after 清空. elementFromPoint at the run button centre returns 'button.btn.btn-sm.btn-amber', which is the toast's 撤销. Tapping there brings the part count back to 6 and no run starts. Screenshot: /home/user/spice-game/shots/review-ux-tablet-mos2-clear-toast.png. CSS: style.css lines 519-520, `.toast{position:fixed; left:50%; bottom:max(24px, ...)}`.
+  - fix: On the level screen, place toasts above the toolbar (bottom offset = toolbar height + 12 px) or anchor them to the top of the canvas, so they never cover the run button.
+- **R8-hint-card-shows-null** [medium/ui, src/ui.js] Once every hint has been revealed, the hint card shows the literal text 'null' under the list. renderHintCard passes `S.hintsShown < hints.length ? h('button', ...) : null` to Element.replaceChildren, which turns null into the text node 'null'.
+  - evidence: Desktop 1440x900, gate-5: after pressing 提示 three times, the card ends with a line reading 'null' (/home/user/spice-game/shots/review-ux-d-gate5-hint3.png). This happens on any level once its hints run out. Code: src/ui.js renderHintCard (around lines 1059-1066).
+  - fix: Build the children array and filter(Boolean) before calling replaceChildren. Check other append/replaceChildren calls that can pass a conditional null.
+- **R9-run-ignores-netlist-error** [low/ui, src/ui.js] If the netlist textarea has an error when 运行测试 is pressed, doRun tries to parse it, the parse fails, and the run silently uses the previous canvas circuit. The level can be awarded 3 stars while the panel still shows the invalid line and its error, so the player cannot tell what was actually tested.
+  - evidence: node scratch/review-desktop-b.js (1440x900, gate-5 with a working XOR on the canvas): typing 'X5 A B Q FOO' shows the status '第 5 行：不认识的门类型 “FOO”…'. Pressing 运行测试 then passes all rows with 3 stars (/home/user/spice-game/shots/review-ux-d-gate5-netlist-invalid.png, then /home/user/spice-game/shots/review-ux-d-gate5-result.png). Code: src/ui.js line 1092 `if (S.nl.dirty) { ...; parseNetlistNow(); }`, after which runInner uses getCircuit() whether or not the parse succeeded.
+  - fix: When the netlist has a parse error at run time, either show a toast such as '网表第 5 行有错，本次测试的是画布上的电路' or refuse to run until the error is fixed (or reset the textarea to the canvas netlist).
+- **R10-mute-unreachable-during-dialogue** [low/style, src/style.css] The mute and manual buttons (.hud, z-index 40) stay visible but sit under the dialogue overlay (z-index 75). During the 21-line prologue, which plays typing sounds, the player cannot mute, and the tap simply does nothing.
+  - evidence: node scratch/review-misc.js (1440x900 mouse): during the prologue, elementFromPoint at the mute button centre returns 'div.backdrop', and clicking it leaves sound on (/home/user/spice-game/shots/review-ux-misc-mute-during-dialogue.png, dialogue at 1/21). CSS: style.css line 98 `.hud{z-index:40}` vs line 398 `.dlg{z-index:75}`.
+  - fix: Raise .hud above the dialogue overlay (e.g. z-index 76, still below the manual at 80), or add a mute toggle to the dialogue card.
+- **R11-result-actions-below-fold** [low/style, src/style.css] On short screens the result card is taller than the viewport, and the 下一关 / 再优化一次 buttons can only be reached by scrolling inside the card, with nothing to show that it scrolls.
+  - evidence: node scratch/review-overlays.js: the 下一关 button's top is at y=794 on a 360x640 screen and at y=605 on 844x390 (/home/user/spice-game/shots/review-ux-ovl-small-result.png, /home/user/spice-game/shots/review-ux-ovl-land-result.png). In style.css, .res-actions (line 481) is not sticky, and the card is max-height calc(100dvh - 32px) with overflow:auto (line 452).
+  - fix: Make .res-actions position:sticky; bottom:0 with the card's background behind it, or compact the card (smaller stars, collapsible explanation) when the viewport is shorter than about 700 px.
+- **R12-tutorial-copy-run-label** [low/levels, src/levels.js] Tutorial and hint text tells the player to press 「运行」, but the button is labelled 运行测试.
+  - evidence: src/levels.js lines 116, 125, 175 and 749 (e.g. '点「运行」，把每一行都测一遍。'). In /home/user/spice-game/shots/review-ux-d-mos1-step6.png, the tutorial bubble saying 点「运行」 points at the button labelled 运行测试.
+  - fix: Change the text to 点「运行测试」, or rename the button, so the instruction matches the label.

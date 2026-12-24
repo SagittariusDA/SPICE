@@ -1,0 +1,139 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 380">
+<!-- SPICE：静电纪元 · 内置标题图 · 标题画面的 Δ（title） · v1.1 的旧造型，只作参考（大小、服装、画法；构图以 art/PROMPT-portraits.md 为准）。旧图里 Δ 是人；新图要画成机器人。新造型的要求见 art/PROMPT-portraits.md。 -->
+<style>.pt-blink{opacity:0}@media (prefers-reduced-motion: no-preference){.pt-blink{animation:pt-blink 5.2s linear infinite}@keyframes pt-blink{0%,95.6%,98.4%,100%{opacity:0}96%,98%{opacity:1}}.delta-idle{transform-origin:50% 85%;animation:breathe 6s ease-in-out infinite}@keyframes breathe{50%{transform:translateY(-4px)}}}</style>
+<defs>
+<linearGradient id="title-sk" gradientUnits="userSpaceOnUse" x1="122" y1="40" x2="38" y2="104">
+<stop offset="0" stop-color="#f4c79c"/>
+<stop offset="0.4" stop-color="#cf9160"/>
+<stop offset="1" stop-color="#6c3b26"/>
+</linearGradient>
+<linearGradient id="title-rm" gradientUnits="userSpaceOnUse" x1="0" y1="14" x2="0" y2="110">
+<stop offset="0" stop-color="#e6fdff"/>
+<stop offset="0.45" stop-color="#39e6ff" stop-opacity="0.95"/>
+<stop offset="1" stop-color="#39e6ff" stop-opacity="0.2"/>
+</linearGradient>
+<filter id="title-sf" x="-10%" y="-10%" width="120%" height="120%">
+<feGaussianBlur stdDeviation=".45"/>
+</filter>
+<path id="title-h" d="M75.4 24C78 19.4 82 19.4 84.6 24C91 34 100 48 108 61C111 66 113.6 69 113.4 72C115 75.4 117 78 119 81C122 86 125 92 126 96C127 100 125 103 121 104.5C113 107 106 108 101 109C96 112 88 113 82 111.6C66 109.6 46 106.6 35 103C30 101 28.6 97 30.4 93C40 72 60 46 75.4 24Z"/>
+<clipPath id="title-hc">
+<use href="#title-h"/>
+</clipPath>
+<mask id="title-hr" maskUnits="userSpaceOnUse" x="-20" y="-20" width="400" height="420">
+<use href="#title-h" fill="#fff"/>
+<use href="#title-h" fill="#000" transform="translate(2.2 0.6)"/>
+</mask>
+<linearGradient id="title-ct" gradientUnits="userSpaceOnUse" x1="60" y1="170" x2="280" y2="300">
+<stop offset="0" stop-color="#33477f"/>
+<stop offset="0.45" stop-color="#1d2a52"/>
+<stop offset="1" stop-color="#0c1330"/>
+</linearGradient>
+<linearGradient id="title-fd" gradientUnits="userSpaceOnUse" x1="0" y1="296" x2="0" y2="374">
+<stop offset="0" stop-color="#fff"/>
+<stop offset="1" stop-color="#fff" stop-opacity="0"/>
+</linearGradient>
+<mask id="title-fm" maskUnits="userSpaceOnUse" x="0" y="0" width="320" height="380">
+<rect width="320" height="380" fill="url(#title-fd)"/>
+</mask>
+<path id="title-na" d="M252 176C268 196 272 236 262 274C256 282 248 286 242 284C244 250 244 216 240 190Z"/>
+<clipPath id="title-nac">
+<use href="#title-na"/>
+</clipPath>
+</defs>
+<!-- 以下是人物：Δ 穿军大衣，背着手，脸朝左。标题画面的电路三角形和闪电由游戏画，这里没有。 -->
+<g class="delta-idle">
+<!-- 人物的下端用蒙版 title-fm 渐渐淡出：这是旧图的画法，新图可以照做，也可以直接画到底边。 -->
+<g mask="url(#title-fm)">
+<path d="M62 186C70 170 94 160 122 154L204 152C232 158 254 168 262 182C270 214 266 252 244 296C252 324 258 352 262 380H62C66 352 72 324 80 296C60 256 56 218 62 186Z" fill="url(#title-ct)"/>
+<use href="#title-na" fill="#2a3c70"/>
+<g clip-path="url(#title-nac)">
+<path d="M256.4 182.6C267.3 201.6 270.4 232 264.6 262.6" fill="none" stroke="#39e6ff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" opacity=".8"/>
+</g>
+<path d="M116 140C136 150 186 152 208 138L212 166C186 176 136 176 114 164Z" fill="#262c44"/>
+<path d="M128 156V172M139 158V174M150 159V175M161 159V175M172 159V175M183 158V174M194 156V172" fill="none" stroke="#1a1f33" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M122 154L140 176L152 232L136 296L127 296L140 228L110 170Z" fill="#2e4176"/>
+<path d="M204 152L186 176L176 232L190 296L199 296L186 228L216 170Z" fill="#1a2650"/>
+<path d="M122 154L140 176L152 232L136 296M204 152L186 176L176 232L190 296" fill="none" stroke="#0b1126" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<g fill="#d9a441">
+<circle cx="141" cy="246" r="3.2"/>
+<circle cx="139" cy="270" r="3.2"/>
+<circle cx="184" cy="246" r="2.9"/>
+<circle cx="186" cy="270" r="2.9"/>
+</g>
+<path d="M78 290C120 298 200 298 246 290L248 310C200 318 120 318 76 310Z" fill="#141c38"/>
+<rect x="150" y="292" width="24" height="18" rx="3" fill="none" stroke="#d9a441" stroke-width="2.6"/>
+<path d="M84 312C80 336 76 358 74 380M240 312C244 336 248 358 250 380M162 316V380" fill="none" stroke="#0a1024" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" opacity=".6"/>
+<path d="M64 186L110 162L124 170L78 196Z" fill="#1b2850" stroke="#c9963a" stroke-width="1.8" stroke-linejoin="round"/>
+<circle cx="86" cy="182" r="1.3" fill="#070b18"/>
+<circle cx="98" cy="176" r="1.3" fill="#070b18"/>
+<path d="M206 160L258 178L255 189L203 171Z" fill="#2c3f74" stroke="#e0aa48" stroke-width="1.8" stroke-linejoin="round"/>
+<g transform="translate(196 194) rotate(-4)" opacity=".8">
+<rect width="7" height="4.4" fill="#b1408f"/>
+<rect x="8" width="7" height="4.4" fill="#2aa3b5"/>
+<rect x="16" width="7" height="4.4" fill="#33b070"/>
+</g>
+<path d="M92 206C88 236 88 262 92 288M232 206C238 236 238 262 232 288" fill="none" stroke="#0a1024" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" opacity=".55"/>
+<path d="M246 292C252 324 258 352 262 380" fill="none" stroke="#39e6ff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" opacity=".75"/>
+</g>
+<g transform="translate(240 35) scale(-1 1)">
+<path d="M38 102C56 110 90 116 124 100L126 116C100 124 62 122 40 114Z" fill="#0c1124" opacity=".6"/>
+<use href="#title-h" fill="url(#title-sk)"/>
+<g clip-path="url(#title-hc)">
+<path d="M80 10C70 32 60 54 58 72C56 88 62 100 58 116L20 116L20 10Z" fill="#2a3766" opacity=".34"/>
+<path d="M80 10C74 32 66 54 64 72C63 86 68 100 64 116L20 116L20 10Z" fill="#5a2c18" opacity=".22"/>
+<path d="M64 72C70 79 78 81 86 80C88 86 87 94 86 112L56 112C62 100 64 86 64 72Z" fill="#5a2c18" opacity=".26"/>
+<path d="M70 81L84 81L78 90Z" fill="#ffd9a8" opacity=".22"/>
+<path d="M85.6 27C93 38 101 50 106 60C98 52 91 42 85.6 27Z" fill="#ffeccc" opacity=".6"/>
+<ellipse cx="83.6" cy="28" rx="2.6" ry="1.4" fill="#fff4e0" opacity=".5"/>
+<path d="M60 72C66 66 80 65 88 70C88 76 84 80 76 80C68 80 62 77 60 72Z" fill="#5e2c12" opacity=".32"/>
+<path d="M95 70C101 66 112 66 116 70C114 76 109 78 103 78C99 77 96 74 95 70Z" fill="#5e2c12" opacity=".22"/>
+<path d="M108 90C112 92 117 92 121 89L124 102L110 108Z" fill="#4e2410" opacity=".22"/>
+<path d="M36 97C50 103 70 106 82 105C86 108 94 108 100 105C108 103 116 100 126 93L128 116L30 116Z" fill="#3a2a28" opacity=".3"/>
+<path d="M88.5 72C87 79 85.6 85 86 89C88 91.6 92 92 95 91C92.6 86 90.6 79 88.5 72Z" fill="#4e2410" opacity=".38"/>
+<path d="M87 91.4C90 93.6 96 93.4 99 91.6C96 94.6 90 94.8 87 91.4Z" fill="#3a1a0a" opacity=".4"/>
+<path d="M90.6 73C93 78.6 96 84 97.8 88.6C95.4 84.4 92.6 79 90.6 73Z" fill="#ffeccc" opacity=".7"/>
+<ellipse cx="96.6" cy="88.4" rx="1.6" ry="1" fill="#ffeccc" opacity=".6"/>
+<ellipse cx="70" cy="46" rx="2.4" ry="1.6" fill="#8a4a24" opacity=".35"/>
+<ellipse cx="96" cy="48" rx="1.6" ry="1.1" fill="#8a4a24" opacity=".3"/>
+<ellipse cx="93" cy="86" rx="6" ry="5" fill="#c4553a" opacity=".22"/>
+<ellipse cx="110" cy="87" rx="6" ry="4" fill="#c4553a" opacity=".1"/>
+<ellipse cx="72" cy="88" rx="8" ry="5" fill="#c4553a" opacity=".12"/>
+<path d="M60 50L100 50L80 18Z" fill="#c9b8a8" opacity=".12"/>
+</g>
+<rect x="-20" y="-20" width="400" height="420" fill="url(#title-rm)" mask="url(#title-hr)" filter="url(#title-sf)"/>
+<path d="M40.5 76C35.5 74 31.6 77 32.4 83C33.4 89 36.6 93 41.6 94C43.6 94 44.6 92 44.2 90Z" fill="#94523a"/>
+<path d="M39.6 79C37.2 78.6 36 80.6 36.6 83.6C37.2 86.6 38.6 89 40.6 89.6" fill="none" stroke="#40200e" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M40.5 76C35.5 74 31.6 77 32.4 83" fill="none" stroke="#39e6ff" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" opacity=".75"/>
+<path d="M62 50L68.5 62" fill="none" stroke="#f2c79a" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" opacity=".75"/>
+<path d="M63 50.6L69.4 62.6" fill="none" stroke="#5a2c18" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round" opacity=".6"/>
+<path d="M78 57C86 55.5 96 55.5 106 57M80 62C87 61 95 61 103 62" fill="none" stroke="#7e431f" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round" opacity=".6"/>
+<path d="M60 70C66 65.6 78 65 87 68L86.8 70.4C78 68.2 68 68.8 60.6 72.4Z" fill="#d3cbbb"/>
+<path d="M60.6 72.4C68 68.8 78 68.2 86.8 70.4" fill="none" stroke="#4e2f18" stroke-width="0.7" stroke-linecap="round" stroke-linejoin="round" opacity=".7"/>
+<path d="M95 68.2C101 65.6 107 65.1 110.4 65.9L110.9 67.9C107.2 67.5 101.6 68.4 95.6 70.6Z" fill="#d3cbbb"/>
+<path d="M66.5 75.6C70 73 79 72.6 84 75C80.5 77.8 71 78.2 66.5 75.6Z" fill="#e9dcc6"/>
+<circle cx="78" cy="75.4" r="2.4" fill="#3b1e0a"/>
+<circle cx="78.8" cy="74.6" r=".6" fill="#fff" opacity=".85"/>
+<path d="M66 75.6C70 72.4 79 71.8 84.6 74.8" fill="none" stroke="#1a0e08" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M68 77.6C72 78.8 78 78.8 82.5 77.2" fill="none" stroke="#5e2c12" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M97.5 74.2C101 72.2 107 72 111 73.6C108 75.8 101 76.2 97.5 74.2Z" fill="#e9dcc6"/>
+<circle cx="105.8" cy="74.1" r="2.2" fill="#3b1e0a"/>
+<circle cx="106.5" cy="73.4" r=".55" fill="#fff" opacity=".85"/>
+<path d="M97 74.2C101 71.6 107 71.2 111.6 73.2" fill="none" stroke="#1a0e08" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<g class="pt-blink">
+<path d="M65.6 75.6C70 71.6 79 71 85 74.6C82 78.6 70 79 65.6 75.6Z" fill="#b77a4c"/>
+<path d="M96.6 74.2C101 71 107 70.6 112 72.8C109 76.6 100 76.8 96.6 74.2Z" fill="#c98d5a"/>
+<path d="M66 76.4C71 78.4 79 78.4 84.6 75.6M97 74.8C101 76.4 107 76.4 111.6 74" fill="none" stroke="#1a0e08" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<path d="M65 76.4C63 75.6 61.4 75.4 60 75.6M65.4 78.2C63.6 79 62.2 80 61 81" fill="none" stroke="#40200e" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round" opacity=".8"/>
+<path d="M112.2 74.7C113 74.6 113.7 74.6 114.2 74.8" fill="none" stroke="#40200e" stroke-width="0.7" stroke-linecap="round" stroke-linejoin="round" opacity=".7"/>
+<path d="M86.4 89C88 91 90.6 91.6 93 90.8M97.4 89.6C98.8 90.2 100 90 101 89" fill="none" stroke="#40200e" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M84.6 87.4C80.8 90.4 79.6 95 80.6 100M102.6 88.4C105.6 91 107.4 95 107.4 99" fill="none" stroke="#5e2c12" stroke-width="0.9" stroke-linecap="round" stroke-linejoin="round" opacity=".8"/>
+<path d="M80.5 96.4C84 92.6 90 92 94 93.2C98 92 104 92.6 107.5 96C108 97.6 107.4 98.8 106 99C101 98.2 97 97.8 94 98.4C90 97.8 86 98.2 81.6 99.2C80.4 98.8 80 97.6 80.5 96.4Z" fill="#ddd6c8"/>
+<path d="M81.6 99.2C86 98.2 90 97.8 94 98.4C97 97.8 101 98.2 106 99C102 100.2 86 100.4 81.6 99.2Z" fill="#6f6456" opacity=".6"/>
+<path d="M84 96.4C87.4 95.2 91 95 93.6 95.6M95 95.6C98 95 101.4 95.2 104.6 96.2" fill="none" stroke="#9a8f7e" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M84 102C88 101.2 92 101 95 101C98 100.8 101 100.4 104 99.4" fill="none" stroke="#3a1a0a" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M104.2 99.2C105.4 98.6 106 97.8 106.2 97" fill="none" stroke="#5e2c12" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round" opacity=".8"/>
+<path d="M87 103.4C91 105 97 105 101 103.4C99 106 89 106 87 103.4Z" fill="#6a3518" opacity=".45"/>
+</g>
+</g>
+</svg>

@@ -1,0 +1,19 @@
+{
+  "_readme": "TEST FIXTURE: the text of the fixture side levels in this folder, in the format of text/side-<group>.json (a partial text pack). gate-1s9 has no fact on purpose (a side level's fact may be empty or left out).",
+  "levels": {
+    "mos-5s9": {
+      "client": "小伏",
+      "brief": "芯片刚封好，小伏想先点亮一盏灯，确认它和四只晶体管搭的那一块一样。",
+      "fact": "把常用的电路封成一块芯片，是集成电路的起点。"
+    },
+    "gate-1s8": {
+      "client": "修伞摊的老周",
+      "brief": "老周的伞灯要在没电的时候亮。新入库的非门正好用得上，替他接一个。",
+      "fact": "非门也叫反相器，是最简单的逻辑门。"
+    },
+    "gate-1s9": {
+      "client": "小伏",
+      "brief": "小伏想让提醒灯只在一种情况下熄灭：A 是 0，B 是 1。"
+    }
+  }
+}

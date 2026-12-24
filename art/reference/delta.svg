@@ -1,0 +1,114 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160">
+<!-- SPICE：静电纪元 · 内置立绘 · Δ（delta） · v1.1 的旧造型，只作参考（大小、服装、画法；构图以 art/PROMPT-portraits.md 为准）。旧图里 Δ 是人；新图要画成机器人。新造型的要求见 art/PROMPT-portraits.md。 -->
+<style>.pt-blink{opacity:0}@media (prefers-reduced-motion: no-preference){.pt-blink{animation:pt-blink 5.2s linear infinite}@keyframes pt-blink{0%,95.6%,98.4%,100%{opacity:0}96%,98%{opacity:1}}}</style>
+<defs>
+<linearGradient id="delta-sk" gradientUnits="userSpaceOnUse" x1="122" y1="40" x2="38" y2="104">
+<stop offset="0" stop-color="#f4c79c"/>
+<stop offset="0.4" stop-color="#cf9160"/>
+<stop offset="1" stop-color="#6c3b26"/>
+</linearGradient>
+<linearGradient id="delta-rm" gradientUnits="userSpaceOnUse" x1="0" y1="14" x2="0" y2="110">
+<stop offset="0" stop-color="#e6fdff"/>
+<stop offset="0.45" stop-color="#39e6ff" stop-opacity="0.95"/>
+<stop offset="1" stop-color="#39e6ff" stop-opacity="0.2"/>
+</linearGradient>
+<filter id="delta-sf" x="-10%" y="-10%" width="120%" height="120%">
+<feGaussianBlur stdDeviation=".45"/>
+</filter>
+<path id="delta-h" d="M75.4 24C78 19.4 82 19.4 84.6 24C91 34 100 48 108 61C111 66 113.6 69 113.4 72C115 75.4 117 78 119 81C122 86 125 92 126 96C127 100 125 103 121 104.5C113 107 106 108 101 109C96 112 88 113 82 111.6C66 109.6 46 106.6 35 103C30 101 28.6 97 30.4 93C40 72 60 46 75.4 24Z"/>
+<clipPath id="delta-hc">
+<use href="#delta-h"/>
+</clipPath>
+<mask id="delta-hr" maskUnits="userSpaceOnUse" x="-20" y="-20" width="400" height="420">
+<use href="#delta-h" fill="#fff"/>
+<use href="#delta-h" fill="#000" transform="translate(2.2 0.6)"/>
+</mask>
+<linearGradient id="delta-ct" gradientUnits="userSpaceOnUse" x1="150" y1="118" x2="10" y2="150">
+<stop offset="0" stop-color="#2f4278"/>
+<stop offset="0.45" stop-color="#1c2a50"/>
+<stop offset="1" stop-color="#0e1530"/>
+</linearGradient>
+</defs>
+<path d="M38 104C60 112 100 116 126 102L132 160L30 160Z" fill="#262c44"/>
+<path d="M52 122L52 160M62 124L62 160M72 125L72 160M82 125L82 160M92 125L92 160M102 124L102 160M112 122L112 160" fill="none" stroke="#1a1f33" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M38 108C60 118 100 120 126 106L127 118C102 130 60 128 40 120Z" fill="#2e3550"/>
+<path d="M40 120C60 128 102 130 127 118" fill="none" stroke="#141829" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M7 160C4 152 4 144 9 138C17 129 27 122 38 117L56 132C62 142 66 152 67 160Z" fill="url(#delta-ct)"/>
+<path d="M153 160C156 152 156 144 152 137C145 128 136 121 126 116L108 130C104 140 102 152 102 160Z" fill="url(#delta-ct)"/>
+<path d="M38 117L56 132L66 160L58 160L48 138L32 124Z" fill="#24345f"/>
+<path d="M38 117L56 132L66 160" fill="none" stroke="#0b1126" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M126 116L108 130L102 160L110 160L116 138L134 122Z" fill="#34497f"/>
+<path d="M126 116L108 130L102 160" fill="none" stroke="#0b1126" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M22 142C26 148 28 154 28 160M140 140C138 148 136 154 136 160" fill="none" stroke="#0a1024" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" opacity=".7"/>
+<path d="M11 136L34 121L43 126L19 141Z" fill="#1b2850" stroke="#c9963a" stroke-width="1.3" stroke-linejoin="round"/>
+<circle cx="24" cy="132" r=".9" fill="#070b18"/>
+<circle cx="31" cy="128" r=".9" fill="#070b18"/>
+<path d="M128 119L149 127L147 133L125 125Z" fill="#2a3c70" stroke="#e0aa48" stroke-width="1.2" stroke-linejoin="round"/>
+<circle cx="61" cy="146" r="2.1" fill="#8f6420"/>
+<circle cx="108" cy="144" r="2.3" fill="#d9a441"/>
+<circle cx="106" cy="156" r="2.3" fill="#d9a441"/>
+<g transform="translate(117 139) rotate(5)" opacity=".7">
+<rect width="4.6" height="3" fill="#b1408f"/>
+<rect x="5" width="4.6" height="3" fill="#2aa3b5"/>
+<rect x="10" width="4.6" height="3" fill="#33b070"/>
+</g>
+<path d="M7 158C4 150 4 144 9 138C17 129 27 122 38 117" fill="none" stroke="#39e6ff" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round" opacity=".75"/>
+<path d="M38 102C56 110 90 116 124 100L126 116C100 124 62 122 40 114Z" fill="#0c1124" opacity=".6"/>
+<use href="#delta-h" fill="url(#delta-sk)"/>
+<g clip-path="url(#delta-hc)">
+<path d="M80 10C70 32 60 54 58 72C56 88 62 100 58 116L20 116L20 10Z" fill="#2a3766" opacity=".34"/>
+<path d="M80 10C74 32 66 54 64 72C63 86 68 100 64 116L20 116L20 10Z" fill="#5a2c18" opacity=".22"/>
+<path d="M64 72C70 79 78 81 86 80C88 86 87 94 86 112L56 112C62 100 64 86 64 72Z" fill="#5a2c18" opacity=".26"/>
+<path d="M70 81L84 81L78 90Z" fill="#ffd9a8" opacity=".22"/>
+<path d="M85.6 27C93 38 101 50 106 60C98 52 91 42 85.6 27Z" fill="#ffeccc" opacity=".6"/>
+<ellipse cx="83.6" cy="28" rx="2.6" ry="1.4" fill="#fff4e0" opacity=".5"/>
+<path d="M60 72C66 66 80 65 88 70C88 76 84 80 76 80C68 80 62 77 60 72Z" fill="#5e2c12" opacity=".32"/>
+<path d="M95 70C101 66 112 66 116 70C114 76 109 78 103 78C99 77 96 74 95 70Z" fill="#5e2c12" opacity=".22"/>
+<path d="M108 90C112 92 117 92 121 89L124 102L110 108Z" fill="#4e2410" opacity=".22"/>
+<path d="M36 97C50 103 70 106 82 105C86 108 94 108 100 105C108 103 116 100 126 93L128 116L30 116Z" fill="#3a2a28" opacity=".3"/>
+<path d="M88.5 72C87 79 85.6 85 86 89C88 91.6 92 92 95 91C92.6 86 90.6 79 88.5 72Z" fill="#4e2410" opacity=".38"/>
+<path d="M87 91.4C90 93.6 96 93.4 99 91.6C96 94.6 90 94.8 87 91.4Z" fill="#3a1a0a" opacity=".4"/>
+<path d="M90.6 73C93 78.6 96 84 97.8 88.6C95.4 84.4 92.6 79 90.6 73Z" fill="#ffeccc" opacity=".7"/>
+<ellipse cx="96.6" cy="88.4" rx="1.6" ry="1" fill="#ffeccc" opacity=".6"/>
+<ellipse cx="70" cy="46" rx="2.4" ry="1.6" fill="#8a4a24" opacity=".35"/>
+<ellipse cx="96" cy="48" rx="1.6" ry="1.1" fill="#8a4a24" opacity=".3"/>
+<ellipse cx="93" cy="86" rx="6" ry="5" fill="#c4553a" opacity=".22"/>
+<ellipse cx="110" cy="87" rx="6" ry="4" fill="#c4553a" opacity=".1"/>
+<ellipse cx="72" cy="88" rx="8" ry="5" fill="#c4553a" opacity=".12"/>
+<path d="M60 50L100 50L80 18Z" fill="#c9b8a8" opacity=".12"/>
+</g>
+<rect x="-20" y="-20" width="400" height="420" fill="url(#delta-rm)" mask="url(#delta-hr)" filter="url(#delta-sf)"/>
+<path d="M40.5 76C35.5 74 31.6 77 32.4 83C33.4 89 36.6 93 41.6 94C43.6 94 44.6 92 44.2 90Z" fill="#94523a"/>
+<path d="M39.6 79C37.2 78.6 36 80.6 36.6 83.6C37.2 86.6 38.6 89 40.6 89.6" fill="none" stroke="#40200e" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M40.5 76C35.5 74 31.6 77 32.4 83" fill="none" stroke="#39e6ff" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" opacity=".75"/>
+<path d="M62 50L68.5 62" fill="none" stroke="#f2c79a" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" opacity=".75"/>
+<path d="M63 50.6L69.4 62.6" fill="none" stroke="#5a2c18" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round" opacity=".6"/>
+<path d="M78 57C86 55.5 96 55.5 106 57M80 62C87 61 95 61 103 62" fill="none" stroke="#7e431f" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round" opacity=".6"/>
+<path d="M60 70C66 65.6 78 65 87 68L86.8 70.4C78 68.2 68 68.8 60.6 72.4Z" fill="#d3cbbb"/>
+<path d="M60.6 72.4C68 68.8 78 68.2 86.8 70.4" fill="none" stroke="#4e2f18" stroke-width="0.7" stroke-linecap="round" stroke-linejoin="round" opacity=".7"/>
+<path d="M95 68.2C101 65.6 107 65.1 110.4 65.9L110.9 67.9C107.2 67.5 101.6 68.4 95.6 70.6Z" fill="#d3cbbb"/>
+<path d="M66.5 75.6C70 73 79 72.6 84 75C80.5 77.8 71 78.2 66.5 75.6Z" fill="#e9dcc6"/>
+<circle cx="78" cy="75.4" r="2.4" fill="#3b1e0a"/>
+<circle cx="78.8" cy="74.6" r=".6" fill="#fff" opacity=".85"/>
+<path d="M66 75.6C70 72.4 79 71.8 84.6 74.8" fill="none" stroke="#1a0e08" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M68 77.6C72 78.8 78 78.8 82.5 77.2" fill="none" stroke="#5e2c12" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M97.5 74.2C101 72.2 107 72 111 73.6C108 75.8 101 76.2 97.5 74.2Z" fill="#e9dcc6"/>
+<circle cx="105.8" cy="74.1" r="2.2" fill="#3b1e0a"/>
+<circle cx="106.5" cy="73.4" r=".55" fill="#fff" opacity=".85"/>
+<path d="M97 74.2C101 71.6 107 71.2 111.6 73.2" fill="none" stroke="#1a0e08" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<g class="pt-blink">
+<path d="M65.6 75.6C70 71.6 79 71 85 74.6C82 78.6 70 79 65.6 75.6Z" fill="#b77a4c"/>
+<path d="M96.6 74.2C101 71 107 70.6 112 72.8C109 76.6 100 76.8 96.6 74.2Z" fill="#c98d5a"/>
+<path d="M66 76.4C71 78.4 79 78.4 84.6 75.6M97 74.8C101 76.4 107 76.4 111.6 74" fill="none" stroke="#1a0e08" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<path d="M65 76.4C63 75.6 61.4 75.4 60 75.6M65.4 78.2C63.6 79 62.2 80 61 81" fill="none" stroke="#40200e" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round" opacity=".8"/>
+<path d="M112.2 74.7C113 74.6 113.7 74.6 114.2 74.8" fill="none" stroke="#40200e" stroke-width="0.7" stroke-linecap="round" stroke-linejoin="round" opacity=".7"/>
+<path d="M86.4 89C88 91 90.6 91.6 93 90.8M97.4 89.6C98.8 90.2 100 90 101 89" fill="none" stroke="#40200e" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M84.6 87.4C80.8 90.4 79.6 95 80.6 100M102.6 88.4C105.6 91 107.4 95 107.4 99" fill="none" stroke="#5e2c12" stroke-width="0.9" stroke-linecap="round" stroke-linejoin="round" opacity=".8"/>
+<path d="M80.5 96.4C84 92.6 90 92 94 93.2C98 92 104 92.6 107.5 96C108 97.6 107.4 98.8 106 99C101 98.2 97 97.8 94 98.4C90 97.8 86 98.2 81.6 99.2C80.4 98.8 80 97.6 80.5 96.4Z" fill="#ddd6c8"/>
+<path d="M81.6 99.2C86 98.2 90 97.8 94 98.4C97 97.8 101 98.2 106 99C102 100.2 86 100.4 81.6 99.2Z" fill="#6f6456" opacity=".6"/>
+<path d="M84 96.4C87.4 95.2 91 95 93.6 95.6M95 95.6C98 95 101.4 95.2 104.6 96.2" fill="none" stroke="#9a8f7e" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M84 102C88 101.2 92 101 95 101C98 100.8 101 100.4 104 99.4" fill="none" stroke="#3a1a0a" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M104.2 99.2C105.4 98.6 106 97.8 106.2 97" fill="none" stroke="#5e2c12" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round" opacity=".8"/>
+<path d="M87 103.4C91 105 97 105 101 103.4C99 106 89 106 87 103.4Z" fill="#6a3518" opacity=".45"/>
+</svg>
