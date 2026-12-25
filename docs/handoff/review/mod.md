@@ -144,6 +144,8 @@ None of them gives an answer away.
 **Verifier.** real=True, worth fixing=True. Confirmed: a tap on a lock leaves the note on the chosen card, and nothing explains 「改模式位」 before the failure message does. The drafts are true to the engine, at most 24 characters long, and do not say which lock is needed. They share one line with the note of the chosen card, so the last tap has to decide, as the fix says.
 
 ## mod-10 (low) End card and title screen
+**Closed, do not do this.** The owner keeps the word 「试玩版」. Decided 2026-12-25.
+
 **Problem.** Right after 「全剧终 · SPICE（完）」 the end card opens with 「SPICE · 试玩版 v2.0」. With all twelve tiers in the game, the word 试玩版 tells the player that he has only finished a demo. The title screen says it too.
 
 **Evidence.** src/i18n/zh-CN.js:291 `ui.end.kicker` and lines 51–52 `ui.title.foot` / `ui.title.footSide`; also README.md:13. Pictures g-end-2500-phone.png and g-title-desk.png.

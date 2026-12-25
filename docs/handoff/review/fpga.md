@@ -137,6 +137,8 @@ Tried by injection: brush and heads are whole at every phone size and laptop win
 **Verifier.** real=True, worth fixing=True. Real, medium. The brush shows 0 of 46 px at 390x664, 360x640, 375x553 and on a phone on its side, 11 at 393x727; at 1366x650 and 1024x768 it lies over beat 7 (28 of 44 px free). With the fix brush, state line and heads are whole at every size and scroll position; 390x844 and desktop keep everything.
 
 ## fpga-7 (medium) fpga-4
+**Closed, do not do this.** The owner keeps the limit at 19 (a bit easy is fine). Decided 2026-12-25.
+
 **Problem.** The boss is easier to pass than fpga-2, so the curve of the tier runs guided, very steep, medium, easy. Whoever fills beat by beat, each board giving the widest pulse it can, usually passes without planning. The rule written into the goal, 「闸最多跳十九下」, never stops such a player. It only bites for someone who nibbles with ones, so the breaker has no role in passing the level.
 
 **Evidence.** I modelled a plain player with the game's engine: 5 000 runs each, random order of the boards, no look ahead. 52 % pass at the first run. 67–76 % pass if he does a beat again when the live buffer turns red. His passing plans have 15 to 18 pulses, never 19. My count over all plans: 7.9e10 pass with 19 pulses, 1.1e10 with 18, 9.0e8 with 17, 4.4e7 with 16, 8.6e5 with 15. With a limit of 16, the plain player passes in 27–37 %, and hint ② (「少跳几下，就得每一下都开宽」) becomes useful for passing.
