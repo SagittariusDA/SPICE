@@ -176,8 +176,10 @@ const ANALOG_WORDS = { target: ['scan'], until: ['scanned'] };
 // v1.2: SPICE.LEVELS holds the main path (the 16 levels of ORDER, SPEC and PAR) and the side levels (支线练习关,
 // CONTRACT §13), each right after its home. The rules below apply to every level; what is said about the main
 // path (its order, its designed pars, its unlock chain) is checked on M().
-const L = () => SPICE.LEVELS;
-const M = () => SPICE.MAIN_LEVELS;
+// v1.8: the boards with bus wires and the stages (tier 8 on) have shapes of their own: tests/cpu.test.js and the tests of the later tiers
+const plain = l => !l.bus && l.mode !== 'stage';
+const L = () => SPICE.LEVELS.filter(plain);
+const M = () => SPICE.MAIN_LEVELS.filter(plain);
 const isSide = lv => lv.side != null || lv.parent != null;
 const byId = id => SPICE.LEVELS.find(l => l.id === id);
 // other circuits that solve the levels in volts, with the stars each earns

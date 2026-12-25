@@ -28,6 +28,7 @@
         },
         t: tx, touch: ctx.touchOnly(), size: () => ({ w: ed.host.clientWidth, h: ed.host.clientHeight }),
         sound: (name) => Sound.play(name),
+        event: (name) => { if (ctx.event) ctx.event(name); },   // something the guide waits for ('stepped:4')
       };
     }
 

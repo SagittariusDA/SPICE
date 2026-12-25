@@ -157,8 +157,12 @@
   const FIXED_TYPES = { IN: 1, OUT: 1, VDD: 1, GND: 1 };
 
   function libEntry(type) { return (SPICE.LIB && SPICE.LIB[type]) || null; }
+  // v1.8: a board with bus wires (level.bus, CONTRACT §16) shows a part with its bus pins: one thick pin for four. Set by
+  // load(); one board is on the screen at a time. How such a board is drawn: editor-bus.js
+  let busBoard = false;
   function libPins(type) {
     const e = libEntry(type);
+    if (busBoard && e) return SPICE.bus.pins(type);
     return e && Array.isArray(e.pins) && e.pins.length ? e.pins : (FALLBACK_PINS[type] || []);
   }
   function libShort(type) { const e = libEntry(type); return (e && e.short) || type; }
@@ -445,10 +449,11 @@
       this._releaseClock();
       this.level = level || null;
       this._an = isAnalog(level);
+      this._bus = busBoard = !!(level && level.bus && SPICE.bus);
       const byId = (what) => new Map(this._an && SPICE.analog ? SPICE.analog[what](level).map((x) => [x.id, x]) : []);
       this._supply = byId('supplies'); this._load = byId('loads');
       // v1.5: the clock inputs of a sequence level are push buttons (pressed = 1); every other level has none
-      this._clocks = new Set(level && level.sequence === true && Array.isArray(level.clocks) ? level.clocks : []);
+      this._clocks = new Set(level && level.sequence === true && Array.isArray(level.clocks) && !this.opts.readOnly ? level.clocks : []);
       this.theme = readTheme();
       const had = same ? this._playerCount() : 0;
       this._buildScene(level, playerCircuit);
@@ -506,7 +511,14 @@
     getCircuit() {
       const comps = this.comps.filter((c) => this.kindOf.get(c.id) === 'player').map((c) => deepClone(c));
       const wires = this.wires.filter((w) => this.wireKind.get(w.id) === 'player').map((w) => deepClone(w));
-      return { comps, wires };
+      return this._data ? { comps, wires, data: deepClone(this._data) } : { comps, wires };
+    }
+    // v1.8: what the player filled into a part of the level (cpu-2: { XROM: [16 words] }); it goes with the circuit
+    getData() { return deepClone(this._data); }
+    setData(data) {
+      this._data = data ? deepClone(data) : null;
+      this.requestDraw();
+      this._emit('change', { reason: 'data' });
     }
 
     addComponent(type, worldXY) {
@@ -624,6 +636,7 @@
         const add = (n) => { if (n && n.pins) n.pins.forEach((k) => this._shortKeys.push(k)); };
         (sim.shortNets || []).forEach((i) => add(nets[i]));
         if (sim.status === 'conflict' || sim.status === 'short') nets.forEach((n) => { if (n && normVal(n.value) === 'X' && n.strength !== 'weak') add(n); });
+        if (sim.bus) nets.forEach((n) => { if (n.clash) add(n); });   // v1.8: two parts speak at once on one bus
         this._shortKeys = Array.from(new Set(this._shortKeys));
       }
       if (this._an) this._takeVolts(this.sim);
@@ -738,6 +751,7 @@
     _focusScale() {
       // pin pitch of the chips (HA, FA, MAJ) and the transistors' S/D pins. v1.6: no part of an analog level has pins that
       // close, and its board is read as a whole (supply, gauge): there the whole view stays much longer.
+      if (this.opts.readOnly) return 0;   // v1.8: a board to look at is seen as a whole
       const unit = this._an ? PIN_UNIT_A : 40;
       if (this.fitScale * unit >= AUTO_BELOW_PX) return 0;
       // … and not past the scale at which the board is as tall as the canvas, unless that leaves the pins
@@ -994,6 +1008,7 @@
       this._wirePlan = null;
       this.comps = []; this.compById.clear(); this.kindOf.clear();
       this.wires = []; this.wireKind.clear();
+      this._data = (circuit && circuit.data && deepClone(circuit.data)) || null;
       if (!level) return;
       fixedCompsFor(level).forEach((f) => {
         const c = deepClone(f);
@@ -1180,7 +1195,7 @@
       return this._wirePlan;
     }
     _curveFor(a, b) { return this._routes().get(a, b); }
-    _isMovable(id) { const k = this.kindOf.get(id); return k === 'player' || k === 'locked'; }
+    _isMovable(id) { const k = this.kindOf.get(id); return !this.opts.readOnly && (k === 'player' || k === 'locked'); }
 
     // ---------- live values ----------
     _pinVal(key) {
@@ -1381,6 +1396,7 @@
       return second;
     }
     _nearestPin(sx, sy, radiusPx, exclude) {
+      if (exclude && this._bus) return this._nearestBusPin(sx, sy, radiusPx, exclude);   // v1.8: the end of a wire looks for a pin as thick as its start
       let best = null, bd = radiusPx;
       for (const c of this.comps) {
         const g = geom(c.type);
@@ -1416,6 +1432,10 @@
     // v1.6: a supply is no switch. Its body is its pin for a wire that is being drawn; a tap on it alone is still a tap
     _wireEnd(c) { return this._proxyPin(c) || (this._an && c && c.type === 'IN' && this.kindOf.get(c.id) === 'fixed' ? { comp: c.id, pin: 'P' } : null); }
     _hitTest(sx, sy, ptype) {
+      if (this.opts.readOnly) {   // v1.8: a board to look at (stages/asm-view.js): parts can be pointed at, nothing can be changed
+        const at = this.screenToWorld(sx, sy), on = this._compAt(at[0], at[1], 2 / this.scale);
+        return on ? { kind: 'comp', id: on.id } : { kind: 'empty' };
+      }
       const touch = ptype === 'touch' || ptype === 'pen';
       const s = this.scale;
       const w = this.screenToWorld(sx, sy);
@@ -1718,6 +1738,7 @@
     }
 
     _tap(hit) {
+      if (this.opts.readOnly) { this._emit('tapped', hit.kind === 'comp' ? { id: hit.id } : null); return; }
       if (hit.kind === 'badge') { this.deleteSelection(); return; }
       if (hit.kind === 'pin') {
         const pin = hit.pin;
@@ -1755,6 +1776,7 @@
       if (!a || !b) return false;
       if (a.comp === b.comp && a.pin === b.pin) { this._emit('invalid', { message: tx('editor.selfWire') }); return false; }
       if (!this._pinWorld(a.comp, a.pin) || !this._pinWorld(b.comp, b.pin)) return false;
+      if (this._bus && !this._fits(a, b)) return false;   // v1.8: thick to thick, thin to thin (it says so)
       const dup = this.wires.some((w) =>
         (w.a.comp === a.comp && w.a.pin === a.pin && w.b.comp === b.comp && w.b.pin === b.pin) ||
         (w.a.comp === b.comp && w.a.pin === b.pin && w.b.comp === a.comp && w.b.pin === a.pin));
@@ -1887,6 +1909,7 @@
 
     _key(e) {
       const k = e.key;
+      if (this.opts.readOnly) return;
       this._kbdFocus = true;
       if ((k === ' ' || k === 'Spacebar' || k === 'Enter') && !e.ctrlKey && !e.metaKey && !e.altKey) {
         const ck = this._keyClock();
@@ -2136,6 +2159,7 @@
       this._drawGroups(ctx);
       for (const comp of this.comps) this._drawComp(ctx, comp, t);
       this._drawPins(ctx, t);
+      if (this._bus) this._drawBusPins(ctx);
       if (this._an) this._drawWords(ctx);
       this._drawEffects(ctx, t);
       this._drawInteraction(ctx, t);
@@ -2285,6 +2309,7 @@
     }
 
     _drawWires(ctx, t, plan, drag) {
+      if (this._bus) { this._drawWiresBus(ctx, t, plan, drag); return; }
       const T = this.theme;
       const items = [];
       let anim = false;
@@ -2514,6 +2539,7 @@
         ctx.fillText(label, at[0], at[1] + 0.5);
       } else this._text(ctx, label, at[0], at[1] + 0.5, label.length > 3 ? 10 : 12, T.text, 'center', '700');
       this._idLabel(ctx, c, x0, y0 - 16);
+      if (this._bus) this._drawInside(ctx, c, g);
     }
 
     // v1.4 (E7): where a chip's type name stands. In the middle when that is clear of the pin names; a tall chip
@@ -2784,6 +2810,7 @@
     }
 
     _drawIn(ctx, c) {
+      if (c.wide) { this._drawNumber(ctx, c); return; }
       if (this._clocks && this._clocks.size && this._clockOf(c.id)) { this._drawClockIn(ctx, c); return; }
       const T = this.theme;
       const pv = this._pinVal(pk(c.id, 'P'));
@@ -2806,6 +2833,7 @@
     }
 
     _drawOut(ctx, c, t) {
+      if (c.wide) { this._drawNumber(ctx, c); return; }
       const T = this.theme;
       let v = null;
       const name = c.name || c.id.slice(4);
@@ -3760,11 +3788,14 @@
     getFlow() { return this._an && this._av ? Object.fromEntries(this._av.flow) : {}; }
   }
 
+  // the helpers that editor-bus.js draws with
+  Editor.kit = { GRID, BOARD_W, BOARD_H, TAU, clamp, pk, splitKey, normVal, rgba, mix, roundRectPath, geom, libShort, rectGap, hash2, tx };
   SPICE.Editor = Editor;
   let paints = null;
   Editor.voltColor = (v) => voltPaint(paints || (paints = readTheme()), v).core;   // v1.6: the colour of a wire at v volts
   // exposed for the UI (e.g. palette icons) and tests; read-only by convention
   Editor.geom = geom;
+  Editor.busBoard = (on) => { busBoard = !!on; };   // v1.8: the chips as they stand on a bus board; load() says it, tests without a page say it here
   Editor.GRID = GRID;
   Editor.BOARD = { w: BOARD_W, h: BOARD_H };
 

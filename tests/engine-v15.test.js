@@ -637,7 +637,8 @@ describe('E4: the netlist header of sequence levels', () => {
 describe('guards', () => {
   it('no shipped combinational level reaches the sequential engine: rows have no step / state, sim is a plain value', () => {
     let n = 0;
-    for (const lv of SPICE.LEVELS.filter((l) => !l.sequence)) {
+    const plain = SPICE.LEVELS.filter((l) => !l.sequence && l.mode !== 'stage'); // (v1.8: a stage is not a board of parts)
+    for (const lv of plain) {
       const r = SPICE.runLevel(lv, lv.solution);
       assert.equal(r.passed, true, lv.id);
       assert.equal(r.stars, 3, lv.id);
@@ -650,7 +651,7 @@ describe('guards', () => {
       }
       n++;
     }
-    assert.equal(n, SPICE.LEVELS.filter((l) => l.tier !== 'seq').length, n + ' levels');
+    assert.equal(n, plain.length, n + ' levels');
   });
 
   it('speed: every reference runs in under 1 ms, a live step and a view in under 1 ms (best of several)', () => {

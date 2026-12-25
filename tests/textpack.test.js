@@ -614,7 +614,6 @@ test('v1.2: the game shows the built-in text whatever the browser stored; loadin
     const store = fakeStorage({ 'spice.text.v1': raw });
     const S = boot(store, true);
     assert.equal(S.MAIN_LEVELS.length, FILE_IDS.filter(id => !TP.isSideId(id)).length, label);
-    assert.equal(S.MAIN_LEVELS.length, 41, label + ': 41 main levels in seven tiers');
     assert.equal(S.LEVEL_STORY['mos-1'].dialogueBefore[0].text, BASE.levels['mos-1'].before[0].text, label);
     assert.equal(S.LEVELS.find(l => l.id === 'mos-1').dialogueBefore[0].text, BASE.levels['mos-1'].before[0].text, label);
     assert.equal(S.TIERS[1].name, BASE.tiers.gate.name, label);

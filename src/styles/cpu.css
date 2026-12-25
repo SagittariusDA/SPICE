@@ -1,0 +1,144 @@
+/* Programs on the screen (v1.8, CONTRACT §16): what ui-program.js builds, for the board levels cpu-1 … cpu-4 and the program levels
+   (stage-asm.css has the rest of those). Colours of the instructions: mv green, op cyan, io amber, go magenta. */
+.pg-btn, .pg-bit, .pg-code, .pg-tr, .pg-tl { font-family:var(--font-ui); color:var(--text); background:none; border:0; margin:0; text-align:left; cursor:pointer; -webkit-tap-highlight-color:transparent; touch-action:manipulation; }
+.pg-sec { display:block; min-width:0; }
+.pg-sec > .sec-h { margin-bottom:6px; }
+.pg-every { margin:5px 2px 0; font-size:12px; line-height:1.5; color:var(--muted); }
+.p-info .scroll.bus { gap:12px; }
+.no-hover { pointer-events:none; }
+
+/* ---------- 操作码表 (cpu-1) ---------- */
+.pg-codes, .pg-rom, .pg-prog, .pg-tapes, .pg-trace { border:1px solid var(--line); border-radius:6px; overflow:hidden; background:rgba(8,15,34,.45); }
+.pg-code { display:grid; grid-template-columns:50px 44px 24px 1fr; align-items:center; gap:4px; width:100%; min-height:30px; padding:0 8px 0 10px; border-bottom:1px solid rgba(34,48,90,.55); font-size:12.5px; }
+.pg-code:last-child { border-bottom:0; }
+.pg-code b { font:700 13px/1 var(--font-mono); color:var(--cyan); }
+.pg-code strong { font:800 13px/1 var(--font-mono); }
+.pg-code i { font-style:normal; }
+.pg-code span { color:var(--muted); font-size:12px; line-height:1.35; }
+@media (hover:hover) { .pg-code:hover, .pg-tr:hover:not(.hd), .pg-tl:hover:not(.hd) { background:rgba(57,230,255,.08); } }
+
+/* ---------- the program store (cpu-2) and the given program (cpu-4) ---------- */
+.pg-rom-l { display:grid; grid-template-columns:22px 104px 1fr; align-items:center; gap:8px; height:23px; padding:0 8px 0 4px; font:12.5px/1 var(--font-mono); border-bottom:1px solid rgba(34,48,90,.55); }
+.pg-rom-l:last-child, .pg-pl:last-child { border-bottom:0; }
+.pg-rom-l .no, .pg-pl .no { text-align:right; color:var(--muted); }
+.pg-rom-l .bits { color:var(--muted); white-space:nowrap; }
+.pg-rom-l b { font-weight:600; white-space:nowrap; }
+.pg-rom-l.open { box-shadow:inset 0 0 0 1px rgba(255,182,39,.75); }
+.pg-rom-l.open b { color:var(--amber); }
+.pg-rom-l.now, .pg-pl.now { background:rgba(57,230,255,.15); box-shadow:inset 3px 0 0 var(--cyan); }
+.pg-rom-l.open.now { box-shadow:inset 3px 0 0 var(--cyan), inset 0 0 0 1px rgba(255,182,39,.75); }
+.pg-pl { display:grid; grid-template-columns:20px 84px 1fr; align-items:center; gap:8px; height:22px; padding:0 8px 0 4px; font:12.5px/1 var(--font-mono); border-bottom:1px solid rgba(34,48,90,.55); }
+.pg-pl b { font-weight:600; white-space:nowrap; padding-left:7px; border-left:3px solid var(--k, #44507a); }
+.pg-pl .note { font:12px/1.2 var(--font-ui); color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.mv { --k:var(--good); } .op { --k:var(--cyan); } .io { --k:var(--amber); } .go { --k:var(--magenta); } .no { --k:#44507a; }
+
+/* ---------- twelve switches (cpu-2): one row of three groups; on a narrow screen three rows ---------- */
+.pg-mid { position:relative; display:flex; flex-direction:column; flex:1; min-width:0; min-height:0; }
+.pg-switches { flex:none; display:flex; align-items:flex-start; gap:8px 16px; padding:9px 12px 8px; border-top:1px solid var(--line); background:rgba(9,17,37,.6); }
+.pg-switches .cap { flex:1 1 90px; min-width:86px; display:flex; flex-direction:column; gap:5px; font-size:12.5px; line-height:1.4; color:var(--muted); }
+.pg-switches .cap strong { color:var(--amber); font-weight:600; font-size:13px; }
+.pg-switches .cap b { color:#fff; font:600 13px/1.4 var(--font-mono); }
+.pg-switches .grp { flex:none; display:grid; grid-template-columns:auto 1fr; gap:4px 8px; font-size:12px; line-height:18px; }
+.pg-switches .four { grid-column:1 / -1; grid-row:1; display:flex; gap:4px; }
+.pg-switches .grp .n { color:var(--muted); white-space:nowrap; }
+.pg-switches .grp em { font-style:normal; white-space:nowrap; color:var(--text); }
+.pg-bit { width:44px; height:42px; display:grid; place-items:center; border:1px solid var(--line-2); border-radius:6px; background:#0b1430; font:800 17px/1 var(--font-mono); color:#8494bf; }
+.pg-bit.on { border-color:var(--cyan); background:rgba(57,230,255,.2); color:#fff; box-shadow:0 0 10px rgba(57,230,255,.28); }
+@media (hover:hover) { .pg-bit:hover { border-color:var(--cyan); } }
+
+/* ---------- the bar that walks the machine (cpu-4 and the program levels) ---------- */
+.pg-foot { flex:none; border-top:1px solid var(--line); background:rgba(9,17,37,.6); }
+.pg-say { margin:0; padding:8px 12px; min-height:20px; font:600 13.5px/1.45 var(--font-ui); color:var(--cyan); border-bottom:1px solid var(--line); }
+.pg-say .at { font-weight:400; font-size:12.5px; color:var(--muted); margin-right:9px; white-space:nowrap; }
+.pg-say b { font:700 13.5px/1.4 var(--font-mono); color:#fff; margin-right:10px; white-space:nowrap; }
+.pg-say .what { display:inline-block; }   /* on a phone it goes to the next row as a whole */
+.pg-say.end .what { color:var(--amber); }
+.pg-bar { display:flex; align-items:center; gap:8px; padding:7px 10px; }
+.pg-bar .grow { flex:1 1 0; min-width:0; }
+.pg-buttons { display:flex; gap:8px; flex:none; }
+.pg-btn { display:inline-flex; align-items:center; justify-content:center; gap:7px; min-width:44px; height:44px; padding:0 13px; border:1px solid var(--line-2); border-radius:6px; background:linear-gradient(180deg,#15224a,#0f1a38); font-weight:600; font-size:14px; white-space:nowrap; }
+.pg-btn svg { flex:none; color:var(--cyan); }
+.pg-btn.main { border-color:var(--cyan); background:rgba(57,230,255,.16); box-shadow:0 0 12px rgba(57,230,255,.2); }
+.pg-btn.on { border-color:var(--amber); }
+.pg-btn.on svg { color:var(--amber); }
+.pg-btn:active { background:rgba(57,230,255,.3); }
+@media (hover:hover) { .pg-btn:hover { border-color:var(--cyan); } }
+.pg-regs { display:flex; gap:5px; flex:none; }
+.pg-cell { display:flex; flex-direction:column; align-items:center; justify-content:center; min-width:36px; height:42px; border:1px solid var(--line); border-radius:5px; background:#0a1430; }
+.pg-cell s { text-decoration:none; font:600 11px/13px var(--font-mono); color:var(--muted); }
+.pg-cell b { font:800 16px/19px var(--font-mono); color:#fff; }
+.pg-cell.dim b { color:#6d7ba6; }
+.pg-cell.hot { border-color:var(--amber); }
+.pg-cell.hot b { color:var(--amber); }
+.pg-cell.z { min-width:30px; }
+.pg-tape { display:flex; flex:none; }
+.pg-tape b { width:23px; height:28px; display:grid; place-items:center; background:#1b1506; border-top:2px dotted rgba(255,182,39,.5); border-bottom:2px dotted rgba(255,182,39,.5); color:var(--amber); font:700 13px/1 var(--font-mono); }
+.pg-tape b.gone { color:#7d6a3b; text-decoration:line-through; }
+.pg-tape b.now { outline:2px solid var(--amber); outline-offset:-1px; color:#fff; }
+
+/* ---------- the tapes and the trace ---------- */
+.pg-tr { display:grid; grid-template-columns:20px 1fr 1.12fr 1.12fr; align-items:center; gap:4px; width:100%; min-height:30px; padding:2px 6px 2px 4px; border-bottom:1px solid rgba(34,48,90,.55); font:600 12.5px/1.4 var(--font-mono); }
+.none > .pg-tr { grid-template-columns:20px 1fr 1fr; }
+.pg-tr:last-child { border-bottom:0; }
+.pg-tr.hd, .pg-tl.hd { min-height:24px; font:500 12px/1 var(--font-ui); color:var(--muted); cursor:default; background:rgba(16,26,54,.8); }
+.pg-tr .no { text-align:center; color:var(--muted); font-weight:500; }
+.pg-tr span > span { display:inline-block; min-width:13px; margin-right:3px; text-align:center; white-space:nowrap; }
+.pg-tr .in { color:var(--amber); }
+.pg-tr .got { color:var(--good); }
+.pg-tr .got .bad { color:var(--bad); }
+.pg-tr.on { background:rgba(255,182,39,.12); box-shadow:inset 3px 0 0 var(--amber); }
+.pg-tr.pass .no { color:var(--good); }
+.pg-tr.fail .no { color:var(--bad); }
+.pg-trace-wrap { max-height:290px; overflow-y:auto; border:1px solid var(--line); border-radius:6px; overscroll-behavior:contain; }
+.pg-trace { border:0; border-radius:0; overflow:visible; }
+.pg-tl { display:grid; grid-template-columns:26px 20px 78px repeat(4,1fr) 20px 22px; align-items:center; gap:1px; width:100%; min-height:24px; padding:0 5px 0 0; border-bottom:1px solid rgba(34,48,90,.45); font:12.5px/1 var(--font-mono); }
+.pg-trace.no-z .pg-tl { grid-template-columns:26px 20px 78px repeat(4,1fr) 22px; }
+.pg-tl span { text-align:center; color:#dfe9ff; white-space:nowrap; }
+.pg-tl.hd { position:sticky; top:0; z-index:1; background:#101a36; }
+.pg-tl.hd span { color:var(--muted); }
+.pg-tl .w { text-align:left; padding-left:4px; }
+.pg-tl .k { color:var(--muted); }
+.pg-tl .dim { color:#5d6990; }
+.pg-tl .hot { color:var(--amber); font-weight:700; }
+.pg-tl .out { color:var(--good); font-weight:700; }
+.pg-tl.now { background:rgba(57,230,255,.15); box-shadow:inset 3px 0 0 var(--cyan); }
+.pg-tl.now span { color:var(--cyan); }
+
+/* ---------- 步骤表 of the bus boards: a step has a name ---------- */
+.tt-steps col.c-say { width:84px; }
+.tt-steps td.st-say { text-align:left; font:600 12px/1 var(--font-mono); padding-left:3px; color:var(--text); overflow:hidden; text-overflow:ellipsis; }
+.tt-steps th.st-say { text-align:left; padding-left:3px; font:500 11px/1 var(--font-ui); color:var(--muted); }
+
+/* ---------- a phone ---------- */
+@media (max-width:819px) {
+  .pg-code { min-height:44px; }
+  .pg-tr:not(.hd) { min-height:44px; font-size:14px; }
+  .pg-tl:not(.hd) { min-height:32px; }
+  .pg-bar { flex-wrap:wrap; gap:6px 8px; padding:6px 8px; }
+  .pg-say { padding:6px 10px; font-size:13px; }
+}
+@media (max-width:640px) {
+  .pg-switches { flex-direction:column; gap:4px; padding:6px 10px 7px; }
+  .pg-switches .cap { flex:none; flex-direction:row; gap:10px; align-items:center; min-height:22px; }
+  .pg-switches .grp { display:flex; align-items:center; gap:6px; width:100%; }
+  .pg-switches .grp .n { order:-1; width:70px; flex:none; font-size:13px; }
+  .pg-switches .grp em { font-size:12.5px; margin-left:4px; }
+  .pg-bit { height:44px; }
+  .pg-bar .pg-buttons { flex:1 1 100%; }
+  .pg-bar .pg-btn { flex:1 1 auto; }
+  .pg-bar .grow { flex:1 1 0; order:1; }
+  .pg-regs { order:0; }
+  .pg-tape { order:2; }
+}
+/* a phone on its side: the board keeps the height, the bar is one row */
+@media (max-height:500px) and (orientation:landscape) {
+  .pg-mid { flex-direction:row; }
+  .pg-switches, .pg-foot { width:252px; border-top:0; border-left:1px solid var(--line); overflow-y:auto; }
+  .pg-switches { flex-direction:column; gap:5px; padding:6px 8px; }
+  .pg-switches .cap { flex:none; gap:2px; }
+  .pg-switches .grp { display:grid; }
+  .pg-bit { width:50px; height:40px; }
+  .pg-bar { flex-wrap:wrap; padding:6px 8px; }
+  .pg-btn span { font-size:13px; }
+  .pg-btn { padding:0 9px; }
+}

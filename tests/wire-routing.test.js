@@ -8,8 +8,9 @@ const S = globalThis.SPICE;
 
 function board(level, circuit) {
   const { comps, wires } = S.fullCircuit(level, circuit);
+  S.Editor.busBoard(!!level.bus);
   return Object.assign(Object.create(S.Editor.prototype), {
-    level, comps, wires, scale: .5, compById: new Map(comps.map(c => [c.id, c])),
+    level, comps, wires, scale: .5, _bus: !!level.bus, compById: new Map(comps.map(c => [c.id, c])),
     kindOf: new Map(comps.map(c => [c.id, c.fixed ? 'fixed' : 'player'])),
   });
 }
@@ -40,7 +41,7 @@ function checkPath(ed, w) {
   }
   // Include curved corners and bridge samples. Check the entire span between adjacent samples.
   const parts = ed.comps.map(c => {
-    const g = S.partGeom(c.type);
+    const g = S.partGeom(c.type, ed._bus);
     const r = c.id === w.a.comp || c.id === w.b.comp ? g.box : g.rect;
     return [c.x + r[0], c.y + r[1], c.x + r[2], c.y + r[3], c.id];
   });
@@ -56,7 +57,9 @@ function checkPath(ed, w) {
 }
 
 test('every pair of distinct pins on one symbol can be joined around its outside', () => {
+  const old = new Set(S.LEVELS.filter(l => !l.bus && l.mode !== 'stage').flatMap(l => (l.palette || []).concat((l.locked || []).map(c => c.type))));
   for (const type of Object.keys(S.LIB)) {
+    if (S.bus.SHOW[type] && !old.has(type)) continue;   // the chips of the bus boards (v1.8) have thick pins, one for four lines: the boards below
     const pins = S.Editor.geom(type).pinList;
     for (let i = 0; i < pins.length; i++) for (const b of pins.slice(i + 1)) {
       const w = wire(type, 'X.' + pins[i], 'X.' + b);
@@ -199,7 +202,8 @@ test('v1.5: the layout shown for a snapped wire is the one the board has after t
 });
 
 test('locked wires, reference circuits and wrong answers avoid symbols and distinguish all crossings', () => {
-  for (const l of S.LEVELS) for (const c of [l.solution, ...(l.wrong || []).map(w => w.circuit)]) {
+  const machine = S.asm.board(S.LEVELS.find(l => l.stage === 'asm'));   // v1.8: the board beside the programs
+  for (const l of S.LEVELS.filter(x => x.mode !== 'stage').concat(Object.assign({}, machine, { solution: { comps: [], wires: [] } }))) for (const c of [l.solution, ...(l.wrong || []).map(w => w.circuit)]) {
     if (!c) continue;
     const ed = board(l, c), routes = ed._routes();
     for (const w of ed.wires) checkPath(ed, w);

@@ -4,6 +4,9 @@
 (function (root) {
   'use strict';
   const SPICE = root.SPICE = root.SPICE || {};
+  // The level files of tier 8 use the instruction set and the bus: the build loads both before this file. Where they are not
+  // there (textpack.js runs the level files for their ids alone), programs and tests stay empty
+  if (!SPICE.bus && typeof module !== 'undefined' && module.exports && typeof require === 'function') require('../logic.js');
 
   // ---------------------------------------------------------------- helpers
 
@@ -64,7 +67,7 @@
       tutorial: [],
       dialogueBefore: [],
       dialogueAfter: []
-    }, def.mode === 'analog' ? ANALOG : {}, def);
+    }, def.mode === 'analog' ? ANALOG : {}, def.bus ? { tests: SPICE.bus ? SPICE.bus.testsOf(def) : [] } : {}, def);
   }
   // v1.6 (tier CANCER on, CONTRACT §6): a level in volts. maxParts is about five times the largest par: it bounds what
   // a run can cost. plot is the voltage axis of the 打印纸
@@ -139,10 +142,39 @@
     return points(0, an.stop, an.step).map(function (t) { return { t: t, expected: { [out]: band(t) } }; });
   }
 
+  // v1.8 (tier 微处理器): boards with bus wires (bus.js, CONTRACT §16).
+  //   four('OP') → ['OP3', 'OP2', 'OP1', 'OP0'];  bus('OP', bits?, more?) → an entry of level.groups
+  //   locked(['XPC.Q-XROM.A', …]) → the wires that come with the board
+  //   board(comps, wires, rom?) → a circuit; rom: the lines of the program store that the player filled in, 16 words
+  //   program(text) → 16 words out of assembly text
+  function four(n) { return [3, 2, 1, 0].map(function (k) { return n + k; }); }
+  function bus(name, bits, more) { return Object.assign({ name: name, bits: bits || four(name) }, more || {}); }
+  function locked(list) { return wireList('L', list); }
+  function board(comps, wires, rom) { return Object.assign(circuit(comps, wires), rom ? { data: { XROM: rom } } : {}); }
+  function program(text) { const w = SPICE.isa ? SPICE.isa.asm(text) : []; while (w.length < 16) w.push(0); return w; }
+  // … and the levels with instruction cards (mode 'stage', stage 'asm': src/stages/asm-engine.js):
+  //   asm(text) → the player's work out of assembly text
+  //   tapes([[3, 5, 4, 2], …], f, names) → tapes of pairs, with f(a, b) to be reported for each pair
+  //   pairs(lo, hi, f, ok?) → one short tape for every pair from lo to hi (that ok allows)
+  function asm(text) { return { rom: SPICE.isa ? SPICE.isa.asm(text) : [] }; }
+  function tapes(list, f, names) {
+    return list.map(function (tape, i) {
+      const expect = [];
+      for (let k = 0; k + 1 < tape.length; k += 2) expect.push(f(tape[k], tape[k + 1]));
+      return { name: names[i], tape: tape, expect: expect };
+    });
+  }
+  function pairs(lo, hi, f, ok) {
+    const r = [];
+    for (let a = lo; a <= hi; a++) for (let b = lo; b <= hi; b++) if (!ok || ok(a, b)) r.push({ tape: [a, b], expect: [f(a, b)] });
+    return r;
+  }
+
   const GATES_ALL = ['NAND', 'NOT', 'AND', 'OR', 'NOR', 'XOR', 'XNOR', 'MUX', 'MAJ'];
 
   SPICE._lv = { truthTable: truthTable, pinRef: pinRef, wireList: wireList, comp: comp, circuit: circuit, ioLayout: ioLayout, level: level, not1: not1, GATES_ALL: GATES_ALL, num: num, bitsOf: bitsOf, steps: steps, rise: rise,
-    E6: E6, series: series, curve: curve, wave: wave };
+    E6: E6, series: series, curve: curve, wave: wave,
+    four: four, bus: bus, locked: locked, board: board, program: program, asm: asm, tapes: tapes, pairs: pairs };
   SPICE._levelDefs = SPICE._levelDefs || [];
 
   if (typeof module !== 'undefined' && module.exports) module.exports = SPICE;

@@ -1,0 +1,120 @@
+/* The program levels cpu-5 … cpu-7 (v1.8, CONTRACT §16): the cards, the list with its arrows, the strip of the chosen line and the
+   machine (stages/asm-view.js). The bar, the registers, the tapes and the trace: cpu.css. */
+.asm { --rh:36px; position:absolute; inset:0; display:grid; min-width:0; min-height:0; }
+.asm button { font-family:var(--font-ui); color:var(--text); -webkit-tap-highlight-color:transparent; touch-action:manipulation; cursor:pointer; margin:0; }
+.asm button:disabled { opacity:.35; cursor:default; }
+.asm-cards { grid-area:cards; } .asm-prog { grid-area:list; } .asm-board { grid-area:board; } .asm-say { grid-area:say; } .asm-bar { grid-area:bar; } .asm-strip { grid-area:strip; } .asm-top { grid-area:top; }
+
+/* wide: the list on the left over the whole height, the machine with its bar and the strip on the right */
+.asm[data-fit="wide"] { grid-template:"cards cards" auto "list board" minmax(0,1fr) "list say" auto "list bar" auto "list strip" auto / 262px minmax(0,1fr); }
+.asm[data-fit="wide"] .asm-top { display:none; }
+/* tall (a phone): 改程序 = list, strip, cards; 看机器 = board, sentence, bar, list */
+.asm[data-fit="tall"] { --rh:44px; }
+.asm[data-fit="tall"][data-mode="edit"] { grid-template:"top" auto "list" minmax(0,1fr) "strip" auto "cards" auto / minmax(0,1fr); }
+.asm[data-fit="tall"][data-mode="run"] { grid-template:"top" auto "board" auto "say" auto "bar" auto "list" minmax(0,1fr) / minmax(0,1fr); }
+.asm[data-fit="tall"] .asm-board { height:62vw; max-height:44vh; }
+/* low (a phone on its side) */
+.asm[data-fit="low"] { --rh:44px; }
+.asm[data-fit="low"][data-mode="edit"] { grid-template:"list top" auto "list strip" auto "list cards" minmax(0,1fr) / minmax(0,1fr) minmax(0,1.15fr); }
+.asm[data-fit="low"][data-mode="run"] { grid-template:"board top" auto "board bar" auto "board list" minmax(0,1fr) "say say" auto / minmax(0,1.3fr) minmax(0,1fr); }
+.asm:not([data-fit="wide"])[data-mode="edit"] :is(.asm-board, .asm-say, .asm-bar), .asm:not([data-fit="wide"])[data-mode="run"] :is(.asm-cards, .asm-strip) { display:none; }
+
+.asm-top { display:flex; align-items:center; gap:10px; padding:6px 8px; border-bottom:1px solid var(--line); }
+.asm-top .asm-count { margin-left:auto; }
+.asm-count { font-size:12.5px; color:var(--muted); white-space:nowrap; }
+.asm-modes { display:flex; border:1px solid var(--line-2); border-radius:7px; overflow:hidden; }
+.asm-modes button { height:44px; padding:0 16px; border:0; background:#0c1634; font-size:14px; font-weight:600; color:var(--muted); }
+.asm-modes button + button { border-left:1px solid var(--line-2); }
+.asm-modes button[aria-pressed="true"] { background:rgba(57,230,255,.2); color:#fff; box-shadow:inset 0 -2px 0 var(--cyan); }
+
+/* the cards */
+.asm-cards { display:flex; flex-wrap:wrap; gap:7px; padding:9px 10px; border-bottom:1px solid var(--line); }
+.asm-card { flex:1 1 60px; max-width:76px; min-width:0; height:52px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px; padding:0; border:1px solid var(--line-2); border-top:3px solid var(--k); border-radius:6px; background:linear-gradient(180deg,#14214a,#0e1836); }
+.asm-card b { font:800 15px/18px var(--font-mono); color:#fff; }
+.asm-card span { font-size:12px; line-height:15px; color:var(--muted); white-space:nowrap; }
+.asm-card:active { background:rgba(57,230,255,.25); }
+@media (hover:hover) { .asm-card:hover { border-color:var(--k); background:#182a5a; } }
+.asm:not([data-fit="wide"]) .asm-cards { border-bottom:0; border-top:1px solid var(--line); gap:6px; padding:7px 8px; display:grid; grid-template-columns:repeat(5, 1fr); align-content:start; }
+.asm:not([data-fit="wide"]) .asm-card { max-width:none; height:46px; }
+
+/* the list */
+.asm-prog { display:flex; flex-direction:column; min-height:0; min-width:0; }
+.asm[data-fit="wide"] .asm-prog { border-right:1px solid var(--line); }
+.asm-head { display:none; }
+.asm[data-fit="wide"] .asm-head { display:flex; align-items:baseline; justify-content:space-between; padding:9px 12px 6px; font-size:13px; border-bottom:1px solid var(--line); }
+.asm-scroll { flex:1 1 0; min-height:0; overflow-y:auto; overscroll-behavior:contain; }
+.asm-list { position:relative; }
+.asm-list .arrows { position:absolute; top:0; pointer-events:none; }
+.asm-ln { position:relative; display:flex; align-items:stretch; height:var(--rh); border-bottom:1px solid rgba(34,48,90,.45); }
+.asm-no { position:relative; flex:none; width:30px; padding:0 7px 0 0; border:0; background:none; text-align:right; font:600 12.5px/1 var(--font-mono) !important; color:var(--muted) !important; }
+.asm-no::after { content:''; position:absolute; inset:0 -16px 0 0; }   /* a finger may be a little off */
+.asm-no.stop { color:#fff !important; }
+.asm-no.stop::before { content:''; position:absolute; left:3px; top:50%; width:9px; height:9px; margin-top:-4.5px; border-radius:50%; background:var(--bad); box-shadow:0 0 6px var(--bad); }
+.asm-ln .lane { flex:none; width:34px; }
+.asm-ins { flex:1; min-width:0; display:flex; align-items:center; gap:8px; padding:0 10px 0 4px; border:0; background:none; text-align:left; }
+.asm-ins .chip { display:inline-flex; align-items:center; gap:6px; height:26px; padding:0 9px 0 8px; border-left:3px solid var(--k); border-radius:4px; background:#121f45; font:700 13.5px/1 var(--font-mono); white-space:nowrap; }
+.asm-ins .chip i { font-style:normal; font-weight:600; color:#cfe0ff; }
+.asm-ins small { margin-left:auto; font:11px/1 var(--font-mono); color:#6f7fae; white-space:nowrap; }
+.asm[data-fit="wide"] .asm-ins small, .asm[data-mode="run"] .asm-ins small { display:none; }
+.asm-ins .free { font-size:12.5px; color:var(--muted); }
+.asm-ln.free .asm-no { color:#5d6990 !important; }
+@media (hover:hover) { .asm-ln:hover { background:rgba(57,230,255,.06); } .asm-no:hover { color:#fff !important; } }
+.asm-ln.now { background:rgba(57,230,255,.14); box-shadow:inset 3px 0 0 var(--cyan); }
+.asm-ln.sel { background:rgba(255,182,39,.13); box-shadow:inset 3px 0 0 var(--amber); }
+.asm-ln.sel.now { box-shadow:inset 3px 0 0 var(--amber), inset 6px 0 0 var(--cyan); }
+.asm-ln.sel .chip { box-shadow:0 0 0 1px var(--amber); }
+.asm-ln.aim .chip, .asm-ln.aim.free { outline:1px dashed rgba(255,130,207,.8); outline-offset:-1px; }
+.asm-ln.drag { opacity:.45; }
+.asm-list.dragging { cursor:grabbing; user-select:none; -webkit-user-select:none; }
+.asm-ln.to-up::after, .asm-ln.to-down::after { content:''; position:absolute; left:30px; right:0; height:3px; background:var(--amber); box-shadow:0 0 8px var(--amber); }
+.asm-ln.to-up::after { top:-2px; } .asm-ln.to-down::after { bottom:-2px; }
+
+/* the strip: the chosen line, piece by piece */
+.asm-strip { border-top:1px solid var(--line); padding:6px 10px 8px; background:rgba(9,17,37,.6); min-width:0; }
+.asm-row { display:flex; align-items:center; flex-wrap:wrap; gap:6px 10px; min-height:44px; }
+.asm-row.b { margin-top:5px; }
+.asm-strip.none .asm-row.b { display:none; }
+.asm-name { display:flex; align-items:baseline; gap:8px; font-size:13px; color:var(--muted); min-width:0; }
+.asm-strip.none .asm-name { display:block; line-height:1.5; }
+.asm-name em { font:700 13px/1 var(--font-mono); color:var(--amber); }
+.asm-name b { font:800 16px/1 var(--font-mono); color:#fff; }
+.asm-name.bad, .asm-bits.bad { color:var(--bad); font-family:var(--font-ui); }
+.asm-bits { font:12px/1.4 var(--font-mono); color:#7d8bb5; }
+.asm-part { display:inline-flex; align-items:center; gap:7px; min-width:0; }
+.asm-part[hidden], .asm-seg[hidden] { display:none; }
+.asm-part .w { font-size:13px; color:var(--muted); }
+.asm-seg { display:inline-flex; flex:none; border:1px solid var(--line-2); border-radius:6px; overflow:hidden; }
+.asm-seg button { min-width:44px; height:42px; padding:0 4px; display:grid; place-items:center; border:0; border-left:1px solid var(--line-2); background:#0b1430; font:700 14px/1 var(--font-mono) !important; color:var(--muted); }
+.asm-seg button:first-child { border-left:0; }
+.asm-seg button.on { color:#fff; background:rgba(57,230,255,.22); box-shadow:inset 0 0 0 1px var(--cyan); }
+.asm-seg button.aim { color:#fff; background:rgba(255,130,207,.25); box-shadow:inset 0 0 0 1px var(--magenta); }
+.asm-seg button:active { background:rgba(57,230,255,.35); }
+.asm-seg.edit { margin-left:auto; }
+.asm-seg.edit button { color:var(--text); }
+.asm-seg.edit .bin { color:var(--bad); }
+.asm-seg .num { min-width:50px; font-size:15px !important; }
+.asm-hint { font-size:12.5px; line-height:1.35; color:var(--muted); }
+.aiming .asm-hint { color:var(--magenta); }
+
+/* side by side the strip keeps its height whatever stands in it, so that the machine stays where it is */
+@media (pointer:fine) {
+  .asm[data-fit="wide"] .asm-strip { min-height:109px; box-sizing:border-box; }
+  .asm[data-fit="wide"] .asm-row.b .asm-seg button { min-width:36px; }
+  .asm[data-fit="wide"] .asm-row.b .asm-seg .num { min-width:42px; }
+}
+@media (pointer:coarse) { .asm[data-fit="wide"] { --rh:44px; } }
+
+/* the machine */
+.asm-board { position:relative; min-width:0; min-height:0; }
+.asm-say .pg-say { border-top:1px solid var(--line); }
+.asm-bar { border-bottom:0; }
+.asm[data-fit="wide"] .asm-bar { flex-wrap:wrap; }
+.asm:not([data-fit="wide"]) .asm-bar { border-bottom:1px solid var(--line); flex-wrap:wrap; }
+.asm:not([data-fit="wide"]) .asm-bar .pg-buttons { flex:1 1 100%; }
+.asm:not([data-fit="wide"]) .asm-bar .pg-btn { flex:1 1 auto; }
+.asm[data-fit="low"] .asm-bar .pg-btn { height:40px; }
+.asm[data-fit="low"] .asm-bar { padding:5px 8px; }
+.stage-sheet { display:flex; flex-direction:column; gap:14px; }
+/* the message of a failed run goes right over the toolbar: the registers of the beat it stopped at stay in sight */
+.canvas-wrap:has(.stage-asm) > .fail-msg { bottom:8px; }
+.canvas-wrap:has(.stage-asm) > .fail-msg.compact { bottom:calc(8px + var(--fail-in, 0px)); }

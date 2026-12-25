@@ -368,6 +368,7 @@
     return {
       comps: (c.comps || []).map((x) => JSON.parse(JSON.stringify(x))),
       wires: (c.wires || []).filter((w) => w && w.a && w.b).map((w) => Object.assign({}, w, copyWire(w, w.locked))),
+      ...(c.data ? { data: JSON.parse(JSON.stringify(c.data)) } : null),   // v1.8: the lines of a ROM that the player filled in
     };
   }
 
@@ -376,7 +377,10 @@
     return n <= 1 ? (lo + hi) / 2 : lo + (i * (hi - lo)) / (n - 1);
   }
 
+  const isBus = (level) => !!(level && level.bus) && !!SPICE.bus; // v1.8: a board with bus wires (bus.js)
+
   function levelFixedComps(level) {
+    if (isBus(level)) return SPICE.bus.fixedComps(level);
     const ins = level.inputs || [];
     const outs = level.outputs || [];
     const lay = level.layout || {};
@@ -477,10 +481,10 @@
   }
   const _symbolCache = new Map();
   /** Body box and pin offsets of a part type, plus `rect`: the box that holds the body AND every pin. */
-  function partGeom(type) {
-    const key = String(type);
-    if (_symbolCache.has(key)) return _symbolCache.get(key);
-    const pins = (LIB[key] && LIB[key].pins) || [];
+  function partGeom(type, bus) {
+    const key = String(type), cached = bus ? key + '#' : key;   // v1.8: bus = as the part stands on a board with bus wires
+    if (_symbolCache.has(cached)) return _symbolCache.get(cached);
+    const pins = (bus && LIB[key] ? SPICE.bus.pins(key) : LIB[key] && LIB[key].pins) || [];
     let g = hasOwn(SYMBOLS, key) ? SYMBOLS[key] : null;
     if (g && pins.some((p) => !g.pins[p.name])) g = null; // LIB and the symbol disagree: the editor draws a chip
     if (!g) g = chipSymbol(pins);
@@ -491,7 +495,7 @@
       rect[2] = Math.max(rect[2], x); rect[3] = Math.max(rect[3], y);
     }
     const out = { box: g.box.slice(), pins: Object.assign({}, g.pins), rect };
-    _symbolCache.set(key, out);
+    _symbolCache.set(cached, out);
     return out;
   }
 
@@ -524,8 +528,8 @@
   const HOME_ROW = { PMOS: 200, NMOS: 400 };
   const HOME_ROW_DEFAULT = BOARD_H / 2;
 
-  function footprintAt(type, x, y) {
-    const r = partGeom(type).rect;
+  function footprintAt(type, x, y, bus) {
+    const r = partGeom(type, bus).rect;
     return [x + r[0], y + r[1], x + r[2], y + r[3]];
   }
   /** Clear space between two boxes: the larger of the gap across and the gap up/down (negative = overlap). */
@@ -545,7 +549,7 @@
       if (!w || !w.a || !w.b) continue;
       const ca = at.get(String(w.a.comp)), cb = at.get(String(w.b.comp));
       if (!ca || !cb) continue;
-      const pa = partGeom(ca.type).pins[w.a.pin], pb = partGeom(cb.type).pins[w.b.pin];
+      const pa = partGeom(ca.type, isBus(level)).pins[w.a.pin], pb = partGeom(cb.type, isBus(level)).pins[w.b.pin];
       if (pa && pb) segs.push([ca.x + pa[0], ca.y + pa[1], cb.x + pb[0], cb.y + pb[1]]);
     }
     return segs;
@@ -572,8 +576,8 @@
     const G = PLACE.grid;
     const comps = (Array.isArray(onBoard) ? onBoard : fullCircuit(level, playerCircuit).comps)
       .filter((c) => c && isNum(c.x) && isNum(c.y));
-    const taken = comps.map((c) => footprintAt(c.type, c.x, c.y));
-    const fp = partGeom(type).rect;
+    const taken = comps.map((c) => footprintAt(c.type, c.x, c.y, isBus(level)));
+    const fp = partGeom(type, isBus(level)).rect;
     const up20 = (v) => Math.ceil(v / G) * G, down20 = (v) => Math.floor(v / G) * G;
 
     // the area the part's centre may use. `board`: the footprint is on the board. `area`: also between the
@@ -772,6 +776,7 @@
   function toNetlist(level, playerCircuit) {
     if (level.mode === 'stage') return SPICE.Stage.toText(level, playerCircuit);
     if (isAnalog(level)) return SPICE.analog.deck(level, playerCircuit); // v1.6: a deck that a real SPICE runs
+    if (isBus(level)) return SPICE.bus.deck(level, playerCircuit); // v1.8: nodes of four, A[3:0]
     const full = fullCircuit(level, playerCircuit);
     const an = analyse(level, full);
     const netName = (k) => an.nets[an.netOfPin[k]].name;
@@ -874,6 +879,7 @@
   function parseNetlist(level, bodyText, prevPlayerCircuit) {
     if (level.mode === 'stage') return SPICE.Stage.parse(level, bodyText);
     if (isAnalog(level)) return SPICE.analog.parse(level, bodyText, prevPlayerCircuit); // v1.6: C, D and Q lines, values, W and L
+    if (isBus(level)) return SPICE.bus.parseText(level, bodyText, prevPlayerCircuit);
     const mode = level.mode === 'switch' ? 'switch' : 'gate';
     const errors = [];
     const warnings = [];
@@ -1613,6 +1619,7 @@
   }
 
   function simulate(level, playerCircuit, inputs) {
+    if (isBus(level)) return SPICE.bus.simulate(level, playerCircuit, inputs);
     // v1.5: a sequence level has no answer for inputs alone; this is the circuit just after power-on with these
     // switches (the live board keeps its own state with SPICE.seq, CONTRACT §4b)
     if (level && level.sequence === true) { const M = seqCompile(level, playerCircuit); return seqView(M, seqPowerOn(M, inputs)); }
@@ -1702,6 +1709,7 @@
     let key = 0;
     for (let j = 0; j < ns; j++) { vals[j] = s[j]; key = key * 3 + tri(s[j]); }
     for (let j = 0; j < el.combIdx.length; j++) { const x = rdv(v[el.ins[el.combIdx[j]]]); vals[ns + j] = x; key = key * 3 + tri(x); }
+    if (el.lib.outX) return el.lib.outX(s, vals.slice(ns));   // v1.8: a part may answer for unknown bits itself (RF)
     let o = el.cacheOut.get(key);
     if (o === undefined) {
       o = ternExt(el.fnOut, vals, el.outs.length);
@@ -1716,6 +1724,7 @@
     let key = 0;
     for (let j = 0; j < ns; j++) { vals[j] = s[j]; key = key * 3 + tri(s[j]); }
     for (let j = 0; j < sample.length; j++) { vals[ns + j] = sample[j]; key = key * 3 + tri(sample[j]); }
+    if (el.lib.nextX) return el.lib.nextX(s, sample);
     let o = el.cacheNext.get(key);
     if (o === undefined) {
       o = ternExt(el.fnNext, vals, ns);
@@ -2214,7 +2223,7 @@
       const stack = [];
       for (let i = 0; i < P; i++) {
         if (parts[i].type === 'OUT') { reach[i] = true; stack.push(i); }
-        for (const e of arcs[i]) if (e.kind !== 1) back[e.to].push(i);
+        for (const e of arcs[i]) back[e.to].push(i);   // v1.8: also through the data pin of a register, whose way out may reach a lamp
       }
       while (stack.length) for (const j of back[stack.pop()]) if (!reach[j]) { reach[j] = true; stack.push(j); }
     }
@@ -2409,6 +2418,7 @@
     if (level && level.mode === 'stage') return SPICE.Stage.parOf(level);
     // v1.6: an analog level writes its par in its file, a little above the reference (parts, average power in W)
     if (isAnalog(level)) return level.par ? Object.assign({}, level.par) : null;
+    if (isBus(level)) return SPICE.bus.parOf(level); // v1.8: par is written in the level's file; the reference reaches it (tools/design-v18/check.js)
     if (!level || !level.solution) return null;
     const hit = parCache.get(level.id);
     if (hit && hit.level === level && hit.solution === level.solution) return Object.assign({}, hit.par);
@@ -2434,6 +2444,7 @@
     if (level.mode === 'stage') return SPICE.Stage.run(level, playerCircuit); // v1.8: not a board of parts (stage.js)
     const pc = playerCircuit || emptyCircuit();
     const errors = structuralErrors(level, pc);
+    if (isBus(level)) return SPICE.bus.run(level, pc, errors);
     if (level.sequence === true) return runSequence(level, pc, errors);
     if (isAnalog(level)) return SPICE.analog.run(level, pc, errors);
     const prepared = prepare(level, pc); // v1.4 E4: one analysis for every row and for the metrics
@@ -2503,7 +2514,7 @@
 
   // Under Node (tests, tools) one require gives the whole game logic; the page loads the files one by one (build.js).
   if (typeof module !== 'undefined' && module.exports) {
-    if (typeof require === 'function') { require('./solver.js'); require('./analog.js'); require('./stage.js'); }
+    if (typeof require === 'function') { require('./solver.js'); require('./analog.js'); require('./isa.js'); require('./bus.js'); require('./stage.js'); }
     module.exports = SPICE;
   }
 })(typeof globalThis !== 'undefined' ? globalThis : this);

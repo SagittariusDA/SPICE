@@ -74,9 +74,11 @@ describe('E4: runLevel analyses the circuit once', () => {
     // every level with a truth table (a sequence level, v1.5, has steps that build on each other, no rows to run one
     // by one: tests/engine-v15.test.js compares those with the design's reference engine; the lines of a level in volts,
     // v1.6, come from one sweep: tests/engine-v16.test.js solves each of them alone as well)
-    const levels = SPICE.LEVELS.filter((l) => !l.sequence && l.mode !== 'analog');
+    // (nor a board with bus wires or a stage, v1.8: tests/cpu.test.js)
+    const levels = SPICE.LEVELS.filter((l) => !l.sequence && l.mode !== 'analog' && !l.bus && l.mode !== 'stage');
     assert.ok(levels.length >= 65);
-    assert.deepEqual([...new Set(SPICE.LEVELS.filter((l) => !levels.includes(l)).map((l) => l.tier))], ['seq', 'can', 'spi'], 'only the levels of tiers 5 to 7 are left out');
+    assert.deepEqual([...new Set(levels.map((l) => l.tier))], ['mos', 'gate', 'adder', 'alu'], 'every level of tiers 1 to 4, and only those');
+    assert.ok(!SPICE.LEVELS.some((l) => !levels.includes(l) && ['mos', 'gate', 'adder', 'alu'].includes(l.tier)), 'none of them is left out');
     let n = 0;
     for (const lv of levels) n += sameAsPerRow(lv);
     assert.ok(n >= 3 * levels.length, 'circuits compared: ' + n);

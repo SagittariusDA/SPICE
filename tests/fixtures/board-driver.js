@@ -63,7 +63,8 @@ function hands(page, P) {
     const start = await dbg(page, ([dx, dy, ptype]) => {
       const ed = SPICE.UI.debug.editor(), cv = ed.canvas.getBoundingClientRect();
       let best = null, bd = Infinity;
-      for (let y = cv.top + 20; y < cv.bottom - 20; y += 10) for (let x = cv.left + 20; x < cv.right - 20; x += 10) {
+      // whole pixels: that is where the finger lands (send() rounds), and a spot may be just outside a pin's reach
+      for (let y = Math.ceil(cv.top) + 20; y < cv.bottom - 20; y += 10) for (let x = Math.ceil(cv.left) + 20; x < cv.right - 20; x += 10) {
         const ex = x + dx, ey = y + dy;
         if (ex < cv.left + 8 || ex > cv.right - 8 || ey < cv.top + 8 || ey > cv.bottom - 8) continue;
         const e = document.elementFromPoint(x, y);
@@ -88,7 +89,7 @@ function hands(page, P) {
       const tx = Math.max(cv.x + m + 30, Math.min(cv.x + cv.width - m - 30, p.x));
       let dx = tx - p.x, dy = 0;
       if (p.y < cv.y + m + 30) dy = cv.y + m + 60 - p.y; else if (p.y + (fy || 0) > cv.y + cv.height - m - 30) dy = cv.y + cv.height - m - 60 - p.y - (fy || 0);
-      if (Math.abs(dx) < 1 && Math.abs(dy) < 1) dy = 40;   // under one of the UI's chips: any move helps
+      if (Math.abs(dx) < 1 && Math.abs(dy) < 1) { if (p.x < cv.x + 100) dx = 90; else dy = 40; }   // under one of the UI's chips: any move helps; from under 「‹ N」 at the edge only one to the side
       dx = Math.max(-220, Math.min(220, dx)); dy = Math.max(-160, Math.min(160, dy));
       await pan(dx, dy);
     }

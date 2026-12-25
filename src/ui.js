@@ -705,7 +705,7 @@
     clearTimeout(S.nl.timer);
     if (S.ed) { try { if (typeof S.ed.destroy === 'function') S.ed.destroy(); } catch (e) { warn('Editor.destroy failed', e); } }
     PartTip.hide();
-    UA.close();
+    UA.close(); UP.open();
     S.ed = null; S.level = null; S.circuit = null; S.sim = null; S.ref = { mute: S.ref.mute };
     S.levelToken++;
   }
@@ -727,10 +727,17 @@
   });
   const isAnalog = (lvl) => UA.is(lvl);
   // v1.8 (CONTRACT §15): a level that is not a board of parts. S.ed is then the stage of ui-stage.js, S.circuit.work what the player made
-  const UST = SPICE.UIStage.create({ h, tx, starSvg, esc, Sound, touchOnly: () => touchOnly(), changed: (opts) => onCircuitChanged(opts) });
+  const UST = SPICE.UIStage.create({ h, tx, starSvg, esc, Sound, touchOnly: () => touchOnly(), changed: (opts) => onCircuitChanged(opts), event: (name) => tutEvent(name, {}) });
   const isStage = (lvl) => UST.is(lvl);
+  const stageRoom = (step) => (isStage(S.level) && S.ed && S.ed.view && S.ed.view.guideRoom ? S.ed.view.guideRoom(step) : null);   // what the bubble (UA.guideRoom's words) and a toast keep off
   // the words of a stage: src/i18n/zh-CN/<tier>.js may bring its own '<tier>.tab.main', '.tab.net', '.title.net', '.manual.1' …
   const stageKey = (lvl, k) => (SPICE.I18N_ZH[lvl.tier + '.' + k] != null ? lvl.tier + '.' : 'stage.') + k;
+
+  // v1.8 (CONTRACT §16): a board with bus wires (tier 微处理器). Its engine is SPICE.bus, with the names of SPICE.seq; what stands
+  // beside and under such a board is ui-program.js (UP). UP.walks: a given program runs on the player's machine (cpu-4)
+  const UP = SPICE.UIProgram.create({ S, Sound, redraw: () => simulateLive() });
+  const isBus = (lvl) => UP.is(lvl);
+  const stepNo = (lvl, k) => (isBus(lvl) ? k + 1 : k);   // there a step is one whole beat, and the first one has the number 1
 
   async function enterLevel(id, opts) {
     opts = opts || {};
@@ -809,6 +816,7 @@
       }
     }
     S.circuit = getCircuit();
+    if (isBus(level)) edCall('setBits', TRUTH_BITS && !UP.walks(level));   // v1.8: the thick wires read as the table does
     simulateLive();
     refreshNetlist(true);
     requestAnimationFrame(() => { if (S.levelToken === token) edCall('resize'); });
@@ -910,6 +918,7 @@
 
   const tabName = (lvl, t) => tx(t !== 'info' && isStage(lvl) ? stageKey(lvl, 'tab.' + t) : 'ui.tab.' + t);
   function buildLevelScreen(level) {
+    UP.open();
     const tier = tierById(level.tier);
     const R = S.ref = { mute: S.ref.mute };
     const back = h('button', { class: 'btn btn-ghost', testid: 'back', 'aria-label': tx('ui.level.backAria'), html: icon('back') + '<span class="back-label">' + esc(tx('ui.level.back')) + '</span>', onclick: () => { Sound.play('click'); showSelect(); } });
@@ -935,7 +944,7 @@
     });
 
     const body = h('div', { class: 'lv-body' }, buildInfoPanel(level), buildMainPanel(level), buildNetPanel(level));
-    const el = h('section', { class: 'lv' + (isAnalog(level) ? ' analog' : isStage(level) ? ' stage' : ''), testid: 'level-screen', 'data-tab': S.tab, 'data-side': S.side }, head, tabs, body);
+    const el = h('section', { class: 'lv' + (isAnalog(level) ? ' analog' : isStage(level) ? ' stage' : isBus(level) ? ' bus' : ''), testid: 'level-screen', 'data-tab': S.tab, 'data-side': S.side }, head, tabs, body);
     R.root = el;
     updateTabs();
     return el;
@@ -1014,6 +1023,7 @@
   // A group with every lamp open: 「输出 D 悬空：…」 once. 按位, levels without groups, signals in no group, and a group
   // with some bit that is not 0 or 1 (open, X): the sentences of logic.js, one per bit. Messages about the whole circuit (a short, a loop) are not touched.
   function failDetail(lvl, row) {
+    if (isBus(lvl) && row && row.message) return row.message;   // v1.8: its sentences name the step and the values themselves
     if (isSeq(lvl)) return stepFailDetail(lvl, row);   // v1.5: a step of the 步骤表
     const base = (row && (row.message || (row.sim && row.sim.message))) || tx('ui.run.mismatch');
     const C = truthCols(lvl);
@@ -1059,6 +1069,7 @@
       b.addEventListener('click', () => {
         if (TRUTH_BITS === bits) return;
         TRUTH_BITS = bits;
+        if (isBus(S.level)) edCall('setBits', bits);   // v1.8: the numbers on the thick wires read the same way
         Sound.play('toggle');
         Array.from(R.ttMode.children).forEach(x => x.setAttribute('aria-pressed', String(x === b)));
         rebuildTruth(); renderLiveChip();
@@ -1231,15 +1242,17 @@
   // the table (buildTruthTable on a sequence level). R.rows / R.rowAt as there; a row has cells = [{ col, e, a }]
   function stepsBuildTable(level) {
     const R = S.ref;
-    const C = truthCols(level), ins = C.ins, outs = C.outs;
-    const tests = level.tests || [];
-    const tbl = h('table', { class: 'tt tt-steps' + (C.grouped ? ' tt-num' + (TRUTH_BITS ? ' tt-bits' : '') : '') });
-    tbl.appendChild(h('colgroup', null, h('col', { class: 'c-sn' }), ins.map(() => h('col')), outs.map(() => h('col', { class: ins.length + outs.length > 5 ? 'c-out' : '' })), h('col', { class: 'c-mk' })));
+    // v1.8: on a bus board a step is a whole beat (no column for the clock) and has a name (「MOV R0,#6」)
+    const C = truthCols(level), ins = isBus(level) ? C.ins.filter(c => !(level.clocks || []).includes(c.name)) : C.ins, outs = C.outs;
+    const tests = level.tests || [], said = tests.some(t => t.say);
+    const tbl = h('table', { class: 'tt tt-steps' + (said ? ' tt-said' : '') + (C.grouped ? ' tt-num' + (TRUTH_BITS ? ' tt-bits' : '') : '') });
+    tbl.appendChild(h('colgroup', null, h('col', { class: 'c-sn' }), said ? h('col', { class: 'c-say' }) : null, ins.map(() => h('col')), outs.map(() => h('col', { class: said || ins.length + outs.length > 5 ? 'c-out' : '' })), h('col', { class: 'c-mk' })));
     const name = c => (c.group && TRUTH_BITS && c.bits.length > 1 ? c.bits[0] + '…' + c.bits[c.bits.length - 1] : c.name);
     const head = (c, cls) => h('th', Object.assign({ class: cls, text: name(c) }, c.group ? { title: c.bits.join(' ') } : null));
     const thead = h('thead');
     thead.appendChild(h('tr', null,
       h('th', { class: 'st-n', rowspan: 2, text: tx('ui.steps.col') }),
+      said ? h('th', { class: 'st-say', rowspan: 2, text: tx('ui.codes.does') }) : null,
       h('th', { class: 'grp', colspan: ins.length, text: tx('ui.truth.in') }),
       outs.map((c, j) => head(c, 'grp out ' + (j === 0 ? 'sep' : 'pair'))),
       h('th', { class: 'grp', rowspan: 2 })));
@@ -1254,7 +1267,8 @@
     tests.forEach((t, i) => {
       const cells = [];
       const tr = h('tr', { testid: 'truth-row-' + i, tabindex: i ? '-1' : '0', title: tx('ui.steps.tip') },
-        h('td', { class: 'st-n', text: String(i) }),
+        h('td', { class: 'st-n', text: String(stepNo(level, i)) }),
+        said ? h('td', { class: 'st-say', text: t.say || '' }) : null,
         ins.map(c => { const s = stepShow(level, c, t.inputs, 'in', i); return h('td', { class: 'st-in ' + s.cls, text: s.text }); }),
         outs.map((c, j) => {
           const s = stepShow(level, c, t.expected, 'exp', i);
@@ -1336,7 +1350,7 @@
     if (!cur) return;
     const mk = S.runMarks[cur.k], n = ((S.level && S.level.tests) || []).length;
     c.classList.toggle('bad', !!(mk && mk.passed === false));
-    R.stepAt.textContent = tx('ui.steps.at', { k: cur.k });
+    R.stepAt.textContent = tx('ui.steps.at', { k: stepNo(S.level, cur.k) });
     R.stepPrev.disabled = cur.k <= 0;
     R.stepNext.disabled = cur.k >= n - 1;
   }
@@ -1367,6 +1381,8 @@
 
     if (isStage(level)) return infoPanel(' stage', brief, goal, UST.starGoals(level), R.truth = h('div', { class: 'truth stage-sheet' }));
 
+    if (UP.walks(level)) return infoPanel(' bus', brief, goal, R.truth = UP.sheet(level), starLines(level));   // v1.8: tapes and the given program, no table
+
     // truth table (its rows and cells: buildTruthTable)
     R.ttExtra = null;
     const tbl = buildTruthTable(level);
@@ -1374,26 +1390,26 @@
     const seq = isSeq(level) ? stepsHead(level) : null;   // v1.5: the 步骤表 has its own words and a legend
     const truth = h('div', { class: 'truth' + (seq ? ' steps' : ''), testid: 'truth' },
       h('div', { class: 'sec-h' }, h('span', { class: 'pad' }), seq ? seq.title : tx('ui.truth.title'), h('span', { class: 'grow' }), modeSw, h('span', { class: 'note', text: seq ? seq.note : tx('ui.truth.rows', { n: (level.tests || []).length }) })),
-      seq ? seq.legend : null,
+      seq && !isBus(level) ? seq.legend : null,
       R.ttWrap = h('div', { class: 'tt-wrap' }, tbl),
       // visible on touch screens too (a title tooltip never shows there)
       h('p', { class: 'tt-tip', testid: 'truth-tip', html: icon('tap') + '<span>' + esc(seq ? seq.tip : tx('ui.truth.tip')) + '</span>' }));
     R.truth = truth;
-
-    // star goals
+    return infoPanel(isBus(level) ? ' bus' : '', brief, goal, isBus(level) ? UP.head(level) : null, truth, starLines(level));
+  }
+  // star goals
+  function starLines(level) {
     const P = S.par || {};
     const sw = level.mode === 'switch';
     const g2 = sw ? (P.parts != null ? (P.parts === 0 ? tx('ui.goal.noParts') : tx('ui.goal.parts', { n: P.parts })) : tx('ui.goal.fewerParts')) : (P.cost != null ? tx('ui.goal.cost', { n: P.cost }) : tx('ui.goal.lowerCost'));
     const g3 = sw ? (P.staticRows != null ? (P.staticRows === 0 ? tx('ui.goal.noLeak') : tx('ui.goal.leak', { n: P.staticRows })) : tx('ui.goal.lessPower'))
       : (P.delay != null ? tx('ui.goal.delay', { n: P.delay }) : tx('ui.goal.shorterDelay'));
-    const starGoals = h('div', null,
+    return h('div', null,
       h('div', { class: 'sec-h' }, h('span', { class: 'pad amber' }), tx('ui.goal.title')),
       h('div', { class: 'stars-goal' },
         h('div', { class: 'row', html: starSvg(true) + '<span>' + esc(tx('ui.goal.pass')) + '</span>' }),
         h('div', { class: 'row', html: starSvg(true) + starSvg(true) + '<span>' + esc(g2) + '</span>' }),
         h('div', { class: 'row', html: starSvg(true) + starSvg(true) + starSvg(true) + '<span>' + esc(g3) + '</span>' })));
-
-    return infoPanel('', brief, goal, truth, starGoals);
   }
   // What the chips cover at the top and the bottom of the canvas → the editor fits the board between them
   // (Editor.setInsets). The bottom figure does not follow the status line as it wraps and unwraps (the
@@ -1499,7 +1515,7 @@
     R.run = h('button', { class: 'btn btn-primary run', testid: 'run', 'aria-label': tx('ui.tool.run'), title: tx(touchOnly() ? 'ui.tool.run' : 'ui.tool.runTitleKey'), html: icon('play') + '<span class="lbl">' + esc(tx('ui.tool.run')) + '</span>', onclick: () => { doRun(); } });
     updateHintBtn();
     // v1.5 (E5): 「重新上电」 stands next to 运行测试, on sequence levels only
-    R.repower = isSeq(level) ? h('button', { class: 'btn repower', testid: 'repower', 'aria-label': tx('ui.tool.repower'), title: tx('ui.tool.repowerTitle'), html: icon('power') + '<span class="lbl">' + esc(tx('ui.tool.repower')) + '</span>', onclick: onRepower }) : null;
+    R.repower = isSeq(level) && !UP.walks(level) ? h('button', { class: 'btn repower', testid: 'repower', 'aria-label': tx('ui.tool.repower'), title: tx('ui.tool.repowerTitle'), html: icon('power') + '<span class="lbl">' + esc(tx('ui.tool.repower')) + '</span>', onclick: onRepower }) : null;
     if (isStage(level)) {   // no part to delete, no view to fit: 撤销 and 重做 stand there
       R.del = h('button', { class: 'btn', testid: 'undo', 'aria-label': tx('ui.undo'), title: tx('ui.undo'), html: icon('undo') + '<span class="lbl">' + esc(tx('ui.undo')) + '</span>', onclick: () => histGo(true) });
       R.fit = h('button', { class: 'btn', testid: 'redo', 'aria-label': tx('ui.tool.redo'), title: tx('ui.tool.redo'), html: icon('redo') + '<span class="lbl">' + esc(tx('ui.tool.redo')) + '</span>', onclick: () => histGo(false) });
@@ -1507,7 +1523,9 @@
     const tb = h('div', { class: 'toolbar' + (R.repower ? ' has-repower' : '') }, R.del, isStage(level) ? R.fit : R.clear, isStage(level) ? R.clear : R.fit, h('span', { class: 'grow' }), R.hint, R.repower, R.run);
 
     // v1.6: on an analog level the value strip and the scan bar stand under the board, all in one column
-    const mid = isAnalog(level) ? h('div', { class: 'an-mid' }, wrap, UA.tools()) : wrap;
+    // v1.8: on a bus board the twelve switches (cpu-2) or the bar that walks the machine (cpu-4)
+    const under = isBus(level) ? UP.under(level) : null;
+    const mid = isAnalog(level) ? h('div', { class: 'an-mid' }, wrap, UA.tools()) : under ? h('div', { class: 'pg-mid' }, wrap, under) : wrap;
     const panel = h('section', { class: 'panel p-main', 'aria-label': tx('ui.tab.main') }, pal, mid, tb);
     R.main = panel;
     return panel;
@@ -1643,7 +1661,7 @@
   // do the footprints (body plus pins) of two parts overlap?
   function footOf(c) {
     let r = null;
-    try { r = SPICE.partGeom(c.type).rect; } catch (e) { r = null; }
+    try { r = SPICE.partGeom(c.type, isBus(S.level)).rect; } catch (e) { r = null; }
     r = r || [-60, -40, 60, 40];
     return [c.x + r[0], c.y + r[1], c.x + r[2], c.y + r[3]];
   }
@@ -1833,10 +1851,19 @@
     edCall('setSimResult', sim);
     renderTruth();
     renderLiveChip();
+    if (isBus(S.level)) UP.render();
     fx('setMood', sim && sim.status === 'short' ? 'tense' : 'calm');
   }
   function toggleInput(name) {
     if (isAnalog(S.level)) { UA.onSupply(name); return; }   // v1.6: a supply has no switch
+    if (UP.walks(S.level)) { if (!S.running) UP.press(name); return; }   // v1.8: RST and the tape do what the bar under the board does
+    const four = isBus(S.level) && !(name in S.inputs) ? (S.level.groups || []).find(g => g.name === name && g.bits.every(b => b in S.inputs)) : null;
+    if (four && !S.running) {   // v1.8: four switches in one: the next number
+      const n = four.bits.reduce((a, b) => a * 2 + (S.inputs[b] ? 1 : 0), 0) + 1;
+      four.bits.forEach((b, i) => { S.inputs[b] = (n >> (four.bits.length - 1 - i)) & 1; });
+      Sound.play('toggle'); simulateLive(); tutEvent('toggled', { name: name });
+      return;
+    }
     if (!S.level || S.running || !(name in S.inputs)) return;
     S.inputs[name] = S.inputs[name] ? 0 : 1;
     Sound.play('toggle');
@@ -1854,12 +1881,13 @@
   function seqSig(c) {
     c = c || {};
     return (c.comps || []).map(x => x.id + ':' + x.type).sort().join(',') + '|' +
-      (c.wires || []).map(w => { const a = w.a.comp + '.' + w.a.pin, b = w.b.comp + '.' + w.b.pin; return a < b ? a + '>' + b : b + '>' + a; }).sort().join(',');
+      (c.wires || []).map(w => { const a = w.a.comp + '.' + w.a.pin, b = w.b.comp + '.' + w.b.pin; return a < b ? a + '>' + b : b + '>' + a; }).sort().join(',') + (c.data ? '|' + JSON.stringify(c.data) : '');
   }
   // the board's state brought up to S.circuit and S.inputs → the SimResult to draw (called by simulateLive only)
   function seqLive() {
-    const lvl = S.level, circuit = S.circuit || emptyCircuit(), E = SPICE.seq;
+    const lvl = S.level, circuit = S.circuit || emptyCircuit(), E = isBus(lvl) ? SPICE.bus : SPICE.seq;
     const sig = seqSig(circuit);
+    if (UP.walks(lvl)) return UP.live(sig);   // v1.8: the machine of cpu-4 stands where its bar has walked to
     let q = S.seq;
     if (!q || q.level !== lvl || q.token !== S.levelToken) {
       const M = E.compile(lvl, circuit);                       // the level opens: power-on
@@ -1871,11 +1899,11 @@
     } else if ((lvl.inputs || []).some(n => (q.st.inputs[n] ? 1 : 0) !== (S.inputs[n] ? 1 : 0))) {
       q.st = E.step(q.M, q.st, S.inputs);                      // a switch or a clock button
     }
-    return E.view(q.M, q.st);
+    return E.view(q.M, q.st, { path: !!stepsCurrent() });   // v1.8: on a step of the table, a bus board shows the road of the numbers
   }
   // { M, state } of the live board (null on any other level): for the 步骤表 and the tests. Read only.
   function seqBoard() {
-    if (!isSeq(S.level)) return null;
+    if (!isSeq(S.level) || UP.walks(S.level)) return null;
     if (!S.seq || S.seq.level !== S.level || S.seq.token !== S.levelToken || S.seq.sig !== seqSig(S.circuit)) { try { seqLive(); } catch (e) { warn('seq failed', e); return null; } }
     return { M: S.seq.M, state: S.seq.st };
   }
@@ -1901,9 +1929,11 @@
     const actual = [];
     let st = null;
     try {
+      if (isBus(S.level)) { const r = SPICE.bus.replay(S.level, q.M, k); st = r.state; actual.push(...r.actual); if (!st) return false; } else {
       st = E.powerOn(q.M, tests[0].inputs || {});
       actual.push(E.outputs(q.M, st));
       for (let i = 1; i <= k; i++) { st = E.step(q.M, st, tests[i].inputs || {}); actual.push(E.outputs(q.M, st)); }
+      }
     } catch (e) { warn('seq replay failed', e); return false; }
     const changed = (S.level.inputs || []).some(n => (S.inputs[n] ? 1 : 0) !== (st.inputs[n] ? 1 : 0));
     if (!seqShowState(st, true)) return false;
@@ -1927,6 +1957,7 @@
   // a clock button of the board went down (1) or came up (0): one step each
   function pressInput(name, down, by) {
     if (!S.level || !(name in S.inputs)) return;
+    if (UP.walks(S.level)) { if (down && !S.running) UP.press(name); return; }   // v1.8: CLK is 「走一拍」
     if (down && by === 'pointer') PartTip.pressed = 'IN:' + name;
     // during a run the buttons do nothing; the release after it must still bring the clock back to 0
     if (S.running) return;
@@ -2012,15 +2043,27 @@
     const ins = C.ins.map(col => piece(col, S.inputs, true)).join(' ');
     const outs = C.outs.map(col => piece(col, sim && sim.outputs ? sim.outputs : {}, false)).join(' ');
     let extra = '';
-    if (sim && !sim.ok && sim.message) extra = '  <span class="bad">' + esc(sim.message) + '</span>';
+    const bus = sim && sim.bus, at = bus && isSeq(lvl) && !UP.walks(lvl) ? stepsCurrent() : null;   // v1.8: who shouts on the bus; what the step on the board does
+    if (bus && bus.clash.length && !at) extra = '  <span class="bad">' + esc(tx('editor.bus.clash', { list: txList(bus.clash[0].by.map(x => x.replace(/^IN:/, '').replace(/^XR(?=\d$)/, 'R'))) })) + '</span>';
+    else if (at && lvl.beats && lvl.outputs.includes('BUS0')) extra = '  <span class="' + (bus.clash.length ? 'bad' : 'v1') + '">' + esc(busStep(lvl, at.k, bus.clash)) + '</span>';
+    else if (sim && !sim.ok && sim.message) extra = '  <span class="bad">' + esc(sim.message) + '</span>';
     else if (sim && sim.warnings && sim.warnings.length) extra = '  <span class="warn">' + esc(sim.warnings[0]) + '</span>';
     else if (seqLvl && sim && sim.outputs) {   // some lamps of a number have a wire and others none: the number reads 「?」, so say why
       const open = [].concat.apply([], C.outs.map(c => { const z = c.bits.filter(b => sim.outputs[b] === 'Z'); return c.group && z.length < c.bits.length ? z : []; }));
       if (open.length) extra = '  <span class="warn">' + esc(tx('ui.live.open', { list: txList(open) })) + '</span>';
     }
+    // v1.8: a machine that walks has its numbers in the bar under the board, a step of cpu-3 has its sentence: nothing twice
+    const lone = isBus(lvl) && (UP.walks(lvl) || (at && extra));
+    c.hidden = !!lone && !extra;
     // every value is one unbreakable piece; the line may wrap between them (narrow screens: two lines)
-    c.innerHTML = '<span class="io">' + ins + '</span> <span class="io">→ ' + outs + '</span>' + extra;
+    c.innerHTML = lone ? extra : '<span class="io">' + ins + '</span> <span class="io">→ ' + outs + '</span>' + extra;
     c.title = sim && sim.warnings ? sim.warnings.join('\n') : '';
+  }
+
+  // v1.8, cpu-3: 「第 4 步 MOV R3,R1：总线上是 13，R3 要收下它」
+  function busStep(lvl, k, clash) {
+    const net = (S.sim.nets || []).find(n => n.pins.includes('OUT:BUS.P')), b = lvl.beats[k];
+    return SPICE.bus.say.step(k, b.say, net && net.value === 'Z' ? 'Z' : net ? net.num : null, b.in.D1 * 2 + b.in.D0, clash.length ? clash[0].by : []);
   }
 
   // ------------------------------------------------------------------ persistence of circuits
@@ -2217,7 +2260,7 @@
       // the ghost is as large as the part will be on the board
       let w = 64, hh = 48;
       try {
-        const box = SPICE.partGeom(d.type).box, sc = S.ed.getView().scale;
+        const box = SPICE.partGeom(d.type, isBus(S.level)).box, sc = S.ed.getView().scale;
         w = Math.max(30, (box[2] - box[0]) * sc + 8); hh = Math.max(26, (box[3] - box[1]) * sc + 8);
       } catch (e) { /* keep the default size */ }
       const g = d.ghost = h('div', { class: 'pal-ghost', testid: 'palette-ghost', 'aria-hidden': 'true', html: partIcon(d.type) });
@@ -2923,6 +2966,7 @@
       renderTruth();
       return res;
     }
+    if (UP.walks(lvl)) return runTapes(lvl, res, token, t0);
     R.runChip.hidden = false;
     let failedAt = -1;
     const showRow = (i) => {   // the board, the switches and the status line as in row i
@@ -2930,7 +2974,8 @@
       (lvl.inputs || []).forEach(n => { S.inputs[n] = (row.inputs || {})[n] ? 1 : 0; });
       S.sim = row.sim || S.sim;
       edCall('setSimResult', row.sim || null);
-      if (isSeq(lvl)) { seqShowState(row.state, true); stepsMark(i, row.state); }   // v1.5: the live board goes on from the step shown, the current row of the 步骤表
+      if (isSeq(lvl) && isBus(lvl) && seqShowState(row.state, true)) edCall('setSimResult', S.sim = SPICE.bus.view(S.seq.M, row.state, { path: true }));
+      if (isSeq(lvl)) { if (!isBus(lvl)) seqShowState(row.state, true); stepsMark(i, row.state); }   // v1.5: the live board goes on from the step shown, the current row of the 步骤表
     };
     for (let k = 0; k < shown.length; k++) {
       if (S.runToken !== token) return res;
@@ -2944,8 +2989,8 @@
       S.runMarks[i] = { running: true, actual: null };
       showRow(i);
       // on a long table the count runs over all the rows: they are all being checked
-      R.runChip.textContent = isSeq(lvl) ? tx('ui.run.stepProgress', { k: i, n: rows.length - 1 }) : tx('ui.run.progress', { i: long ? (k === shown.length - 1 ? rows.length : Math.round((k + 1) * rows.length / shown.length)) : k + 1, n: rows.length });
-      renderTruth(); renderLiveChip();
+      R.runChip.textContent = isSeq(lvl) ? tx('ui.run.stepProgress', { k: stepNo(lvl, i), n: rows.length - 1 + stepNo(lvl, 0) }) : tx('ui.run.progress', { i: long ? (k === shown.length - 1 ? rows.length : Math.round((k + 1) * rows.length / shown.length)) : k + 1, n: rows.length });
+      renderTruth(); renderLiveChip(); if (isBus(lvl)) UP.render();
       const tr = R.rowAt && R.rowAt[i] && R.rowAt[i].tr;
       if (tr && !FAST) runShowRow(tr);
       if (!quick) Sound.play('tick'); else if (k % 2 === 0) Sound.play('tick-soft');
@@ -2974,11 +3019,11 @@
       const i = failedAt >= 0 ? failedAt : (res.firstFail >= 0 ? res.firstFail : 0);
       const row = rows[i] || {};
       const seq = isSeq(lvl);   // v1.5: a step has a number from 0, and its message names the step itself
-      const insTxt = (seq ? stepInsText(lvl, i) : colsText(truthCols(lvl).ins, row.inputs, true)).join(tx('list.comma'));
-      R.runChip.textContent = seq ? tx('ui.run.stepFailed', { k: i }) : tx('ui.run.rowFailed', { n: i + 1 });
+      const insTxt = (seq && isBus(lvl) ? [] : seq ? stepInsText(lvl, i) : colsText(truthCols(lvl).ins, row.inputs, true)).join(tx('list.comma'));
+      R.runChip.textContent = seq ? tx('ui.run.stepFailed', { k: stepNo(lvl, i) }) : tx('ui.run.rowFailed', { n: i + 1 });
       runShowEnd(R.rowAt && R.rowAt[i] && R.rowAt[i].tr);
       if (seq) {
-        showFail(insTxt ? tx('ui.run.stepFailedWith', { inputs: insTxt }) : tx('ui.run.stepFailed', { k: i }), failDetail(lvl, row), null, 'step');
+        showFail(insTxt ? tx('ui.run.stepFailedWith', { inputs: insTxt }) : tx('ui.run.stepFailed', { k: stepNo(lvl, i) }), failDetail(lvl, row), null, 'step');
         // the strip says it all (「第 9 步：Z 应为 0，实际是 1」): the card starts as the strip when, open, it would lie on
         // the lamp it speaks of (seq-7 in a window of 1280 × 720). With a reason to read it stays open
         if (!stepWhy(lvl, row) && failHidesLamp(row)) setFailCompact(true);
@@ -3013,6 +3058,17 @@
     showFail(f.title, f.text);
     const d = R.fail.querySelector('.d');   // 「2.85–3.15 V」 never parts at its dash
     if (d) d.replaceChildren(...f.text.split(/([−\d.]+–[−\d.]+)/).map((s, i) => (i % 2 ? h('span', { class: 'an-whole', text: s }) : s)));
+    runFailed();
+    return res;
+  }
+  // v1.8: the run of cpu-4: its machine walks every tape on the board, and stands still at the beat that went wrong
+  async function runTapes(lvl, res, token, t0) {
+    const at = () => performance.now() - t0, alive = () => S.runToken === token && S.level === lvl;
+    await UP.play(res, { ms: RUN_ROWS_MS, fast: FAST, now: at, alive, until: ms => sleep(Math.max(0, ms - at())) });
+    if (!alive()) return res;
+    S.running = false; setRunUi(false);
+    if (res.passed) return runPassed(lvl, res, token, t0);
+    showFail(tx('stage.fail'), res.message);
     runFailed();
     return res;
   }
@@ -3056,7 +3112,7 @@
     return res;
   }
   // the version of this build: SPICE.UI.version, and 「v1.2」 on the title screen and the end card
-  const VERSION = '1.7.0', VERSION_LABEL = 'v' + VERSION.split('.').slice(0, 2).join('.');
+  const VERSION = '1.8.0', VERSION_LABEL = 'v' + VERSION.split('.').slice(0, 2).join('.');
   // run pacing, ms from the press on 「运行测试」 (CONTRACT §11)
   // f6 G9: the whole verdict used to end 1.80–1.89 s after the press (rows 1.3 s, card at 1.45 s, entrance by 1.7 s,
   // stars by 1.85 s) and went over 2 s on a busy machine. Now: rows 1.2 s, card at 1.25 s, entrance over by 1.5 s,
@@ -3184,7 +3240,7 @@
         h('div', { class: 'icon', html: partIcon(lvl.unlocks) }),
         h('div', null, h('div', { class: 'h', text: tx('ui.result.newPart', { name: U.name, type: lvl.unlocks }) }), h('p', { text: SPICE.partDesc(lvl.unlocks, lvl.mode) }),
           // the last parts of the newest tier stand in no 零件栏 yet
-          levels().some(l => l !== lvl && (l.palette || []).includes(lvl.unlocks)) ? null : h('p', { class: 'later', text: tx('ui.result.partLater') }))));
+          levels().some(l => l !== lvl && (l.palette || []).includes(lvl.unlocks)) ? null : h('p', { class: 'later', text: tx(isBus(lvl) ? 'ui.result.partFixed' : 'ui.result.partLater') }))));
     }
     // the level's side levels (支线练习关): one more block with a link, never a third button in the row below
     const sides = sidesOf(lvl);
@@ -3213,7 +3269,7 @@
     const card = h('div', { class: 'res-card', role: 'dialog', 'aria-modal': 'true', 'aria-label': tx('ui.result.aria') },
       h('div', { class: 'res-top' },
         h('div', { class: 'k', text: tierById(lvl.tier).name + ' ' + levelNo(lvl) + '  ' + lvl.title }),
-        h('h2', { text: tx('ui.result.title') })),
+        h('h2', { text: tx(lvl.stage === 'asm' ? 'ui.result.titleProgram' : 'ui.result.title') })),
       stars,
       tbl,
       h('p', { class: 'res-note' + (isAnalog(lvl) ? ' an-words' : ''), text: note }),
@@ -4019,6 +4075,7 @@
     if (t.indexOf('palette:') === 0) return R.pal ? R.pal[t.slice(8)] || null : null;
     if (isStage(S.level) && !/^(run|netlist|hint|truth)$/.test(t)) return edCall('target', t) || null;
     if (isAnalog(S.level)) { const el = UA.target(t); if (el) return el; }   // 'scan', 'truth'
+    if (isBus(S.level)) { const el = UP.target(t); if (el) return el; }      // 'rom:XROM.3'
     switch (t) {
       case 'run': return R.run;
       case 'netlist': return R.net;
@@ -4073,6 +4130,7 @@
     const u = (step && step.until) || '', list = steps || (S.tut && S.tut.steps) || [], cast = tutCast(list);
     // v1.8: a stage says whether the step is reached; a step that was reached stays done (never false)
     if (isStage(S.level)) { if (u.indexOf('work:') !== 0) return null; try { return SPICE.Stage.reached(S.level, S.circuit, u.slice(5)) ? true : null; } catch (e) { warn('Stage.reached failed', e); return null; } }
+    if (u.indexOf('data:') === 0) return isBus(S.level) ? UP.filled(u) : null;   // v1.8: a line of the program store
     if (u === 'placed' || u.indexOf('placed:') === 0) {
       const type = u.slice(7);
       const at = list.indexOf(step), nth = at < 0 ? 1 : list.slice(0, at + 1).filter(st => st && st.until === u).length;
@@ -4634,7 +4692,7 @@
       // v1.6: an analog level says what a step needs besides its target: what the bubble must keep off (its value strip, the
       // pencil line; 'comp:R1': a part on the board), what it had better not cover ([element, weight]; goal, side, own: the
       // weights of the 目标 chip, of the 网表 column and of the player's own parts), and whether the 零件栏 is wanted at all
-      const room = isAnalog(S.level) ? UA.guideRoom(step) : null;
+      const room = isAnalog(S.level) ? UA.guideRoom(step) : stageRoom(step);
       const bans = room ? room.ban.map(e => typeof e === 'string' ? tutTarget(e).rect : shown(e) ? rectOf(e) : null).filter(Boolean) : [], soft = room ? room.soft.filter(q => shown(q[0])).map(q => Object.assign(rectOf(q[0]), { k: q[1] })) : [];
       const tools = [S.ref.main && S.ref.main.querySelector('.toolbar'), S.ref.main && (!room || room.palette) && S.ref.main.querySelector('.palette')].filter(shown).map(rectOf);
       // O-2: what the player reads while following a step: the 任务 column (brief, goal, 真值表, stars) and,
@@ -4929,6 +4987,7 @@
         h('p', { text: tx('manual.goal.2') }),
         h('p', { text: tx('manual.goal.3') }),
         stageLis.length ? h('section', { testid: 'manual-stage' }, H(tierById(S.level.tier).name), h('ul', null, stageLis)) : null,
+        UP.manual(S.level).map(m => h('section', { testid: 'manual-' + m.name }, H(tx('manual.' + m.name)), lis(m.name, m.n))),   // v1.8: thick wires, programs
         here ? steps : hereV ? volts : null,
         H(tx('manual.controls'), 'amber'),
         h('div', { class: 'ctl-grid' }, coarse ? [touch, mouse, keys] : [mouse, keys, touch]),
@@ -5044,7 +5103,8 @@
     const b = el.getBoundingClientRect(), w = b.width, hh = b.height;
     const x0 = r.left + r.width / 2 - w / 2, x1 = x0 + w;
     const shown = e => e && e.isConnected && !e.hidden && e.offsetParent;
-    const blocks = [S.ref.liveChip, S.ref.runChip, S.ref.goalChip].filter(shown).map(e => { const c = e.getBoundingClientRect(); return { x: c.left, y: c.top, w: c.width, h: c.height }; });
+    const kept = stageRoom({ toast: true });
+    const blocks = [S.ref.liveChip, S.ref.runChip, S.ref.goalChip].concat(kept ? kept.ban : []).filter(shown).map(e => { const c = e.getBoundingClientRect(); return { x: c.left, y: c.top, w: c.width, h: c.height }; });
     const tb = tutBubbleRect();
     if (tb) blocks.push(tb);
     const inWay = blocks.filter(c => c.w > 0 && c.h > 0 && c.x < x1 + GAP && c.x + c.w > x0 - GAP);
