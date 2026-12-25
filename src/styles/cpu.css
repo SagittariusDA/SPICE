@@ -140,5 +140,6 @@
   .pg-bit { width:50px; height:40px; }
   .pg-bar { flex-wrap:wrap; padding:6px 8px; }
   .pg-btn span { font-size:13px; }
-  .pg-btn { padding:0 9px; }
+  .pg-foot .pg-buttons { flex:1 1 100%; gap:6px; }
+  .pg-foot .pg-btn { flex:1 1 0; min-width:0; padding:0 4px; gap:4px; }   /* three words share the 236 px of the column */
 }

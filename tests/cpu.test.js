@@ -106,6 +106,15 @@ describe('the boards with bus wires', () => {
     assert.match(says, /撞车|一起/);
     assert.match(SPICE.runLevel(l, { comps: [], wires: [] }).rows[0].message, /应为 6，实际是 0/);
   });
+  it('a wrong line of the netlist is told in a whole sentence, with its line and its own name', () => {
+    const l = level('cpu-4'), at = (text) => SPICE.parseNetlist(l, text).errors.map((e) => [e.line, e.message]);
+    assert.deepEqual(at('X1 N[3:0] CAL Q DLATCH'), [[1, 'N[3:0] 和 X1 的这只脚粗细不一样：四根一组的节点要写 [3:0]，单根的不写']]);
+    assert.deepEqual(at('V1 N[3:0] LD DC 0'), [[1, 'V1 两头的节点粗细不一样：四根一组的节点要写 [3:0]，单根的不写']]);
+    assert.deepEqual(at('X1 Z CAL Q DLATCH\nX1 Q OP3 Y AND'), [[2, '零件名 X1 重复了：第 1 行已经用过这个名字']]);
+    assert.deepEqual(at('XPC Z CAL Q DLATCH'), [[1, '零件名 XPC 已被关卡自带的零件占用，请换一个名字']]);
+    assert.deepEqual(at('X7 Z AND'), [[1, 'X7 是 AND，需要 3 个节点（A B Y），这里写了 1 个']]);
+    for (const t of ['V1 Z', 'R1 Z 0 1k', 'X1', 'X1 Z CAL ZS CNT4', 'X1 A B Y AND2']) for (const [n, m] of at(t)) assert.ok(n === 1 && /[\u4e00-\u9fff]/.test(m) && !/\{|undefined/.test(m), m);
+  });
   it('the order of the parts and wires changes nothing', () => {
     for (const l of CPU.filter((x) => x.bus)) {
       const s = l.solution, turned = Object.assign({}, s, { comps: s.comps.slice().reverse(), wires: s.wires.slice().reverse().map((w) => ({ id: w.id, a: w.b, b: w.a })) });
@@ -131,7 +140,7 @@ describe('the program levels', () => {
   });
   it('a typing error names its line; a program keeps the words the player typed', () => {
     const r = SPICE.parseNetlist(l, 'IN R0\nFOO R1'), ok = SPICE.parseNetlist(l, 'again: in r0 ; first\nJMP again');
-    assert.equal(r.circuit, null); assert.equal(r.errors[0].line, 2); assert.match(r.errors[0].message, /第 2 行/);
+    assert.equal(r.circuit, null); assert.equal(r.errors[0].line, 2); assert.equal(r.errors[0].message, '没有 “FOO” 这条指令');   // the panel adds 「第 2 行：」
     assert.equal(SPICE.toNetlist(l, ok.circuit).body, 'again: in r0 ; first\nJMP again');
   });
   it('a failed run says on which tape and beat, and where a pair outside the tapes went wrong', () => {

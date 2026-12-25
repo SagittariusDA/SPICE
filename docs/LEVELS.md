@@ -173,5 +173,28 @@ is a small tank and size costs power (spi-1, spi-2); an odd ring never comes to 
 of seq-1, which remembers); a slow pull and a fast push make a beat of a wanted length (spi-5). POR and CLKGEN go to
 tier 8, where the processor needs a reset and a clock.
 
+### Tier `cpu` 微处理器（汇编） (boards with bus wires, then programs, v1.8)
+
+The parts of tier 5 become a machine, and then the machine gets something to do. cpu-1 … cpu-4 are gate boards with thick
+wires (four lines in one); cpu-5 … cpu-7 are programs of instruction cards, and the machine of the four boards runs them in
+view, with the 汇编 text of the same words beside the list. Story and themes of cpu-1 … cpu-5: the owner's script of act III;
+cpu-6 and cpu-7 are ours, their story slots are empty (only the 历史档案 is written). Main line only. Data in
+`src/levels/cpu-*.js`, the instruction set and the bus: CONTRACT §16; design and proofs: `docs/DESIGN-v18-cpu.md`,
+`tools/design-v18/`.
+
+| # | id | title | the player builds or writes | what is tested | 零件栏 / cards | unlocks | par | the step hint 3 leaves |
+|---|---|---|---|---|---|---|---|---|
+| 1 | cpu-1 | 给操作码起外号 (guided) | operation code → F1 F0 MV, one NOT and one NOR | OP A B → Y (15 rows) | NOT NAND AND OR NOR XOR MUX | DEC | cost 5 / delay 26 | MV = NOR(OP1, OP0) |
+| 2 | cpu-2 | 自己翻页的书 (guided) | CNT4 as program counter, RST into LD; line 3 of the program with twelve switches | RST, then LINE and R0 beat by beat (11 steps) | CNT4 REG4 NOT AND OR | PC | 60 / 15 | the number 3 behind 1001 0000 |
+| 3 | cpu-3 | 数据搬家公司 | who speaks (DEC24), who listens (gates), N through a BUF4 onto the bus | ten MOV, the value on BUS (10 steps) | BUF4 DEC24 NOT NAND AND OR NOR | RF | 30 / 9 | NUM also shuts up the registers: OFF |
+| 4 | cpu-4 | 学会看脸色拐弯 (boss of the board half) | Z kept in a DLATCH while CAL, LD of the program counter for JMP and JZ | a program of 14 lines on three tapes | DLATCH DFF MUX NOT NAND AND OR NOR XOR | CTL | 11 / 52 | LD = jump AND (OP3 OR the stored Z) |
+| 5 | cpu-5 | 游泳馆的秘密客人 (guided) | twenty 5, then a 9: a loop with a counter | one tape, 21 reports | MOV ADD SUB OUT JZ JMP | – | 7 lines / 51 beats | the count: 10 |
+| 6 | cpu-6 | 用加法做乘法 | a × b by adding, pair after pair | three tapes, then all 76 pairs with a × b ≤ 15 | MOV ADD SUB IN OUT JZ JMP | – | 9 / 169 | b = 0 needs no test: 16 a is 0 in four bits |
+| 7 | cpu-7 | 更相减损 (tier boss) | the greatest common divisor by subtraction | four tapes, then all 64 pairs from 1 to 8 | all nine | – | 12 / 237 | b = b − a |
+
+What makes them different to play: a word is just bits until something reads it (cpu-1, cpu-2); one wire for everybody, so
+somebody has to be silent (cpu-3); a condition is a bit kept from an earlier beat (cpu-4); then no wire at all: the same
+machine, another list, another job (cpu-5 … cpu-7). ★★ = lines, ★★★ = beats over all tapes in the program levels.
+
 Positions: put reference-solution components at sensible world coordinates (board 1000×600, inputs
 at x≈70, outputs at x≈930, VDD top, GND bottom) so they look tidy when the editor loads them.

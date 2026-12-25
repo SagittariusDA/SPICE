@@ -43,7 +43,7 @@ head('Instructions');
   ok(!typed.errors.length && same(typed.words, level('cpu-5').solution.data.XROM), 'typed freely: ' + js(typed));
   ok(same(I.asm('MOV R0,#-1'), I.asm('MOV R0,#15')) && same(I.asm('MOV R0,#0x0F'), I.asm('MOV R0,#0b1111')), 'numbers');
   const bad = [['FOO R1', 'name'], ['MOV R9,#1', 'reg'], ['MOV R1', 'missing'], ['ADD R0,#16', 'number'], ['JZ nowhere', 'where'], ['x: IN R0\nx: IN R1', 'twice'], ['OUT 5 6', 'extra'], ['R1: IN R0', 'label'], [new Array(17).fill('IN R0').join('\n'), 'long'], ['ADD 3,R0', 'reg'], ['ADD R0,x', 'reg'], ['JMP 16', 'number'], ['ADD R0,#', 'number'], ['IN', 'missing'], ['1st: IN R0', 'label']];
-  for (const [t, k] of bad) { const r = I.assemble(t); ok(r.errors.length && r.errors[0].kind === k, 'typed “' + t.slice(0, 20) + '”: ' + js(r.errors)); for (const e of r.errors) { const m = SAY.typed(e); ok(m.startsWith('第 ' + e.line + ' 行') && !/undefined|NaN|\{/.test(m), m); } }
+  for (const [t, k] of bad) { const r = I.assemble(t); ok(r.errors.length && r.errors[0].kind === k, 'typed “' + t.slice(0, 20) + '”: ' + js(r.errors)); for (const e of r.errors) { const m = SAY.typed(e); ok(e.line >= 1 && /[\u4e00-\u9fff]/.test(m) && !/undefined|NaN|\{|第 \d+ 行/.test(m), m); } }
   // listing and back
   for (let k = 0; k < 2000; k++) { const w = Array.from({ length: 1 + rnd(16) }, () => rnd(4096)), n = I.length(w), r = I.assemble(I.source(w)); ok(!r.errors.length && same(r.words, w.slice(0, n).map(I.clean)), 'listing\n' + I.source(w)); }
   // the edits of the card list: a program with an empty line put in, or taken out again, reports the same
@@ -278,7 +278,7 @@ head('Netlist typed by hand');
   const lv = level('cpu-4'), text = '* 我的跳转\nXL z cal zs DLATCH\nXJ OP1 OP0 j AND   ; 后两位\nXK OP2 j jump AND\nXA jump OP3 a NAND\nXB jump zs b NAND\nXC a b LD NAND\nV1 N[3:0] D[3:0]', r = E.parse(lv, text);
   ok(!r.errors.length && E.judge(lv, r.circuit).pass && starsOf(lv, r.circuit, { pass: true }) === 3, 'cpu-4 by hand: ' + js(r.errors));
   const bad = [['X1 A B Y AND2', 'part'], ['X1 Z CAL ZS CNT4', 'part'], ['X1 Z CAL AND', 'nodes'], ['X1 N[3:0] CAL Q DLATCH', 'width'], ['XPC Z CAL Q DLATCH', 'name'], ['X1 Z CAL Q DLATCH\nX1 Q OP3 Y AND', 'name'], ['V1 N[3:0] LD DC 0', 'width'], ['V1 N[3:0] D[3:0] DC 5', 'form'], ['R1 Z LD 100', 'form'], ['hello', 'form']];
-  for (const [t, k] of bad) { const e = E.parse(lv, t).errors; ok(e.length === 1 && e[0].kind === k, 'typed “' + t.replace(/\n/g, ' / ') + '”: ' + js(e)); }
+  for (const [t, k] of bad) { const e = E.parse(lv, t).errors; ok(e.length === 1 && e[0].kind === k, 'typed “' + t.replace(/\n/g, ' / ') + '”: ' + js(e)); const m = E.parseText(lv, t).errors[0].message; ok(/[\u4e00-\u9fff]/.test(m) && !/undefined|NaN|\{/.test(m), m); }
   // what does not fit is left out and never throws: a bus on a single pin, a pin that is not there, a part that is not there
   const odd = { comps: [{ id: 'X1', type: 'AND', x: 0, y: 0 }], wires: ['XROM.N-X1.A', 'X9.Y-X1.B', 'X1.Q-XPC.LD', 'IN:IN.P-XPC.LD'].map((w, i) => ({ id: 'w' + i, a: E.end(w.split('-')[0]), b: E.end(w.split('-')[1]) })) }; ok(E.expand(lv, odd).dropped.length === 4 && !E.judge(lv, odd).pass, 'wires that do not fit');
   console.log('  the jump logic written by hand gets ★★★; ' + bad.length + ' errors named');

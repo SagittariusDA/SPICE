@@ -470,26 +470,26 @@
   }
   /** The player's lines back into a circuit (positions are the editor's business). errors: [{ line, kind, what }]: part (not in
    * the 零件栏), nodes (how many a part needs), width (a bus on a single pin or the other way round), name (used twice or by a
-   * fixed part), form. A word after ';' and a line that starts with '*' are remarks. */
+   * fixed part; first = the line that has it already), form; id = the part of the line. A word after ';' and a line that starts with '*' are remarks. */
   function parse(level, body) {
-    const errors = [], comps = [], bad = (line, kind, what) => errors.push({ line, kind, what }), F = fixedNets(level), nodes = new Map();
-    const ids = new Set((level.locked || []).map((x) => x.id.toUpperCase())), up = new Map(), find = (k) => { while (up.has(k)) k = up.get(k); return k; };
+    const errors = [], comps = [], bad = (line, kind, what, more) => errors.push(Object.assign({ line, kind, what }, more)), F = fixedNets(level), nodes = new Map();
+    const ids = new Map((level.locked || []).map((x) => [x.id.toUpperCase(), 0])), up = new Map(), find = (k) => { while (up.has(k)) k = up.get(k); return k; };
     const isWide = (s) => s.endsWith(W), put = (node, pin) => { const k = node.toUpperCase(); if (!nodes.has(k)) nodes.set(k, []); nodes.get(k).push(pin); };
     for (const n of F.nets) for (const p of n.pins) put(n.name, { comp: p.comp, pin: p.pin, out: p.out, net: n });
     I.half(String(body)).split(/\r?\n/).forEach((raw, i) => {
       const s = raw.replace(/;.*$/, '').trim(), line = i + 1; if (!s || s[0] === '*') return;
       const t = s.split(/\s+/), id = t[0].toUpperCase();
       if (id[0] !== 'V' && id[0] !== 'X') { bad(line, 'form', t[0]); return; }
-      if (ids.has(id)) { bad(line, 'name', t[0]); return; } ids.add(id);
+      if (ids.has(id)) { bad(line, 'name', t[0], { first: ids.get(id) }); return; } ids.set(id, line);
       if (id[0] === 'V') {
-        if (t.length < 3 || !/^(DC )?0$/i.test(t.slice(3).join(' ') || '0')) { bad(line, 'form', s); return; }
-        if (isWide(t[1]) !== isWide(t[2])) { bad(line, 'width', t[2]); return; }
+        if (t.length < 3 || !/^(DC )?0$/i.test(t.slice(3).join(' ') || '0')) { bad(line, 'form', s, { id: t[0], wire: true }); return; }
+        if (isWide(t[1]) !== isWide(t[2])) { bad(line, 'width', t[2], { id: t[0], wire: true }); return; }
         const a = find(t[1].toUpperCase()), b = find(t[2].toUpperCase()); if (a !== b && a !== '0' && b !== '0') up.set(b, a); return;
       }
       const type = t[t.length - 1].toUpperCase(); if (!LIB[type] || !level.palette.includes(type)) { bad(line, 'part', t[t.length - 1]); return; }
       const sh = show(type), pins = sh.left.concat(sh.right), names = t.slice(1, -1);
-      if (names.length !== pins.length) { bad(line, 'nodes', type + ' ' + pins.length + ' ' + names.length); return; }
-      const odd = names.findIndex((n, k) => n !== '0' && isWide(n) !== Array.isArray(pins[k])); if (odd >= 0) { bad(line, 'width', names[odd]); return; }
+      if (names.length !== pins.length) { bad(line, 'nodes', type + ' ' + pins.length + ' ' + names.length, { id: t[0] }); return; }
+      const odd = names.findIndex((n, k) => n !== '0' && isWide(n) !== Array.isArray(pins[k])); if (odd >= 0) { bad(line, 'width', names[odd], { id: t[0] }); return; }
       comps.push({ id, type, x: 0, y: 0 }); pins.forEach((p, k) => { if (names[k] !== '0') put(names[k], { comp: id, pin: nameOf(p), out: sh.right.includes(p) }); });
     });
     const nets = new Map(); for (const [k, l] of nodes) { const r = find(k); nets.set(r, (nets.get(r) || []).concat(l)); }
@@ -759,10 +759,10 @@
       const w = String(e.what).split(' ');
       switch (e.kind) {
         case 'part': return T(LIB[String(e.what).toUpperCase()] ? 'logic.notAllowed' : 'net.err.unknownGateList', { type: e.what, word: e.what, list: level.palette.join(T('list.sep')) });
-        case 'nodes': return T('net.err.gateNodes', { name: 'X', type: w[0], want: w[1], pins: pins(w[0]).map((p) => p.name + (p.wide ? W : '')).join(' '), got: w[2] });
-        case 'width': return T('net.err.bus', { node: e.what });
-        case 'name': return T('net.err.nameLocked', { name: e.what });
-        default: return T('net.err.letterGate', { name: w[0] });
+        case 'nodes': return T('net.err.gateNodes', { name: e.id, type: w[0], want: w[1], pins: pins(w[0]).map((p) => p.name + (p.wide ? W : '')).join(' '), got: w[2] });
+        case 'width': return T(e.wire ? 'net.err.busWire' : 'net.err.bus', { node: e.what, id: e.id });
+        case 'name': return T(e.first ? 'net.err.nameTwice' : 'net.err.nameLocked', { name: e.what, line: e.first });
+        default: return e.wire ? T('net.err.wireForm', { name: e.id, usage: T('net.usage.wire', { name: e.id }) }) : T('net.err.letterGate', { name: w[0] });
       }
     }
     return { t, verdict, beat, fields, step, typed, net, pair, numbers };

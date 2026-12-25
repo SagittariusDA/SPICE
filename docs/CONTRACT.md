@@ -52,6 +52,7 @@ Everything is ready for tier 7 「SPICE」 (v1.7: waveforms, `analysis.type: 'tr
 | `src/ui.js`, `src/style.css`, `src/index.html` | ui agent | screens, panels, netlist panel, truth table, tutorial overlay, dialogue, saves, sound |
 | `src/paper.js`, `src/styles/paper.css` | programming (v1.6) | `SPICE.Paper`: draws the 打印纸 on a 2D context; no DOM, no state (§8 'The analog board') |
 | `src/ui-analog.js`, `src/styles/analog.css` | programming (v1.6) | `SPICE.UIAnalog`: the screen of an analog level: sheet, value strip, scan bar, star lines, printed run; ui.js only asks `isAnalog(level)` in short hooks |
+| `src/isa.js`, `src/bus.js`, `src/editor-bus.js`, `src/ui-program.js`, `src/stages/asm-*.js` | programming (v1.8) | tier 微处理器: instruction set, bus wires, program levels (§16) |
 | `build.js` | (exists) | inlines src into `dist/SPICE-MVP.html` |
 | `tests/logic.test.js` | logic agent | `node --test` unit tests |
 | `tests/levels.test.js` | levels agent | every reference solution passes, every wrong solution fails, data sanity |
@@ -2213,3 +2214,78 @@ A level that is not a board of parts has `mode: 'stage', stage: '<kind>'`. Files
 - ★★ = `metrics.size` within `par.size`, ★★★ = `metrics.speed` within `par.speed` too; par: `level.par` or the numbers of `level.solution`.
 - A tutorial step's `target` is `run`, `netlist`, `truth` (the sheet), `hint` or a name for `target()`; `until: 'work:<name>'` asks `reached`.
 - Test: `tests/e2e-stage.js` (a toy stage registered in the page).
+
+## 16. Tier 微处理器 (v1.8): bus wires and programs — `SPICE.isa`, `SPICE.bus`, `SPICE.asm`
+
+Design, proofs and the reasons: `docs/DESIGN-v18-cpu.md`. cpu-1 … cpu-4 are gate levels with `bus: true`; cpu-5 … cpu-7 are stages
+of the kind `asm` (§15). All of them run on the same engine: `SPICE.seq`, bit by bit.
+
+| File | What |
+| --- | --- |
+| `src/isa.js` | `SPICE.isa`: the instruction set, assembler, listing, the edits of the card list, the interpreter. Pure |
+| `src/bus.js` | `SPICE.bus`: the parts of the tier, bus pins, the netlist with buses, runner, live board, sentences. Pure |
+| `src/editor-bus.js` | how a bus board is drawn and touched (the hooks in editor.js say `this._bus`) |
+| `src/stages/asm-engine.js`, `asm-view.js`, `src/styles/stage-asm.css` | the program levels: `SPICE.asm`, the list with its cards and the machine beside it |
+| `src/ui-program.js`, `src/styles/cpu.css` | `SPICE.UIProgram`: the machine walked beat by beat, tapes, 逐拍记录; the panels of cpu-1 … cpu-4 |
+| `src/i18n/zh-CN/cpu.js` | every word of the tier |
+
+### The instruction set
+A word has 12 bits, `OP R N`, four each. OP: the highest bit says that the operand is the number N; the other three are the code.
+R = D1 D0 S1 S0. N is a number or a line. A program is an array of at most 16 words; the word 0 does nothing.
+
+| | OP | | | OP | | | OP |
+|---|---|---|---|---|---|---|---|
+| ADD Rd,Rs / Rd,#n | 0001 / 1001 | AND Rd,Rs / Rd,#n | 0101 / 1101 | IN Rd | 1000 with N = 0 |
+| SUB Rd,Rs / Rd,#n | 0010 / 1010 | OR Rd,Rs / Rd,#n | 0110 / 1110 | JZ n | 0111 |
+| MOV Rd,Rs / Rd,#n | 0100 / 1100 | OUT Rs / #n | 0011 / 1011 | JMP n | 1111 |
+
+ADD, SUB, AND and OR set Z (the result is 0); the others leave it alone. IN waits for the tape. One instruction, one beat.
+- `show(word)` → `'SUB R2,#1'`; `asm(text)` → words; `assemble(text)` → `{ words, errors: [{ line, kind, what }] }`; `source(words)` →
+  text with labels that assembles back. Full-width signs, small letters, a missing `#`, Chinese labels and `;` remarks are read.
+- `insert(words, i, word)`, `remove(words, i)`, `move(words, from, to)`, `put(words, i, word)`: jumps follow the card they point at. A card put in
+  at the end, or the last one taken away, changes no jump. A 17th line → `null`.
+- `run(words, tape, { limit, expect, loop })` → `{ beats: [what each beat did], outs, end, count, … }`: the interpreter. The tapes of a
+  level run on the board, bit by bit; only the pairs of `every` run here (check.js proves that both say the same).
+
+### Bus boards: `level.bus === true`
+- `inputs` and `outputs` stay bits (`A3`, `A2`, …); `groups: [{ name, bits, split?, labels? }]` makes one field of four of them: board pin
+  `IN:A` / `OUT:Y` with pin `P`. `split`: separate switches under one name (OP). `labels`: the words for its values.
+- A bus pin (`D`, `Q`, `A`, `Y`, `N`, …) stands for four bit pins, one thick wire for four thin ones; thick joins only thick. In the
+  circuit it is an ordinary wire: `{ a: { comp: 'XPC', pin: 'Q' }, b: { comp: 'XROM', pin: 'A' } }`. `SPICE.bus.expand` makes bits of it.
+- Three-state parts (BUF4, TREG4) may share one wire. Nobody speaks: `Z`; two at once: a clash, the run fails and names them.
+- `circuit.data = { XROM: [16 words] }`: what the player filled into a part of the level. `level.data`: what it holds at the start;
+  `level.open: { XROM: [3] }`: the lines he may change.
+- One of: `rows: [{ in: { OP, A, B }, out: { Y }, say }]` (combinations), `beats: [{ in, before?, after?, say }]` (a step = one whole beat: values
+  before and after the edge, counted from 1 on the screen), `tapes: [{ name, tape, expect }]` (a program in the ROM runs; no table, the bar walks).
+  `codes`: the table of codes of cpu-1. `regs`: registers that are checked at the end. `par` is written down; check.js proves it.
+- Netlist: `XROM LINE[3:0] OP3 … N[3:0] ROM`, its content in a `+ DATA=X$…$` line, a wire between fixed nodes `V1 D[3:0] N[3:0] DC 0`.
+- logic.js hands `runLevel`, `simulate`, `toNetlist`, `parseNetlist` and `parOf` of such a level to `SPICE.bus` (results in the shapes of §3
+  and §5; with tapes also `at` = `{ tape, beat }` and `message`, the sentence of the red card).
+- New in `SPICE.LIB`: BUF4 DEC24 TREG4 SEL4 DEC PC ROM REG1 CTL RF EX (`tier8: true`). `partGeom(type, true)`: the chip with its bus pins.
+
+### The editor
+`new Editor(host, { readOnly: true })`: a board to look at, always seen whole, no pulses, `tapped` only. `setData(data)` / `getData()`: the ROM lines;
+`setBits(on)`: thick wires read as bits or as a number; `Editor.busBoard(on)`: the geometry of a bus board in tests without a page.
+
+### Program levels: `mode: 'stage', stage: 'asm'`
+- Level: `palette` (names of instructions), `tapes: [{ name, tape, expect }]`, `every: { what, tapes }` (pairs that are only tried, so that a program
+  made for the shown tapes fails), `pair: { say: '{a} × {b}' }`, `par: { size, speed }` (lines that say something; beats over all `tapes`), `solution` /
+  `wrong[].work` = `asm(text)` (levels/_lib.js).
+- `work = { rom: [words], src? }`; `src` is the typed text, kept while it says the same words. `SPICE.asm.board(level)` = the machine with these
+  tapes, `circuitOf(work)` = its circuit: the machine of cpu-1 … cpu-4 with CTL, all of it on the board.
+- Beyond §15 the view has `guideRoom(step | { toast: true })` → `{ ban, … }` (what a bubble or a toast must not cover) and uses `api.event(name)`
+  (something the guide waits for).
+- `data-fit` on `.asm`: `wide` (list and machine side by side), `tall` (phone: 改程序 / 看机器, `data-mode`), `low` (phone on its side).
+
+### Steps of the guide
+`target`: `rom:XROM.3` (the twelve switches), `until`: `data:XROM.3` (line 3 is as in the reference), `work:line:2:SUB`, `work:word:4:JMP 1`, `stepped:4`.
+
+### Test ids
+Boards: `codes`, `rom-line-<k>`, `rom-switches`, `rom-bit-<0…11>`, `beat-reset`, `beat-step`, `beat-play`, `beat-say`, `beat-regs`, `beat-tape`, `tape-<k>`,
+`trace`, `trace-row-<k>`. Programs: `asm-card-<name>`, `asm-line-<k>`, `asm-num-<k>` (breakpoint), `asm-mode-edit`, `asm-mode-run`, `asm-strip`,
+`asm-d-R<k>`, `asm-s-R<k>`, `asm-less`, `asm-number`, `asm-more`, `asm-up`, `asm-down`, `asm-delete`, `asm-board`, `asm-count`.
+
+### Proof
+`node --test tests/cpu.test.js` (rules of the tier, every reference and every mistake through `runLevel`); `node tests/e2e-cpu.js [cpu-1 …]
+[--size=desktop|phone] [--shots=<folder>]` (all seven levels built by hand, with mouse and with touch); `node tools/design-v18/check.js [n]` (the long
+proof: pars by search, the board against the interpreter on random programs).

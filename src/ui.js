@@ -3112,7 +3112,7 @@
     return res;
   }
   // the version of this build: SPICE.UI.version, and 「v1.2」 on the title screen and the end card
-  const VERSION = '1.8.0', VERSION_LABEL = 'v' + VERSION.split('.').slice(0, 2).join('.');
+  const VERSION = '2.0.0', VERSION_LABEL = 'v' + VERSION.split('.').slice(0, 2).join('.');
   // run pacing, ms from the press on 「运行测试」 (CONTRACT §11)
   // f6 G9: the whole verdict used to end 1.80–1.89 s after the press (rows 1.3 s, card at 1.45 s, entrance by 1.7 s,
   // stars by 1.85 s) and went over 2 s on a busy machine. Now: rows 1.2 s, card at 1.25 s, entrance over by 1.5 s,
@@ -3269,7 +3269,7 @@
     const card = h('div', { class: 'res-card', role: 'dialog', 'aria-modal': 'true', 'aria-label': tx('ui.result.aria') },
       h('div', { class: 'res-top' },
         h('div', { class: 'k', text: tierById(lvl.tier).name + ' ' + levelNo(lvl) + '  ' + lvl.title }),
-        h('h2', { text: tx(lvl.stage === 'asm' ? 'ui.result.titleProgram' : 'ui.result.title') })),
+        h('h2', { text: tx(lvl.stage === 'asm' ? 'ui.result.titleProgram' : isStage(lvl) ? 'stage.passed' : 'ui.result.title') })),
       stars,
       tbl,
       h('p', { class: 'res-note' + (isAnalog(lvl) ? ' an-words' : ''), text: note }),

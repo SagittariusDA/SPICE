@@ -264,7 +264,7 @@ V1 LINE[3:0] A[3:0] DC 0
 | 1 | 机器的后半截已经接好：给它一行，它就照着做一次。缺的是翻页的手。放一个 CNT4。 | `palette:CNT4` | `placed:CNT4` |
 | 2 | 从 Q 拖到程序存储器的 A。粗线一次就接好四根。 | `pin:XROM.A` | `wire:X1.Q-XROM.A` |
 | 3 | LINE 灯也接上 Q，CLK 接上时钟。每来一次 CLK，行号加 1。 | `output:LINE` | `wired` |
-| 4 | 第 3 行是空的。点它，十二个开关一位一位拨：前四位做什么，后四位是数。 | `rom:XROM.3` | `data:XROM.3` |
+| 4 | 第 3 行是空的。十二个开关一位一位拨：前四位说做什么，后四位是数。 | `rom:XROM.3` | `data:XROM.3` |
 | 5 | 上电时停在哪一行，谁也不知道。RST = 1 时要回到第 0 行，它该接哪只脚？接好按「运行测试」。 | `input:RST` | `ran` |
 
 **提示**:
@@ -488,12 +488,13 @@ XOUT BUS[3:0] WR CLK OUT[3:0] REG4
 | bubble | text | points at | goes on when |
 |---|---|---|---|
 | 1 | 译码器、程序计数器、寄存器堆、总线，全在这块板上了。这回不接线，写程序：十二位不用自己拨，用助记符。 | `comp:XCTL` | `next` |
-| 2 | 点 MOV，放到第 0 行。它把次数装进 R2。 | `card:MOV` | `line:0:MOV` |
-| 3 | 点这张卡片，寄存器和数都能改。先装个 3 试试。 | `line:0` | `word:0:MOV R2,#3` |
-| 4 | 接着放 OUT，报 5。再放 SUB，R2 减 1。 | `card:OUT` | `line:2:SUB` |
-| 5 | 放 JZ 和 JMP。点跳转的行号，再点它该去的那一行。 | `card:JZ` | `line:4:JMP` |
-| 6 | 按「走一拍」：亮起来的线，就是这一条指令走的路。 | `step` | `stepped:4` |
-| 7 | 现在只报了三台。怎么凑满二十台，剩下的交给你。 | – | `next` |
+| 2 | 点 MOV，放到第 0 行。它把次数装进 R2。 | `card:MOV` | `work:line:0:MOV` |
+| 3 | 点这张卡片，寄存器和数都能改。先装个 3 试试。 | `line:0` | `work:word:0:MOV R2,#3` |
+| 4 | 接着放 OUT，报 5。再放 SUB，R2 减 1。 | `card:OUT` | `work:line:2:SUB` |
+| 5 | 放 JZ：刚才减出 0，它就跳。让它跳到第 5 行，点 ＋ 改行号。 | `card:JZ` | `work:word:3:JZ 5` |
+| 6 | 放 JMP，再点第 1 行：还没减到 0，就跳回去接着报。 | `card:JMP` | `work:word:4:JMP 1` |
+| 7 | 按「走一拍」：亮起来的线，就是这一条指令走的路。 | `step` | `stepped:4` |
+| 8 | 这个圈现在只转三次，只报三台。怎么凑满二十台，剩下的交给你。 | – | `next` |
 
 **提示**:
 1. 先写一个圈：报一次，把记次数的寄存器减 1，减到 0 就出去，不然跳回去再报。 (39)
@@ -873,6 +874,23 @@ ours. Tier `cpu`: name, era, blurb, intro, outro from the pack.
 
 ## 12. One version
 v1.8, one tier 「微处理器（汇编）」, seven levels.
+
+## 13. As built
+The interface that stands is CONTRACT §16; this is what differs from the plan above.
+- **Program levels are a stage** (CONTRACT §15, kind `asm`), not a mode of their own: `src/stages/asm-engine.js`, `asm-view.js`,
+  `src/styles/stage-asm.css`. What boards and programs share (walker, tapes, 逐拍记录) is `src/ui-program.js`, the drawing of a bus
+  board `src/editor-bus.js`, the strings `src/i18n/zh-CN/cpu.js`. There is no `ui-cpu.js`.
+- **The text of the program is the panel 汇编**, where a gate level has its 网表 (on a phone the third tab). The netlist of the
+  machine itself is not shown in cpu-5 … cpu-7: it is the board of cpu-1 … cpu-4, where the player has read it.
+- **On a phone** the list and the machine are two views under one tab, 「改程序」 and 「看机器」; on its side they stand side by side
+  with narrower rows.
+- **Jump numbers**: a card put in between others, moved or taken away takes the jumps to it along, as planned; a card put in **at
+  the end**, or the last one taken away, changes none. With the plan's rule 「JZ 5」 became 「JZ 6」 when the player put in line 5 next.
+- **No 「看这一拍」 on the red card**: after a failed run board, list, registers and 逐拍记录 already stand at that beat.
+- **连着走** goes on at one pace and stops at a breakpoint; holding − or ＋ counts on at eight a second and is one 撤销 step.
+- **cpu-5 has eight bubbles**, one card or one jump each. The bubble and the toast keep off the strip and the list (`guideRoom`).
+- **Tests**: `tests/cpu.test.js` (instead of `isa.test.js`, `bus.test.js`) and `tests/e2e-cpu.js`, which builds all seven by hand with
+  mouse and touch.
 
 ## Appendix A. Tiers 9–12 in one line each
 The longer form is `/home/user/spice-stage/v18/out/ISA-and-outlook.md`, handed to the designers of those tiers.

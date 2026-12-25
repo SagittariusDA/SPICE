@@ -2,8 +2,9 @@
  *
  * work = { rom: [words], src }: the lines of the program store, twelve bits each (src/isa.js), at most sixteen; src: the text the
  * player typed, kept with his names and notes as long as it says the same words. The board under the program is always the
- * same: the machine of the four levels before (MACHINE), a bus board without a part of the player. Every verdict comes from that
- * board, bit by bit (SPICE.bus.judge); the interpreter of isa.js only writes the trace. Pure, no DOM; safe under Node. */
+ * same: the machine of the four levels before (MACHINE), a bus board without a part of the player. The tapes run on that board,
+ * bit by bit (SPICE.bus.judge); the pairs that are only tried (every) run in the interpreter of isa.js, which does the same as the
+ * board (tools/design-v18/check.js proves it). Pure, no DOM; safe under Node. */
 (function (root) {
   'use strict';
   const SPICE = root.SPICE = root.SPICE || {};

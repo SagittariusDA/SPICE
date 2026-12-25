@@ -20,6 +20,7 @@
     'stage.size': '规模',
     'stage.speed': '用时',
     'stage.fail': '没有通过',
+    'stage.passed': '测试通过',
     'stage.live': '改了就生效',
     'stage.tab.main': '工作台',
     'stage.tab.net': '文本',

@@ -3,7 +3,7 @@
   "format": "spice-i18n-source",
   "version": 1,
   "lang": "zh-CN",
-  "part": "1/10",
+  "part": "1/14",
   "strings": {
     "list.sep#611e05": { "zh": "、", "where": "把几个词连成一串时用的符号", "note": "并列的词之间的分隔符，如 “A、B、C”。西文一般写成 “, ”（逗号加空格）" },
     "list.comma#87525f": { "zh": "，", "where": "把几个词连成一串时用的符号", "note": "并列的短句之间的分隔符，如 “A=0，B=1”。西文一般写成 “, ”" },
@@ -13,6 +13,7 @@
     "stage.size#675a25": { "zh": "规模", "where": "后续层级的关卡目标与星级判定" },
     "stage.speed#e4b647": { "zh": "用时", "where": "后续层级的关卡目标与星级判定" },
     "stage.fail#723637": { "zh": "没有通过", "where": "后续层级的关卡目标与星级判定" },
+    "stage.passed#938876": { "zh": "测试通过", "where": "后续层级的关卡目标与星级判定" },
     "stage.live#a70888": { "zh": "改了就生效", "where": "后续层级的关卡目标与星级判定" },
     "stage.tab.main#8483cd": { "zh": "工作台", "where": "后续层级的关卡目标与星级判定" },
     "stage.tab.net#f1926e": { "zh": "文本", "where": "后续层级的关卡目标与星级判定" },

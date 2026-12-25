@@ -1,0 +1,73 @@
+/* SPICE：静电纪元 — level vhdl-1: puzzle data (stage 'vhdl', task 'socket'; docs/DESIGN-v19-vhdl.md §5.1).
+ * Its story text (client, brief, dialogueBefore, dialogueAfter, fact) is in text/story.zh-CN.json. Data only, safe under Node.
+ * New idea: the entity (names, directions, widths) is fixed first, then the inside; one module, three boards, three port maps.
+ * Par 2 / 10: "nobody speaks" is a slow comparison (4 wires), "codes equal" a slower one: the slower one goes last. */
+(function (root) {
+  'use strict';
+  const SPICE = root.SPICE = root.SPICE || {};
+  const { level } = SPICE._lv;
+
+  // a board's pins as its owner named them: n the name in VHDL, t what is written on the board, r what it really is
+  const pin = (n, io, w, r, what, t) => ({ n, io, w, r, what, t });
+  const boards = [
+    { id: 'SHOP', name: '修理铺', key: 10, pins: [pin('RST', 'in', 1, 'rst', '按钮'), pin('CODE', 'in', 4, 'code', '天线'), pin('KEY', 'in', 4, 'key', '拨码开关'), pin('GO', 'out', 1, 'go', '灯')] },
+    { id: 'CLUB', name: '接地会', key: 6, pins: [pin('RX', 'in', 4, 'code', '天线'), pin('CLR', 'in', 1, 'rst', '按钮'), pin('OK', 'out', 1, 'go', '灯'), pin('ID', 'in', 4, 'key', '拨码开关')] },
+    { id: 'STORE', name: '电池铺', key: 3, pins: [pin('P1', 'out', 1, 'go', '灯', '绿灯'), pin('P2', 'in', 1, 'rst', '按钮', '重来'), pin('P3', 'in', 4, 'key', '拨码开关', '自家'), pin('P4', 'in', 4, 'code', '天线', '喊话')] },
+  ];
+  const port = (n, m, w, b1, b2, b3) => ({ f: 'port', n, m, w, b1, b2, b3 });
+  const when = (y, x, a, c, b, z) => ({ f: 'when', y, x, a, c, b, z });
+  const gate = (y, a, op, b) => ({ f: 'gate', y, a, op, b });
+  const socket = () => [port('RST', 'in', 1, 'RST', 'CLR', 'P2'), port('CODE', 'in', 4, 'CODE', 'RX', 'P4'), port('KEY', 'in', 4, 'KEY', 'ID', 'P3'), port('GO', 'out', 1, 'GO', 'OK', 'P1')];
+  const body = [when('S1', "'1'", 'code', '=', '"0000"', 'rst'), when('go', "'1'", 'code', '=', 'key', 'S1')];
+  const with1 = (row, change) => { const p = socket(); Object.assign(p[row], change); return p; };
+
+  SPICE._levelDefs.push(level({
+    id: 'vhdl-1', tier: 'vhdl', num: 1,
+    title: '先把接口说死',
+    goal: '给三块板子定一个插口。没人喊话（CODE = 0）、CODE = KEY 或按着复位，GO = 1；否则 GO = 0。',
+    mode: 'stage', stage: 'vhdl', task: 'socket',
+    names: ['RST', 'CLR', '重来'],
+    boards,
+    // five rows on every board: reset, nobody speaks, the own code, two codes of others (one a single bit away)
+    tests: [
+      { board: 0, rst: 1, code: 5 }, { board: 0, rst: 0, code: 0 }, { board: 0, rst: 0, code: 10 }, { board: 0, rst: 0, code: 5 }, { board: 0, rst: 0, code: 11 },
+      { board: 1, rst: 1, code: 9 }, { board: 1, rst: 0, code: 0 }, { board: 1, rst: 0, code: 6 }, { board: 1, rst: 0, code: 9 }, { board: 1, rst: 0, code: 7 },
+      { board: 2, rst: 1, code: 12 }, { board: 2, rst: 0, code: 0 }, { board: 2, rst: 0, code: 3 }, { board: 2, rst: 0, code: 12 }, { board: 2, rst: 0, code: 2 }],
+    start: { port: [port(null, 'in', 1, 'RST', null, null), port('CODE', 'in', 1, 'CODE', null, null), port('KEY', 'in', 1, 'KEY', null, null), port('GO', 'in', 1, 'GO', null, null)], body: [] },
+    solution: { port: socket(), body },
+    par: { size: 2, speed: 10 },
+    wrong: [
+      { why: '开局原样就跑', work: { port: [port(null, 'in', 1, 'RST', null, null), port('CODE', 'in', 1, 'CODE', null, null), port('KEY', 'in', 1, 'KEY', null, null), port('GO', 'in', 1, 'GO', null, null)], body: [] }, says: '还没起名字' },
+      { why: '用了电池铺老板的名字', work: { port: with1(0, { n: '重来' }), body }, says: '当不了名字' },
+      { why: 'GO 还是 in', work: { port: with1(3, { m: 'in' }), body }, says: '也在等' },
+      { why: 'CODE 只有一根线', work: { port: with1(1, { w: 1 }), body }, says: '接不上' },
+      { why: '接地会的板子还空着一只脚', work: { port: with1(2, { b2: null }), body }, says: '还没接' },
+      { why: '电池铺的“喊话”和“自家”接反了', work: { port: socket().map((p) => (p.n === 'CODE' ? Object.assign(p, { b3: 'P3' }) : p.n === 'KEY' ? Object.assign(p, { b3: 'P4' }) : p)), body }, says: '电池铺第 2 行' },
+      { why: '里面还没写', work: { port: socket(), body: [] }, says: '一句都没有' },
+      { why: '只认自家暗号', work: { port: socket(), body: [when('go', "'1'", 'code', '=', 'key', "'0'")] }, says: '修理铺第 1 行' },
+      { why: '忘了复位', work: { port: socket(), body: [when('S1', "'1'", 'code', '=', '"0000"', "'0'"), when('go', "'1'", 'code', '=', 'key', 'S1')] }, says: '修理铺第 1 行' },
+      { why: '里面读了 GO', work: { port: socket(), body: [when('S1', "'1'", 'code', '=', 'key', 'rst'), gate('go', 'S1', 'or', 'go')] }, says: '读不到它' },
+      { why: '两句都写 GO', work: { port: socket(), body: [when('go', "'1'", 'code', '=', 'key', 'rst'), when('go', "'1'", 'code', '=', '"0000"', 'rst')] }, says: '撞车' },
+      { why: '读了没人写的 S2', work: { port: socket(), body: [when('go', "'1'", 'code', '=', 'key', 'S2')] }, says: 'U（未知）' },
+    ],
+    hints: [
+      '先看插口：四只脚里哪只往外送，哪两只要四根线。三个据点的脚名字不同，看它接的是按钮、天线还是灯，就知道对上哪一行。',
+      'GO 有三个理由是 1：没人喊话（CODE 是 0000）、暗号对上、按着复位。一张卡只问一件事，否则后面可以写另一个信号，让它接着问。',
+      '两句就够：一句写进 S1，另一句写 GO，“否则”接 S1。复位不用专门问，它本身就是 1。想拿第三颗星，看哪一句算得慢，它该先算还是最后算？',
+    ],
+    tutorial: [
+      { text: '三块板子，三个老板，同一只复位脚叫了三个名字。先把插口说死。', target: 'block:port', until: 'next' },
+      { text: '给复位脚定一个名字，只能用英文字母。点这里，再挑一个。', target: 'cell:port.0.n', until: 'work:named' },
+      { text: 'GO 接的是灯，信号往外送：把方向改成 out。', target: 'cell:port.3.m', until: 'work:out' },
+      { text: '暗号是四位数：CODE 和 KEY 都改成 4 根线。', target: 'cell:port.1.w', until: 'work:wide' },
+      { text: '接地会的板子上，复位按钮叫 CLR。把它填进来。', target: 'cell:port.0.b2', until: 'work:club0' },
+      { text: '其余的照着接：天线 RX 是听来的暗号，拨码开关 ID 是自家的。', target: 'cell:port.1.b2', until: 'work:club' },
+      { text: '电池铺的脚写着“重来”“喊话”“自家”“绿灯”，照样接上。', target: 'cell:port.0.b3', until: 'work:store' },
+      { text: '插口说死了，再写里面。加一张「当…否则」。', target: 'add:body.when', until: 'work:card' },
+      { text: '一句就是一块电路：条件成立，送前一个值；不成立，送“否则”后面的。', target: 'row:body.0', until: 'next' },
+      { text: '“否则”后面也能写信号名，接到另一句上。写好了点「运行测试」。', target: 'cards', until: 'ran' },
+    ]
+  }));
+
+  if (typeof module !== 'undefined' && module.exports) module.exports = SPICE;
+})(typeof globalThis !== 'undefined' ? globalThis : this);

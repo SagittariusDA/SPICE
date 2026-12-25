@@ -143,6 +143,14 @@
 | 沟道 | 晶体管的 D 和 S 之间的通道（channel）；零件的“宽”是沟道的宽度（width） |
 | 反相器 | 输入高、输出就低的电路，也是零件 INV（inverter） |
 | 翻转点 | 输出从高翻到低的那个输入电压，也是一关的名字（switching point） |
+| 总线 | 第八层级：四根一组的粗线（bus）；“总线上是 13”指它现在的数 |
+| 操作码 | 一行机器码的前四位，说做什么（operation code / opcode） |
+| 译码器 | 把操作码变成控制线的电路，零件 DEC（instruction decoder）；“二四译码器”DEC24 是 2-to-4 decoder |
+| 程序计数器 | 记着现在念到第几行的零件 PC（program counter） |
+| 寄存器堆 | 四个寄存器 R0–R3 做在一起，零件 RF（register file） |
+| 三态门 | 零件 BUF4：可以松手、不往总线上说话（three-state buffer） |
+| 指令 | 程序的一行，也是一张卡片（instruction）。MOV、ADD 这些名字不翻译 |
+| 拍 | 时钟的一整下，机器做一条指令（one beat = one clock cycle） |
 | 历史档案 | 过关卡片上的史实小注（history file / archive） |
 | 全知电网 | 反派掌管的监控一切的电网（the all-seeing Grid）。专有名词，全篇统一 |
 

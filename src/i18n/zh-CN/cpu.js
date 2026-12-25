@@ -155,6 +155,7 @@
     'editor.bus.value': '{name} = {v}（{bits}）',
     'net.bus': 'A[3:0] 就是 A[3] A[2] A[1] A[0] 四个节点',
     'net.err.bus': '{node} 和 {id} 的这只脚粗细不一样：四根一组的节点要写 [3:0]，单根的不写',
+    'net.err.busWire': '{id} 两头的节点粗细不一样：四根一组的节点要写 [3:0]，单根的不写',
 
     // ---------------------------------------------------------------- what the red card says
     'run.cpu.row': '{op} {name}，A = {a}，B = {b}：Y 应为 {want}，实际是 {got}',
@@ -178,16 +179,16 @@
     'run.cpu.empty': '程序是空的：先放一张指令卡',
 
     // ---------------------------------------------------------------- what the assembler says about a typed line
-    'asm.err.label': '第 {line} 行：“{word}” 不能当行的名字。名字用字母或汉字开头，不要和指令、寄存器同名',
-    'asm.err.twice': '第 {line} 行：“{word}” 这个名字前面已经用过了',
-    'asm.err.name': '第 {line} 行：没有 “{word}” 这条指令',
-    'asm.err.nameHere': '第 {line} 行：这一关还没有 {word}',
-    'asm.err.missing': '第 {line} 行：{word} 后面少写了东西，例如 {example}',
-    'asm.err.extra': '第 {line} 行：“{word}” 是多出来的',
-    'asm.err.reg': '第 {line} 行：“{word}” 这里要写 R0 到 R3；写一个数要加 #，例如 #5',
-    'asm.err.number': '第 {line} 行：“{word}” 放不下，一个数只能是 0 到 15',
-    'asm.err.where': '第 {line} 行：找不到名叫 “{word}” 的行',
-    'asm.err.long': '第 {line} 行：超过十六行了，存储器装不下',
+    'asm.err.label': '“{word}” 不能当行的名字。名字用字母或汉字开头，不要和指令、寄存器同名',
+    'asm.err.twice': '“{word}” 这个名字前面已经用过了',
+    'asm.err.name': '没有 “{word}” 这条指令',
+    'asm.err.nameHere': '这一关还没有 {word}',
+    'asm.err.missing': '{word} 后面少写了东西，例如 {example}',
+    'asm.err.extra': '“{word}” 是多出来的',
+    'asm.err.reg': '“{word}” 这里要写 R0 到 R3；写一个数要加 #，例如 #5',
+    'asm.err.number': '“{word}” 放不下，一个数只能是 0 到 15',
+    'asm.err.where': '找不到名叫 “{word}” 的行',
+    'asm.err.long': '超过十六行了，存储器装不下',
 
     // ---------------------------------------------------------------- 说明
     'manual.bus': '总线',
