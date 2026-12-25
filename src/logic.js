@@ -811,13 +811,19 @@
     const body = [];
     const lockedIds = new Set((level.locked || []).map((c) => up(c.id)));
     for (const c of an.comps) {
-      const line = elementLine(c, netName); // null for fixed IO comps
+      const line = elementLine(c, k => (level.nodes && level.nodes[k]) || netName(k)); // null for fixed IO comps
       if (!line) continue;
       if (lockedIds.has(up(c.id))) header.push(withComment(line, T('netlist.locked')));
       else body.push(line);
     }
     // Zero-volt sources for nets that join more than one named IO pin.
     let v = 0;
+    // Keep a named, soldered pin in the header stable. Its wire must travel with the
+    // editable body even when pasted onto a board where that pin is still floating.
+    for (const [key, node] of Object.entries(level.nodes || {})) {
+      const name = netName(key);
+      if (name !== '0' && name !== node) body.push(withComment('V' + (++v) + ' ' + node + ' ' + name + ' DC 0', T('netlist.wire')));
+    }
     for (const net of an.nets) {
       for (const k of net.io.slice(1)) {
         body.push(withComment('V' + (++v) + ' ' + net.name + ' ' + ioNameOf(an.pinInfo[k].comp) + ' DC 0', T('netlist.wire')));
@@ -1106,6 +1112,7 @@
         const k = pinKey(c.id, p.name);
         const li = lockAn.netOfPin[k];
         if (li !== undefined && lockAn.nets[li].io.length) assign(k, canonNode(lockAn.nets[li].name));
+        else if (level.nodes && level.nodes[k]) assign(k, canonNode(level.nodes[k]));
         else if (prevAn.netOfPin[k] !== undefined) assign(k, canonNode(prevAn.nets[prevAn.netOfPin[k]].name));
       }
     }

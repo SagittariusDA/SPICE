@@ -28,9 +28,9 @@ const bounds = async (p, sel) => {
 const noOverlap = (a, b) => a.y + a.height <= b.y + 0.6 || b.y + b.height <= a.y + 0.6 || a.x + a.width <= b.x + 0.6 || b.x + b.width <= a.x + 0.6;
 
 async function answers(p) {
-  const ids = await p.evaluate(() => SPICE.LEVELS.filter(l => l.hints.length === 6).map(l => l.id));
+  const ids = await p.evaluate(() => SPICE.LEVELS.map(l => l.id));
   assert.ok(ids.length > 0);
-  const totals = {};
+  const totals = {}, total = { hints: 0, answers: 0 };
   for (const id of ids) {
     await enter(p, id);
     const result = await p.evaluate(id => {
@@ -38,11 +38,14 @@ async function answers(p) {
       const get = key => document.querySelector('[data-testid="' + key + '"]');
       const before = JSON.stringify(ui.getCircuit());
       get('hint').click();
-      for (let i = 0; i < 5; i++) {
+      const n = l.hints.length, beforeAnswers = ui.state().save.hintStats.total.answers;
+      for (let i = 0; i < n - 1; i++) {
         get('hint-next').click();
         if (get('hint-answer') || ui.state().hintsShown !== i + 1) throw Error(id + ' leaked or skipped a clue');
       }
-      if (!get('hint-next').textContent.includes('正确答案')) throw Error(id + ' must warn before reveal');
+      const button = get('hint-next').textContent;
+      if (!button.includes('第 ' + n + ' 条') || !button.includes('正确答案') || !document.querySelector('.hint-warn')) throw Error(id + ' must warn before reveal');
+      if (ui.state().save.hintStats.total.answers !== beforeAnswers) throw Error(id + ' counted a spoiler too early');
       get('hint-next').click();
       const body = get('hint-answer').querySelector('pre').textContent;
       const parsed = SPICE.parseNetlist(l, body);
@@ -52,26 +55,27 @@ async function answers(p) {
       get('hint-tab-hint').click();
       get('hint-close').click();
       get('hint').click();
-      return { tier: l.tier, same: JSON.stringify(ui.getCircuit()) === before, stars: r.stars, pass: r.passed,
+      return { tier: l.tier, count: n, same: JSON.stringify(ui.getCircuit()) === before, stars: r.stars, pass: r.passed,
         retained: get('hint-answer').querySelector('pre').textContent === body,
         stats: JSON.parse(localStorage.getItem('spice.save.v1')).hintStats,
         next: !!get('hint-next'), width: get('hint-card').scrollWidth - get('hint-card').clientWidth };
     }, id);
     assert.ok(result.same && result.retained && result.stars === 3 && result.pass && !result.next, id + ' must show a working reference without editing the board');
     assert.ok(result.width <= 1, id + ' overflowed the sidebar by ' + result.width);
-    const n = totals[result.tier] = (totals[result.tier] || 0) + 1;
-    assert.deepEqual(result.stats.tiers[result.tier], { hints: n * 6, answers: n });
-    const count = ids.indexOf(id) + 1;
-    assert.deepEqual(result.stats.total, { hints: count * 6, answers: count });
-    if (['cpu-7', 'vhdl-4', 'fpga-1', 'mod-5'].includes(id)) await shot(p, id);
+    const tier = totals[result.tier] ||= { hints: 0, answers: 0 };
+    for (const t of [tier, total]) { t.hints += result.count; t.answers++; }
+    assert.deepEqual(result.stats.tiers[result.tier], tier);
+    assert.deepEqual(result.stats.total, total);
+    if (['cpu-7', 'vhdl-4', 'fpga-1', 'mod-5', 'gate-1s2', 'cpu-2'].includes(id)) await shot(p, id);
   }
   await p.reload();
   await enter(p, 'gate-1s1');
   await elem(p, 'hint').click();
-  await elem(p, 'hint-next').click();
+  await elem(p, 'hint-answer').waitFor();
   const saved = (await state(p)).save;
-  assert.deepEqual(saved.hintStats.total, { hints: 6 * ids.length + 1, answers: ids.length });
-  assert.equal(saved.hintStats.tiers.gate.hints, 6 * totals.gate + 1);
+  assert.equal(total.answers, ids.length);
+  assert.deepEqual(saved.hintStats.total, total);
+  assert.deepEqual(saved.hintStats.tiers.gate, totals.gate);
   await elem(p, 'back').click();
   await elem(p, 'level-select').waitFor();
   assert.equal(await p.locator('.hint-stats').count(), Object.keys(saved.hintStats.tiers).length + 1);
@@ -82,7 +86,41 @@ async function answers(p) {
   }
   await p.evaluate(() => scrollTo(0, 0));
   await shot(p, 'totals');
-  console.log(ids.length + ' explicit sixth answers passed with three stars. No changes to work, no double-count on re-read. Tier, side, total and reload counts match.');
+  console.log(total.hints + ' hints. ' + ids.length + ' explicit answers passed with three stars. No changes to work, no double-count on re-read. Tier, side, total and reload counts match.');
+}
+
+async function oldAnswers(p) {
+  // A former last clue is still only a clue. A previously unlocked sixth answer stays unlocked.
+  await p.evaluate(() => localStorage.setItem('spice.save.v1', JSON.stringify({
+    version: 1, hints: { 'gate-1s2': 3, 'cpu-2': 3, 'gate-5': 6 }
+  })));
+  await p.reload();
+  assert.deepEqual((await state(p)).save.hintStats.total, { hints: 12, answers: 1 });
+  await enter(p, 'gate-5');
+  await elem(p, 'hint').click();
+  await elem(p, 'hint-answer').waitFor();
+  for (const id of ['gate-1s2', 'cpu-2']) {
+    await p.reload();
+    await enter(p, id);
+    await p.evaluate(() => Object.defineProperty(navigator, 'clipboard', {
+      configurable: true, value: { writeText: async text => { window.copied = text; } }
+    }));
+    await elem(p, 'hint').click();
+    assert.equal(await elem(p, 'hint-answer').count(), 0);
+    assert.equal(await elem(p, 'hint-next').textContent(), '第 4 条 · 查看正确答案');
+    await elem(p, 'hint-next').click();
+    await elem(p, 'hint-copy').click();
+    const body = await p.evaluate(() => window.copied);
+    assert.equal(body, await elem(p, 'hint-answer').locator('pre').textContent());
+    await elem(p, 'hint-tab-net').click();
+    await elem(p, 'netlist-input').fill(body);
+    await elem(p, 'run').click();
+    await p.waitForFunction(() => SPICE.UI.debug.state().result);
+    assert.equal((await state(p)).lastResult.stars, 3, id);
+  }
+  await p.reload();
+  assert.deepEqual((await state(p)).save.hintStats.total, { hints: 14, answers: 3 });
+  console.log('Legacy three-clue saves, old sixth answers and pasting fixed-pin / ROM references OK');
 }
 
 async function savedProgress(p) {
@@ -289,7 +327,7 @@ async function deletions(p, w, h, touch) {
       p.on('pageerror', e => failures.push(w + ': ' + e.message));
       await p.goto(url);
       try {
-        if (w === 1366) { await answers(p); await savedProgress(p); }
+        if (w === 1366) { await answers(p); await oldAnswers(p); await savedProgress(p); }
         else {
           try { if (!process.argv.includes('--deletions')) await layout(p, w, h, touch); } catch (e) { await shot(p, 'layout-failed-' + w); failures.push(w + ': ' + e.stack); }
           await deletions(p, w, h, touch);

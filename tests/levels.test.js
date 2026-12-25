@@ -415,7 +415,7 @@ test('every level has the required fields with sensible types', () => {
     assert.equal(new Set(lv.palette).size, lv.palette.length, lv.id + ' palette has no duplicates');
     assert.ok(lv.maxParts === null || (Number.isInteger(lv.maxParts) && lv.maxParts > 0), lv.id + ' maxParts');
     assert.ok(Array.isArray(lv.locked) && Array.isArray(lv.lockedWires), lv.id + ' locked arrays');
-    assert.ok(Array.isArray(lv.hints) && [3, 6].includes(lv.hints.length), lv.id + ' has a standard or extended set of hints');
+    assert.ok(Array.isArray(lv.hints) && [4, 6].includes(lv.hints.length), lv.id + ' has a standard or extended set of hints');
     lv.hints.forEach((h, i) => assert.ok(typeof h === 'string' && h.trim().length > 0, `${lv.id} hint ${i}`));
     assert.ok(Array.isArray(lv.tutorial), lv.id + ' tutorial array');
     assert.ok(Array.isArray(lv.wrong) && lv.wrong.length >= 2, lv.id + ' has >= 2 wrong solutions');
@@ -425,7 +425,7 @@ test('every level has the required fields with sensible types', () => {
   }
 });
 
-test('clues are short and the full reference is reserved for the sixth step', () => {
+test('clues are short and the full reference is reserved for the last step', () => {
   // The full answer is rendered separately, on demand. Clue text fits on phones.
   // card (≤ 100 characters, checked at 390×844) and avoids screen-position words, which break when the
   // board is re-laid out.
@@ -1068,6 +1068,22 @@ test('design intent: star thresholds reward the intended optimisations', NEED_LO
   const r5 = SPICE.runLevel(g5, orAndXor);
   assert.equal(r5.passed, true, 'OR/NAND/AND xor passes gate-5');
   assert.equal(r5.stars, 1, 'OR/NAND/AND xor gets 1 star');
+});
+
+test('the final answer can replace a blank or incorrect editor in every level', NEED_LOGIC, () => {
+  for (const lv of SPICE.LEVELS) {
+    const stage = lv.mode === 'stage';
+    const asCircuit = x => stage ? SPICE.Stage.circuitOf(x) : x;
+    const body = SPICE.toNetlist(lv, asCircuit(lv.solution)).body.trimEnd();
+    const wrong = (lv.wrong || []).map(w => asCircuit(stage ? w.work : w.circuit));
+    for (const [i, previous] of [undefined, ...wrong].entries()) {
+      const where = lv.id + (i ? ' wrong work ' + i : ' blank');
+      const parsed = SPICE.parseNetlist(lv, body, previous);
+      assert.deepEqual(parsed.errors, [], where);
+      const result = SPICE.runLevel(lv, parsed.circuit);
+      assert.ok(result.passed && result.stars === 3, where);
+    }
+  }
 });
 
 test('reference solutions survive the netlist round trip', NEED_LOGIC, () => {

@@ -26,7 +26,8 @@
     hints: [
       '与非门：两个输入都是 1 才输出 0。如果两个输入永远一样，会发生什么？',
       '两个输入一样时：1 与非 1 = 0，0 与非 0 = 1，输出总是和输入相反，正好是“非”。所以要让与非门的两个输入永远一样。',
-      '只把开关 A 接到一个输入引脚时，另一个空着，按 0 算：与非门一直输出 1，灯一直亮。要让两个输入永远一样，另一个输入引脚该接到哪里？'
+      '只把开关 A 接到一个输入引脚时，另一个空着，按 0 算：与非门一直输出 1，灯一直亮。要让两个输入永远一样，另一个输入引脚该接到哪里？',
+      '从开关 A 拉两根线，分别接到同一个 NAND 的 A 脚和 B 脚。把输出接 Y。两脚总是同值，正好把输入翻过来。'
     ],
     // The tutorial is a small experiment: wire only input A first and let the player see that the
     // lamp never goes out (an unconnected input reads 0, and anything NAND 0 is 1). Then the second

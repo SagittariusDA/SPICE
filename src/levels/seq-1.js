@@ -45,7 +45,8 @@
     hints: [
       '要记住，输出得绕回来接到输入上，让电路咬住自己的尾巴。或非门只要有一个输入是 1，输出就一定是 0。',
       '用两个或非门：一个出 Q，一个出 QN，各自的输出接到对方的一个输入，围成一个圈。剩下的两个输入，一个给 S，一个给 R。',
-      '圈围好了，可 S 一拨，Q 反而灭了？或非门有一个输入变成 1，它自己的输出就被压成 0。R=1 时该压灭的是哪一盏灯？'
+      '圈围好了，可 S 一拨，Q 反而灭了？或非门有一个输入变成 1，它自己的输出就被压成 0。R=1 时该压灭的是哪一盏灯？',
+      '用两块 NOR。第一块接 R，输出接 Q。第二块接 S，输出接 QN。再把每块的输出接回另一块空着的输入，松开开关就能记住了。'
     ],
     // guided (CONTRACT §6, like alu-1): the bubbles place both NOR and ask for every wire of the reference, then the
     // player sees it remember: S on, S back off (each flip is a 'toggled'), and the last bubble says what happened.

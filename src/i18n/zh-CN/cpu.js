@@ -154,6 +154,7 @@
     'editor.bus.silent': '没有人说话，读出来是 0',
     'editor.bus.value': '{name} = {v}（{bits}）',
     'net.bus': 'A[3:0] 就是 A[3] A[2] A[1] A[0] 四个节点',
+    'net.err.rom': '只能填关卡开放的存储行。每行写一次，格式为 .ROM 存储器名 行号 十二位二进制数。',
     'net.err.bus': '{node} 和 {id} 的这只脚粗细不一样：四根一组的节点要写 [3:0]，单根的不写',
     'net.err.busWire': '{id} 两头的节点粗细不一样：四根一组的节点要写 [3:0]，单根的不写',
 

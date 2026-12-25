@@ -31,7 +31,8 @@
     hints: [
       '非门 NOT 只有一个输入，输出总和输入相反。灯 Z 要和 A 相反，灯 Y 要和 A 一样。',
       '灯 Z 交给非门：开关 A 接非门的输入引脚，非门的输出接灯 Z。',
-      '给 Y 也接两个非门（A 经过两次取反又变回 A）能过关，可只有一颗星；三星只用一个零件。灯 Y 真的需要零件吗？'
+      '给 Y 也接两个非门（A 经过两次取反又变回 A）能过关，可只有一颗星；三星只用一个零件。灯 Y 真的需要零件吗？',
+      'A 直接接灯 Y，再从 A 分一路给 NOT，输出接灯 Z。这样两盏灯里总有一盏亮。'
     ],
     // Guides the NOT and lamp Z only; lamp Y is left to the player (not a guided tutorial level).
     tutorial: [

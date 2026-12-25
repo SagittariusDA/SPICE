@@ -328,6 +328,15 @@
      *  values looks at the pencil line, not at the next bubble. */
     const say = (kind) => { U.said.add(kind); tell(); };
     const busy = () => !!(U && (U.held || U.play));
+    // A single press can send dozens of value changes. Its identity lasts until release.
+    const valueGesture = () => U && U.held && U.held.value ? U.held : null;
+    const valueFocused = () => !!(U && U.el && U.el.slider === document.activeElement);
+    // A delayed release belongs to the previous step, never to a restored one.
+    function cancelGuideEvents() {
+      if (!U) return;
+      clearTimeout(U.rest);
+      U.said.clear();
+    }
     function tell() {
       if (!U) return;
       clearTimeout(U.rest);
@@ -617,7 +626,7 @@
       result: U.res ? { passed: U.res.passed, stars: U.res.stars, power: U.res.metrics.power, named: U.res.named } : null,
     });
 
-    return { is, open, close, tidy, goalLines, sheet, tools, placed, mounted, goalChip, insets, status, live, render, onSupply, print, failed, resultRows, partInfo, target, sheetInMain, guide, guideRoom, peekRect, busy, debug, nb };
+    return { is, open, close, tidy, goalLines, sheet, tools, placed, mounted, goalChip, insets, status, live, render, onSupply, print, failed, resultRows, partInfo, target, sheetInMain, guide, guideRoom, peekRect, busy, valueGesture, valueFocused, cancelGuideEvents, debug, nb };
   }
 
   SPICE.UIAnalog = { create };

@@ -102,15 +102,15 @@ async function hints(browser) {
   try {
     await goto(page, 'gate-1');
     const all = await dbg(page, () => SPICE.LEVELS.find(l => l.id === 'gate-1').hints);
-    check(all.length === 3, 'gate-1 has 3 hints', all.length);
+    check(all.length === 4, 'gate-1 has three clues and a reference answer', all.length);
     const title = await page.getAttribute('[data-testid=hint]', 'title');
     check(title && !/一次给一条/.test(title), 'the hint button\'s title no longer says 一次给一条', title);
 
     await page.click('[data-testid=hint]');
     let c = await hintCard(page);
     check(!!c && (await state(page)).hintsShown === 0, 'the hint button opens the card with 0 hints revealed', c);
-    check(c && c.items.length === 0 && c.head === '提示 0/3' && c.btn === '0/3', 'header and button counter say 0/3', c);
-    check(c && c.text.indexOf('提示一共 3 条，从浅到深。先自己想想，卡住了再看。') >= 0, 'with nothing revealed the card says how many hints there are', c && c.text);
+    check(c && c.items.length === 0 && c.head === '提示 0/4' && c.btn === '0/4', 'header and button counter say 0/4', c);
+    check(c && c.text.indexOf('提示一共 4 条，从浅到深。先自己想想，卡住了再看。') >= 0, 'with nothing revealed the card says how many hints there are', c && c.text);
     check(c && c.next === '看第 1 条提示', 'the reveal button reads 看第 1 条提示', c && c.next);
     check(await focusTid(page) === 'hint-card', 'focus (K-2a, repair): a mouse click on 「提示」 puts the focus on the card, not on the reveal button', await focusTid(page));
     await shot(page, 'hint-0');
@@ -192,11 +192,11 @@ async function hints(browser) {
     check((await state(page)).hintsShown === 0, 'opening and closing many times reveals nothing');
 
     await page.click('[data-testid=hint]');
-    for (let k = 1; k <= 3; k++) {
+    for (let k = 1; k <= all.length; k++) {
       await page.click('[data-testid=hint-next]');
       c = await hintCard(page);
       const st = await state(page);
-      check(st.hintsShown === k && c.items.length === k && c.head === '提示 ' + k + '/3' && c.btn === k + '/3', 'hint-next reveals hint ' + k, { shown: st.hintsShown, head: c.head, btn: c.btn });
+      check(st.hintsShown === k && c.items.length === k && c.head === '提示 ' + k + '/' + all.length && c.btn === k + '/' + all.length, 'hint-next reveals hint ' + k, { shown: st.hintsShown, head: c.head, btn: c.btn });
       check(await focusTid(page) === 'hint-card', 'focus: after a mouse click revealed hint ' + k + ' it is on the card itself', await focusTid(page));
       check(c.items.every((t, i) => t === all[i]), 'the card lists hints 1…' + k + ' in order');
       check(c.fresh.lastIndexOf(true) === k - 1 && c.fresh.filter(Boolean).length === 1, 'only the newest hint (' + k + ') is highlighted', c.fresh);
@@ -207,6 +207,9 @@ async function hints(browser) {
       });
       check(vis, 'the new hint ' + k + ' is scrolled into view');
       if (k < 3) check(c.next === '看第 ' + (k + 1) + ' 条提示', 'the reveal button now reads 看第 ' + (k + 1) + ' 条提示', c.next);
+      if (k === 3) {
+        check(c.next === '第 4 条 · 查看正确答案' && !await page.isVisible('[data-testid=hint-answer]'), 'the fourth entry requires an explicit reveal');
+      }
       if (k === 1) {
         // re-reading: close and reopen, by the button and by ✕
         await page.click('[data-testid=hint]');
@@ -223,17 +226,17 @@ async function hints(browser) {
       }
     }
     c = await hintCard(page);
-    check(c.next === null && c.text.indexOf('这是最后一条提示了。') >= 0, 'after the last hint: no reveal button, 「这是最后一条提示了。」', c.text.slice(-40));
+    check(c.next === null && await page.isVisible('[data-testid=hint-answer]'), 'only the final reveal opens the reference solution', c.text.slice(-40));
     check(!/null|undefined/.test(c.text), 'no stray null / undefined in the card');
-    await shot(page, 'hint-3');
+    await shot(page, 'hint-4');
     await page.keyboard.press('Escape');
     check(await hintCard(page) === null, 'Esc closes the card');
     await page.click('[data-testid=hint]');
     c = await hintCard(page);
-    check((await state(page)).hintsShown === 3 && c.items.length === 3 && c.items.every((t, i) => t === all[i]), 'reopening after all 3: the same 3 hints, hintsShown stays 3');
+    check((await state(page)).hintsShown === 4 && c.items.length === 4 && c.items.every((t, i) => t === all[i]), 'reopening the four entries preserves the answer and count');
     await page.click('[data-testid=hint]');
     await page.click('[data-testid=hint]');
-    check((await state(page)).hintsShown === 3, 'hintsShown never grows past the number of hints');
+    check((await state(page)).hintsShown === 4, 'hintsShown never grows past the number of hints');
     // The docked page does not cover the circuit and can stay on screen during a test.
     await page.click('[data-testid=run]');
     check(await page.isVisible('.p-net [data-testid=hint-card]'), '运行测试 keeps the docked page available');
@@ -246,19 +249,19 @@ async function hints(browser) {
     await page.click('[data-testid=hint-next]');
     await page.click('[data-testid=hint-next]');
     let st2 = await state(page);
-    check(st2.hintsShown === 2 && st2.save.hints && st2.save.hints['gate-2'] === 2 && st2.save.hints['gate-1'] === 3, 'the save keeps the revealed count per level', st2.save.hints);
+    check(st2.hintsShown === 2 && st2.save.hints && st2.save.hints['gate-2'] === 2 && st2.save.hints['gate-1'] === 4, 'the save keeps the revealed count per level', st2.save.hints);
     await page.click('[data-testid=back]');
     await page.waitForSelector('[data-testid=level-gate-2]', { timeout: 5000 });
     await page.click('[data-testid=level-gate-2]');
     await page.waitForSelector('[data-testid=level-screen]', { timeout: 5000 });
     const g2 = await dbg(page, () => SPICE.LEVELS.find(l => l.id === 'gate-2').hints);
     check((await state(page)).hintsShown === 2 && (await hintCard(page)) === null, 'back to the level select and in again: still 2 revealed, the card closed');
-    check(await page.textContent('[data-testid=hint] .cnt') === '2/3', 'the 提示 button reads 2/3 on return');
+    check(await page.textContent('[data-testid=hint] .cnt') === '2/4', 'the 提示 button reads 2/4 on return');
     await page.click('[data-testid=hint]');
     c = await hintCard(page);
     check(c && c.items.length === 2 && c.items[0] === g2[0] && c.items[1] === g2[1] && c.fresh.every(f => !f) && c.next === '看第 3 条提示', 'the card lists the same 2 hints (none marked new) and offers the 3rd', c);
     await goto(page, 'gate-1');
-    check((await state(page)).hintsShown === 3, 'gate-1 still has its 3');
+    check((await state(page)).hintsShown === 4, 'gate-1 still has its answer');
     await goto(page, 'gate-3');
     check((await state(page)).hintsShown === 0, 'a level with nothing revealed still starts at 0');
     await page.reload();
@@ -266,7 +269,7 @@ async function hints(browser) {
     await goto(page, 'gate-2');
     await page.click('[data-testid=hint]');
     c = await hintCard(page);
-    check((await state(page)).hintsShown === 2 && c && c.items.length === 2 && c.head === '提示 2/3', 'after a reload the 2 hints of gate-2 are still on the card', c);
+    check((await state(page)).hintsShown === 2 && c && c.items.length === 2 && c.head === '提示 2/4', 'after a reload the 2 hints of gate-2 are still on the card', c);
     // a save from before this field (no hints key) loads as none revealed; a damaged count is cut to the level's hints
     await dbg(page, () => {
       const s = JSON.parse(localStorage.getItem('spice.save.v1'));
@@ -286,7 +289,7 @@ async function hints(browser) {
     await page.waitForSelector('[data-testid=title-screen]', { timeout: 10000 });
     const cnt = {};
     for (const id of ['gate-2', 'gate-3', 'gate-4', 'gate-5']) { await goto(page, id); cnt[id] = (await state(page)).hintsShown; }
-    check(cnt['gate-2'] === 3 && cnt['gate-3'] === 0 && cnt['gate-4'] === 0 && cnt['gate-5'] === 1, 'damaged counts in the save are cut to 0…number of hints', cnt);
+    check(cnt['gate-2'] === 3 && cnt['gate-3'] === 0 && cnt['gate-4'] === 0 && cnt['gate-5'] === 1, 'damaged counts never reveal an unrequested answer', cnt);
     // VB-3: only a finite number is a count; true, [2], '2', null and an object read as 0 (not coerced by Number())
     await dbg(page, () => {
       const s = JSON.parse(localStorage.getItem('spice.save.v1'));
@@ -778,7 +781,8 @@ async function pacing(browser) {
   try {
     // v1.4 (E3): a table of more than 32 rows with level.showRows lists only those rows and a summary row, and the
     // run steps through the listed rows (runLevel still checks all of them): `shown` is the number of rows stepped
-    const sizes = await dbg(page, () => SPICE.LEVELS.map(l => ({ id: l.id, rows: l.tests.length,
+    // Stage editors play their own animation, without a truth table or a row counter.
+    const sizes = await dbg(page, () => SPICE.LEVELS.filter(l => l.mode !== 'stage' && Array.isArray(l.tests) && l.tests.length).map(l => ({ id: l.id, rows: l.tests.length,
       shown: l.tests.length > 32 && Array.isArray(l.showRows) && l.showRows.length ? l.showRows.length : l.tests.length })));
     const big = sizes.filter(s => s.rows >= 8);
     check(sizes.find(s => s.id === 'add-3').rows === 16, 'add-3 has 16 rows');

@@ -285,13 +285,13 @@ test('hint steps: every level is under the last-hint standard or a listed except
 
 // r4-hints repair NP-2: the 说明 says that the last hint only points the way, which is untrue for the exceptions unless
 // The first three clues still leave a real step. Advanced hints and answers are opt-in.
-test('hint steps: the manual distinguishes wiring lessons and explicit sixth answers', () => {
+test('hint steps: the manual distinguishes wiring lessons and the fourth and sixth answers', () => {
   const zh = require(path.join(__dirname, '..', 'src', 'i18n', 'zh-CN.js')).I18N_ZH || globalThis.SPICE.I18N_ZH;
   const manual = zh['manual.hints'];
   assert.match(manual, /前三条.*思路/);
   assert.match(manual, /「接通」和「验货」.*接线/);
-  assert.match(manual, /第六条.*完整解法/);
-  assert.match(zh['ui.hint.reveal'], /6.*正确答案/);
+  assert.match(manual, /第四条.*第六条.*完整解法/);
+  assert.match(zh['ui.hint.reveal'], /\{n\}.*正确答案/);
   for (const id of Object.keys(EXCEPTIONS)) assert.ok(id === 'mos-1' || L(id).side === 1, id);
 });
 
