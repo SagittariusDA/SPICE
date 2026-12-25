@@ -146,7 +146,7 @@ const UI = ['零件', '零件栏', '引脚', '导线', '节点', '画布', '运�
 test('side alu: hints, goals and tutorial bubbles follow the §6 text rules', () => {
   for (const id of SIDE) {
     const lv = L(id);
-    assert.equal(lv.hints.length, 4, id + ' has three clues and an explicit answer');
+    assert.equal(lv.hints.length, 3, id + ' has 3 hints');
     lv.hints.forEach((h, i) => {
       assert.ok(chars(h) <= 100, id + ' hint ' + (i + 1) + ' is ' + chars(h) + ' characters');
       assert.ok(!/答案|上一关/.test(h), id + ' hint ' + (i + 1) + ' announces the answer or says 上一关');
@@ -254,7 +254,7 @@ for (const id of SIDE.filter(i => i in STEPS)) {
   const s = STEPS[id];
   test('side alu: ' + id + ' leaves the player the step (' + s.step.slice(0, 60) + '…)', () => {
     for (const g of GIVEAWAY[id]) assert.ok(s.give.some(re => re.test(g)), id + ': no pattern catches ' + g);
-    L(id).hints.slice(0, -1).forEach((h, i) => {
+    L(id).hints.forEach((h, i) => {
       for (const re of s.give.concat(s.hintsOnly || [])) assert.ok(!re.test(h), id + ' hint ' + (i + 1) + ' prints the step (' + re + '): ' + h);
     });
     for (const t of shownText(id)) for (const re of s.give) assert.ok(!re.test(t), id + ': a text the player reads prints the step (' + re + '): ' + t);

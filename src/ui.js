@@ -163,11 +163,15 @@
     if (out.seen.epilogue && last && !out.done[last.id] && !introSeen) delete out.seen.epilogue;
     return out;
   }
-  // Older saves missed the second bonus when only that target was met. Only the
-  // recorded winning run is evidence. Never regrade a draft or lower a best score.
-  function restoreMissedStars() {
+  function repairSavedProgress() {
     let changed = false;
     for (const level of levels()) {
+      // A previous build offered a fourth entry on side levels. Keep only the clues read.
+      if (isSide(level) && S.save.hints[level.id] > level.hints.length) {
+        S.save.hints[level.id] = level.hints.length;
+        changed = true;
+      }
+      // Recover a missed second bonus only from a recorded win, never from a draft.
       const record = S.save.done[level.id];
       if (!record || record.stars !== 1 || !record.metrics) continue;
       const m = record.metrics, p = SPICE.Stars.parOf(level), keys = SPICE.Stars.keys(level);
@@ -178,6 +182,7 @@
         changed = true;
       }
     }
+    countHints();
     if (changed) persist();
   }
   function persist() { if (!S.save.hintStats) countHints(); try { localStorage.setItem(SAVE_KEY, JSON.stringify(S.save)); } catch (e) { /* storage full / private */ } }
@@ -200,7 +205,7 @@
   }
   // A reveal is permanent until progress is cleared. Reopening a card, switching tabs
   // and copying the same answer are reads, not additional reveals.
-  const hasAnswer = level => (level.hints || []).length > 3 && level.solution != null;
+  const hasAnswer = level => !isSide(level) && (level.hints || []).length > 3 && level.solution != null;
   function countHints() {
     const zero = () => ({ hints: 0, answers: 0 });
     const totals = { total: zero(), tiers: {} };
@@ -5475,8 +5480,7 @@
     S.started = true;
     S.app = appEl || document.getElementById('app');
     S.save = loadSave();
-    countHints();
-    restoreMissedStars();
+    repairSavedProgress();
     SPICE.Display.configure(S.save.settings);
     Sound.mix();
     // the language: ?lang= (tests), the player's choice, the browser's languages, Chinese (I18N.init)

@@ -298,7 +298,7 @@ const ONLY = (process.argv.find(a => a.startsWith('--only=')) || '').slice(7); /
       await page.click(T('hint'));
       check(await page.$eval(T('hint-next'), b => b.textContent) === '看第 1 条提示', 'and the real button reads 「看第 1 条提示」');
       await page.click(T('hint'));
-      check(['普通关的第四条', '难关的第六条给出完整解法', '不重复计数', '选关页', '看提示不扣星'].every(t => play.includes(t)), 'the hint rules cover explicit fourth and sixth answers, counts and stars');
+      check(['支线只有三条提示，不提供参考答案', '主线普通关的第四条', '难关的第六条给出完整解法', '不重复计数', '选关页', '看提示不扣星'].every(t => play.includes(t)), 'the hint rules cover explicit fourth and sixth answers, counts and stars');
       check(['每达标一项就再得一星', '成本超了，通关也有两星', '反过来也一样', '两项都达标就是三星'].every(s => play.includes(s)), 'pass, cost and delay each earn a star');
       check(['晶体管关看零件数和漏电行数', '电压关看零件数和平均功率', '门电路关看成本', '其他关卡看任务里标星的两项要求'].every(s => play.includes(s)), 'the manual covers the different targets');
       const tierModes = await page.evaluate(() => SPICE.TIERS.map(t => t.mode));

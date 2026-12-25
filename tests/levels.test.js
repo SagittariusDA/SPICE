@@ -415,7 +415,8 @@ test('every level has the required fields with sensible types', () => {
     assert.equal(new Set(lv.palette).size, lv.palette.length, lv.id + ' palette has no duplicates');
     assert.ok(lv.maxParts === null || (Number.isInteger(lv.maxParts) && lv.maxParts > 0), lv.id + ' maxParts');
     assert.ok(Array.isArray(lv.locked) && Array.isArray(lv.lockedWires), lv.id + ' locked arrays');
-    assert.ok(Array.isArray(lv.hints) && [4, 6].includes(lv.hints.length), lv.id + ' has a standard or extended set of hints');
+    assert.ok(Array.isArray(lv.hints) && (isSide(lv) ? lv.hints.length === 3 : [4, 6].includes(lv.hints.length)),
+      lv.id + ' has three clues on a side level or a final answer on the main path');
     lv.hints.forEach((h, i) => assert.ok(typeof h === 'string' && h.trim().length > 0, `${lv.id} hint ${i}`));
     assert.ok(Array.isArray(lv.tutorial), lv.id + ' tutorial array');
     assert.ok(Array.isArray(lv.wrong) && lv.wrong.length >= 2, lv.id + ' has >= 2 wrong solutions');
@@ -1070,7 +1071,7 @@ test('design intent: star thresholds reward the intended optimisations', NEED_LO
   assert.equal(r5.stars, 1, 'OR/NAND/AND xor gets 1 star');
 });
 
-test('the final answer can replace a blank or incorrect editor in every level', NEED_LOGIC, () => {
+test('internal reference circuits can replace blank or incorrect work in every level', NEED_LOGIC, () => {
   for (const lv of SPICE.LEVELS) {
     const stage = lv.mode === 'stage';
     const asCircuit = x => stage ? SPICE.Stage.circuitOf(x) : x;
