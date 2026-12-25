@@ -42,12 +42,32 @@
 .select-screen > .hint-stats { margin:-14px 0 20px; }
 .tier-info .hint-stats { margin-top:7px; }
 
-/* Reserve a row below the board, including in landscape next to the vertical toolbar. */
-.canvas-wrap:has(> .toast-delete) { margin-bottom:44px; }
-.canvas-wrap > .toast-delete {
-  display:flex; align-items:center; justify-content:center; position:absolute; inset:100% 0 auto;
-  width:100%; max-width:none; height:44px; transform:none; animation:none; border-radius:0;
-  padding:2px 10px; background:rgb(19,27,48); border:0; border-top:1px solid rgba(255,209,102,.4); box-shadow:none;
+/* Delete/undo belongs to the toolbar. Never change the board's box or refit the circuit. */
+.toolbar { position:relative; }
+.tool-group { display:contents; }
+.toolbar .toast-delete {
+  position:absolute; inset:50% auto auto 50%; transform:translate(-50%, -50%); animation:none;
+  display:flex; align-items:center; justify-content:center; gap:10px;
+  width:max-content; max-width:40%; height:50px; padding:4px 5px 4px 12px;
+  background:#101d34; border-color:rgba(255,209,102,.6); box-shadow:0 2px 10px #03091980;
 }
-.toast-delete > span { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
-.toast-delete > .btn { flex:none; height:40px; }
+.toast-delete > span {
+  overflow:hidden; word-break:keep-all; overflow-wrap:anywhere; text-align:center; line-height:18px;
+  display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2;
+}
+.toolbar .toast-delete > .btn { flex:none; padding:0 10px; min-height:40px; }
+@container main (max-width:620px) {
+  /* Let the middle buttons peek out. Leave Delete and Run clear for the next action. */
+  .tool-group { display:flex; position:relative; gap:inherit; min-width:0; }
+  .toolbar .toast-delete { max-width:clamp(112px, calc(100% - 32px), 10em); padding:3px 5px; gap:4px; font-size:13px; }
+  .toolbar .toast-delete > .btn { padding:0 6px; }
+}
+@media (max-height:500px) and (orientation:landscape) {
+  /* The toolbar is a rail. Stack the text and action over Clear and Fit. */
+  .tool-group { display:contents; }
+  .toolbar .toast-delete {
+    top:50px; transform:translateX(-50%); flex-direction:column; width:calc(100% - 6px); max-width:none;
+    height:92px; padding:3px; gap:4px; font-size:13px;
+  }
+  .toolbar .toast-delete > .btn { width:100%; padding:0; }
+}

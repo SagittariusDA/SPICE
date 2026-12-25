@@ -1602,7 +1602,10 @@
       R.del = h('button', { class: 'btn', testid: 'undo', 'aria-label': tx('ui.undo'), title: tx('ui.undo'), html: icon('undo') + '<span class="lbl">' + esc(tx('ui.undo')) + '</span>', onclick: () => histGo(true) });
       R.fit = h('button', { class: 'btn', testid: 'redo', 'aria-label': tx('ui.tool.redo'), title: tx('ui.tool.redo'), html: icon('redo') + '<span class="lbl">' + esc(tx('ui.tool.redo')) + '</span>', onclick: () => histGo(false) });
     }
-    const tb = h('div', { class: 'toolbar' + (R.repower ? ' has-repower' : '') }, R.del, isStage(level) ? R.fit : R.clear, isStage(level) ? R.clear : R.fit, h('span', { class: 'grow' }), R.hint, R.repower, R.run);
+    // The compact toolbar uses these controls as the bounds of the temporary undo offer.
+    R.toolGroup = h('div', { class: 'tool-group' }, isStage(level) ? R.fit : R.clear,
+      isStage(level) ? R.clear : R.fit, h('span', { class: 'grow' }), R.hint);
+    const tb = h('div', { class: 'toolbar' + (R.repower ? ' has-repower' : '') }, R.del, R.toolGroup, R.repower, R.run);
 
     // v1.6: on an analog level the value strip and the scan bar stand under the board, all in one column
     // v1.8: on a bus board the twelve switches (cpu-2) or the bar that walks the machine (cpu-4)
@@ -5190,14 +5193,14 @@
     if (opt.action) {
       toastEl.style.pointerEvents = 'auto';
       toastEl.appendChild(h('button', {
-        class: 'btn btn-sm btn-amber', style: { marginLeft: '12px', minHeight: '34px' }, text: opt.action,
+        class: 'btn btn-sm btn-amber', style: opt.deleted ? null : { marginLeft: '12px', minHeight: '34px' }, text: opt.action,
         onclick: () => { if (toastEl) toastEl.remove(); toastEl = null; opt.fn && opt.fn(); },
       }));
     }
-    if (opt.deleted && S.ref.canvasWrap) {
+    if (opt.deleted && S.ref.toolGroup) {
       toastEl.classList.add('toast-delete');
       toastEl.firstElementChild.title = msg;
-      S.ref.canvasWrap.appendChild(toastEl);
+      S.ref.toolGroup.appendChild(toastEl);
     } else {
       S.overlays.appendChild(toastEl);
       placeToast(toastEl);
@@ -5213,7 +5216,7 @@
     if (el && ms !== Infinity) S.toastTimer = setTimeout(() => { if (toastEl === el) { el.remove(); toastEl = null; } }, ms);
   }
 
-  // On the level screen a toast sits at the bottom of the visible canvas, i.e. above the toolbar, so its
+  // Other level messages sit at the bottom of the visible canvas, i.e. above the toolbar, so the
   // button can never cover 运行测试; elsewhere (or when the canvas tab is hidden) at the bottom of the screen.
   function placeToast(el) {
     if (el.classList.contains('toast-delete')) return;

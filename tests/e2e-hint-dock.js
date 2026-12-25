@@ -218,6 +218,12 @@ async function deletions(p, w, h, touch) {
   await p.evaluate(() => SPICE.UI.debug.setCircuit(SPICE.LEVELS.find(l => l.id === 'gate-1').solution));
   await frame(p);
   const original = await p.evaluate(() => SPICE.UI.debug.getCircuit());
+  const geometry = () => p.evaluate(() => {
+    const rect = el => el.getBoundingClientRect().toJSON();
+    const ed = SPICE.UI.debug.editor();
+    return { canvas: rect(ed.canvas), board: ed.getScreenRect('board'),
+      tools: [...document.querySelectorAll('.toolbar button')].filter(b => !b.closest('.toast')).map(rect) };
+  });
   for (const kind of ['component', 'wire']) {
     if (kind === 'component') {
       const at = await p.evaluate(() => SPICE.UI.debug.editor().getScreenRect('comp:X1'));
@@ -225,20 +231,49 @@ async function deletions(p, w, h, touch) {
     } else {
       assert.ok(await p.evaluate(() => SPICE.UI.debug.editor().selectWire(SPICE.UI.debug.getCircuit().wires[0].id)));
     }
-    await elem(p, 'delete').click();
+    if (kind === 'wire' && w === 1024) {
+      const { canvas, board } = await geometry();
+      await p.mouse.move(canvas.x + canvas.width * .45, canvas.y + canvas.height * .54);
+      await p.mouse.wheel(0, -160);
+      await p.waitForFunction(old => SPICE.UI.debug.editor().getScreenRect('board').w > old, board.w);
+    }
+    const before = await geometry();
+    await elem(p, 'delete')[touch ? 'tap' : 'click']();
     await frame(p);
+    assert.deepEqual(await geometry(), before, key + ' ' + kind + ' delete must not move or scale the board');
     const toast = await bounds(p, '.toast-delete'), board = await bounds(p, '[data-testid=canvas]'), tool = await bounds(p, '.toolbar');
-    assert.ok(toast.y >= board.y + board.height - .6 && noOverlap(toast, tool) && toast.y + toast.height <= h + 1, key + ' delete strip ' + JSON.stringify({ toast, board, tool }));
+    assert.ok(noOverlap(toast, board) && toast.x >= tool.x && toast.y >= tool.y &&
+      toast.x + toast.width <= tool.x + tool.width && toast.y + toast.height <= tool.y + tool.height,
+      key + ' undo should float inside the toolbar ' + JSON.stringify({ toast, board, tool }));
+    for (const id of ['delete', 'run']) {
+      assert.ok(noOverlap(toast, await bounds(p, '[data-testid=' + id + ']')), key + ' unobstructed ' + id);
+    }
+    if (w === 390 || w === 1024) {
+      assert.ok(before.tools.some(b => !noOverlap(toast, b) &&
+        (b.left < toast.x || b.right > toast.x + toast.width)), key + ' toolbar stays partly visible behind undo');
+    }
+    const undo = await bounds(p, '.toast-delete button');
+    assert.ok(undo.height >= 40 && undo.width >= 40);
     assert.ok((await p.locator('.toast-delete').textContent()).includes('已删除'));
     if (kind === 'component') await shot(p, 'delete-' + key);
-    await p.locator('.toast-delete button').click();
+    await p.locator('.toast-delete button')[touch ? 'tap' : 'click']();
     await frame(p);
+    assert.deepEqual(await geometry(), before, key + ' ' + kind + ' undo must not move or scale the board');
     const after = await p.evaluate(() => SPICE.UI.debug.getCircuit());
     assert.equal(after.comps.length, original.comps.length);
     assert.equal(after.wires.length, original.wires.length);
     assert.equal(await p.locator('.toast-delete').count(), 0);
   }
-  console.log(key + ' component and wire deletion stay clear of the canvas and toolbar, undo OK');
+  if (w === 390) {
+    const before = await geometry();
+    await p.evaluate(() => SPICE.UI.debug.editor().selectWire(SPICE.UI.debug.getCircuit().wires[0].id));
+    await elem(p, 'delete').tap();
+    await p.locator('.toast-delete').waitFor();
+    await p.locator('.toast-delete').waitFor({ state: 'detached', timeout: 6500 });
+    await frame(p);
+    assert.deepEqual(await geometry(), before, key + ' expiry must not move or scale the board');
+  }
+  console.log(key + ' deletion overlays the toolbar, canvas and zoom unchanged, undo OK');
 }
 
 (async function () {
@@ -246,7 +281,7 @@ async function deletions(p, w, h, touch) {
   const failures = [];
   try {
     const sizes = [[1440, 900], [1024, 720], [390, 844], [667, 375], [320, 568], [568, 320]];
-    if (!process.argv.includes('--layout')) sizes.unshift([1366, 768]);
+    if (!process.argv.includes('--layout') && !process.argv.includes('--deletions')) sizes.unshift([1366, 768]);
     for (const [w, h] of sizes) {
       const touch = w < 820;
       const p = await b.newPage({ viewport: { width: w, height: h }, hasTouch: touch, isMobile: touch });
@@ -256,7 +291,7 @@ async function deletions(p, w, h, touch) {
       try {
         if (w === 1366) { await answers(p); await savedProgress(p); }
         else {
-          try { await layout(p, w, h, touch); } catch (e) { await shot(p, 'layout-failed-' + w); failures.push(w + ': ' + e.stack); }
+          try { if (!process.argv.includes('--deletions')) await layout(p, w, h, touch); } catch (e) { await shot(p, 'layout-failed-' + w); failures.push(w + ': ' + e.stack); }
           await deletions(p, w, h, touch);
         }
       } catch (e) { await shot(p, 'failed-' + w); failures.push(w + ': ' + e.stack); }

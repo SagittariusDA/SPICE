@@ -1493,15 +1493,35 @@ button { cursor:pointer; }
 .select-screen > .hint-stats { margin:-14px 0 20px; }
 .tier-info .hint-stats { margin-top:7px; }
 
-/* Reserve a row below the board, including in landscape next to the vertical toolbar. */
-.canvas-wrap:has(> .toast-delete) { margin-bottom:44px; }
-.canvas-wrap > .toast-delete {
-  display:flex; align-items:center; justify-content:center; position:absolute; inset:100% 0 auto;
-  width:100%; max-width:none; height:44px; transform:none; animation:none; border-radius:0;
-  padding:2px 10px; background:rgb(19,27,48); border:0; border-top:1px solid rgba(255,209,102,.4); box-shadow:none;
+/* Delete/undo belongs to the toolbar. Never change the board's box or refit the circuit. */
+.toolbar { position:relative; }
+.tool-group { display:contents; }
+.toolbar .toast-delete {
+  position:absolute; inset:50% auto auto 50%; transform:translate(-50%, -50%); animation:none;
+  display:flex; align-items:center; justify-content:center; gap:10px;
+  width:max-content; max-width:40%; height:50px; padding:4px 5px 4px 12px;
+  background:#101d34; border-color:rgba(255,209,102,.6); box-shadow:0 2px 10px #03091980;
 }
-.toast-delete > span { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
-.toast-delete > .btn { flex:none; height:40px; }
+.toast-delete > span {
+  overflow:hidden; word-break:keep-all; overflow-wrap:anywhere; text-align:center; line-height:18px;
+  display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2;
+}
+.toolbar .toast-delete > .btn { flex:none; padding:0 10px; min-height:40px; }
+@container main (max-width:620px) {
+  /* Let the middle buttons peek out. Leave Delete and Run clear for the next action. */
+  .tool-group { display:flex; position:relative; gap:inherit; min-width:0; }
+  .toolbar .toast-delete { max-width:clamp(112px, calc(100% - 32px), 10em); padding:3px 5px; gap:4px; font-size:13px; }
+  .toolbar .toast-delete > .btn { padding:0 6px; }
+}
+@media (max-height:500px) and (orientation:landscape) {
+  /* The toolbar is a rail. Stack the text and action over Clear and Fit. */
+  .tool-group { display:contents; }
+  .toolbar .toast-delete {
+    top:50px; transform:translateX(-50%); flex-direction:column; width:calc(100% - 6px); max-width:none;
+    height:92px; padding:3px; gap:4px; font-size:13px;
+  }
+  .toolbar .toast-delete > .btn { width:100%; padding:0; }
+}
 
 /* ==== styles/hints-ui.css ==== */
 /* v1.1 hints-ui: the hint card's new parts, and the part info tooltip (CONTRACT §11) */
@@ -33062,7 +33082,10 @@ html .title-screen .title-foot {
       R.del = h('button', { class: 'btn', testid: 'undo', 'aria-label': tx('ui.undo'), title: tx('ui.undo'), html: icon('undo') + '<span class="lbl">' + esc(tx('ui.undo')) + '</span>', onclick: () => histGo(true) });
       R.fit = h('button', { class: 'btn', testid: 'redo', 'aria-label': tx('ui.tool.redo'), title: tx('ui.tool.redo'), html: icon('redo') + '<span class="lbl">' + esc(tx('ui.tool.redo')) + '</span>', onclick: () => histGo(false) });
     }
-    const tb = h('div', { class: 'toolbar' + (R.repower ? ' has-repower' : '') }, R.del, isStage(level) ? R.fit : R.clear, isStage(level) ? R.clear : R.fit, h('span', { class: 'grow' }), R.hint, R.repower, R.run);
+    // The compact toolbar uses these controls as the bounds of the temporary undo offer.
+    R.toolGroup = h('div', { class: 'tool-group' }, isStage(level) ? R.fit : R.clear,
+      isStage(level) ? R.clear : R.fit, h('span', { class: 'grow' }), R.hint);
+    const tb = h('div', { class: 'toolbar' + (R.repower ? ' has-repower' : '') }, R.del, R.toolGroup, R.repower, R.run);
 
     // v1.6: on an analog level the value strip and the scan bar stand under the board, all in one column
     // v1.8: on a bus board the twelve switches (cpu-2) or the bar that walks the machine (cpu-4)
@@ -36650,14 +36673,14 @@ html .title-screen .title-foot {
     if (opt.action) {
       toastEl.style.pointerEvents = 'auto';
       toastEl.appendChild(h('button', {
-        class: 'btn btn-sm btn-amber', style: { marginLeft: '12px', minHeight: '34px' }, text: opt.action,
+        class: 'btn btn-sm btn-amber', style: opt.deleted ? null : { marginLeft: '12px', minHeight: '34px' }, text: opt.action,
         onclick: () => { if (toastEl) toastEl.remove(); toastEl = null; opt.fn && opt.fn(); },
       }));
     }
-    if (opt.deleted && S.ref.canvasWrap) {
+    if (opt.deleted && S.ref.toolGroup) {
       toastEl.classList.add('toast-delete');
       toastEl.firstElementChild.title = msg;
-      S.ref.canvasWrap.appendChild(toastEl);
+      S.ref.toolGroup.appendChild(toastEl);
     } else {
       S.overlays.appendChild(toastEl);
       placeToast(toastEl);
@@ -36673,7 +36696,7 @@ html .title-screen .title-foot {
     if (el && ms !== Infinity) S.toastTimer = setTimeout(() => { if (toastEl === el) { el.remove(); toastEl = null; } }, ms);
   }
 
-  // On the level screen a toast sits at the bottom of the visible canvas, i.e. above the toolbar, so its
+  // Other level messages sit at the bottom of the visible canvas, i.e. above the toolbar, so the
   // button can never cover 运行测试; elsewhere (or when the canvas tab is hidden) at the bottom of the screen.
   function placeToast(el) {
     if (el.classList.contains('toast-delete')) return;
