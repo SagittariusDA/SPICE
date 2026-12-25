@@ -764,7 +764,7 @@ SPICE.STORY = { title:'SPICE', prologue:[…], tierIntro:{mos:[…],gate:[…],a
   screen-position words. They climb idea → method → final nudge, and none gives the full answer.
 - **The last-hint standard applies to mos-2, mos-3, mos-4, mos-5, gate-1, gate-2, gate-3, gate-4, gate-5, gate-6,
   gate-7, gate-8, add-1, add-2, add-3, alu-1, alu-2, alu-3, alu-4, alu-5, alu-6, alu-7, seq-1, seq-2, seq-3, seq-4,
-  seq-5, seq-6, seq-7, can-1, can-2, can-3, can-4, can-5 and can-6**, every level but mos-1
+  seq-5, seq-6, seq-7, can-1, can-2, can-3, can-4, can-5, can-6, spi-1, spi-2, spi-3, spi-4 and spi-5**, every level but mos-1
   (the lead's rule for player request 5; fix-hints brought gate-2, gate-4, gate-5, gate-7, add-2, add-3 and mos-4
   under it, r4-hints the other eight; v1.4 the seven 运算器 levels, `tests/steps/alu.js`; v1.5 the seven 时序与存储器
   levels, `tests/steps/seq.js`; v1.6 the six CANCER levels, `tests/steps/can.js`):
@@ -1438,17 +1438,16 @@ is `{ "who": <character key>, "text": <string> }`):
   level files (`TextPack.levelFileIds()`): a level file without text is an error, text without a level file a
   warning. `tools/check-text.js --merge` writes a changed side level back to the side file that holds it.
 - **Acts II–IV** are written in three manuscripts (`text/story-act*.md`), one tier after the other. A tier whose levels are
-  in the game (`TextPack.TIER_KEYS`; from act II: `seq`) has its text in `text/story.zh-CN.json`, like the first four: that
+  in the game (`TextPack.TIER_KEYS`; from act II: `seq`, `can`, `spi`) has its text in `text/story.zh-CN.json`, like the first four: that
   file is what the game shows. For the tiers to come (`TextPack.NEXT_TIERS`) `node tools/story-from-markdown.js` regenerates
-  `text/story.t7-t12.zh-CN.json` (31 mains) and `text/story.full.zh-CN.json` (the game's text, side levels included, with those
-  tiers and the finale). Both use version 1. The compiler checks every planned id. With every tier of `NEXT_TIERS` present,
+  `text/story.t5-t12.zh-CN.json` (40 mains), `text/story.t8-t12.zh-CN.json` (22 mains) and `text/story.full.zh-CN.json` (the game's text, side levels included, with those
+  tiers and the finale). All three use version 1. The compiler checks every planned id. With every tier of `NEXT_TIERS` present,
   `TextPack.validate` and `merge` can use their ids offline. The build still passes the actual puzzle ids.
   The game's own epilogue is one line, the teaser of the next tier: the full pack leaves it out. After `mod-5.after` the game
   plays `epilogue` directly, so `mod.outro` is absent. Every main level has a history note (`fact`): the compiler rejects a missing or blank one.
   **A tier gets its levels**: its key moves from `NEXT_TIERS` to `TIER_KEYS`, `text/story.zh-CN.json` gets the tier and its
-  levels with empty slots, `node tools/story-from-markdown.js --hook <tier>` fills them with the manuscript's scenes (`PLACE` in
-  that file says which level is which when the game has more levels than the script; a brief is written to fit the board, the
-  manuscript only has its summary), and the pack of the tiers to come is renamed. The tool names every place where the game's
+  levels with empty slots, `node tools/story-from-markdown.js --hook <tier>` fills them by matching each manuscript id directly to a board id.
+  A pre-existing brief stays in place. Rename the continuation pack to reflect the remaining tiers. The tool names every place where the game's
   text of a tier it has differs from the manuscript, and changes nothing. See [the story authoring guide](../text/README.md).
 - **Side entries**: `client`, `brief`, `fact` (may be empty or left out: the result card then has no 历史档案 block),
   `keep`. `before`/`after` on a side level is a warning and is ignored by `merge` and `story.js`. The gate-4 check
@@ -1463,10 +1462,10 @@ is `{ "who": <character key>, "text": <string> }`):
   begins with the goal. With one of the two written: an empty `brief` shows the level's `goal` in its place, an empty
   `client` shows no client line (neither in the panel nor in the header) and the neutral work-order face. Nothing else
   may be empty: `fact`, a tier's `name` / `era` / `blurb`, the prologue and the epilogue keep their rules, and so do a
-  side level's `client` and `brief` (§13). v1.5 ships `client`, `brief`, `before`, `after` of seq-6 and seq-7 empty
-  (8 slots: the owner's script has five scenes for the seven levels); their `fact` is written (history).
-  v1.6: the same four fields of can-2 and can-4 as well (16 slots: tier 6 has six levels and the script four scenes for it;
-  `PLACE` in `tools/story-from-markdown.js` says at which level each of them stands).
+  side level's `client` and `brief` (§13). The current release fills every slot for all 41 playable main levels.
+  The 18 Act II boards correspond directly to 7 seq, 6 can and 5 spi entries. The first tape closes seq-7
+  in the tier outro, the second follows can-6, and the third precedes spi-5. The printer page runs before
+  the last after-scene, tier outro and teaser.
   A complete text may hold a main level that has no level file yet, as long as all four of its slots are empty (the
   slots are reserved: no warning); with any of them filled it is the unknown level of the warnings below.
 - A **partial pack** (one part of a chunked rewrite, or a file that holds only what changes) may hold any subset; each field it has replaces the
@@ -1493,7 +1492,7 @@ come in any order; keys starting with `_` are ignored at every depth.
 - **Warnings** (the text can be used; shown in the report): a dialogue line longer than 60 characters (code points); a `keep` word
   missing from its level (judged on the level as merged: the pack's fields over the built-in ones); a technical token of the
   built-in brief missing from the new brief (pin names A, B, C, Y, S, S0…, A1…, CIN, COUT, where `A1A0` counts as A1 and A0;
-  NMOS/PMOS/CMOS; numbers); the last epilogue line changed from `未完待续 · 下一层级：SPICE` (`TextPack.LAST_EPILOGUE_LINE`; v1.6; v1.5 ended on `…：CANCER`; since v1.5 the epilogue is this one line, and the five lines of the v1.4 ending close `tiers.alu.outro`; v1.4 ended on `…：时序与存储器`, v1.3 on `…：加/乘法器与运算器`); a glossary or banned word
+  NMOS/PMOS/CMOS; numbers); the last epilogue line changed from `未完待续 · 下一层级：微处理器` (`TextPack.LAST_EPILOGUE_LINE`; v1.6; v1.5 ended on `…：CANCER`; since v1.5 the epilogue is this one line, and the five lines of the v1.4 ending close `tiers.alu.outro`; v1.4 ended on `…：时序与存储器`, v1.3 on `…：加/乘法器与运算器`); a glossary or banned word
   (调色板, 元件, 网络, 「运行」, 泡泡座 without 椅; screen-position words 旁边/右边/左边/上方/下方 in dialogue lines only); Markdown
   (`**`, a backtick, a `#` heading at the start of a line); half-width `, ; ? ! :` next to a Chinese character; an empty
   fact or tier name/era/blurb, an empty client or brief of a side level (v1.5: a main level's are story slots); an unknown level id or an unknown key anywhere (ignored; common slips such as
@@ -1608,7 +1607,7 @@ Copied lines. `summarize` counts changes by position, which cannot tell a rewrit
 many of them are copies) and `copyCaps[5]` (`copyCaps(base)`; four entries in v1.5, three before). Definitions, the rewrite prompt's own (交付前自检):
 - Parts: 1 = prologue and the mos tier (intro, levels, outro), 2 = the gate tier, 3 = the adder and alu tiers and the
   epilogue, 4 = the seq tier (v1.5; written later than the others, from the owner's script: the rewrite prompt leaves
-  it alone unless the owner asks for it), 5 = the can tier (v1.6; the same).
+  it alone unless the owner asks for it), 5 = the can and spi tiers (both analog chapters).
 - A line is a **copy** when a line of the same scene of the built-in text has the same text, or the same text up to
   punctuation, spaces and 「……」 and at most two other characters (edit distance ≤ 2 on the stripped text, and no more
   than a quarter of the longer line, so a two-character change to a five-character line is a new line). The speaker
@@ -1808,9 +1807,9 @@ built-in text and writes `text/story.zh-CN.json`, pretty-printed; nothing is wri
     「还差 n 颗星：回头把每一关都拿满三星吧。」.
   - `reset-progress` (清除进度) is rendered only when the save has something to clear (any key in `done`, `seen`,
     `circuits` or `hints`); a fresh title has no such button. After a clear the 撤销 toast is the way back.
-  - Version: `SPICE.UI.version` = `'1.6.0'` (v1.6); the title footer (`title-foot`) and the end card show 「v1.6」. The footer
+  - Version: `SPICE.UI.version` = `'1.7.0'` (v1.7); the title footer (`title-foot`) and the end card show 「v1.6」. The footer
     names the first and the last tier that has main levels (`{first}`, `{last}`, from `SPICE.TIERS`) and counts the levels from the
-    data: 「从晶体管到 CANCER　·　主线 36 关，支线 42 关」 (the side part only when the game has side levels).
+    data: 「从晶体管到 SPICE　·　主线 41 关，支线 42 关」 (the side part only when the game has side levels).
 - **Side levels** (v1.2, §13 "Runtime as built"): ui.js `isSide`, `mainLevels`, `sidesOf`, `homeOf`, `nextMain`,
   `prevMain`, `nextAfter`, `isOpen`, `levelNo`. The transition below plays only from a main level to the next main
   level through 「下一关」; never into or out of a side level.
@@ -1987,7 +1986,7 @@ main level is a big jump):
 | HA, FA | add-1, add-2 | add-1s1, add-1s2, add-2s1, add-2s2 (add-2s3 allowed) | add |
 | ADD4, SUB4, CMP4, MUL2 (v1.4) | alu-1, alu-2, alu-3, alu-4 | alu-<n>s1, alu-<n>s2 | alu |
 | ALU1, ALU4 (v1.4) | alu-6, alu-7 | alu-6s1, alu-6s2, alu-7s1, alu-7s2 (alu-5 unlocks nothing, has none) | alu |
-| the parts of tiers 5 and 6 (v1.5, v1.6) | seq-*, can-* | none yet | – |
+| the parts of tiers 5 to 7 (v1.5–1.7) | seq-*, can-*, spi-* | none yet | – |
 
 **Level data.** A side level is a normal level file `src/levels/<id>.js` (§6) with these fields set:
 - `id: '<home>s<n>'` (n = 1, 2, 3), `tier`: the home's tier, `side: n`, `parent: '<home>'`,

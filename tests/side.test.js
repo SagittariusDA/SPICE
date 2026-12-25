@@ -21,9 +21,10 @@ const PRELOAD = !!(globalThis.SPICE && globalThis.SPICE._extraLevelDirs);
 const ENV = Object.assign({}, process.env, { NODE_OPTIONS: '' });
 const MAIN = ['mos-1', 'mos-2', 'mos-3', 'mos-4', 'mos-5', 'gate-1', 'gate-2', 'gate-3', 'gate-4', 'gate-5', 'gate-6', 'gate-7', 'gate-8', 'add-1', 'add-2', 'add-3',
   'alu-1', 'alu-2', 'alu-3', 'alu-4', 'alu-5', 'alu-6', 'alu-7'];
-// ALL_MAIN: the main levels, each with a level file and a text (v1.5: tier 5, v1.6: tier 6); TODO: the story slots that are
+// ALL_MAIN: the main levels, each with a level file and a text (v1.5: tier 5, v1.6: tier 6, v1.7: tier 7); TODO: the story slots that are
 // still empty (待补), as TextPack.validate lists them for the built-in text.
-const ALL_MAIN = MAIN.concat(['seq-1', 'seq-2', 'seq-3', 'seq-4', 'seq-5', 'seq-6', 'seq-7'], ['can-1', 'can-2', 'can-3', 'can-4', 'can-5', 'can-6']);
+const ALL_MAIN = MAIN.concat(['seq-1', 'seq-2', 'seq-3', 'seq-4', 'seq-5', 'seq-6', 'seq-7'], ['can-1', 'can-2', 'can-3', 'can-4', 'can-5', 'can-6'],
+  ['spi-1', 'spi-2', 'spi-3', 'spi-4', 'spi-5']);
 const TODO = TP.validate(TP.loadBuiltin()).todo;
 const FIX = ['mos-5s9', 'gate-1s8', 'gate-1s9'];
 const FILE = () => JSON.parse(fs.readFileSync(path.join(ROOT, 'text', 'story.zh-CN.json'), 'utf8'));
@@ -344,7 +345,7 @@ test('tools/check-text.js: the default check reads text/side-*.json and wants te
   fs.copyFileSync(B.FIXTURE_TEXT, path.join(dir, 'text', 'side-zz-fixture.json'));
   const ok = tool([]);
   assert.equal(ok.status, 0, ok.stdout);
-  assert.match(ok.stdout, new RegExp('text/side-\\*\\.json）：0 处错误，0 条提醒，' + TODO.length + ' 处待补；完整文本'));
+  assert.match(ok.stdout, new RegExp('text/side-\\*\\.json）：0 处错误，0 条提醒；完整文本'));
   // a rewrite that changes a main level and a side level: each goes back to its own file
   const part = path.join(dir, 'part.json');
   fs.writeFileSync(part, JSON.stringify({ format: 'spice-story-text', version: 1, levels: { 'gate-2': { fact: '两个输入都为 1，与门才输出 1。' }, 'gate-1s8': { brief: '老周的伞灯坏了。用新入库的非门替他接一个。' } } }));

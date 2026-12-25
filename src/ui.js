@@ -97,6 +97,10 @@
   }
   // 「02」 for a main level, 「02 · 支线 1」 for a side level
   function levelNo(l) { const home = homeOf(l) || l; return isSide(l) ? tx('ui.level.sideNo', { num: pad2(home.num), n: l.side }) : pad2(l.num); }
+  function nextTierName() {
+    const id = story().nextTier;
+    return id === 'cpu' ? tx('ui.next.cpu') : tierById(id).name;
+  }
   function tierById(id) { return tiers().find(t => t.id === id) || { id: id, name: id, era: '', blurb: '' }; }
   function story() { return obj(SPICE.STORY); }
   function lib(type) { return (SPICE.LIB && SPICE.LIB[type]) || { type: type, name: type, short: type, desc: '', pins: [] }; }
@@ -657,7 +661,7 @@
       // the last sentence follows the stars; it names the next tier, as the ending's last line does
       const allDone = L.every(l => S.save.done[l.id]);
       el.appendChild(h('div', { class: 'ending-note', testid: 'ending-note' },
-        h('span', { text: (story().nextTier ? tx('ui.select.toCome', { tier: tierById(story().nextTier).name }) : tx('ui.select.ending')) + (got >= total ? tx('ui.select.endingAll', { total: total }) : tx('ui.select.endingLeft', { n: total - got })) }),
+        h('span', { text: (story().nextTier ? tx('ui.select.toCome', { tier: nextTierName() }) : tx('ui.select.ending')) + (got >= total ? tx('ui.select.endingAll', { total: total }) : tx('ui.select.endingLeft', { n: total - got })) }),
         allDone ? h('button', { class: 'btn btn-sm btn-ghost', testid: 'open-end-card', text: tx('ui.select.summary'), onclick: e => { Sound.play('click'); showEndCard(e.currentTarget); } }) : null));
     }
     mount(el);
@@ -3348,7 +3352,7 @@
         h('span', { class: 'st', 'aria-hidden': 'true', html: starSvg(true) }), h('b', { text: String(got) }), h('span', { class: 'of', text: '/ ' + total })),
       h('p', { class: 'end-line', text: (passed >= L.length ? tx('ui.end.allPassed', { n: L.length, full: full }) : tx('ui.end.somePassed', { passed: passed, n: L.length, full: full })) + (got >= total ? tx('ui.end.allStars') : tx('ui.end.starsLeft', { n: total - got })) }),
       SL.length ? h('p', { class: 'end-line end-side', testid: 'end-side', text: tx(sidePassed >= SL.length ? 'ui.end.sideAll' : 'ui.end.sideSome', { passed: sidePassed, n: SL.length }) }) : null,
-      h('p', { class: 'end-next', text: story().nextTier ? tx('ui.end.toCome', { tier: tierById(story().nextTier).name }) : tx('ui.end.next') }),
+      h('p', { class: 'end-next', text: story().nextTier ? tx('ui.end.toCome', { tier: nextTierName() }) : tx('ui.end.next') }),
       h('div', { class: 'res-actions' }, logBtn, okBtn));
     const el = h('div', { class: 'overlay res end', testid: 'end-card' }, h('div', { class: 'backdrop', onclick: close }), card);
     // Esc closes it wherever the focus is (on the page after a click on the card's text, or on a HUD button),

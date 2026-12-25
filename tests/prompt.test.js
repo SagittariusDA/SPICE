@@ -16,22 +16,17 @@ const CONTRACT = fs.readFileSync(path.join(ROOT, 'docs', 'CONTRACT.md'), 'utf8')
 const TP = require('../src/textpack.js').TextPack;
 
 // ---------------------------------------------------------------- the story, as the prompt counts it
-// v1.5: the 时序与存储器 tier (seq, seq-1 … seq-7) is the prompt's part 4; v1.6: CANCER (can, can-1 … can-6) is part 5. They
-// come from the owner's script of act II and are not part of a rewrite unless the owner asks for one of them: the prompt's
-// counts and rules are those of parts 1–3, and parts 4 and 5 have their own counts in 输出. seq-6, seq-7, can-2 and can-4 are
-// story slots that are still empty (待补, DESIGN-v15 §6): a scene with no line is no scene. Once the owner fills a slot, its
-// scene joins its part here and these tests say what to update.
+// Parts 4 and 5 cover Act II, including both analog tiers.
 const SEQ_KEYS = ['seq.intro', 'seq-1', 'seq-2', 'seq-3', 'seq-4', 'seq-5', 'seq-6', 'seq-7', 'seq.outro'];
 const CAN_KEYS = ['can.intro', 'can-1', 'can-2', 'can-3', 'can-4', 'can-5', 'can-6', 'can.outro'];
-const TODO = TP.validate(TP.loadBuiltin()).todo;
 const PARTS = [ // the prompt's parts (输出), in play order
   ['prologue', 'mos.intro', 'mos-1', 'mos-2', 'mos-3', 'mos-4', 'mos-5', 'mos.outro'],
   ['gate.intro', 'gate-1', 'gate-2', 'gate-3', 'gate-4', 'gate-5', 'gate-6', 'gate-7', 'gate-8', 'gate.outro'],
   ['adder.intro', 'add-1', 'add-2', 'add-3', 'adder.outro',
     'alu.intro', 'alu-1', 'alu-2', 'alu-3', 'alu-4', 'alu-5', 'alu-6', 'alu-7', 'alu.outro', 'epilogue'],   // v1.4: the 运算器 tier is in part 3
   SEQ_KEYS,
-  CAN_KEYS,
-].map(keys => keys.flatMap(k => (/^(mos|gate|add|alu|seq|can)-\d$/.test(k) ? [k + '.before', k + '.after'] : [k])))
+  CAN_KEYS.concat('spi.intro', 'spi-1', 'spi-2', 'spi-3', 'spi-4', 'spi-5', 'spi.outro'),
+].map(keys => keys.flatMap(k => (/^(mos|gate|add|alu|seq|can|spi)-\d$/.test(k) ? [k + '.before', k + '.after'] : [k])))
   .map(keys => keys.filter(k => sceneLines(k).length > 0));
 function sceneLines(key) {
   if (key === 'prologue' || key === 'epilogue') return S[key];
@@ -141,7 +136,7 @@ test('prompt: De Morgan\'s second form (gate-4\'s answer) is printed nowhere, an
   const std = CONTRACT.match(/last-hint standard applies to ([^*]+?)\*\*/);
   assert.ok(std, 'CONTRACT §6 names the levels of the last-hint standard');
   const want = std[1].replace(/\s+/g, ' ').split(/,| and /).map(s => s.trim()).filter(Boolean).sort();
-  const got = (r8.split(/这[一二三四五六七八九十]+关/)[0].match(/(?:mos|gate|add|alu|seq|can)-\d/g) || []).sort();
+  const got = (r8.split(/这[一二三四五六七八九十]+关/)[0].match(/(?:mos|gate|add|alu|seq|can|spi)-\d/g) || []).sort();
   assert.deepEqual(got, want, 'rule 8 names the levels of CONTRACT §6');
   assert.equal(got.length, 40, 'every main level but mos-1');
   assert.match(r8, /这四十关（也就是除了 mos-1 的每一关）/);
@@ -209,14 +204,14 @@ test('prompt: scene endings, narrator lines, 「……」 and the scene ranges m
   assert.ok(xf.filter(l => /！$/.test(l.text)).length / xf.length <= 0.6, '小伏 ends at most 60% of her lines with ！');
   // per-scene ranges hold for the story
   const [b0, b1, a0, a1] = nums(/每关 before (\d+)–(\d+) 句，after (\d+)–(\d+) 句/, 'the scene ranges');
-  for (const [id, lv] of Object.entries(S.levels).filter(([id]) => !/^(seq|can)-/.test(id))) {   // parts 4 and 5 keep their own lengths (输出)
+  for (const [id, lv] of Object.entries(S.levels).filter(([id]) => !/^(seq|can|spi)-/.test(id))) {   // parts 4 and 5 keep their own lengths (输出)
     assert.ok(lv.before.length >= b0 && lv.before.length <= b1, id + ' before has ' + lv.before.length + ' lines');
     assert.ok(lv.after.length >= a0 && lv.after.length <= a1, id + ' after has ' + lv.after.length + ' lines');
   }
   // parts 4 and 5: their numbers in 输出 (nothing of them is written but when the owner says so), and the levels that have scenes
   for (const n of [4, 5]) {
     const keys = PARTS[n - 1], sum = keys.reduce((a, k) => a + sceneLines(k).length, 0);
-    const row = new RegExp('只有我明说「改第 ' + n + ' 段」，才改 tiers 里的 ' + ['seq', 'can'][n - 4] + ' 和 levels 里的 ([^（]+)（(\\d+) 场戏，原文 (\\d+) 句台词，改完不超过 (\\d+) 句，照抄的最多 (\\d+) 句），"_part" 写 "' + n + '/' + n + '"。');
+    const row = new RegExp('只有我明说「改第 ' + n + ' 段」，才改 tiers 里的 ' + ['seq', 'can、spi'][n - 4] + ' 和 levels 里的 ([^（]+)（(\\d+) 场戏，原文 (\\d+) 句台词，改完不超过 (\\d+) 句，照抄的最多 (\\d+) 句），"_part" 写 "' + n + '/' + n + '"。');
     const m = P.match(row);
     assert.ok(m, 'part ' + n + ' in 输出');
     assert.deepEqual(m.slice(2).map(Number), [keys.length, sum, Math.floor(sum * 1.1), Math.floor(sum / 3)], 'part ' + n);
@@ -235,7 +230,7 @@ test('prompt: its format rules match CONTRACT §10 and SPICE.TextPack', () => {
   assert.deepEqual(quotes(rule(section('必须保留'), 5)), [TP.LAST_EPILOGUE_LINE]);
   assert.equal(S.epilogue[S.epilogue.length - 1].text, TP.LAST_EPILOGUE_LINE);
   const order = section('任务').match(/关卡对照[^\n]*/)[0];
-  assert.deepEqual(order.match(/(?:mos|gate|add|alu|seq|can)-\d/g), TP.MAIN_LEVEL_IDS, '关卡对照 lists the 36 main levels in play order');
+  assert.deepEqual(order.match(/(?:mos|gate|add|alu|seq|can|spi)-\d/g), TP.MAIN_LEVEL_IDS, '关卡对照 lists the 36 main levels in play order');
   // every word the validator warns about is on the prompt's 不要写 list, and the position and Markdown marks in 硬性格式
   const warns = (text) => TP.validate({ format: 'spice-story-text', version: 1, levels: { 'mos-1': { before: [{ who: 'delta', text }] } } }, S).warnings.length;
   const dont = rule(section('必须保留'), 7).split('不要写：')[1];
@@ -255,83 +250,23 @@ test('prompt: its format rules match CONTRACT §10 and SPICE.TextPack', () => {
 });
 
 // ---------------------------------------------------------------- story slots (v1.5, DESIGN-v15 §6; v1.6, v1.7, DESIGN-v16 §10)
-test('prompt and README: the 待补的空位 section names the empty slots, what each is for, and how they are handed in', () => {
-  const sec = section('待补的空位');
+test('both writing guides identify the complete story and the prompt names all 18 current Act II boards', () => {
   const readme = fs.readFileSync(path.join(ROOT, 'text', 'README.md'), 'utf8');
-  const a = readme.indexOf('\n## 待补的空位'), b = readme.indexOf('\n## ', a + 4);
-  assert.ok(a >= 0 && b > a, 'text/README.md has the section 「待补的空位」');
-  const rsec = readme.slice(a, b);
-  // every slot that is empty today is covered by what the two sections name: the tier, the level range, the fields
-  const groups = TP.todoGroups(TODO);
-  for (const g of groups) {
-    const m = /^tiers\.(\w+)$/.exec(g.id);
-    if (m) {
-      assert.ok(sec.includes('tiers 里 ' + m[1] + ' 的 ' + g.fields.join('、')), 'the prompt names ' + g.id + ' ' + g.fields);
-      assert.ok(rsec.includes('`tiers.' + m[1] + '.intro` / `outro`'), 'the README names ' + g.id);
-    } else {
-      const [tier] = g.id.split('-'), row = sec.match(new RegExp('\\n- levels 里 (' + tier + '-[^\\n]*?) 每关的 ([a-z、]+)。'));
-      assert.ok(row && row[1].split('、').includes(g.id), 'the prompt names ' + g.id);
-      assert.ok(rsec.includes('`' + g.id + '`'), 'the README names ' + g.id);
-      for (const f of g.fields) assert.ok(row[2].split('、').includes(f) && rsec.includes('`' + f + '`'), g.id + '.' + f + ' is named in both');
-    }
+  assert.deepEqual(TP.validate(S).todo, []);
+  for (const guide of [section('待补的空位'), readme]) assert.match(guide, /现有 41 关主线均已写完/);
+  const boards = require('../build.js').assemble().MAIN_LEVELS.slice(23);
+  assert.equal(boards.length, 18);
+  for (const board of boards) {
+    assert.ok(section('任务').includes(board.id + ' ' + board.title), board.id);
+    assert.equal(S.levels[board.id].brief, board.brief);
+    assert.equal(S.levels[board.id].fact, board.fact);
   }
-  assert.deepEqual(groups.map(g => g.id), ['seq-6', 'seq-7', 'can-2', 'can-4'], 'what is still empty (when this changes, so do both sections)');
-  // what each slot is for (client: who asks; brief: the job, keeping pin names and numbers; before / after: 3–6 lines)
-  assert.match(sec, /- client：委托人，谁来托这件事。[^\n]*Δ 不当委托人/);
-  assert.match(sec, /- brief：一两句话[^\n]*引脚名、数字和条件一个不少/);
-  assert.match(sec, /- before、after：关前对话和过关对话，各 3–6 句。/);
-  assert.match(rsec, /委托人：谁来托这件事/);
-  assert.match(rsec, /各 3–6 句/);
-  // the keys must stay; a slot can be filled one level at a time; check-text counts the 待补 down
-  assert.match(sec, /键不能删/);
-  assert.match(sec, /可以一次只补一关、只补一处/);
-  assert.match(sec, /工具会数还剩几处待补/);
-  assert.match(rsec, /键要留着/);
-  assert.match(rsec, /可以一关一关补/);
-  assert.match(rsec, /空着也能玩/);
-  assert.ok(rsec.includes('「0 处错误，0 条提醒，' + TODO.length + ' 处待补」') && rsec.includes('「待补  ' + groups[0].id + '：' + groups[0].fields.join('、') + '」'), 'the README shows the report lines as the tool prints them');
-  assert.ok(rsec.includes('一共 ' + TODO.length + ' 处'), 'the README counts the slots');
-  // without being asked, the model leaves the slots empty; the written parts of the tier are not story
-  assert.match(sec, /没说，空着的地方就照样空着/);
-  assert.match(section('任务'), /改写时让它们照样空着，见最后的「待补的空位」/);
-  assert.match(sec, /其余的地方都已经写好：name、era、blurb、开场、收尾、别的关的剧情，还有每关的 fact（史实）。照抄不改。/);
-  // the goals it gives as 题面 are the levels' goals: the design's (tools/design-v15/levels-v15.js), and the level
-  // files' once they are there
-  const rows = [...sec.matchAll(/\n- ((?:seq|can)-\d) ([^：\n]+)：([^\n]+)\n  引脚：([^\n]+)/g)];
-  const goals = Object.fromEntries(rows.map(m => [m[1], { title: m[2], goal: m[3] }])), pins = Object.fromEntries(rows.map(m => [m[1], m[4]]));
-  assert.deepEqual(Object.keys(goals), groups.map(g => g.id), 'the goal of every level that is still to be written');
-  const design = path.join(ROOT, 'tools', 'design-v15');
-  require('../src/logic.js'); require('../src/levels.js');
-  const SPICE = globalThis.SPICE;
-  let checked = 0;
-  if (fs.existsSync(path.join(design, 'levels-v15.js'))) {
-    const LIB = Object.assign({}, SPICE.LIB);
-    Object.keys(require(path.join(design, 'parts.js')).PARTS).forEach(k => { delete LIB[k]; });
-    for (const lv of require(path.join(design, 'levels-v15.js'))({ LIB, _lv: SPICE._lv }).MAIN) { if (goals[lv.id]) { assert.deepEqual(goals[lv.id], { title: lv.title, goal: lv.goal }, lv.id + ' (design)'); checked++; } }
+  for (const key of ['seq.outro', 'can-6.after', 'spi-5.before']) {
+    assert.ok(sceneLines(key).some(l => l.who === 'latot'), key);
+    assert.ok(section('待补的空位').includes(key));
   }
-  const order = section('任务').match(/关卡对照[^\n]*/)[0];
-  for (const lv of SPICE.MAIN_LEVELS.filter(l => ['seq', 'can'].includes(l.tier))) {
-    if (goals[lv.id]) {
-      assert.deepEqual(goals[lv.id], { title: lv.title, goal: lv.goal }, lv.id + ' (level file)'); checked++;
-      // the line under it names every pin, and the part the level gives
-      for (const p of lv.inputs.concat(lv.outputs)) assert.ok(pins[lv.id].includes(p), lv.id + ': 引脚 ' + p);
-      assert.ok(pins[lv.id].includes('过关得到零件 ' + lv.unlocks + '（' + SPICE.LIB[lv.unlocks].name + '）'), lv.id + ' gives ' + lv.unlocks + ': ' + pins[lv.id]);
-    }
-    assert.ok(order.includes(lv.id + ' ' + lv.title), '关卡对照 names ' + lv.id + ' ' + lv.title);
-  }
-  assert.ok(checked >= groups.length, 'the goals were compared with the level data');
-  // the answer it asks for is a valid partial pack once its placeholders are filled, and it merges into the slots
-  const ex = JSON.parse(sec.match(/带 format、version、lang：(\{[^\n]+\})/)[1].replace(/\[…\]/g, '[]').replace(/"…"/g, '""').replace(/, …\}/g, '}'));
-  assert.deepEqual([ex.format, ex.version, ex.lang, ex.tiers, Object.keys(ex.levels), Object.keys(ex.levels['seq-6'])],
-    ['spice-story-text', 1, S.lang, undefined, ['seq-6'], ['client', 'brief', 'before', 'after']]);
-  const ln = (who, text) => ({ who, text });
-  Object.assign(ex.levels['seq-6'], { client: '小伏', brief: goals['seq-6'].goal, before: [ln('xiaofu', '一个本子不够记！'), ln('delta', '那就两格。'), ln('xiaofu', '像抽屉！')], after: [ln('xiaofu', '两格都还在！'), ln('delta', '别写错格。'), ln('xiaofu', '才两格啊。')] });
-  assert.deepEqual(TP.validate(ex, S), { errors: [], warnings: [], todo: [] });
-  const whole = TP.merge(TP.loadBuiltin(), ex), merged = TP.validate(whole, null, { levelIds: Object.keys(whole.levels) });
-  assert.deepEqual([merged.errors, merged.warnings, merged.todo.length], [[], [], TODO.length - 4]);
 });
 
-// ---------------------------------------------------------------- side levels (v1.2, CONTRACT §13)
 test('prompt: the 支线练习关 section counts the side levels and names their files as they are', () => {
   const side = section('支线练习关');
   const all = TP.loadBuiltin();

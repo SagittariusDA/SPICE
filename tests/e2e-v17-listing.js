@@ -194,7 +194,7 @@ async function copying(browser) {
     await shot(page, 'copy-' + size.w + (noClipboard ? '-old' : ''));
     const text = noClipboard ? await page.evaluate(() => window.copied) : await page.evaluate(() => navigator.clipboard.readText());
     const want = await page.evaluate(() => { const l = SPICE.LEVELS.find((x) => x.id === 'spi-5'), n = SPICE.toNetlist(l, l.solution); return [n.header, n.body, n.footer].join('\n') + '\n'; });
-    check(text === want, name + ': the clipboard holds the whole deck', { got: String(text).slice(0, 80), want: want.slice(0, 80) });
+    check(text.replace(/\r\n/g, '\n') === want, name + ': the clipboard holds the whole deck', { got: String(text).slice(0, 80), want: want.slice(0, 80) });
     if (!noClipboard && !size.touch) {
       const out = ngspice(text);
       if (out == null) console.log('  (no ngspice on this machine: the deck was not run)');

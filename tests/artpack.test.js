@@ -270,7 +270,8 @@ function artDir(files) {
 }
 test('build: artpack.js loads after portraits.js and the art data, before ui.js', () => {
   const src = fs.readFileSync(path.join(ROOT, 'build.js'), 'utf8');
-  assert.match(src, /'portraits\.js', '@art', 'artpack\.js', 'transition\.js',(?: '[\w-]+\.js',)* 'ui\.js'\]/);
+  const order = src.split('\n').find(line => line.startsWith('const scripts = '));
+  assert.match(order, /'portraits\.js', '@art', 'artpack\.js', 'transition\.js',.* 'ui\.js'\]/);
 });
 test('build: no art folder, or an empty one → no art, nothing mirrored, no note', () => {
   for (const dir of [path.join(os.tmpdir(), 'spice-no-such-folder-' + process.pid), artDir({})]) {
@@ -432,8 +433,7 @@ test('f6 G4: art/README.md and the slot lists agree with the levels\' clients an
     return 'order';
   };
   assert.equal(SPICE.MAIN_LEVELS.length, 41, '41 main levels in seven tiers (v1.7)');
-  // the clients of tiers 5 to 7 are empty story slots until the owner writes them (text/README.md 「待补的空位」)
-  assert.deepEqual(Array.from(new Set(SPICE.LEVELS.filter(lv => !lv.client).map(lv => lv.tier))), ['seq', 'can', 'spi']);
+  assert.deepEqual(SPICE.LEVELS.filter(lv => !lv.client).map(lv => lv.id), [], 'all clients have been written');
   // every level, side levels too (v1.2): a side level whose client is another character changes this list, and
   // with it TASK_SLOTS and the two READMEs
   const task = Array.from(new Set(SPICE.LEVELS.map(lv => faceOf(lv.client)))).sort();
@@ -460,7 +460,7 @@ test('f6 G4: art/README.md and the slot lists agree with the levels\' clients an
     assert.equal(/标题画面/.test(s), slot === 'title', `art/README.md, ${slot}: 标题画面 only for title: ${s}`);
     assert.ok(!/左边|右边|上面|下面|顶部|底部|旁边/.test(s), `art/README.md, ${slot}: no screen-position word: ${s}`);
   }
-  assert.ok(tableCell.order.includes('还没写委托人的关卡（时序与存储器、CANCER、SPICE）'), 'art/README.md, order: a level without a client shows it too');
+  assert.ok(tableCell.order.includes('还没写委托人的关卡'), 'art/README.md, order: a level without a client shows it too');
   assert.ok(SPICE.LEVELS.some(lv => lv.client === 'Latot 档案') && SPICE.LEVELS.some(lv => lv.client === '小伏'), 'those clients exist');
 });
 

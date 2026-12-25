@@ -265,91 +265,103 @@ test('error: an empty prologue or epilogue (v1.5: a tier\'s or a level\'s scene 
 });
 
 // ------------------------------------------------------------------ v1.5: story slots (待补), DESIGN-v15 §6
-// The owner's script of act II has scenes for seq-1 … seq-5 and for four of the six levels of tier 6; these four levels
-// are still to be written.
+test('all 18 Act II levels ship with complete story text and a short history note', () => {
+  assert.deepEqual(TP.validate(FILE_BASE, null, { levelIds: FILE_IDS }), { errors: [], warnings: [], todo: [] });
+  assert.deepEqual(TODO, []);
+  const ids = SEQ.concat(CAN, ['spi-1', 'spi-2', 'spi-3', 'spi-4', 'spi-5']);
+  for (const id of ids) {
+    const story = FILE.levels[id];
+    assert.deepEqual(Object.keys(story), ['client', 'brief', 'before', 'after', 'fact'], id);
+    assert.ok(story.client && story.brief && story.before.length && story.after.length, id);
+    assert.ok(story.fact.length > 10 && Array.from(story.fact).length <= 120, id + ' fact');
+  }
+  for (const t of ['seq', 'can', 'spi']) {
+    const tier = FILE.tiers[t];
+    assert.deepEqual(Object.keys(tier), ['name', 'era', 'blurb', 'intro', 'outro']);
+    assert.ok(tier.intro.length && tier.outro.length && tier.blurb, t);
+  }
+});
+
+// Emulate the former holes only in the validation fixtures.
 const UNWRITTEN = ['seq-6', 'seq-7', 'can-2', 'can-4'];
-test('待补: the built-in text lists its 16 empty story slots as todo, not as errors or warnings', () => {
+function withSlots(pack) {
+  const sample = clone(pack);
+  for (const id of UNWRITTEN) Object.assign(sample.levels[id], { client: '', brief: '', before: [], after: [] });
+  return sample;
+}
+const SLOT_BASE = withSlots(BASE), SLOT_FILE = withSlots(FILE_BASE), SLOT_TODO = TP.validate(SLOT_FILE).todo;
+test('待补: a partial script lists its 16 empty story slots as todo, not as errors or warnings', () => {
   const want = UNWRITTEN.flatMap(id => ['client', 'brief', 'before', 'after'].map(f => 'levels.' + id + '.' + f));
-  assert.deepEqual(TODO, want.map(p => ({ path: p, message: '待补' })));
-  assert.equal(TODO.length, 16, '4 levels × (client, brief, before, after)');
+  assert.deepEqual(SLOT_TODO, want.map(p => ({ path: p, message: '待补' })));
+  assert.equal(SLOT_TODO.length, 16, '4 levels × (client, brief, before, after)');
   assert.equal(TP.TODO, '待补');
   // the same list whether the level files are there or not: without them the slots are reserved
   const without = FILE_IDS.filter(id => !UNWRITTEN.includes(id));
-  assert.deepEqual(TP.validate(FILE_BASE, null, { levelIds: without }), { errors: [], warnings: [], todo: TODO });
-  assert.deepEqual(TP.validate(FILE_BASE, null, { levelIds: without.concat(UNWRITTEN) }), { errors: [], warnings: [], todo: TODO });
-  // the tier's name, years and blurb are the script's; every level has its 历史档案 (history, not story)
-  assert.deepEqual([FILE.tiers.seq.name, FILE.tiers.seq.era], ['时序与存储器', '1940 — 1970 年代']);
-  assert.match(FILE.tiers.seq.blurb, /^只会算数的机器一松手就忘。/);
-  assert.deepEqual([FILE.tiers.can.name, FILE.tiers.can.era], ['CANCER', '1969 — 1971 年']);
-  assert.match(FILE.tiers.can.blurb, /^有了运算器、时钟和账本，/);
-  for (const id of SEQ.concat(CAN)) {
-    assert.deepEqual(Object.keys(FILE.levels[id]), ['client', 'brief', 'before', 'after', 'fact'], id + ': every key is there');
-    assert.ok(FILE.levels[id].fact.length > 10 && Array.from(FILE.levels[id].fact).length <= 120, id + ' fact');
-  }
-  for (const t of ['seq', 'can']) assert.deepEqual(Object.keys(FILE.tiers[t]), ['name', 'era', 'blurb', 'intro', 'outro']);
+  assert.deepEqual(TP.validate(SLOT_FILE, null, { levelIds: without }), { errors: [], warnings: [], todo: SLOT_TODO });
+  assert.deepEqual(TP.validate(SLOT_FILE, null, { levelIds: without.concat(UNWRITTEN) }), { errors: [], warnings: [], todo: SLOT_TODO });
   // grouped the way tools/check-text.js prints it
-  assert.deepEqual(TP.todoGroups(TODO).map(g => g.id + '：' + g.fields.join('、')), UNWRITTEN.map(id => id + '：client、brief、before、after'));
+  assert.deepEqual(TP.todoGroups(SLOT_TODO).map(g => g.id + '：' + g.fields.join('、')), UNWRITTEN.map(id => id + '：client、brief、before、after'));
   // a tier's opening and closing scene are slots too; they come before the levels
-  const tier = clone(FILE_BASE); tier.tiers.seq.intro = []; tier.tiers.seq.outro = [];
+  const tier = clone(SLOT_FILE); tier.tiers.seq.intro = []; tier.tiers.seq.outro = [];
   const rt = TP.validate(tier, null, { levelIds: FILE_IDS });
-  assert.deepEqual([rt.errors, rt.warnings, paths(rt.todo)], [[], [], ['tiers.seq.intro', 'tiers.seq.outro'].concat(paths(TODO))]);
+  assert.deepEqual([rt.errors, rt.warnings, paths(rt.todo)], [[], [], ['tiers.seq.intro', 'tiers.seq.outro'].concat(paths(SLOT_TODO))]);
   assert.deepEqual([TP.todoGroups(rt.todo)[0].id, TP.todoGroups(rt.todo)[0].fields], ['tiers.seq', ['intro', 'outro']]);
   assert.deepEqual(TP.todoGroups([]), []);
 });
 
 test('待补: a slot is empty or filled; a filled one keeps every rule; the key itself must stay', () => {
   // filling one slot takes it off the list, and nothing else changes
-  const one = clone(BASE);
+  const one = clone(SLOT_BASE);
   one.levels['seq-6'].client = '小伏';
   one.levels['seq-6'].before = [line('xiaofu', '一个本子不够记！'), line('delta', '那就两格。先说清楚写哪一格。'), line('xiaofu', '像抽屉！')];
   const r = TP.validate(one);
   assert.deepEqual([r.errors, r.warnings], [[], []]);
-  assert.deepEqual(paths(r.todo), paths(TODO).filter(p => p !== 'levels.seq-6.client' && p !== 'levels.seq-6.before'));
+  assert.deepEqual(paths(r.todo), paths(SLOT_TODO).filter(p => p !== 'levels.seq-6.client' && p !== 'levels.seq-6.before'));
   // whitespace is empty
-  const blank = clone(BASE); blank.levels['seq-6'].brief = '  ';
-  assert.deepEqual(TP.validate(blank), { errors: [], warnings: [], todo: TODO });
+  const blank = clone(SLOT_BASE); blank.levels['seq-6'].brief = '  ';
+  assert.deepEqual(TP.validate(blank), { errors: [], warnings: [], todo: SLOT_TODO });
   // a filled slot is checked like any text: speaker, length, glossary
-  const bad = clone(BASE);
+  const bad = clone(SLOT_BASE);
   bad.tiers.seq.intro = [line('旁白', '第五层级 · 时序与存储器。'), line('delta', '电'.repeat(61))];
   bad.levels['seq-6'].brief = '把元件接好。';
   const rb = TP.validate(bad);
   assert.deepEqual(paths(rb.errors), ['tiers.seq.intro[0]']);
   assert.deepEqual(paths(rb.warnings), ['tiers.seq.intro[1]', 'levels.seq-6.brief']);
-  assert.equal(rb.todo.length, TODO.length - 1);
+  assert.equal(rb.todo.length, SLOT_TODO.length - 1);
   // the keys must stay: a missing key is an error, as for every level
-  const gone = clone(FILE_BASE); delete gone.levels['seq-6'].before; delete gone.tiers.seq.outro; delete gone.levels['seq-7'];
+  const gone = clone(SLOT_FILE); delete gone.levels['seq-6'].before; delete gone.tiers.seq.outro; delete gone.levels['seq-7'];
   assert.deepEqual(paths(TP.validate(gone, null, { levelIds: FILE_IDS }).errors), ['tiers.seq.outro', 'levels.seq-6.before', 'levels.seq-7']);
   // wrong types are still errors
-  const typed = clone(BASE); typed.levels['seq-6'].before = ''; typed.levels['seq-6'].client = [];
+  const typed = clone(SLOT_BASE); typed.levels['seq-6'].before = ''; typed.levels['seq-6'].client = [];
   assert.deepEqual(paths(TP.validate(typed).errors).sort(), ['levels.seq-6.before', 'levels.seq-6.client']);
   // only story slots may be empty: a level's fact, a tier's name, the prologue are not slots
   // (from act II on a main level may have no 历史档案: the script has none for 21 of its levels, CONTRACT §10)
-  const not = clone(BASE); not.levels['alu-7'].fact = ''; not.tiers.seq.name = ''; not.levels['seq-6'].fact = '';
+  const not = clone(SLOT_BASE); not.levels['alu-7'].fact = ''; not.tiers.seq.name = ''; not.levels['seq-6'].fact = '';
   assert.deepEqual(paths(TP.validate(not).warnings), ['tiers.seq.name', 'levels.alu-7.fact', 'levels.seq-6.fact']);
   // a side level's client and brief are not slots either (CONTRACT §13): empty is still a warning there
   const sideId = Object.keys(BASE.levels).find(TP.isSideId);
-  const side = clone(BASE); side.levels[sideId].client = '';
-  assert.deepEqual(TP.validate(side), { errors: [], warnings: [{ path: 'levels.' + sideId + '.client', message: '委托人是空的。' }], todo: TODO });
+  const side = clone(SLOT_BASE); side.levels[sideId].client = '';
+  assert.deepEqual(TP.validate(side), { errors: [], warnings: [{ path: 'levels.' + sideId + '.client', message: '委托人是空的。' }], todo: SLOT_TODO });
 });
 
 test('待补: text for a level that has no level file is reserved only while all its slots are empty', () => {
   const ids = FILE_IDS.filter(id => !UNWRITTEN.includes(id));
   // one slot of seq-6 filled, no level file: the old warning (a typo in an id must not pass as a reserved level)
-  const p = clone(FILE_BASE); p.levels['seq-6'].client = '小伏';
+  const p = clone(SLOT_FILE); p.levels['seq-6'].client = '小伏';
   const r = TP.validate(p, null, { levelIds: ids });
   assert.deepEqual(paths(r.warnings), ['levels.seq-6']);
   assert.match(r.warnings[0].message, /没有 "seq-6" 这一关，已忽略/);
-  assert.equal(r.todo.length, TODO.length - 4);
+  assert.equal(r.todo.length, SLOT_TODO.length - 4);
   // with its level file the same text is fine
   assert.deepEqual(TP.validate(p, null, { levelIds: ids.concat(UNWRITTEN) }).warnings, []);
   // a made-up id with text is still unknown
-  const q = clone(FILE_BASE); q.levels['seq-9'] = clone(FILE_BASE.levels['alu-7']);
+  const q = clone(SLOT_FILE); q.levels['seq-9'] = clone(FILE_BASE.levels['alu-7']);
   assert.deepEqual(paths(TP.validate(q, null, { levelIds: ids }).warnings), ['levels.seq-9']);
 });
 
 test('待补: a pack that fills a slot is valid and merges; a pack that empties a filled slot gets a warning', () => {
   // (a tier whose two scenes are empty as well: that is how the next tiers start)
-  const slots = clone(BASE); slots.tiers.seq.intro = []; slots.tiers.seq.outro = [];
+  const slots = clone(SLOT_BASE); slots.tiers.seq.intro = []; slots.tiers.seq.outro = [];
   const fill = part({ tiers: { seq: { intro: [line('narrator', '第五层级 · 时序与存储器：记得住的那一半。'), line('delta', '先教它记一位。')] } },
     levels: { 'seq-6': { client: '小伏', brief: '小伏要一本两格的账：DO 显示第 A 格存的数；CLK 从 0 变 1 时，WE=1 就把 DI 写进这一格，WE=0 不动。',
       before: [line('xiaofu', '一个本子不够记！'), line('delta', '那就两格。'), line('xiaofu', '像抽屉！')], after: [line('xiaofu', '两格都还在！'), line('delta', '别写错格。')] } } });
@@ -359,7 +371,7 @@ test('待补: a pack that fills a slot is valid and merges; a pack that empties 
   assert.equal(m.levels['seq-6'].fact, BASE.levels['seq-6'].fact, 'the 历史档案 stays');
   assert.deepEqual(Object.keys(m.levels), Object.keys(BASE.levels), 'in the same order');
   assert.deepEqual(m.tiers.seq.outro, []);
-  assert.equal(TP.validate(m).todo.length, TODO.length + 2 - 5, 'five slots fewer: the count goes down');
+  assert.equal(TP.validate(m).todo.length, SLOT_TODO.length + 2 - 5, 'five slots fewer: the count goes down');
   assert.deepEqual([TP.validate(m).errors, TP.validate(m).warnings], [[], []]);
   // the summary counts the new lines like any other change
   const s = TP.summarize(slots, fill);
@@ -1505,7 +1517,7 @@ const TEST3_COPIED = { 'model-a': [20, 35, 25], 'model-b': [4, 5, 7] };
 const COPY_REPLY = '按自检再数一遍照抄的句子，重写超出的部分';
 
 test('NEW-1: summarize counts the copied lines of a pack per part, the way the rewrite prompt defines them', () => {
-  assert.deepEqual(TP.copyCaps(BASE), [21, 27, 37, 27, 22], 'a third of 63, 83, 111 and 83 lines (v1.4: part 3 holds the 运算器 tier too; v1.5: part 4 is the 时序与存储器 tier; v1.6: part 5, 66 lines, the CANCER tier)');
+  assert.deepEqual(TP.copyCaps(BASE), [21, 27, 37, 31, 53], 'one third of each part, including CANCER and SPICE together');
   assert.deepEqual(TP.copyCaps(V11), [20, 28, 14, 0, 0], 'v1.1: a third of 62, 84 and 43 lines');
   {
     const BASE = V11; // the answers of prompt test 3 were written from the v1.1 text: measure.js counted against it
@@ -1537,7 +1549,7 @@ test('NEW-1: summarize counts the copied lines of a pack per part, the way the r
   assert.match(TP.copyWarnings(Object.assign({}, modelA, { copiedParts: [21, 0, 0, 0, 0] }))[0].message, /^第 1 段（序章和晶体管层级）有 21 句是照抄的/);
   // v1.6: every part has its name
   const names = [1, 2, 3, 4, 5].map(n => (TP.copyWarnings(Object.assign({}, modelA, { copiedParts: [1, 2, 3, 4, 5].map(k => (k === n ? 99 : 0)) })).map(w => /^第 (\d) 段（(.*?)）/.exec(w.message).slice(1).join(' ')).join()));
-  assert.deepEqual(names, ['1 序章和晶体管层级', '2 门电路层级', '3 半加器、运算器层级和尾声', '4 时序与存储器层级', '5 CANCER 层级']);
+  assert.deepEqual(names, ['1 序章和晶体管层级', '2 门电路层级', '3 半加器、运算器层级和尾声', '4 时序与存储器层级', '5 CANCER 与 SPICE 层级']);
   assert.match(hw[1].message, /上限 14 句/);
   hw.forEach(w => assert.ok(w.message.includes('回复它「' + COPY_REPLY + '」'), w.message));
   const modelB = TP.summarize(BASE, TEST3[1].parts.map(t => JSON.parse(t)).reduce((x, y) => TP.combine(x, y)));
@@ -1591,8 +1603,8 @@ test('NEW-1: what counts as a copied line', () => {
   // that is a warning only, and it says it is meant for a model's rewrite
   const hand = clone(BASE); hand.prologue[0].text = '手改的第一句。';
   const hs = TP.summarize(BASE, hand);
-  assert.equal(hs.held, 406);
-  assert.equal(hs.copied, 406 - 1 - 7, 'all but the changed line, the 6 title cards and the last line');
+  assert.equal(hs.held, 512);
+  assert.equal(hs.copied, 512 - 1 - 8, 'all but the changed line, the 7 title cards and the last line');
   assert.equal(TP.copyWarnings(hs).length, 5);
   TP.copyWarnings(hs).forEach(w => assert.match(w.message, /如果这是模型重写的/));
   assert.deepEqual(TP.validate(hand, BASE), { errors: [], warnings: [], todo: [] }, 'the validator itself stays silent');

@@ -17,15 +17,15 @@
   const VERSION = 1;
   const FILE_NAME = 'story.zh-CN.json';
   const CHARACTER_KEYS = ['delta', 'xiaofu', 'rewop', 'latot', 'narrator'];
-  const TIER_KEYS = ['mos', 'gate', 'adder', 'alu', 'seq', 'can', 'spi', 'cpu', 'vhdl', 'fpga', 'mc', 'mod'];
+  const TIER_KEYS = ['mos', 'gate', 'adder', 'alu', 'seq', 'can', 'spi'];
   // Level ids are not listed here: they are the ids of the built-in text (v1.2; levelIds below). An id is
   // <tier prefix>-<n> for a main level and <main id>s<n> for a side level (支线练习关, CONTRACT §13).
-  // The tiers of the story that have no levels yet. Their texts (text/story.t7-t12.zh-CN.json, made from the
+  // The tiers of the story that have no levels yet. Their texts (text/story.t8-t12.zh-CN.json, made from the
   // manuscripts by tools/story-from-markdown.js) are checked against their own level list. An ordinary rewrite of the
   // game's text still cannot introduce a tier or a level by misspelling a key. A tier that gets its levels moves from
   // here to TIER_KEYS.
-  const NEXT_TIERS = []; // every tier of the story has its levels now
-  const LEVEL_PREFIXES = ['mos', 'gate', 'add', 'alu', 'seq', 'can', 'spi', 'cpu', 'vhdl', 'fpga', 'mc', 'mod'].concat(NEXT_TIERS); // id prefix per tier, in tier order
+  const NEXT_TIERS = ['cpu', 'vhdl', 'fpga', 'mc', 'mod'];
+  const LEVEL_PREFIXES = ['mos', 'gate', 'add', 'alu', 'seq', 'can', 'spi'].concat(NEXT_TIERS); // id prefix per tier, in tier order
   const tierKeysFor = (ids) => TIER_KEYS.concat(NEXT_TIERS.filter((k) => ids.some((id) => id.startsWith(k + '-'))));
   const LEVEL_ID_RE = /^([a-z]+)-(\d+)(?:s(\d+))?$/;
   const TOP_KEYS = ['format', 'version', 'lang', 'game', 'characters', 'tiers', 'prologue', 'levels', 'epilogue'];
@@ -279,7 +279,7 @@
       if (reserved.length) { LEVEL_IDS = sortLevelIds(LEVEL_IDS.concat(reserved)); MAIN_IDS = LEVEL_IDS.filter((id) => !isSideId(id)); }
     }
     const tierKeys = tierKeysFor(MAIN_IDS);
-    const finale = TIER_KEYS.includes('mod'); // the text holds the end of the story: no teaser, and mod-5 runs into the epilogue
+    const finale = MAIN_IDS.includes('mod-5'); // the text holds the end of the story: no teaser, and mod-5 runs into the epilogue
     // an empty story slot at `path`; filled: what the built-in text has there (undefined when it has no such key)
     const slot = (path, filled) => {
       if (full) todo.push({ path: path, message: TODO });
@@ -1103,7 +1103,7 @@
   // v1.4: the 运算器 tier joins part 3. v1.5: the 时序与存储器 tier is part 4, a hand-over of its own (it comes from the
   // owner's script, and the prompt leaves it alone unless the owner asks for it). v1.6: CANCER is part 5 (the SPICE
   // tier of v1.7 joins it: one hand-over for both).
-  const PART_OF_TIER = { mos: 1, gate: 2, adder: 3, alu: 3, seq: 4, can: 5, spi: 6, cpu: 7, vhdl: 8, fpga: 9, mc: 10, mod: 11 };
+  const PART_OF_TIER = { mos: 1, gate: 2, adder: 3, alu: 3, seq: 4, can: 5, spi: 5 };
   const PARTS = 5;
   const perPart = () => Array.from({ length: PARTS }, () => 0);
   const partIdx = Array.from({ length: PARTS }, (x, i) => i);
@@ -1276,7 +1276,7 @@
   // The 提醒 for every part that holds more copies than the prompt allows: [{ path, message }]. A warning,
   // never an error: a text the player edited by hand is full of built-in lines, and that is fine.
   // (「第 N 段」 is the prompt's part, not the Nth piece of JSON in the pasted text: the warning says what it holds)
-  const PART_NAMES = ['序章和晶体管层级', '门电路层级', '半加器、运算器层级和尾声', '时序与存储器层级', 'CANCER 层级', 'SPICE 层级', '微处理器层级', 'VHDL 层级', 'FPGA 层级', '多核与存储层次层级', '现代计算机层级'];
+  const PART_NAMES = ['序章和晶体管层级', '门电路层级', '半加器、运算器层级和尾声', '时序与存储器层级', 'CANCER 与 SPICE 层级'];
   const COPY_REPLY = '按自检再数一遍照抄的句子，重写超出的部分';
   function copyWarnings(s) {
     if (!s || !s.total || !s.held) return [];

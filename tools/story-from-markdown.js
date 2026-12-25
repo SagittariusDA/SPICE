@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Convert the three SPICE manuscripts (acts II–IV).
-//   node tools/story-from-markdown.js              write the two packs of the tiers that are still to come
+//   node tools/story-from-markdown.js              write manuscript, continuation and full packs
 //   node tools/story-from-markdown.js --check      compare only
 //   node tools/story-from-markdown.js --hook seq   put the scenes of one tier into the game's own text (text/story.zh-CN.json)
 // A tier whose levels are in the game has its text in text/story.zh-CN.json from then on, like tiers 1–4: that file is
@@ -12,23 +12,18 @@ const path = require('node:path');
 const { TextPack: TP } = require('../src/textpack.js');
 const ROOT = path.join(__dirname, '..');
 const TEXT = path.join(ROOT, 'text');
-const OUTPUT = 'story.t7-t12.zh-CN.json';
+const OUTPUT = 'story.t8-t12.zh-CN.json';
 const FULL = 'story.full.zh-CN.json';
 const ACTS = [
   ['story-act2-t5-to-t7.md', ['seq', 'can', 'spi']],
   ['story-act3-t8-to-t10.md', ['cpu', 'vhdl', 'fpga']],
   ['story-act4-t11-to-t12.md', ['mc', 'mod']],
 ];
-const COUNTS = { seq: 5, can: 4, spi: 5, cpu: 5, vhdl: 4, fpga: 4, mc: 4, mod: 5 };
+const COUNTS = { seq: 7, can: 6, spi: 5, cpu: 5, vhdl: 4, fpga: 4, mc: 4, mod: 5 };
 const idsOf = (tier) => Array.from({ length: COUNTS[tier] }, (_, i) => tier + '-' + (i + 1));
 const IDS = TP.NEXT_TIERS.flatMap(idsOf);
 const IN_GAME = Object.keys(COUNTS).filter((k) => !TP.NEXT_TIERS.includes(k));
-// Where a level of the manuscript stands in the game, for a tier that has more levels there than in the script
-// (the levels in between keep empty story slots). Not named = the same id.
-// can: 4 scenes, 6 levels. The scene stands where the board does what it talks about: the current of a line nothing hangs on
-// (can-1, the divider), the solver that cannot settle (can-3, two diodes), one line that commands a whole city (can-5, a small
-// current that rules a big one), the old code (can-6, the last level). can-2 and can-4 have no scene.
-const PLACE = { can: { 'can-2': 'can-3', 'can-3': 'can-5', 'can-4': 'can-6' } };
+// Manuscript ids match the playable boards, including the new storage and regulator puzzles.
 const SPEAKERS = new Map([
   ['旁白', 'narrator'], ['小伏', 'xiaofu'], ['Δ', 'delta'], ['Rewop', 'rewop'], ['Latot（磁带）', 'latot'],
 ]);
@@ -159,25 +154,30 @@ function assemble(base, part) {
 // the actual demo ids. No new puzzle definitions are needed for a text check.
 function check(input, base = TP.loadBuiltin()) {
   const isFull = !!input.tiers?.mos;
+  // The manuscript archive also contains the playable chapters of Act II.
+  // Validate their original ids and titles directly, before looking at the combined game.
+  const manuscript = !isFull && !!input.tiers?.seq;
+  const chapterKeys = manuscript ? Object.keys(COUNTS) : TP.NEXT_TIERS;
+  const chapterIds = chapterKeys.flatMap(idsOf);
   const pack = isFull ? input : assemble(base, input);
   const levelIds = Object.keys(base.levels).filter((id) => !id.startsWith('_')).concat(IDS);
   const { errors, warnings, todo } = TP.validate(pack, null, { levelIds });
   const error = (path, message) => errors.push({ path, message });
   // the game may leave a scene to be written later (待补); a tier that is still to come has its whole script
-  for (const { path } of todo) if (TP.NEXT_TIERS.includes(path.split('.')[1].split('-')[0])) error(path, '这里是空的');
+  for (const { path } of todo) if (chapterKeys.includes(path.split('.')[1].split('-')[0])) error(path, '这里是空的');
   if (input.format !== 'spice-story-text' || input.version !== 1 || input.lang !== 'zh-CN') error('format', '需要第 1 版中文剧情包');
   if (input.game?.title !== 'SPICE' || has(input.game, 'subtitle')) error('game', '游戏名须为 SPICE');
   const exactly = (key, expected) => {
     const keys = Object.keys(input[key] || {}).filter(k => !k.startsWith('_'));
     if (keys.join(',') !== expected.join(',')) error(key, '请核对编号与顺序 ' + expected.join('、'));
   };
-  exactly('tiers', isFull ? TP.TIER_KEYS.concat(TP.NEXT_TIERS) : TP.NEXT_TIERS);
-  exactly('levels', isFull ? levelIds : IDS);
-  for (const key of TP.NEXT_TIERS) {
+  exactly('tiers', isFull ? TP.TIER_KEYS.concat(TP.NEXT_TIERS) : chapterKeys);
+  exactly('levels', isFull ? levelIds : chapterIds);
+  for (const key of chapterKeys) {
     const tier = input.tiers?.[key];
     if (typeof tier?._time !== 'string' || !tier._time.trim() || !Number.isInteger(tier._act) || !ACTS[tier._act - 2]?.[1].includes(key)) error('tiers.' + key, '幕次或游戏内时间缺失');
   }
-  for (const id of IDS) {
+  for (const id of chapterIds) {
     const title = input.levels?.[id]?._title;
     if (typeof title !== 'string' || !title.trim()) error('levels.' + id, '缺少关卡标题');
   }
@@ -197,8 +197,8 @@ function scenesOf(whole, key) {
   const { name, era, blurb, intro, outro } = whole.tiers[key];
   const out = Object.entries({ name, era, blurb, intro, outro }).map(([f, v]) => [['tiers', key, f], v]);
   for (const id of idsOf(key)) {
-    const { client, before, after, fact } = whole.levels[id], at = (PLACE[key] || {})[id] || id;
-    for (const [f, v] of Object.entries({ client, before, after, fact })) if (f !== 'fact' || v) out.push([['levels', at, f], v]);
+    const { client, before, after, fact } = whole.levels[id];
+    for (const [f, v] of Object.entries({ client, before, after, fact })) if (f !== 'fact' || v) out.push([['levels', id, f], v]);
   }
   return out.filter(([, v]) => v !== undefined);
 }
@@ -218,8 +218,7 @@ function hook(key, whole, game) {
   };
   scenesOf(whole, key).forEach(([at, v]) => put(at, v));
   for (const id of idsOf(key)) {
-    const at = (PLACE[key] || {})[id] || id;
-    if (!out.levels[at].brief) put(['levels', at, 'brief'], whole.levels[id].brief);
+    if (!out.levels[id].brief) put(['levels', id, 'brief'], whole.levels[id].brief);
   }
   return out;
 }
@@ -235,12 +234,14 @@ function main(args) {
     console.log(TP.FILE_NAME + '  ' + args[1] + ' 的剧情已按原稿写入。题面已有文字的关没有动。');
   }
   const part = upcoming(whole);
+  const manuscript = check(whole);
   const { pack, errors, warnings } = check(part);
+  errors.push(...manuscript.errors);
   if (errors.length) throw new Error(errors.map(i => i.path + ' ' + i.message).join('\n'));
-  for (const [name, data] of [[OUTPUT, part], [FULL, pack]]) {
+  for (const [name, data] of [['story.t5-t12.zh-CN.json', whole], [OUTPUT, part], [FULL, pack]]) {
     const file = path.join(TEXT, name), json = TP.stringify(data);
     if (args.includes('--check')) {
-      if (fs.readFileSync(file, 'utf8') !== json) throw new Error(name + ' 与原稿不一致，请运行 node tools/story-from-markdown.js');
+      if (fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n') !== json) throw new Error(name + ' 与原稿不一致，请运行 node tools/story-from-markdown.js');
     } else fs.writeFileSync(file, json);
     console.log(name + '  ' + Object.keys(data.tiers).length + ' 层，' + Object.keys(data.levels).length + ' 关');
   }
@@ -252,7 +253,7 @@ function main(args) {
   }
 }
 
-module.exports = { ACTS, IN_GAME, PLACE, convert, upcoming, check, drift, hook, OUTPUT, FULL };
+module.exports = { ACTS, IN_GAME, convert, upcoming, check, drift, hook, OUTPUT, FULL };
 if (require.main === module) {
   try { main(process.argv.slice(2)); } catch (e) { console.error(e.message); process.exitCode = 1; }
 }

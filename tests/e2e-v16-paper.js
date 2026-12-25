@@ -5,12 +5,9 @@
 //   node tests/e2e-v16-paper.js [-v] [part …]     parts: sizes scan finger timing slow stop marks reduced cards end
 // Plain node script like tests/e2e.js: exits non-zero when any check fails. A timing failure on a busy machine: run that
 // part again alone.
-// It runs on a fixture build that it makes itself (dist/SPICE-v16-paper.html): the game plus the five waveform levels of
-// v1.7 (tools/design-v16/levels-v16.js): 41 lines, a time axis, measured lines. SPICE_DIST=<file> tests another build; it
-// must have those levels.
+// v1.7 ships all eleven analog levels. Exercise the actual release, including the last dialogue.
 // What stands on the paper is read from the canvas calls themselves (an init script notes every text of a sheet).
 'use strict';
-const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { pathToFileURL } = require('url');
@@ -36,15 +33,8 @@ const t00 = Date.now();
 function section(name) { console.log('\n# ' + name + '  (' + ((Date.now() - t00) / 1000).toFixed(0) + ' s, load ' + os.loadavg()[0].toFixed(1) + ')'); }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-/** The built game with the waveform levels of v1.7 in it (another tier, as they will come). */
 function build() {
-  const B = require(path.join(ROOT, 'build.js'));
-  const waves = require(path.join(ROOT, 'tools', 'design-v16', 'levels-v16.js'))(B.assemble({ quiet: true })).MAIN.filter((l) => WAVES.includes(l.id));
-  B.build({ quiet: true, out: OUT });
-  const parts = fs.readFileSync(OUT, 'utf8').split('<script>\n/* ==== ui.js ==== */');
-  if (parts.length !== 2) throw new Error('ui.js was not found in the built page');
-  fs.writeFileSync(OUT, parts[0] + '<script>\nSPICE.TIERS.push({ id: "spice", name: "SPICE", era: "1973", mode: "analog", blurb: "" });\nSPICE.LEVELS.push(...' +
-    JSON.stringify(waves).replace(/</g, '\\u003c') + ');\n</script>\n<script>\n/* ==== ui.js ==== */' + parts[1]);
+  require(path.join(ROOT, 'build.js')).build({ quiet: true, out: OUT });
   return OUT;
 }
 let BASE = '';
@@ -509,26 +499,31 @@ const PARTS = {
     }
   },
 
-  // the last level of the tier: 完成, the end line, the note in the level list
+  // CANCER hands off to SPICE. Only the very last board prints the listing and ends the demo.
   async end(browser) {
-    section('end: 翻转点, the last level of the tier, with the story on');
-    const P = await open(browser, 1440, 900, false, null, 'v=1');
-    await ev(P, () => { SPICE.UI.debug.gotoLevel('mos-1', { tutorial: false }); SPICE.UI.debug.setCircuit(SPICE.LEVELS.find((l) => l.id === 'mos-1').solution); }); await sleep(900);
-    await ev(P, () => { const k = 'spice.save.v1', s = JSON.parse(localStorage.getItem(k)); SPICE.MAIN_LEVELS.forEach((l) => { if (l.id !== 'can-6' && !/^spice-/.test(l.id)) s.done[l.id] = { stars: 3, metrics: {} }; }); localStorage.setItem(k, JSON.stringify(s)); });
-    await P.page.reload(); await P.page.waitForFunction(() => !!(window.SPICE && SPICE.UI && SPICE.UI.debug));
+    section('end: 翻转点 → 充电要时间, 自己的时钟 → 微处理器 teaser');
+    const P = await open(browser, 1440, 900, false, { reducedMotion: 'reduce' }, 'unlockall=1');
     await go(P, 'can-6', 'ref'); await run(P);
-    check(plain(await P.page.textContent(T('next'))) === '完成', 'the button says 完成', await P.page.textContent(T('next')));
+    check(plain(await P.page.textContent(T('next'))) === '下一关', 'can-6 continues into SPICE');
+    await go(P, 'spi-5', 'ref'); await run(P);
+    check(plain(await P.page.textContent(T('next'))) === '完成', 'the button says 完成');
     await P.page.click(T('next'));
-    await P.page.waitForSelector(T('dialogue'), { timeout: 5000 }).catch(() => {});
-    await sleep(700);
-    const words = plain(await ev(P, () => { const d = document.querySelector('[data-testid=dialogue]'); return d ? d.textContent : ''; }));
-    check(words.includes('未完待续 · 下一层级：SPICE'), 'the end line', words.slice(0, 80));
-    for (let n = 0; n < 6 && await P.page.$(T('dialogue')); n++) { await P.page.click(T('dialogue-next')).catch(() => {}); await sleep(250); }
+    await P.page.click(T('listing-go'), { timeout: 5000 });
+    await P.page.waitForSelector(T('dialogue'));
+    const words = await ev(P, () => {
+      const lines = [];
+      while (SPICE.UI.debug.state().dialogue && lines.length < 100) {
+        lines.push(document.querySelector('.dlg-text').textContent);
+        document.querySelector('[data-testid=dialogue-next]').click();
+      }
+      return lines;
+    });
+    check(words.at(-1) === '未完待续 · 下一层级：微处理器', 'the end line', words.at(-1));
     await P.page.waitForSelector(T('end-card'), { timeout: 3000 }).catch(() => {});
     check(!!(await P.page.$(T('end-card'))), 'then the end card');
     await ev(P, () => { SPICE.UI.debug.closeOverlays(); SPICE.UI.debug.showSelect(); }); await sleep(200);
     const note = await ev(P, () => { const n = document.querySelector('[data-testid=ending-note]'); return n ? n.textContent : ''; });
-    check(note.startsWith('未完待续。下一层级：SPICE。'), 'and the note under the level list', note);
+    check(note.startsWith('未完待续。下一层级：微处理器。'), 'and the note under the level list', note);
     await P.ctx.close();
   },
 };

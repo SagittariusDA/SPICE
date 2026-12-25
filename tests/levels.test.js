@@ -23,9 +23,9 @@ const ORDER = ['mos-1', 'mos-2', 'mos-3', 'mos-4', 'mos-5',
   'gate-1', 'gate-2', 'gate-3', 'gate-4', 'gate-5', 'gate-6', 'gate-7', 'gate-8',
   'add-1', 'add-2', 'add-3',
   'alu-1', 'alu-2', 'alu-3', 'alu-4', 'alu-5', 'alu-6', 'alu-7'].concat(HAVE_SEQ ? SEQ_ORDER : [],
-  ['can-1', 'can-2', 'can-3', 'can-4', 'can-5', 'can-6']);
-const TIER_OF = { mos: 'mos', gate: 'gate', add: 'adder', alu: 'alu', seq: 'seq', can: 'can' };
-const MODE_OF_TIER = { mos: 'switch', gate: 'gate', adder: 'gate', alu: 'gate', seq: 'gate', can: 'analog' };
+  ['can-1', 'can-2', 'can-3', 'can-4', 'can-5', 'can-6'], ['spi-1', 'spi-2', 'spi-3', 'spi-4', 'spi-5']);
+const TIER_OF = { mos: 'mos', gate: 'gate', add: 'adder', alu: 'alu', seq: 'seq', can: 'can', spi: 'spi' };
+const MODE_OF_TIER = { mos: 'switch', gate: 'gate', adder: 'gate', alu: 'gate', seq: 'gate', can: 'analog', spi: 'analog' };
 // v1.6: a level in volts (mode 'analog', docs/CONTRACT.md §4c, §6): its tests are the lines of the 打印纸, not rows of 0 and 1
 const isAnalog = lv => lv.mode === 'analog';
 // the tiers whose 零件栏 are chosen per level and whose boards hold big chips (the footprint rule, not the 90-unit one)
@@ -93,7 +93,12 @@ const ANALOG_SPEC = {
   'can-3': [['GRID', 'BAT'], ['OUT'], 'GRID', [0, 9, 0.5], x => [Math.max(x, 6) - 0.9, Math.max(x, 6) - 0.5]],
   'can-4': [['BAT'], ['OUT'], 'BAT', [6, 9, 0.25], () => [4.95, 5.25]],
   'can-5': [['BAT'], ['OUT'], 'LOAD', [5 * mA, 50 * mA, 2.5 * mA], () => [4.2, 4.7]],
-  'can-6': [['IN'], ['OUT'], 'IN', [0, 5, 0.25], x => (x <= 2.25 ? [4, 5.05] : x >= 2.75 ? [-0.05, 1] : null)]
+  'can-6': [['IN'], ['OUT'], 'IN', [0, 5, 0.25], x => (x <= 2.25 ? [4, 5.05] : x >= 2.75 ? [-0.05, 1] : null)],
+  'spi-1': [['IN'], ['OUT'], 'time', [0, 40 * us, 2 * us], t => t ? [charge(t, 12 * us), charge(t, 8.5 * us)] : [-0.05, 0.05]],
+  'spi-2': [['AC'], ['OUT'], 'time', [0, 40 * us, us], t => t >= 3 * us ? [7, 8.5] : null],
+  'spi-3': [[], ['OUT'], 'time', [0, 2 * us, 0.05 * us], () => null, [0.45e-6, 0.55e-6]],
+  'spi-4': [[], ['RST'], 'time', [0, 400 * us, 10 * us], t => t && t <= 60 * us ? [4.5, 5.05] : t >= 250 * us ? [-0.05, 0.5] : null],
+  'spi-5': [[], ['CLK'], 'time', [0, 50 * us, 1.25 * us], () => null, [11e-6, 13e-6]]
 };
 
 // Par each reference solution is designed to set (see docs/NOTES-levels.md).
@@ -139,17 +144,28 @@ const ANALOG_PAR = {
   'can-3': { parts: 2, power: 40e-3, watts: 39.2e-3 },    // two D: what the load takes
   'can-4': { parts: 2, power: 130e-3, watts: 125e-3 },    // 150 and DZ
   'can-5': { parts: 3, power: 265e-3, watts: 253e-3 },    // 4.7k, DZ, NPN
-  'can-6': { parts: 2, power: 170e-6, watts: 101e-6 }     // PMOS 25u, NMOS 10u
+  'can-6': { parts: 2, power: 170e-6, watts: 101e-6 },     // PMOS 25u, NMOS 10u
+  'spi-1': { parts: 2, power: 200e-6, watts: 191e-6 },
+  'spi-2': { parts: 2, power: 160e-3, watts: 122e-3 },
+  'spi-3': { parts: 5, power: 6.5e-3, watts: 6.09e-3 },
+  'spi-4': { parts: 3, power: 650e-6, watts: 610e-6 },
+  'spi-5': { parts: 4, power: 1.1e-3, watts: 913e-6 }
 };
 // what each mistake of a level in volts is told (docs/DESIGN-v16-analog.md §2), in the order of its level file
 const BURNT_D1 = 'D1 里的电流超过 10 A，等于短路：这条路上没有电阻挡着';
+const stalled = (pin, v) => pin + ' 停在 ' + v + ' V 不动：没有一直翻下去';
 const ANALOG_WRONG = {
   'can-1': ['9', '6', '4.5', '2.57', '0'].map(v => 'BAT = 9 V 时 OUT 应在 2.85–3.15 V，实际 ' + v + ' V'),
   'can-2': [['1.2', '−0.6'], ['1.2', '2.49'], ['0', '9'], ['0', '6.06']].map(([i, v]) => '负载电流 = ' + i + ' mA 时 OUT 应在 2.6–3.4 V，实际 ' + v + ' V'),
   'can-3': ['GRID 和 BAT 直接接在一起：两个电源顶着，短路', 'GRID = 0 V 时 OUT 应在 5.1–5.5 V，实际 2.58 V', BURNT_D1, 'GRID = 0 V 时 OUT 应在 5.1–5.5 V，实际 0 V', BURNT_D1],
   'can-4': [BURNT_D1].concat(['0.75', '4.08', '3.4', '0.94'].map(v => 'BAT = 6 V 时 OUT 应在 4.95–5.25 V，实际 ' + v + ' V')),
   'can-5': [['5', '5.15'], ['5', '8.3'], ['42.5', '−0.75'], ['50', '3.29'], ['42.5', '−0.73']].map(([i, v]) => '负载电流 = ' + i + ' mA 时 OUT 应在 4.2–4.7 V，实际 ' + v + ' V'),
-  'can-6': ['IN = 2.25 V 时 OUT 应高于 4 V，实际 0.77 V', 'IN = 2.25 V 时 OUT 应高于 4 V，实际 0.26 V', 'IN = 2.75 V 时 OUT 应低于 1 V，实际 4.57 V', 'IN = 2.25 V 时 OUT 应高于 4 V，实际 2.06 V']
+  'can-6': ['IN = 2.25 V 时 OUT 应高于 4 V，实际 0.77 V', 'IN = 2.25 V 时 OUT 应高于 4 V，实际 0.26 V', 'IN = 2.75 V 时 OUT 应低于 1 V，实际 4.57 V', 'IN = 2.25 V 时 OUT 应高于 4 V，实际 2.06 V'],
+  'spi-1': ['5', '1.17', '4.38', '0.9'].map((v, i) => i === 1 ? '通电后 40 µs 时 OUT 应在 4.5–4.81 V，实际 ' + v + ' V' : '通电后 2 µs 时 OUT 应在 0.55–0.75 V，实际 ' + v + ' V'),
+  'spi-2': [[5, '0'], [8, '−8.24'], [10, '3.99'], [5, '0'], [40, '−1.97']].map(([t, v]) => '通电后 ' + t + ' µs 时 OUT 应在 7–8.5 V，实际 ' + v + ' V'),
+  'spi-3': [2.5, 0, 0].map(v => stalled('OUT', v)).concat(['0.29', '0.69'].map(v => 'OUT 的周期应在 0.45–0.55 µs，实际 ' + v + ' µs')),
+  'spi-4': [[60, '2.74'], [10, '0'], [20, '0'], [250, '4.5'], [10, '0']].map(([t, v]) => '通电后 ' + t + ' µs 时 RST 应' + (t === 250 ? '低于 0.5' : '高于 4.5') + ' V，实际 ' + v + ' V'),
+  'spi-5': [2.5, 0, 2.5].map(v => stalled('CLK', v)).concat(['8.49', '16.55'].map(v => 'CLK 的周期应在 11–13 µs，实际 ' + v + ' µs'))
 };
 
 const UNTIL_WORDS = ['next', 'wired', 'toggled', 'ran', 'passed', 'netlist'];
@@ -315,8 +331,10 @@ test('story text lives only in text/story.zh-CN.json: level files and story.js c
   }
 });
 
-test('tiers: mos / gate / adder / alu / seq / can with modes and blurbs', () => {
-  assert.deepEqual(SPICE.TIERS.map(t => t.id), ['mos', 'gate', 'adder', 'alu', 'seq', 'can']);
+test('tiers: mos / gate / adder / alu / seq / can / spi with modes and blurbs', () => {
+  assert.deepEqual(SPICE.TIERS.map(t => t.id), ['mos', 'gate', 'adder', 'alu', 'seq', 'can', 'spi']);
+  const spi = SPICE.TIERS[6];
+  assert.deepEqual([spi.name, spi.era, spi.mode], ['SPICE', '1973 年', 'analog']);
   // v1.6 (docs/DESIGN-v16-analog.md §1, §10): tier 6 is called what the program was called
   const can = SPICE.TIERS[5];
   assert.deepEqual([can.name, can.era, can.mode], ['CANCER', '1969 — 1971 年', 'analog']);
@@ -346,7 +364,7 @@ test('level ids are unique and in the documented order; tier/num/mode consistent
     assert.equal(lv.num, Number(lv.id.split('-')[1]), lv.id + ' num matches id');
     assert.equal(lv.mode, MODE_OF_TIER[tier], lv.id + ' mode');
     if (lv.mode === 'gate') assert.equal(lv.rails, GATE_RAILS.includes(lv.id), lv.id + ' gate levels have no rails (v1.4: but those of GATE_RAILS)');
-    if (isAnalog(lv)) assert.equal(lv.rails, lv.id === 'can-6' ? true : 'gnd', lv.id + ' rails: a battery level has GND only, the inverter has the 5 V rail too');
+    if (isAnalog(lv)) assert.equal(lv.rails, ['can-6', 'spi-3', 'spi-4', 'spi-5'].includes(lv.id) ? true : 'gnd', lv.id + ' rails: a battery level has GND only, the inverter has the 5 V rail too');
   }
   assert.equal(byId('mos-1').rails, false);
   for (const id of ['mos-2', 'mos-3', 'mos-4', 'mos-5']) assert.equal(byId(id).rails, true, id + ' rails');
@@ -672,16 +690,16 @@ test('the analog rule itself: the eleven designed levels pass it, and each way o
   broken(lv => { lv.maxParts = null; }, /maxParts must be 24/);
 });
 
-test('the CANCER levels of the game are the design\'s, field by field (tools/design-v16/levels-v16.js)', () => {
-  const design = require('../tools/design-v16/levels-v16.js')(SPICE).MAIN.filter(l => l.tier === 'can');
+test('the CANCER and SPICE levels of the game are the design\'s, field by field (tools/design-v16/levels-v16.js)', () => {
+  const design = require('../tools/design-v16/levels-v16.js')(SPICE).MAIN.slice().sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
   assert.deepEqual(design.map(l => l.id), Object.keys(ANALOG_SPEC));
-  const FIELDS = ['title', 'goal', 'mode', 'rails', 'inputs', 'outputs', 'palette', 'maxParts', 'sources', 'loads', 'loadName', 'analysis', 'sweepLabel', 'layout', 'values', 'defaults', 'plot', 'tests', 'solution', 'par', 'wrong', 'unlocks', 'hints', 'tutorial', 'fact'];
-  const extras = require('./fixtures/v16-can.js')(SPICE);
+  const FIELDS = ['title', 'goal', 'mode', 'rails', 'inputs', 'outputs', 'palette', 'maxParts', 'sources', 'loads', 'loadName', 'analysis', 'sweepLabel', 'layout', 'values', 'defaults', 'plot', 'tests', 'solution', 'par', 'wrong', 'unlocks', 'hints', 'tutorial'];
+  const extras = ANALOG_EXTRAS();
   for (const d of design) {
     const lv = byId(d.id);
-    // the script of tier 6 brings its own 历史档案 for two of the levels
-    for (const f of FIELDS) if (f !== 'fact' || !['can-1', 'can-3', 'can-5', 'can-6'].includes(d.id)) assert.deepEqual(lv[f], d[f], d.id + '.' + f);
-    assert.deepEqual(extras[d.id] || [], d.extras, d.id + ': its other builds (tests/fixtures/v16-can.js)');
+    assert.equal(lv.fact, BUILTIN_TEXT().levels[d.id].fact, d.id + ' history comes from the story pack');
+    for (const f of FIELDS) assert.deepEqual(lv[f], d[f], d.id + '.' + f);
+    assert.deepEqual(extras[d.id] || [], d.extras, d.id + ': its other builds (tests/fixtures)');
   }
 });
 
@@ -765,7 +783,7 @@ const NOT_OFFERED_AGAIN = { CMP4: 'alu-4' };
 // practise them yet: ALU4 (the 运算器 tier's last part) is not in seq-1's 零件栏 and comes back in seq-7; CNT4 and RAM2
 // are parts for the tiers to come (program counter, memory) and no level of tier 5 needs them.
 // v1.6: neither does ACC: tier 6 leaves the logic for batteries and resistors.
-const FOR_LATER = { ALU4: 'seq-1', CNT4: 'seq-6', RAM2: 'seq-7', ACC: 'can-1' };
+const FOR_LATER = { ALU4: 'seq-1', CNT4: 'seq-6', RAM2: 'seq-7', ACC: 'can-1', INV: 'spi-1', POR: 'spi-5' };
 // the 零件栏 and the unlocks of tier 6 as designed (docs/DESIGN-v16-analog.md §2): only what the level needs or is tempted by
 const CANCER_PALETTES = {
   'can-1': ['R'], 'can-2': ['R'], 'can-3': ['R', 'D'], 'can-4': ['R', 'D', 'DZ'],
@@ -999,7 +1017,7 @@ test('every wrong solution fails SPICE.runLevel', NEED_LOGIC, () => {
 });
 
 test('analog levels (v1.6): every mistake is told what the design says; every other build earns its stars', NEED_LOGIC, () => {
-  const extras = require('./fixtures/v16-can.js')(SPICE);
+  const extras = ANALOG_EXTRAS();
   let n = 0;
   for (const lv of L().filter(isAnalog)) {
     assert.deepEqual(lv.wrong.map(w => SPICE.runLevel(lv, w.circuit).message), ANALOG_WRONG[lv.id], lv.id + ' messages');

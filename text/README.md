@@ -1,13 +1,13 @@
 # text：剧情文本
 
-游戏里的剧情文字（序章、对话、委托说明、史实小注、尾声）都在这个文件夹的 JSON 文件里，和代码分开放：第 1–6 层的 36 关主线和全部剧情在 `story.zh-CN.json`，42 关支线练习关的委托人、委托说明和史实小注在五个 `side-*.json`。`node build.js` 把它们打包进游戏。想换文本，只有一条路：改这些文件（自己改，或者交给别的模型重写），再打包一次。游戏里没有换文本的地方。第 7–12 层的剧情保存在独立的剧情包里，等那几层的关卡做好再接入。
+游戏里的剧情文字（序章、对话、委托说明、史实小注、尾声）都在这个文件夹的 JSON 文件里，和代码分开放：第 1–7 层的 41 关主线和全部剧情在 `story.zh-CN.json`，42 关支线练习关的委托人、委托说明和史实小注在五个 `side-*.json`。`node build.js` 把它们打包进游戏。想换文本，只有一条路：改这些文件（自己改，或者交给别的模型重写），再打包一次。游戏里没有换文本的地方。第 8–12 层的剧情保存在独立的剧情包里，等那几层的关卡做好再接入。
 
 ## 这里有什么
 
 | 文件 | 用途 |
 | --- | --- |
-| `story.zh-CN.json` | 试玩版的剧情文本和 36 关主线的题面，游戏里显示的就是它。格式的正式说明在 `docs/CONTRACT.md` §10。 |
-| `story.t7-t12.zh-CN.json`、`story.full.zh-CN.json` | 从三幕 Markdown 原稿生成的后续剧情和四幕合并版。 |
+| `story.zh-CN.json` | 试玩版的剧情文本和 41 关主线的题面，游戏里显示的就是它。格式的正式说明在 `docs/CONTRACT.md` §10。 |
+| `story.t5-t12.zh-CN.json`、`story.t8-t12.zh-CN.json`、`story.full.zh-CN.json` | 分别是第二幕起的原稿、尚未开放的剧情、四幕合并版。 |
 | `side-mos.json` `side-gate-a.json` `side-gate-b.json` `side-add.json` `side-alu.json` | 支线练习关的文本：晶体管 9 关、门电路 8 + 9 关、半加器 4 关、运算器 12 关。每关只有 `client`、`brief`、`fact`（可以没有）和 `keep`；支线不演剧情，没有对话。打包时它们会合并进 `story.zh-CN.json` 的 `levels` 里。见下面「支线练习关的文本」。 |
 | `PROMPT-rewrite-story.md` | 改写提示。和 JSON 一起交给模型，它会重写台词，交回一份能直接放回这里的 JSON。 |
 | `i18n/` | 游戏的其他语言：导出的全部中文、翻译提示、每门语言的翻译文件。说明在 `i18n/README.md`。 |
@@ -33,43 +33,35 @@ JSON 里各部分在游戏里的位置：
 
 ## 第 5–12 层剧情
 
-第 5–12 层的剧情写在三幕 Markdown 原稿里。**关卡已经做好的层级**（现在是第 5 层 `seq` 和第 6 层 `can`），剧情已经放进 `story.zh-CN.json`，以后改它和改前四层一样。**关卡还没做的层级**（第 7–12 层）留在[增量包](story.t7-t12.zh-CN.json)里，供关卡作者按编号取用。[四幕合并版](story.full.zh-CN.json)包含序章、63 个主线关、现有 42 个支线关和最终尾声。两份生成的文件都含结局，请留意剧透。
+第二幕原稿和游戏的 18 关逐一对应。第 5 层时序与存储器有 7 关，第 6 层 CANCER 有 6 关，第 7 层 SPICE 有 5 关。三盘磁带分别在 `seq.outro`、`can-6.after` 和 `spi-5.before`。最后一关通关后依次显示打印页、关后对话、层级收尾和微处理器预告。
 
-| 原稿 | 层级 | 关卡编号 | 主线关 | 对白与旁白 |
-| --- | --- | --- | ---: | ---: |
-| [第二幕](story-act2-t5-to-t7.md) | 5–7 | `seq-1…5`、`can-1…4`、`spi-1…5` | 14 | 221 句 |
-| [第三幕](story-act3-t8-to-t10.md) | 8–10 | `cpu-1…5`、`vhdl-1…4`、`fpga-1…4` | 13 | 115 句 |
-| [第四幕与结局](story-act4-t11-to-t12.md) | 11–12 | `mc-1…4`、`mod-1…5` | 9 | 92 句 |
-
-第 7–12 层先改原稿，再从仓库根目录生成两份 JSON。修改 `story.zh-CN.json` 或支线后也要更新合并版。
+游戏读取 `story.zh-CN.json`，关卡保留自己的题面。修改 [第二幕](story-act2-t5-to-t7.md) 后，在仓库根目录按需运行相应的 `--hook` 命令。它会同步委托人、对话、层级文字和历史档案，已有的 `brief` 会保留。题面也改了时请核对并同步修改两份文本。
 
 ```sh
-node tools/story-from-markdown.js                # 生成增量包和合并版
-node tools/story-from-markdown.js --check         # 只比对，不写文件
-node tools/story-from-markdown.js --hook seq      # 把原稿里这一层的对话、委托人和史实写进 story.zh-CN.json
+node tools/story-from-markdown.js --hook seq
+node tools/story-from-markdown.js --hook can
+node tools/story-from-markdown.js --hook spi
+node tools/story-from-markdown.js
+node tools/story-from-markdown.js --check
+node tools/check-text.js
+node tools/i18n.js export
+node build.js
 ```
 
-已经放进游戏的层级以 `story.zh-CN.json` 为准：原稿和它不一样的地方，工具会一处一处列出来，但不替你改。想用原稿盖过去，就对那一层用 `--hook`；委托说明（题面）已经有文字的关不动，因为题面要照电路写，原稿里只是概要。
-
-也可用 `node tools/check-text.js text/story.full.zh-CN.json` 单独检查合并版。原稿中的「接地隔离网络」「理想元件」「琥珀色网络」会触发三条用词提醒。这里保留原文。转换时去掉 Markdown 标记，片尾沿用游戏名 SPICE。
+[第三幕](story-act3-t8-to-t10.md) 和 [第四幕](story-act4-t11-to-t12.md) 保留在原稿与生成包中。只改原稿时可跳过前三条命令。生成器输出的第二幕起原稿含 40 关，后续剧情包含第 8–12 层的 22 关。四幕合并版有 63 关主线和 42 关支线。全部主线都有 `fact`，第二幕的 18 则见[查证索引](history-sources.md)。
 
 ### 接入关卡
 
-- 每个关卡文件的 `id`、`tier` 和 `num` 对应剧本编号。例如 `spi-1` 属于 `spi` 层，序号是 1。一层做出来的关比剧本多时，在 `tools/story-from-markdown.js` 的 `PLACE` 里写明剧本的哪一关放在哪里，多出来的关留着空位：第 6 层剧本有 4 关，游戏里有 6 关，剧本的 `can-1`、`can-2`、`can-3`、`can-4` 放在游戏的 `can-1`、`can-3`、`can-5`、`can-6`。玩法、模拟模式和判题由关卡代码提供。关卡标题可取自 `levels[id]._title`，幕次和剧情时间保存在 `tiers[tier]._act`、`_time`。
-- 一层的关卡做好以后：在 `src/textpack.js` 里把它的键从 `NEXT_TIERS` 挪到 `TIER_KEYS`，给 `story.zh-CN.json` 加上这一层和每一关的空位，运行 `--hook`，再照这一关的引脚把题面改准。
-- 游戏按 `intro → before → 关卡 → after` 读取场景，一层的末关之后播放 `outro`。游戏自己的尾声只有一句预告，合并版里没有它。第 12 层的 `mod-5.after` 直接接 `epilogue`，没有重复的 `mod.outro`。
-- 59 个主线关都有历史档案。第 5–12 层每关的过关对话后写一行 `- **历史档案**：…`，生成器会把它写进 `levels[id].fact`。补写的 21 条附有[史料索引](history-sources.md)。支线仍可留空。
-- 磁带中的 Latot 使用现有角色键 `latot`。
-- 试玩版只读取 `story.zh-CN.json` 和支线文本。两份生成的 JSON 都不会随普通构建提前发布。用下面的代码可以在不改动试玩版和存档的情况下读取后续对白。此时 `LEVEL_STORY` 包含全部剧情，`LEVELS` 仍只包含已实现的关卡。
+关卡文件的 `id`、`tier` 和 `num` 应与原稿编号一致。新增层级时同步修改 `src/textpack.js` 的 `TIER_KEYS` 与 `NEXT_TIERS`、`src/story.js` 的模式、原稿关数、游戏预告和相关测试。通关后播放 `after`，末关再接 `outro`。四幕合并版的 `mod-5.after` 直接接正式尾声。预览完整文本时可以这样做，实际关卡列表保持不变。
 
 ```js
 const { assemble } = require('./build.js');
 const text = require('./text/story.full.zh-CN.json');
 const game = assemble({ text });
-console.log(game.STORY.tierIntro.spi, game.LEVEL_STORY['spi-1'].dialogueBefore);
+console.log(game.STORY.tierIntro.cpu, game.LEVEL_STORY['cpu-1'].dialogueBefore);
 ```
 
-也可以用 `TextPack.merge(TextPack.loadBuiltin(), 增量包)` 得到相同的游戏对白。正式打包时，校验器以实际关卡文件的编号为准。浏览器回归测试 `node tests/e2e-story-continuation.js` 逐句重播后续 76 个场景，并检查每张通关卡片上的历史档案。尚未实现的关卡只在测试会话里借用一道现有谜题。
+也可以用 `TextPack.merge(TextPack.loadBuiltin(), 增量包)` 得到相同的游戏对白。正式打包时，校验器以实际关卡文件的编号为准。浏览器回归测试 `node tests/e2e-story-continuation.js` 逐句重播第二幕及预告的 43 个场景和后续 54 个场景，并检查每张通关卡片上的历史档案。尚未实现的关卡只在测试会话里借用一道现有谜题。
 
 ## 换一套文本
 
@@ -137,21 +129,7 @@ node build.js
 
 ## 待补的空位
 
-第 5 层「时序与存储器」有 7 关，剧本写了前 5 关；第 6 层「CANCER」有 6 关，剧本写了其中 4 关。`seq-6`、`seq-7`、`can-2`、`can-4` 的剧情留到以后再写：它们在 `story.zh-CN.json` 里的键都在，值是空的（`""` 或 `[]`），一共 16 处：
-
-| 空位 | 写什么 |
-| --- | --- |
-| `levels.seq-6`、`seq-7`、`can-2`、`can-4` 的 `client` | 委托人：谁来托这件事（Δ 不当委托人） |
-| 这 4 关的 `brief` | 委托说明：一两句话说清这一关要做成什么。引脚名和数字照这一关的目标写 |
-| 这 4 关的 `before` / `after` | 关前对话、过关对话，各 3–6 句 |
-
-- **空着也能玩。** 空的对话游戏直接跳过；委托人和委托说明都空着，「任务」栏就直接从目标开始。只空着委托说明，那里先显示这一关的目标；只空着委托人，就不显示委托人那一行。
-- **已经写好的不用补。** 这几关的 `fact`（历史档案）是史实，已经写好。
-- **键要留着。** 还没写的就让它空着（`""`、`[]`），不要删掉键。删了，检查会报「缺少」的错误。
-- **可以一关一关补，一处一处补。** 自己打开 `story.zh-CN.json` 填；或者把写好的几处放进一份小 JSON（只放写了的键），照「换一套文本」第 3、4 步检查、合并。
-- **看还剩多少。** `node tools/check-text.js` 的第一行会写「0 处错误，0 条提醒，16 处待补」，下面按层级和关卡列出还空着的地方（比如「待补  seq-6：client、brief、before、after」）。补一处少一处，补完这一项就不再出现。待补不是错误，也不是提醒，不挡打包。
-- **交给模型写。** `PROMPT-rewrite-story.md` 最后一节「待补的空位」是写给它的，里面有这 4 关的题面。告诉它剧情往哪里走、要补哪一关，回答照样检查、合并。
-- **补完以后。** 跑一次 `node tools/i18n.js export`（新写的中文要进翻译的源文件），再跑 `node --test tests/`：`tests/prompt.test.js` 会指出提示里哪些句数要跟着改（见「给开发者」）。
+现有 41 关主线均已写完。新关的剧情空着也能玩，键要留着，可以一关一关补。委托人写在 `client`，`brief` 交代目标，`before` 与 `after` 各用 3–6 句把任务和通关结果连起来。运行 `node tools/check-text.js` 可以查看缺项。主线的 `fact` 随通关结算显示。
 
 ## 给开发者
 
@@ -189,7 +167,7 @@ node --test tests/                                                 # 单元测�
 - 某句台词超过 60 个字：对话框太挤，拆成两句。
 - 某关少了 `keep` 里的词：这一关的教程或提示引用了它，玩家会对不上。
 - brief 里少了原来的技术记号（引脚名 A、B、Y、S、CIN、COUT、A1……，NMOS 这类型号，数字）：题面和电路对不上了。把「三」写回「3」这类改动就能消掉。
-- 尾声最后一句不是「未完待续 · 下一层级：SPICE」。
+- 尾声最后一句不是「未完待续 · 下一层级：微处理器」。
 - 某一段照抄的句子超过了提示的上限（第 1 段，序章和晶体管层级，21 句；第 2 段，门电路层级，27 句；第 3 段，半加器、运算器层级和尾声，37 句；第 4 段，时序与存储器层级，27 句；第 5 段，CANCER 层级，22 句）：模型多半只做了润色。回复它「按自检再数一遍照抄的句子，重写超出的部分」。
 - 「这是 gate-4 的答案」：gate-4 解开之前玩家读到的文字（序章，六个层级的名称和简介，晶体管层级的开场和收尾，门电路层级的开场，mos-1 到 gate-3 的全部文字，gate-4 的委托人、题面和关前对话）里，写出了德·摩根定律的第二种写法；式子拆在前后两句台词里也算。现在的文本故意只写第一种，把第二种留给玩家在 gate-4 自己想出来。把那句删掉。这条提醒只看式子的两边有没有挨着出现，不看句子的意思：否定的说法（「非(A 或 B) 不是 非A 且 非B」），前后两句台词各提一边，也会提醒，因为玩家读到的还是挨在一起的两边。它只是提醒，不算错误；确实没有说破答案，可以不改。
 - 用词不对：调色板（应为零件栏）、元件（零件）、网络（节点）、「运行」（「运行测试」）、泡泡座（泡泡座椅）；对话里出现旁边、左边、右边、上方、下方（手机和电脑上的布局不一样）。

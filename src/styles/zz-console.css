@@ -140,6 +140,12 @@
 .lv-head { background:linear-gradient(106deg,#102743,#0a1529 50%,#0b1930); }
 .lv-title .crumb > span:first-child { color:#89d9f1; }
 .lv-title h1 { letter-spacing:.04em; }
+/* Keep the client and seven-character Act II titles beside the 44px back button. */
+@media (max-width:359px) {
+  .lv-head { padding-left:2px; gap:4px; }
+  .lv-head > .btn-ghost { flex:0 0 44px; min-width:44px; padding-inline:0; }
+  .lv-title h1 { font-size:16px; letter-spacing:normal; }
+}
 .panel { border-color:#294563; box-shadow:0 5px 22px #02091742; }
 .panel-h { color:#f1f8ff; }
 .panel-h .sub { color:#b7cae4; }

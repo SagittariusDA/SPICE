@@ -33,7 +33,7 @@ const { chromium } = require('playwright');
 
 const ROOT = path.resolve(__dirname, '..');
 const DIST = process.env.SPICE_DIST || path.join(ROOT, 'dist', 'SPICE-MVP.html'); // SPICE_DIST: test another build
-const MAIN_COUNT = 36, LAST_MAIN = 'can-6'; // v1.6: six tiers; the last main level, whose 完成 plays the ending
+const MAIN_COUNT = 41, LAST_MAIN = 'spi-5'; // v1.7: seven tiers; the last main level, whose 完成 plays the ending
 const PAGE_URL = pathToFileURL(DIST).href + '?fast=1'; // file:///…/dist/SPICE-MVP.html?fast=1
 const SHOTS = path.join(ROOT, 'shots');
 const VERBOSE = process.argv.includes('-v');
@@ -140,7 +140,7 @@ async function desktop(browser) {
     }));
     levels.push(...meta.levels);
     // v1.2: `levels` holds the main path and the side levels (支线练习关); what goes level by level below covers all
-    // of them, what is said of progress (36 关, ★ 108; v1.5: 30 关, ★ 90; v1.4: 23 关, ★ 69; v1.3: 16 关, ★ 48) is the main path's
+    // of them, what is said of progress (41 关, ★ 123; v1.6: 36 关, ★ 108; v1.5: 30 关, ★ 90; v1.4: 23 关, ★ 69; v1.3: 16 关, ★ 48) is the main path's
     const MAIN_N = meta.main.length;
     check(MAIN_N === MAIN_COUNT && meta.main[MAIN_N - 1] === LAST_MAIN, MAIN_COUNT + ' main levels defined, the last one ' + LAST_MAIN + ' (v1.6: the CANCER tier)', [MAIN_N, meta.main[MAIN_N - 1]]);
     check(levels.filter(l => meta.main.includes(l.id)).length === MAIN_N && levels.length >= MAIN_N, 'LEVELS holds them all (and ' + (levels.length - MAIN_N) + ' side levels)');
@@ -1297,7 +1297,7 @@ async function round4(browser) {
           role: card.getAttribute('role'), label: card.getAttribute('aria-label') };
       });
       check(/试玩版到此结束/.test(info.text) && info.total === total + '/' + total, name + ': it says 试玩版到此结束 and ★ ' + total + ' / ' + total, info);
-      check(/下一层级[^。]*SPICE/.test(info.text) && /v1\.6(?!\d)/.test(info.text), name + ': one line about what comes next, and the version', info.text);
+      check(/下一层级[^。]*微处理器/.test(info.text) && /v1\.7(?!\d)/.test(info.text), name + ': one line about what comes next, and the version', info.text);
       check(inView(info.card, [w, hh]) && info.fits && inView(info.log, [w, hh]) && inView(info.ok, [w, hh]) && info.log.h >= 40 && info.ok.h >= 40 && !overlaps(info.log, info.ok),
         name + ': the card fits the screen without scrolling; 剧情回顾 and 选择关卡 are in view, 40 px or taller', info);
       check(info.focus === 'end-levels' && info.role === 'dialog' && !!info.label, name + ': a dialog with the focus on 选择关卡', info);
@@ -1315,7 +1315,7 @@ async function round4(browser) {
       check(!(await page.$('[data-testid=end-card]')) && st.screen === 'select' && !st.result, name + ': Esc closes it; the level list is underneath', { screen: st.screen, result: st.result });
       // R-6: the footer follows the stars (every level has ★★★ here)
       const note = await page.textContent('[data-testid=ending-note] span');
-      check(/未完待续。下一层级：SPICE。/.test(note), name + ': the footer keeps 「未完待续。下一层级：SPICE。」', note);
+      check(/未完待续。下一层级：微处理器。/.test(note), name + ': the footer keeps 「未完待续。下一层级：微处理器。」', note);
       check(!/拿满三星/.test(note) && new RegExp('全部 ' + total + ' 颗星').test(note), name + ': at ★ ' + total + '/' + total + ' the footer congratulates, and no longer asks for three stars everywhere', note);
       // the card opens again from the footer; a click beside it closes it; 剧情回顾 opens the log
       await press(page, touchy, '[data-testid=open-end-card]');
@@ -1365,7 +1365,7 @@ async function round4(browser) {
       await page.waitForSelector('[data-testid=title-screen]', { timeout: 10000 });
       await press(page, touchy, '[data-testid=open-levels]');
       const note2 = await page.textContent('[data-testid=ending-note] span');
-      check(/还差 3 颗星/.test(note2) && /拿满三星/.test(note2) && /下一层级：SPICE。/.test(note2), name + ': at ★ ' + (total - 3) + '/' + total + ' the footer says 3 stars are missing', note2);
+      check(/还差 3 颗星/.test(note2) && /拿满三星/.test(note2) && /下一层级：微处理器。/.test(note2), name + ': at ★ ' + (total - 3) + '/' + total + ' the footer says 3 stars are missing', note2);
       await press(page, touchy, '[data-testid=open-end-card]');
       const t2 = await dbg(page, () => ({ total: document.querySelector('[data-testid=end-total]').textContent.replace(/\s+/g, ''), text: document.querySelector('[data-testid=end-card] .res-card').textContent }));
       check(t2.total === (total - 3) + '/' + total && /还差 3 颗星/.test(t2.text), name + ': and the end card counts ★ ' + (total - 3) + ' / ' + total, t2);
@@ -1451,8 +1451,8 @@ async function round4(browser) {
       check(!(await page.$('[data-testid=reset-progress]')), 'a fresh title has no 清除进度 button');
       check(/开始游戏/.test(await page.textContent('[data-testid=start]')), 'and offers 开始游戏');
       const foot = await page.textContent('[data-testid=title-foot]');
-      check(/v1\.6(?!\d)/.test(foot) && /试玩版/.test(foot) && /CANCER/.test(foot) && foot.includes('主线 ' + MAIN_COUNT + ' 关'), 'the title footer says v1.6, names the tiers that have levels and counts the main levels', foot);
-      check(await dbg(page, () => SPICE.UI.version) === '1.6.0', "SPICE.UI.version is '1.6.0'");
+      check(/v1\.7(?!\d)/.test(foot) && /试玩版/.test(foot) && /从晶体管到\s*SPICE/.test(foot) && foot.includes('主线 ' + MAIN_COUNT + ' 关'), 'the title footer says v1.7, names the tiers that have levels and counts the main levels', foot);
+      check(await dbg(page, () => SPICE.UI.version) === '1.7.0', "SPICE.UI.version is '1.7.0'");
       const fr = await domRect(page, '[data-testid=title-foot]');
       check(fr && fr.x >= 0 && fr.x + fr.w <= 390.5 && fr.y + fr.h <= await dbg(page, () => Math.max(window.innerHeight, document.documentElement.scrollHeight)), 'the footer stays inside the page at 390×844', fr);
       await shot(page, 'r4-title-fresh');

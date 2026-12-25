@@ -434,7 +434,7 @@ test('build: a file with errors stops the build and says which file; warnings do
 });
 
 test('the prompt for the translator prints the glossary as it is, every language of the list, and what is true of the game now', () => {
-  const prompt = fs.readFileSync(path.join(I.DIR, 'PROMPT-translate.md'), 'utf8');
+  const prompt = fs.readFileSync(path.join(I.DIR, 'PROMPT-translate.md'), 'utf8').replace(/\r\n/g, '\n');
   CTX.GLOSSARY.forEach((g) => assert.ok(prompt.includes('\n| ' + g.zh + ' | ' + g.note + ' |\n'), 'the glossary of the prompt lacks, or tells otherwise: ' + g.zh));
   assert.equal(new Set(CTX.GLOSSARY.map((g) => g.zh)).size, CTX.GLOSSARY.length, 'no term twice');
   const G = B.assemble();

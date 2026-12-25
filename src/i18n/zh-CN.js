@@ -68,6 +68,7 @@
     'ui.select.sideAriaDone': '支线 {n} {title}，{stars} 星',
     'ui.select.sideAriaLocked': '支线 {n} {title}，未解锁：先通过「{home}」',
     'ui.select.ending': '十二个层级走完了，从一个晶体管到一台现代计算机。',
+    'ui.next.cpu': '微处理器',
     'ui.select.toCome': '未完待续。下一层级：{tier}。',
     'ui.select.endingAll': '全部 {total} 颗星都到手了，干得漂亮。',
     'ui.select.endingLeft': '还差 {n} 颗星：回头把每一关都拿满三星吧。',

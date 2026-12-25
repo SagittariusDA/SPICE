@@ -6,10 +6,16 @@ const { pathToFileURL } = require('node:url');
 const { chromium } = require('playwright');
 const file = process.env.SPICE_DIST || path.resolve(__dirname, '../dist/SPICE-MVP.html');
 const url = pathToFileURL(file).href + '?fast=1&unlockall=1';
-const part = require('../text/story.t7-t12.zh-CN.json');
+const game = require('../text/story.zh-CN.json');
+const upcoming = require('../text/story.t8-t12.zh-CN.json');
+const act2 = {
+  tiers: Object.fromEntries(Object.entries(game.tiers).filter(([key]) => ['seq', 'can', 'spi'].includes(key))),
+  levels: Object.fromEntries(Object.entries(game.levels).filter(([id]) => /^(seq|can|spi)-\d+$/.test(id))),
+  epilogue: game.epilogue,
+};
 const full = require('../text/story.full.zh-CN.json');
 
-async function replay(browser, width, height) {
+async function replay(browser, width, height, part) {
   const touch = width < 500;
   const page = await browser.newPage({ viewport: { width, height }, isMobile: touch, hasTouch: touch, reducedMotion: 'reduce' });
   const errors = [];
@@ -28,8 +34,9 @@ async function replay(browser, width, height) {
     // Borrow one solved puzzle for the pass cards while the later levels are in development.
     // This changes only this test context. Real level definitions always take priority.
     await page.addInitScript(({ full, ids, keys }) => {
-      const S = window.SPICE = {};
-      Object.defineProperty(S, 'STORY_TEXT', { configurable: true, set() {
+      // Act II runs on the unmodified release. Only the future acts use a test pack.
+      if (full) Object.defineProperty(window.SPICE = {}, 'STORY_TEXT', { configurable: true, set() {
+        const S = window.SPICE;
         Object.defineProperty(S, 'STORY_TEXT', { value: full, configurable: true, writable: true });
         const sample = S._levelDefs.find(l => l.id === 'gate-1');
         for (const id of ids) {
@@ -40,7 +47,7 @@ async function replay(browser, width, height) {
       } });
       const seen = Object.fromEntries(keys.map(k => [k, true]));
       localStorage.setItem('spice.save.v1', JSON.stringify({ version: 1, seen, settings: { sound: false } }));
-    }, { full, ids: Object.keys(part.levels), keys: Object.keys(scenes) });
+    }, { full: part === upcoming ? full : null, ids: Object.keys(part.levels), keys: Object.keys(scenes) });
     await page.goto(url);
     await page.waitForSelector('[data-testid="title-screen"]', { timeout: 7000 });
     await page.evaluate(() => SPICE.UI.debug.showSelect());
@@ -77,11 +84,16 @@ async function replay(browser, width, height) {
     assert.deepEqual(result.keys, Object.keys(scenes));
     assert.deepEqual(result.lines, Object.values(scenes).flat());
     assert.deepEqual(result.overflow, []);
-    const notes = await page.evaluate(async ids => {
+    const notes = await page.evaluate(async ({ ids, released }) => {
       const debug = SPICE.UI.debug, shown = {};
       for (const id of ids) {
         debug.closeOverlays();
         debug.gotoLevel(id);
+        // Unreleased manuscript headings are working titles on a borrowed test board.
+        if (released) for (const selector of ['.lv-title h1', '.crumb-client']) {
+          const label = document.querySelector(selector);
+          if (!label || label.scrollWidth > label.clientWidth + 1) throw new Error(id + ' clipped ' + selector + ' at ' + innerWidth);
+        }
         debug.setCircuit(SPICE.LEVELS.find(l => l.id === id).solution);
         await debug.run();
         const card = document.querySelector('.res-card'), note = card?.querySelector('.res-fact p');
@@ -96,7 +108,7 @@ async function replay(browser, width, height) {
         shown[id] = note.textContent;
       }
       return shown;
-    }, Object.keys(part.levels));
+    }, { ids: Object.keys(part.levels), released: part === act2 });
     assert.deepEqual(errors, []);
     assert.deepEqual(notes, Object.fromEntries(Object.entries(part.levels).map(([id, l]) => [id, l.fact])));
     console.log(width + 'x' + height, result.keys.length, 'scenes', result.lines.length, 'lines,',
@@ -106,8 +118,11 @@ async function replay(browser, width, height) {
 (async () => {
   const browser = await chromium.launch();
   try {
-    await replay(browser, 390, 844);
-    await replay(browser, 320, 568);
-    await replay(browser, 1440, 900);
+    assert.equal(Object.keys(act2.levels).length, 18);
+    for (const part of [act2, upcoming]) {
+      await replay(browser, 390, 844, part);
+      await replay(browser, 320, 568, part);
+      await replay(browser, 1440, 900, part);
+    }
   } finally { await browser.close(); }
 })().catch(err => { console.error(err.stack); process.exitCode = 1; });
