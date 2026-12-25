@@ -28,6 +28,8 @@
   const IO_GAP = 20;                               // … and from an input switch or an output lamp
   const AUTO_PIN_PX = 24;                          // close-up view (focusParts): CSS px between two chip pins (40 units)
   const AUTO_BELOW_PX = 19;                        // … used only where the whole-board view shows them closer than this
+  const BANK_BELOW_PX = 22;                        // v1.4: a board whose switches (or lamps) stand closer than this in the whole-board view opens in the close-up
+  const HL_MARGIN = 44;                            // … and keeps the tutorial's target this far (units) inside the close-up
   const EDGE_PAN_PX = 28, EDGE_PAN_SPEED = 520;    // dragging near the canvas edge pans the view (CSS px, px/s)
   const TAU = Math.PI * 2;
 
@@ -413,15 +415,37 @@
       // that arrives by a typed 网表 line, gets the close-up just as a part placed from the 零件栏 does. The
       // canvas may have no size yet (the level screen is being built, or another tab is showing): _layout
       // turns the close-up on when it has one.
-      if (this._autoView && !this._focused && this._playerCount() > had) {
-        this._wantFocus = true;
+      // v1.4: a new level with switches in a bank asks for the close-up of a dense board ('dense': only if this
+      // canvas shows it dense, _layout decides; it never brings the close-up that the player's parts bring)
+      const more = this._playerCount() > had;
+      if (this._autoView && !this._focused && (more || (!same && this._bankUnits() < Infinity))) {
+        this._wantFocus = more ? true : 'dense';
         if (this.W > 0 && this.H > 0) this._layout();
       }
       this.requestDraw();
     }
     // the close-up is wished for the next canvas that needs one, but only while the player has parts on the
     // board: an emptied board is shown whole (f5 repair NP-3)
-    _wish() { this._wantFocus = this._playerCount() > 0; }
+    // v1.4: … except a board with a switch bank too tight for a finger in the whole view (_dense)
+    _wish() { this._wantFocus = this._playerCount() > 0 ? true : this._bankUnits() < Infinity ? 'dense' : false; }
+    // v1.4 (review P2-4): the smallest distance, in units, between two switches of the level or between two of
+    // its lamps (Infinity when it has fewer than two of each). alu-1's banks: 40, the pitch of the chip pins.
+    _bankUnits() {
+      let u = Infinity;
+      for (const pre of ['IN:', 'OUT:']) {
+        const io = this.comps.filter((c) => this.kindOf.get(c.id) === 'fixed' && c.id.indexOf(pre) === 0 && isFinite(c.x) && isFinite(c.y));
+        for (let i = 0; i < io.length; i++) for (let j = i + 1; j < io.length; j++) {
+          if (Math.abs(io[i].x - io[j].x) < 60) u = Math.min(u, Math.abs(io[i].y - io[j].y));
+        }
+      }
+      return u;
+    }
+    // A dense board: on this canvas the whole-board view would show two switches (or two lamps) closer than
+    // BANK_BELOW_PX, and a close-up is to be had. Such a board is in the close-up from the start, empty too, and
+    // stays in it while the tutorial points at things on it (the view moves to the target instead). Every level
+    // of tiers 1–3 has its switches and lamps 100 units or more apart: nothing changes there.
+    _dense() { return this._bankUnits() * this.fitScale < BANK_BELOW_PX && this._focusScale() > 0; }
+    isDense() { return this._dense(); }
     _playerCount() { let n = 0; for (const c of this.comps) if (this.kindOf.get(c.id) === 'player') n++; return n; }
 
     getCircuit() {
@@ -529,13 +553,41 @@
     // The tutorial's ring. While it points at something on the board the close-up gives way to the whole
     // board: the steps ask for 导线 between a part and a switch or a lamp, and both ends must be in sight.
     // The player's own zoom is left alone. The next part placed from the 零件栏 after the tutorial zooms again.
-    setHighlight(target) {
+    // v1.4 (review P2-4): on a dense board (_dense: alu-1 on a phone, switches 14.6 px apart in the whole view)
+    // the close-up stays, and the view moves so that the target is in it. `also`: more targets of the step (the
+    // other end of the wire it asks for); they are brought into view with the target when both fit, otherwise
+    // the target stands at the far edge, so that the way to the other end is in sight.
+    setHighlight(target, also) {
       this.highlight = target || null;
-      if (this.highlight && this._targetWorldRect(this.highlight)) {
+      this._hlAlso = this.highlight && Array.isArray(also) ? also.filter((t) => typeof t === 'string') : null;
+      // (a canvas without a size yet, on another tab, cannot tell whether the board is dense: _layout asks again)
+      this._hlPending = !!this.highlight && !(this.W > 0 && this.H > 0) && this._bankUnits() < Infinity;
+      if (!this._hlPending) this._hlView(false);
+      this.requestDraw();
+    }
+    _hlView(inLayout) {
+      if (!(this.highlight && this._targetWorldRect(this.highlight))) return;
+      if (this._dense()) {
+        if (this._autoView) { this._wantFocus = 'dense'; this._focused = false; if (!inLayout) this._layout(); }
+      } else {
         this._wantFocus = false;
         if (this._focused) { this._focused = false; this._frameAll(); }
       }
+    }
+    // The tutorial's 「适配」 for a target the player moved out of sight: the view that shows it. The whole board,
+    // or on a dense board the close-up at the target. Hands the view back to the editor, like fit().
+    showTarget() {
+      if (!(this.highlight && this._targetWorldRect(this.highlight) && this._dense())) { this.fit(); return; }
+      this._autoView = true; this._focused = true; this._panned = false; this._wantFocus = false;
+      this._focusId = null;
+      this._applyFocus();
       this.requestDraw();
+    }
+    // the tutorial's target on the board right now, or null: only a real spot counts, not the board as a whole
+    _hlRect(t) {
+      if (!t || t === 'board' || t === 'canvas') return null;
+      const r = this._targetWorldRect(t);
+      return r && isFinite(r.x) && isFinite(r.w) ? r : null;
     }
 
     getScreenRect(target) {
@@ -644,6 +696,24 @@
       const vw = W / s, m = pad / s, lo = vw / 2 - m, hi = BOARD_W - vw / 2 + m;
       this.view.cx = lo > hi ? BOARD_W / 2 : edge < 0 ? lo : edge > 0 ? hi : clamp(cx, lo, hi);
       this.view.cy = BOARD_H / 2;
+      // v1.4: the tutorial's target (and the other end of its wire, when both fit) is in this view
+      const t = this._hlRect(this.highlight);
+      if (t && lo <= hi) {
+        const span = vw - 2 * HL_MARGIN;
+        let a = t.x, z = t.x + t.w, far = 0;
+        for (const o of this._hlAlso || []) {
+          const r = this._hlRect(o);
+          if (!r) continue;
+          const a2 = Math.min(a, r.x), z2 = Math.max(z, r.x + r.w);
+          if (z2 - a2 <= span) { a = a2; z = z2; } else if (!far) far = r.x + r.w / 2 > t.x + t.w / 2 ? 1 : -1;
+        }
+        let x = this.view.cx;
+        if (far > 0) x = a - HL_MARGIN + vw / 2;            // the other end is out to the right: target at the left edge
+        else if (far < 0) x = z + HL_MARGIN - vw / 2;       // … to the left: target at the right edge
+        else if (a - HL_MARGIN < x - vw / 2) x = a - HL_MARGIN + vw / 2;
+        else if (z + HL_MARGIN > x + vw / 2) x = z + HL_MARGIN - vw / 2;
+        this.view.cx = clamp(x, lo, hi);
+      }
     }
     isFocused() { return !!this._focused; }
 
@@ -692,9 +762,14 @@
       if (!(W > 0 && H > 0)) return;
       // A wished close-up waits while this canvas needs none (a level that arrived with parts on a phone held on
       // its side gets it when the phone is turned upright); the player's own zoom ends the wish.
+      if (this._hlPending) { this._hlPending = false; this._hlView(true); }
       if (this._wantFocus) {
-        if (!this._autoView || this._focused || !this._playerCount()) this._wantFocus = false;
-        else if (this._focusScale()) { this._wantFocus = false; this._focused = true; this._panned = false; this._focusId = null; }
+        // v1.4: two wishes. true: the close-up that the player's parts bring (as before; it ends with the last
+        // part). 'dense': the close-up of a dense board (_dense), empty or not, also while the tutorial points at
+        // the board; on a canvas that does not show the board dense it waits and brings nothing.
+        if (this._wantFocus === true && !this._playerCount()) this._wantFocus = this._bankUnits() < Infinity ? 'dense' : false;
+        if (!this._autoView || this._focused) this._wantFocus = false;
+        else if (this._wantFocus && this._focusScale() && (this._wantFocus === true || this._dense())) { this._wantFocus = false; this._focused = true; this._panned = false; this._focusId = null; }
       }
       if (this._focused) this._applyFocus();
       // The close-up panned by a drag at the edge is still the editor's own view, not the player's zoom: on
@@ -820,6 +895,29 @@
         if (!w || !w.a || !w.b || seen.has(w.id)) return;
         const c = deepClone(w); seen.add(c.id); this.wires.push(c); this.wireKind.set(c.id, 'player');
       });
+      this._ioHit = this._bankHits();
+    }
+    // v1.4 (E7): the switches of one number stand in a bank at the chip pin pitch (40 units), closer than a
+    // switch's press box is tall (44), so two boxes would share a strip and the switch drawn later would win there.
+    // A switch or a lamp with a neighbour above or below that close gets half of the gap on that side instead.
+    // -> Map(comp id -> [x0, y0, x1, y1]) of the boxes that differ from geom(type).hit
+    _bankHits() {
+      const io = this.comps.filter((c) => this.kindOf.get(c.id) === 'fixed' && (c.type === 'IN' || c.type === 'OUT') && isFinite(c.x) && isFinite(c.y));
+      const m = new Map();
+      for (const c of io) {
+        const h = geom(c.type).hit;
+        let up = h[1], down = h[3];
+        for (const o of io) {
+          if (o === c) continue;
+          const q = geom(o.type).hit;
+          if (o.x + q[0] >= c.x + h[2] || o.x + q[2] <= c.x + h[0]) continue;   // not above or below it
+          const d = o.y - c.y;
+          if (d < 0 && d + q[3] > h[1]) up = Math.max(up, d / 2);
+          if (d > 0 && d + q[1] < h[3]) down = Math.min(down, d / 2);
+        }
+        if (up !== h[1] || down !== h[3]) m.set(c.id, [h[0], up, h[2], down]);
+      }
+      return m;
     }
     _addComp(c, kind) {
       this.comps.push(c); this.compById.set(c.id, c); this.kindOf.set(c.id, kind);
@@ -855,6 +953,10 @@
         const k = this.kindOf.get(c.id) === 'fixed' ? IO_KEEP[c.type] || RAIL_KEEP[c.type] : null;
         if (k) out.push([c.x + k[0], c.y + k[1], c.x + k[2], c.y + k[3]]);
       }
+      // v1.4 (E7): … and the name and value of a number (level.groups) above or below its switches or lamps
+      // (at the text's own size: where a part may be does not depend on the zoom)
+      this._nominalText = true;
+      try { for (const m of this._groupMarks()) out.push([m.label[0], m.label[1], m.label[2], m.label[3]]); } finally { this._nominalText = false; }
       return out;
     }
     // is a part of this type at (x, y) clear of every input switch, output lamp and power rail (with its name)?
@@ -1117,8 +1219,9 @@
     _compAt(wx, wy, padW) {
       for (let i = this.comps.length - 1; i >= 0; i--) {
         const c = this.comps[i];
-        const h = geom(c.type).hit;
-        if (wx >= c.x + h[0] - padW && wx <= c.x + h[2] + padW && wy >= c.y + h[1] - padW && wy <= c.y + h[3] + padW) return c;
+        const bank = this._ioHit && this._ioHit.get(c.id);   // a switch or a lamp in a bank: no padding between neighbours
+        const h = bank || geom(c.type).hit, padY = bank ? 0 : padW;
+        if (wx >= c.x + h[0] - padW && wx <= c.x + h[2] + padW && wy >= c.y + h[1] - padY && wy <= c.y + h[3] + padY) return c;
       }
       return null;
     }
@@ -1651,8 +1754,16 @@
       if (any) ctx.restore();
     }
     _lw(w, minPx) { return Math.max(w, (minPx || 1) / this.scale); }
+    // world-unit font size of a text of nominal `size`: never under 8.5 CSS px on the screen, at most 1.7 × size
+    _fontPx(size) { return this._nominalText ? size : Math.min(size * 1.7, Math.max(size, 8.5 / this.scale)); }
+    _textW(str, size, weight, family) {
+      const ctx = this.ctx;
+      if (!ctx) return String(str).length * this._fontPx(size) * 0.6;
+      ctx.font = (weight || '600') + ' ' + this._fontPx(size).toFixed(2) + 'px ' + (family === 'ui' ? this.theme.fontUi : this.theme.fontMono);
+      return ctx.measureText(String(str)).width;
+    }
     _text(ctx, str, x, y, size, color, align, weight, family) {
-      const px = Math.min(size * 1.7, Math.max(size, 8.5 / this.scale));
+      const px = this._fontPx(size);
       ctx.font = (weight || '600') + ' ' + px.toFixed(2) + 'px ' + (family === 'ui' ? this.theme.fontUi : this.theme.fontMono);
       ctx.textAlign = align || 'left';
       ctx.textBaseline = 'middle';
@@ -1687,6 +1798,7 @@
       this._drawBoard(ctx, t);
       this._drawShortGlow(ctx, t);
       this._drawWires(ctx, t);
+      this._drawGroups(ctx);
       for (const comp of this.comps) this._drawComp(ctx, comp, t);
       this._drawPins(ctx, t);
       this._drawEffects(ctx, t);
@@ -1980,8 +2092,34 @@
         this._text(ctx, name, p[0] < 0 ? x0 + 6 : x1 - 6, p[1], 8.5, T.label, p[0] < 0 ? 'left' : 'right', '600');
       }
       const label = libShort(c.type);
-      this._text(ctx, label, 0, 0.5, label.length > 3 ? 10 : 12, T.text, 'center', '700');
+      const at = this._chipLabelAt(g, label);
+      this._text(ctx, label, at[0], at[1] + 0.5, label.length > 3 ? 10 : 12, T.text, 'center', '700');
       this._idLabel(ctx, c, x0, y0 - 16);
+    }
+
+    // v1.4 (E7): where a chip's type name stands. In the middle when that is clear of the pin names; a tall chip
+    // with a pin on its middle row (ADD4: B3 and S2, CMP4: EQ) moves the name sideways off that pin's name, or
+    // half a row down or up between the pin rows. -> [x, y] relative to the chip's centre
+    _chipLabelAt(g, label) {
+      const size = label.length > 3 ? 10 : 12, px = this._fontPx(size), ppx = this._fontPx(8.5);
+      const key = px.toFixed(1) + '|' + label;
+      if (g._labelAt && g._labelKey === key) return g._labelAt;
+      const [x0, , x1] = g.box;
+      const w = this._textW(label, size, '700'), pad = 3;
+      const names = g.pinList.map((n) => {
+        const p = g.pins[n], pw = this._textW(n, 8.5, '600');
+        return p[0] < 0 ? [x0 + 6, p[1] - ppx / 2, x0 + 6 + pw, p[1] + ppx / 2] : [x1 - 6 - pw, p[1] - ppx / 2, x1 - 6, p[1] + ppx / 2];
+      });
+      const clear = (x, y) => x - w / 2 >= x0 + 4 && x + w / 2 <= x1 - 4 &&
+        names.every((r) => rectGap([x - w / 2, y - px / 2, x + w / 2, y + px / 2], r) >= (Math.abs((r[1] + r[3]) / 2 - y) < 1 ? pad : 0));
+      const mid = names.filter((r) => Math.abs((r[1] + r[3]) / 2) < 1);
+      const leftEnd = Math.max.apply(null, [x0 + 4 - pad].concat(mid.filter((r) => r[0] < 0).map((r) => r[2])));
+      const rightEnd = Math.min.apply(null, [x1 - 4 + pad].concat(mid.filter((r) => r[2] > 0).map((r) => r[0])));
+      const spots = [[0, 0], [(leftEnd + rightEnd) / 2, 0], [rightEnd - pad - w / 2, 0], [leftEnd + pad + w / 2, 0], [0, 20], [0, -20]];
+      let at = spots[0];
+      for (const sp of spots) if (clear(sp[0], sp[1])) { at = sp; break; }
+      g._labelAt = at; g._labelKey = key;
+      return at;
     }
 
     _drawMos(ctx, c, isP) {
@@ -2049,6 +2187,116 @@
       const txt = v >= 1e6 ? +(v / 1e6).toFixed(2) + 'M' : v >= 1e3 ? +(v / 1e3).toFixed(2) + 'k' : String(v);
       this._idLabel(ctx, c, 14, -8);
       this._text(ctx, txt + 'Ω', 14, 7, 9, T.label, 'left', '600');
+    }
+
+    // ---------- v1.4 (E7): numbers on the board ----------
+    // level.groups = [{ name, bits: [MSB … LSB], labels? }]: switches (or lamps) that are read together as one
+    // binary number. Each group gets a bracket on the outer side of its names and, above it (below when there is
+    // no room above), the group's name with the number as it stands now: 「A 9」, or the level's word for that
+    // value (「F 加」); 「?」 while a lamp of the group shows no 0 or 1. Nothing here can be pressed.
+    // -> [{ name, side: 'in' | 'out', value: number | null, text, x, y0, y1, cuts: [y …], label: [x0, y0, x1, y1],
+    //       rect: [x0, y0, x1, y1] }] in world units (rect: bracket and label together); also read by the tests
+    _groupMarks() {
+      const groups = (this.level && this.level.groups) || [];
+      const out = [];
+      if (!groups.length) return out;
+      const fixed = this.comps.filter((c) => this.kindOf.get(c.id) === 'fixed' && (IO_KEEP[c.type] || RAIL_KEEP[c.type]));
+      for (const g of groups) {
+        const bits = (g && g.bits) || [];
+        const pick = (pre) => bits.map((n) => this.compById.get(pre + n)).filter((c) => c && isFinite(c.x) && isFinite(c.y));
+        const ins = pick('IN:'), outs = pick('OUT:');
+        const isIn = bits.length > 0 && ins.length === bits.length;
+        const members = isIn ? ins : outs.length === bits.length ? outs : null;
+        if (!members || !members.length) continue;
+        // the number, MSB first
+        let value = 0;
+        for (const c of members) {
+          let v = null;
+          if (isIn) { const pv = this._pinVal(pk(c.id, 'P')); v = pv ? pv.v : null; }
+          else {
+            const nm = c.name || c.id.slice(4);
+            if (this.sim && this.sim.outputs && nm in this.sim.outputs) v = normVal(this.sim.outputs[nm]);
+            else { const pv = this._pinVal(pk(c.id, 'P')); v = pv ? pv.v : null; }
+          }
+          if (v !== '0' && v !== '1') { value = null; break; }
+          value = value * 2 + (v === '1' ? 1 : 0);
+        }
+        // (the level's word, or the number: two's complement for signed: true — SPICE.groupText, logic.js)
+        const word = value == null ? '?' : SPICE.groupText(g, value);
+        const name = String(g.name == null ? '' : g.name);
+        // the bracket: 7 units outside the widest name, on the board
+        const nameEdge = (c) => { const w = this._textW(c.name || c.id, 17, '700'); return isIn ? c.x - 36 - w : c.x + 27 + w; };
+        const edges = members.map(nameEdge);
+        const x = isIn ? Math.max(4, Math.min.apply(null, edges) - 7) : Math.min(BOARD_W - 4, Math.max.apply(null, edges) + 7);
+        const ys = members.map((c) => c.y);
+        const y0 = Math.min.apply(null, ys) - 22, y1 = Math.max.apply(null, ys) + 22;
+        // a name that reaches the bracket (a four-letter lamp at the board's edge): the bracket leaves a gap for it
+        const cuts = members.filter((c, i) => (isIn ? edges[i] < x + 3 : edges[i] > x - 3)).map((c) => c.y);
+        // the label: above the bracket; below it when the board's edge, a switch, a lamp or a rail is in the way
+        const px = this._fontPx(15);
+        const wordUi = /[^\x00-\x7f]/.test(word);
+        const gap = px * 0.45;
+        // (room for the widest value the group can show, so that the label's box does not change as switches flip)
+        const isUi = (t) => /[^\x00-\x7f]/.test(t);
+        const words = ['?', String(Math.pow(2, members.length) - 1)].concat(g.signed === true && members.length > 1 ? ['\u2212' + Math.pow(2, members.length - 1)] : []).concat(Object.keys(g.labels || {}).map((v) => String(g.labels[v])));
+        const wName = name ? this._textW(name, 15, '700') : 0;
+        const wWord = Math.max.apply(null, words.map((t) => this._textW(t, 15, '800', isUi(t) ? 'ui' : null)));
+        const tw = wName + (name ? gap : 0) + wWord;
+        const lx0 = isIn ? x - 1 : x + 1 - tw, lx1 = lx0 + tw;
+        // (the names grow in the small whole-board view of a phone: there the label may touch the board's frame)
+        const free = (r) => r[1] >= -6 && r[3] <= BOARD_H + 6 && out.every((m) => rectGap(r, m.label) >= 0) && fixed.every((c) => {
+          if (members.indexOf(c) >= 0) return true;
+          const k = IO_KEEP[c.type] || RAIL_KEEP[c.type];
+          return rectGap(r, [c.x + k[0], c.y + k[1], c.x + k[2], c.y + k[3]]) >= 0;
+        });
+        const above = [lx0, y0 - 5 - px, lx1, y0 - 5], below = [lx0, y1 + 5, lx1, y1 + 5 + px];
+        const label = free(above) || !free(below) ? above : below;
+        out.push({
+          name, side: isIn ? 'in' : 'out', value, word, wordUi, text: name ? name + ' ' + word : word, x, y0, y1, cuts, label, wName, gap,
+          rect: [Math.min(lx0, x - 1), Math.min(y0, label[1]), Math.max(lx1, x + 7 * (isIn ? 1 : -1), x + 1), Math.max(y1, label[3])],
+        });
+      }
+      return out;
+    }
+    // the same, for tests and the UI: world and client rects of every bracket with its label
+    getGroupMarks() {
+      const cr = this.canvas.getBoundingClientRect();
+      const toClient = (r) => { const a = this.worldToScreen(r[0], r[1]), b = this.worldToScreen(r[2], r[3]); return { x: cr.left + a[0], y: cr.top + a[1], w: b[0] - a[0], h: b[1] - a[1] }; };
+      return this._groupMarks().map((m) => ({ name: m.name, side: m.side, value: m.value, text: m.text, world: m.rect.slice(), rect: toClient(m.rect), label: toClient(m.label) }));
+    }
+    _drawGroups(ctx) {
+      const marks = this._groupMarks();
+      if (!marks.length) return;
+      const T = this.theme;
+      ctx.save();
+      for (const m of marks) {
+        const d = m.side === 'in' ? 1 : -1;
+        const col = m.side === 'in' ? T.cyan : T.amber;
+        ctx.strokeStyle = rgba(col, 0.6); ctx.lineWidth = this._lw(1.6, 1.1);
+        ctx.beginPath();
+        ctx.moveTo(m.x + 7 * d, m.y0); ctx.lineTo(m.x, m.y0);
+        let y = m.y0;
+        for (const cy of m.cuts.slice().sort((a, b) => a - b)) {
+          const h = this._fontPx(17) * 0.62;
+          if (cy - h > y) ctx.lineTo(m.x, cy - h);
+          y = Math.max(y, cy + h);
+          ctx.moveTo(m.x, Math.min(y, m.y1));
+        }
+        ctx.lineTo(m.x, m.y1); ctx.lineTo(m.x + 7 * d, m.y1);
+        ctx.stroke();
+        const ly = (m.label[1] + m.label[3]) / 2 + 0.5;
+        // switches: name then value from the bracket; lamps: the value ends at the bracket, the name before it
+        const wc = m.value == null ? T.muted : T.text, fam = m.wordUi ? 'ui' : null;
+        if (m.side === 'in') {
+          if (m.name) this._text(ctx, m.name, m.label[0], ly, 15, rgba(col, 0.95), 'left', '700');
+          this._text(ctx, m.word, m.label[0] + (m.name ? m.wName + m.gap : 0), ly, 15, wc, 'left', '800', fam);
+        } else {
+          const ww = this._textW(m.word, 15, '800', fam);
+          this._text(ctx, m.word, m.label[2], ly, 15, wc, 'right', '800', fam);
+          if (m.name) this._text(ctx, m.name, m.label[2] - ww - m.gap, ly, 15, rgba(col, 0.95), 'right', '700');
+        }
+      }
+      ctx.restore();
     }
 
     _drawIn(ctx, c) {

@@ -35,7 +35,7 @@ const PAGE_URL = pathToFileURL(DIST).href + '?fast=1&unlockall=1&nostory=1';
 const SHOTS = path.join(ROOT, 'shots');
 const VERBOSE = process.argv.includes('-v');
 const MAIN_IDS = ['mos-1', 'mos-2', 'mos-3', 'mos-4', 'mos-5', 'gate-1', 'gate-2', 'gate-3', 'gate-4', 'gate-5', 'gate-6', 'gate-7',
-  'gate-8', 'add-1', 'add-2', 'add-3'];
+  'gate-8', 'add-1', 'add-2', 'add-3', 'alu-1', 'alu-2', 'alu-3', 'alu-4', 'alu-5', 'alu-6', 'alu-7'];
 // v1.2: every level of the build, the side levels (支线练习关) too: read from the page before the first check
 // (CONTRACT §13: the per-level checks of hints, goal chips and last rows cover side levels)
 const LEVEL_IDS = MAIN_IDS.slice();
@@ -467,7 +467,7 @@ async function goalRows(browser, w, h, touchy) {
       const game = await page.evaluate(() => ({ all: SPICE.LEVELS.map(l => l.id), main: (SPICE.MAIN_LEVELS || SPICE.LEVELS).map(l => l.id) }));
       await page.close();
       section('levels');
-      check(game.main.join() === MAIN_IDS.join(), 'the main path is the 16 levels', game.main);
+      check(game.main.join() === MAIN_IDS.join(), 'the main path is the ' + MAIN_IDS.length + ' levels', game.main);
       LEVEL_IDS.length = 0; LEVEL_IDS.push(...game.all);
       console.log('  ' + LEVEL_IDS.length + ' levels (' + (LEVEL_IDS.length - MAIN_IDS.length) + ' side levels)');
     }

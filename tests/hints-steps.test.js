@@ -4,7 +4,7 @@
 // nothing the player reads prints (the hints, the goal, the tutorial, the client, brief and before-dialogue, the tier
 // intro, the palette tooltips, the previous level's pass card), and every claim the hints make still holds in the
 // simulator, so a player who follows the three hints reaches ★★★. On the guided tutorial levels (mos-2, gate-1,
-// add-1) the tutorial bubbles dictate the wiring by design and are left out of that check (CONTRACT §6). mos-1 is
+// add-1, v1.4 alu-1) the tutorial bubbles dictate the wiring by design and are left out of that check (CONTRACT §6). mos-1 is
 // the one exception: the first level, with an empty 零件栏 and a one-wire answer that its brief and Δ's line before it
 // already say (中间缺一根导线), so its hints teach how to wire.
 // Run: node --test tests/hints-steps.test.js   (node --test tests/ loads it through tests/index.js)
@@ -236,7 +236,7 @@ test('hint steps: the old texts also hand over the step when the broad hint-only
 
 test('hint steps: every level is under the last-hint standard or a listed exception (r4-hints H-3)', () => {
   const isMain = id => SPICE.MAIN_LEVELS.includes(L(id));
-  assert.deepEqual(GUIDED.filter(isMain), ['mos-1', 'mos-2', 'gate-1', 'add-1'], 'the guided tutorial levels of the main path');
+  assert.deepEqual(GUIDED.filter(isMain), ['mos-1', 'mos-2', 'gate-1', 'add-1', 'alu-1'], 'the guided tutorial levels of the main path');
   for (const lv of SPICE.LEVELS) {
     assert.ok((lv.id in STEPS) !== (lv.id in EXCEPTIONS), lv.id + ' is in STEPS or in EXCEPTIONS (one of them, not both)' + (lv.side ? ': add it to tests/steps/<group>.js' : ''));
   }
@@ -616,4 +616,131 @@ test('hint steps: add-1 claims hold and the hinted circuit gets ★★★', () =
   assert.ok(g5.tier === 'gate' && /^Y = A 异或 B/.test(g5.goal) && g5.unlocks === 'XOR', 'H3: the player built that gate in the gate tier (gate-5: Y = A 异或 B)');
   const two = run('add-1', circ([['X1', 'XOR'], ['X2', 'AND']], ['IN:A.P-X1.A', 'IN:B.P-X1.B', 'X1.Y-OUT:S.P', 'IN:A.P-X2.A', 'IN:B.P-X2.B', 'X2.Y-OUT:C.P']));
   assert.ok(two.stars === 3 && two.metrics.parts === 2, 'H3: both gates on A and B, 2 parts: ★★★');
+});
+
+// ---------------------------------------------------------------- v1.4: the 运算器 tier (tests/steps/alu.js)
+const rowAt = (lv, vals) => lv.tests.findIndex(t => Object.entries(vals).every(([k, v]) => t.inputs[k] === v));
+const wiresEach = (n, f) => Array.from({ length: n }, (_, i) => f(i)).flat();
+
+test('hint steps: alu-1 claims hold and the hinted circuit gets ★★★', () => {
+  says('alu-1', 2, /每一位要加三个数，用 FA/, /最低位的 FA 接 A0、B0 和开关 CIN，本位 S 接灯 S0/);
+  says('alu-1', 3, /四个 FA 就能拿三颗星，可这样它们各算各的/, /拨 7 \+ 1 试试/);
+  const fas = [['X1', 'FA'], ['X2', 'FA'], ['X3', 'FA'], ['X4', 'FA']];
+  const cols = wiresEach(4, i => ['IN:A' + i + '.P-X' + (i + 1) + '.A', 'IN:B' + i + '.P-X' + (i + 1) + '.B', 'X' + (i + 1) + '.S-OUT:S' + i + '.P']);
+  // H2 as it reads: four FAs, one per column, the lowest on CIN; the others' CIN open and no COUT wired: each adds alone
+  const alone = run('alu-1', circ(fas, cols.concat(['IN:CIN.P-X1.CIN'])));
+  assert.equal(alone.passed, false, 'H3: four FAs that each add their own column do not pass');
+  const lv = L('alu-1'), k = rowAt(lv, { A3: 0, A2: 1, A1: 1, A0: 1, B3: 0, B2: 0, B1: 0, B0: 1, CIN: 0 });
+  assert.ok(k >= 0 && !alone.rows[k].passed, 'H3: the row 7 + 1 fails without the carry chain');
+  const chain = run('alu-1', circ(fas, cols.concat(['IN:CIN.P-X1.CIN', 'X1.COUT-X2.CIN', 'X2.COUT-X3.CIN', 'X3.COUT-X4.CIN', 'X4.COUT-OUT:COUT.P'])));
+  assert.ok(chain.stars === 3 && chain.metrics.parts === 4, 'H3: four FAs with the carry passed on get ★★★');
+});
+
+test('hint steps: alu-2 claims hold and the hinted circuit gets ★★★', () => {
+  says('alu-2', 1, /1111 \+ 1 = 10000/);
+  says('alu-2', 2, /把 B 的每一位取反（4 个 NOT），和 A 一起送进 ADD4，S 接 D，COUT 接 C/);
+  says('alu-2', 3, /差了 1 吧？/, /5 个零件就能拿三颗星/);
+  assert.equal((0b1111 + 1) % 16, 0, 'H1: 1111 + 1 = 10000 has 0 in its low four bits');
+  const parts = [['X1', 'ADD4'], ['X2', 'NOT'], ['X3', 'NOT'], ['X4', 'NOT'], ['X5', 'NOT']];
+  const ws = wiresEach(4, i => ['IN:A' + i + '.P-X1.A' + i, 'IN:B' + i + '.P-X' + (i + 2) + '.A', 'X' + (i + 2) + '.Y-X1.B' + i, 'X1.S' + i + '-OUT:D' + i + '.P'])
+    .concat(['X1.COUT-OUT:C.P']);
+  const lv = L('alu-2'), h2 = run('alu-2', circ(parts, ws));
+  assert.equal(h2.passed, false, 'H2 alone (no +1) fails');
+  const k = rowAt(lv, { A3: 0, A2: 1, A1: 0, A0: 1, B3: 0, B2: 0, B1: 1, B0: 1 });
+  const D = ['D3', 'D2', 'D1', 'D0'].reduce((s, n) => s * 2 + h2.rows[k].actual[n], 0);
+  assert.equal(D, 1, 'H2/H3: at 5 − 3 the circuit shows 1, one short of 2');
+  const plus1 = run('alu-2', circ(parts, ws.concat(['VDD.P-X1.CIN'])));
+  assert.ok(plus1.stars === 3 && plus1.metrics.parts === 5, 'H3: the 1 from VDD into CIN: 5 parts, ★★★');
+});
+
+test('hint steps: alu-3 claims hold and the hinted circuit gets ★★★', () => {
+  says('alu-3', 2, /LT 是 C 取反/, /用或门把 D3、D2、D1、D0 合成一个信号/);
+  says('alu-3', 3, /“差不是 0”取反就是 EQ/, /7 个零件就能拿三颗星/);
+  const sub = wiresEach(4, i => ['IN:A' + i + '.P-X1.A' + i, 'IN:B' + i + '.P-X1.B' + i]);
+  const base = [['X1', 'SUB4'], ['X2', 'NOT'], ['X3', 'OR'], ['X4', 'OR'], ['X5', 'OR'], ['X6', 'NOT']];
+  const ws = sub.concat(['X1.C-X2.A', 'X2.Y-OUT:LT.P', 'X1.D3-X3.A', 'X1.D2-X3.B', 'X1.D1-X4.A', 'X1.D0-X4.B', 'X3.Y-X5.A', 'X4.Y-X5.B',
+    'X5.Y-X6.A', 'X6.Y-OUT:EQ.P']);
+  const cOnly = run('alu-3', circ(base, ws.concat(['X1.C-OUT:GT.P'])));
+  assert.equal(cOnly.passed, false, 'H3: GT is not C alone (C is 1 when A = B too)');
+  const both = run('alu-3', circ(base.concat([['X7', 'AND']]), ws.concat(['X1.C-X7.A', 'X5.Y-X7.B', 'X7.Y-OUT:GT.P'])));
+  assert.ok(both.stars === 3 && both.metrics.parts === 7, 'H3: C 且 “差不是 0” through one AND: 7 parts, ★★★');
+});
+
+test('hint steps: alu-4 claims hold and the hinted circuit gets ★★★', () => {
+  says('alu-4', 2, /4 个与门算出 A0B0、A1B0、A0B1、A1B1/, /中间一列 A1B0 \+ A0B1 用 HA，本位是 P1/);
+  says('alu-4', 3, /高一列再用一个 HA 加上 A1B1 能过关，只有一颗星/);
+  const ands = [['X1', 'AND'], ['X2', 'AND'], ['X3', 'AND'], ['X4', 'AND'], ['X5', 'HA']];
+  const ws = ['IN:A1.P-X1.A', 'IN:B1.P-X1.B', 'IN:A1.P-X2.A', 'IN:B0.P-X2.B', 'IN:A0.P-X3.A', 'IN:B1.P-X3.B', 'IN:A0.P-X4.A', 'IN:B0.P-X4.B',
+    'X4.Y-OUT:P0.P', 'X2.Y-X5.A', 'X3.Y-X5.B', 'X5.S-OUT:P1.P'];
+  const twoHA = run('alu-4', circ(ands.concat([['X6', 'HA']]), ws.concat(['X1.Y-X6.A', 'X5.C-X6.B', 'X6.S-OUT:P2.P', 'X6.C-OUT:P3.P'])));
+  assert.ok(twoHA.passed && twoHA.stars === 1, 'H3: a second HA for the high column passes with one star');
+  // H3: P3 is 1 on one row only (3 × 3), and the first HA's carry is 1 there and nowhere else
+  const lv = L('alu-4');
+  const p3 = lv.tests.filter(t => t.expected.P3 === 1);
+  assert.deepEqual(p3.map(t => [t.inputs.A1, t.inputs.A0, t.inputs.B1, t.inputs.B0]), [[1, 1, 1, 1]], 'P3 is 1 only at 3 × 3');
+  const AND = (a, b) => a & b;
+  for (const t of lv.tests) {
+    const c = AND(AND(t.inputs.A1, t.inputs.B0), AND(t.inputs.A0, t.inputs.B1));
+    assert.equal(c, t.expected.P3, 'the first HA’s carry is P3 on every row');
+  }
+  const xor = run('alu-4', circ(ands.concat([['X6', 'XOR']]), ws.concat(['X1.Y-X6.A', 'X5.C-X6.B', 'X6.Y-OUT:P2.P', 'X5.C-OUT:P3.P'])));
+  assert.ok(xor.stars === 3 && xor.metrics.parts === 6, 'the carry on P3 and one XOR for P2: 6 parts, ★★★');
+});
+
+test('hint steps: alu-5 claims hold and the hinted circuit gets ★★★', () => {
+  says('alu-5', 1, /每个部分积用一个与门，一共 8 个/);
+  says('alu-5', 3, /两行部分积塞进一个 ADD4 也能过关，只有一颗星/);
+  const parts = wiresEach(8, i => [['X' + (i + 1), 'AND']]);
+  // X1..X4 = A0..A3 × B0, X5..X8 = A0..A3 × B1
+  const pp = wiresEach(4, i => ['IN:A' + i + '.P-X' + (i + 1) + '.A', 'IN:B0.P-X' + (i + 1) + '.B', 'IN:A' + i + '.P-X' + (i + 5) + '.A', 'IN:B1.P-X' + (i + 5) + '.B']);
+  const add4 = run('alu-5', circ(parts.concat([['X9', 'ADD4']]), pp.concat(['X1.Y-OUT:P0.P',
+    'X2.Y-X9.A0', 'X3.Y-X9.A1', 'X4.Y-X9.A2', 'X5.Y-X9.B0', 'X6.Y-X9.B1', 'X7.Y-X9.B2', 'X8.Y-X9.B3',
+    'X9.S0-OUT:P1.P', 'X9.S1-OUT:P2.P', 'X9.S2-OUT:P3.P', 'X9.S3-OUT:P4.P', 'X9.COUT-OUT:P5.P'])));
+  assert.ok(add4.passed && add4.stars === 1, 'H3: the two rows into one ADD4 pass with one star');
+  // H3: the columns P1 and P4 add two numbers, P2 and P3 three (two partial products and the carry)
+  const cols = [0, 1, 2, 3, 4].map(c => [0, 1, 2, 3].filter(i => i === c).length + [0, 1, 2, 3].filter(i => i + 1 === c).length);
+  assert.deepEqual(cols, [1, 2, 2, 2, 1], 'partial products per column P0 … P4');
+  const ref = run('alu-5', circ(parts.concat([['X9', 'HA'], ['X10', 'FA'], ['X11', 'FA'], ['X12', 'HA']]), pp.concat(['X1.Y-OUT:P0.P',
+    'X2.Y-X9.A', 'X5.Y-X9.B', 'X9.S-OUT:P1.P', 'X3.Y-X10.A', 'X6.Y-X10.B', 'X9.C-X10.CIN', 'X10.S-OUT:P2.P',
+    'X4.Y-X11.A', 'X7.Y-X11.B', 'X10.COUT-X11.CIN', 'X11.S-OUT:P3.P', 'X8.Y-X12.A', 'X11.COUT-X12.B', 'X12.S-OUT:P4.P', 'X12.C-OUT:P5.P'])));
+  assert.ok(ref.stars === 3 && ref.metrics.parts === 12, 'an HA for each column of two numbers, an FA for each of three: ★★★');
+});
+
+test('hint steps: alu-6 claims hold and the hinted circuit gets ★★★', () => {
+  says('alu-6', 1, /最后用一个 MUX 按 F1 挑出 Y/);
+  says('alu-6', 2, /异或门就能当这样一个“取反开关”/, /F1 管得住它/);
+  says('alu-6', 3, /与门、或门再加一个按 F0 挑的 MUX，能过关，只有一颗星/, /有一个三输入的零件，第三个输入接 F0，就能一个顶三个/);
+  const arith = ['IN:B.P-X1.A', 'IN:F0.P-X1.B', 'IN:A.P-X2.A', 'X1.Y-X2.B', 'IN:CIN.P-X2.CIN', 'X2.S-X4.B', 'IN:F1.P-X4.S', 'X4.Y-OUT:Y.P',
+    'X2.COUT-X5.A', 'IN:F1.P-X5.B', 'X5.Y-OUT:COUT.P'];
+  const half = [['X1', 'XOR'], ['X2', 'FA'], ['X4', 'MUX'], ['X5', 'AND']];
+  const slow = run('alu-6', circ(half.concat([['X6', 'AND'], ['X7', 'OR'], ['X3', 'MUX']]), arith.concat([
+    'IN:A.P-X6.A', 'IN:B.P-X6.B', 'IN:A.P-X7.A', 'IN:B.P-X7.B', 'X6.Y-X3.A', 'X7.Y-X3.B', 'IN:F0.P-X3.S', 'X3.Y-X4.A'])));
+  assert.ok(slow.passed && slow.stars === 1, 'H3: AND, OR and a MUX for the logic half pass with one star');
+  const MAJ = (a, b, c) => SPICE.LIB.MAJ.eval([a, b, c])[0];
+  for (const [a, b] of [[0, 0], [0, 1], [1, 0], [1, 1]]) {
+    assert.equal(MAJ(a, b, 0), a & b, 'MAJ(A, B, 0) = A 且 B');
+    assert.equal(MAJ(a, b, 1), a | b, 'MAJ(A, B, 1) = A 或 B');
+  }
+  const maj = run('alu-6', circ(half.concat([['X3', 'MAJ']]), arith.concat(['IN:A.P-X3.A', 'IN:B.P-X3.B', 'IN:F0.P-X3.C', 'X3.Y-X4.A'])));
+  assert.ok(maj.stars === 3 && maj.metrics.parts === 5, 'H3: one MAJ with F0 for the logic half: 5 parts, ★★★');
+});
+
+test('hint steps: alu-7 claims hold and the hinted circuit gets ★★★', () => {
+  says('alu-7', 2, /A − B = A \+ 非B \+ 1/, /用或门合起来再取反/);
+  says('alu-7', 3, /最低位的 CIN 空着，减法每一行都少 1/);
+  const slices = wiresEach(4, i => [['X' + (i + 1), 'ALU1']]).concat([['X5', 'OR'], ['X6', 'OR'], ['X7', 'NOR']]);
+  const ws = wiresEach(4, i => ['IN:F1.P-X' + (i + 1) + '.F1', 'IN:F0.P-X' + (i + 1) + '.F0', 'IN:A' + i + '.P-X' + (i + 1) + '.A',
+    'IN:B' + i + '.P-X' + (i + 1) + '.B', 'X' + (i + 1) + '.Y-OUT:Y' + i + '.P'])
+    .concat(['X1.COUT-X2.CIN', 'X2.COUT-X3.CIN', 'X3.COUT-X4.CIN', 'X4.COUT-OUT:C.P', 'X4.Y-X5.A', 'X3.Y-X5.B', 'X2.Y-X6.A', 'X1.Y-X6.B',
+      'X5.Y-X7.A', 'X6.Y-X7.B', 'X7.Y-OUT:Z.P']);
+  const lv = L('alu-7'), open = run('alu-7', circ(slices, ws));
+  assert.equal(open.passed, false, 'H3: the lowest CIN open fails');
+  const Y = r => ['Y3', 'Y2', 'Y1', 'Y0'].reduce((s, n) => s * 2 + r.actual[n], 0);
+  const want = t => ['Y3', 'Y2', 'Y1', 'Y0'].reduce((s, n) => s * 2 + t.expected[n], 0);
+  lv.tests.forEach((t, k) => {
+    if (t.inputs.F1 === 1 && t.inputs.F0 === 1) assert.equal(Y(open.rows[k]), (want(t) + 15) % 16, 'H3: with CIN open every subtraction is one short');
+    else assert.equal(Y(open.rows[k]), want(t), 'H3: the other three ops are right with CIN open');
+  });
+  const f0 = run('alu-7', circ(slices, ws.concat(['IN:F0.P-X1.CIN'])));
+  assert.ok(f0.stars === 3 && f0.metrics.parts === 7, 'H3: switch F0 on the lowest CIN (1 for 减, 0 for 加): 7 parts, ★★★');
 });

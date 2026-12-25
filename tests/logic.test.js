@@ -118,6 +118,12 @@ describe('SPICE.LIB', () => {
     XNOR: ['gate', 'A:in B:in Y:out', 5, 4], MUX: ['gate', 'A:in B:in S:in Y:out', 4, 3],
     MAJ: ['gate', 'A:in B:in C:in Y:out', 6, 4], HA: ['gate', 'A:in B:in S:out C:out', 5, 3],
     FA: ['gate', 'A:in B:in CIN:in S:out COUT:out', 9, 6],
+    ADD4: ['gate', 'A3:in A2:in A1:in A0:in B3:in B2:in B1:in B0:in CIN:in COUT:out S3:out S2:out S1:out S0:out', 36, 12],
+    SUB4: ['gate', 'A3:in A2:in A1:in A0:in B3:in B2:in B1:in B0:in C:out D3:out D2:out D1:out D0:out', 40, 13],
+    CMP4: ['gate', 'A3:in A2:in A1:in A0:in B3:in B2:in B1:in B0:in GT:out EQ:out LT:out', 44, 14],
+    MUL2: ['gate', 'A1:in A0:in B1:in B0:in P3:out P2:out P1:out P0:out', 14, 4],
+    ALU1: ['gate', 'F1:in F0:in A:in B:in CIN:in Y:out COUT:out', 25, 11],
+    ALU4: ['gate', 'F1:in F0:in A3:in A2:in A1:in A0:in B3:in B2:in B1:in B0:in C:out Y3:out Y2:out Y1:out Y0:out Z:out', 104, 22],
   };
 
   it('has every required type with mode, pins (SPICE order), cost and delay from the contract', () => {
@@ -155,6 +161,13 @@ describe('SPICE.LIB', () => {
     MAJ: (a, b, c) => [a + b + c >= 2 ? 1 : 0],
     HA: (a, b) => [a ^ b, a & b],
     FA: (a, b, c) => [(a + b + c) & 1, (a + b + c) >> 1],
+    ...(() => {
+      // independent arithmetic spec of the tier-4 chips (MSB-first pins)
+      const P = require('../tools/design-v14/parts.js').PARTS;
+      const o = {};
+      for (const t of ['ADD4', 'SUB4', 'CMP4', 'MUL2', 'ALU1', 'ALU4']) o[t] = (...v) => P[t].fn(v);
+      return o;
+    })(),
   };
   for (const [type, fn] of Object.entries(ref)) {
     it(type + ' truth table', () => {

@@ -137,9 +137,9 @@ async function desktop(browser) {
     }));
     levels.push(...meta.levels);
     // v1.2: `levels` holds the main path and the side levels (支线练习关); what goes level by level below covers all
-    // of them, what is said of progress (16 关, ★ 48) is the main path's
+    // of them, what is said of progress (23 关, ★ 69; v1.3: 16 关, ★ 48) is the main path's
     const MAIN_N = meta.main.length;
-    check(MAIN_N === 16, '16 main levels defined', MAIN_N);
+    check(MAIN_N === 23, '23 main levels defined (v1.4: the 运算器 tier)', MAIN_N);
     check(levels.filter(l => meta.main.includes(l.id)).length === MAIN_N && levels.length >= MAIN_N, 'LEVELS holds them all (and ' + (levels.length - MAIN_N) + ' side levels)');
     check(meta.fast === true, '?fast=1 picked up');
     await sleep(900); // let the title logo power on
@@ -353,7 +353,7 @@ async function desktop(browser) {
     const locked = await page.$$eval('[data-testid^=level-]', els => els.filter(e => e.tagName === 'BUTTON' && e.disabled).length);
     check(locked === 0, 'all levels unlocked after reload', locked);
     const total = await page.textContent('.sel-head .total').catch(() => '');
-    check(/48\s*\/\s*48/.test(total), 'level select shows ★ 48 / 48', total);
+    check(/69\s*\/\s*69/.test(total), 'level select shows ★ 69 / 69', total);
     await shot(page, 'level-select-done');
     await page.click('[data-testid=level-gate-5]');
     await page.waitForSelector('[data-testid=level-screen]');
@@ -1051,7 +1051,7 @@ async function fixBoard(browser) {
       await page.click('[data-testid=open-levels]');
       await page.waitForSelector('[data-testid=level-mos-1]', { timeout: 5000 });
       const txt = await dbg(page, () => ({ total: (document.querySelector('.total') || {}).textContent, tiers: Array.from(document.querySelectorAll('.tier-stars')).map(e => e.textContent) }));
-      check(txt.total === '★ 5 / 48', 'the level select total reads ★ 5 / 48 (was ★ 99 / 48 and more)', txt);
+      check(txt.total === '★ 5 / 69', 'the level select total reads ★ 5 / 69 (was ★ 99 / 48 and more)', txt);
       const over = [txt.total].concat(txt.tiers).filter(t => { const m = /★ (-?\d+) \/ (\d+)/.exec(t || ''); return !m || +m[1] > +m[2] || +m[1] < 0; });
       check(txt.tiers.length >= 3 && over.length === 0, 'no star count is above its maximum', txt);
       // the game still plays and saves over it
@@ -1126,6 +1126,8 @@ async function fixBoard(browser) {
 async function round4(browser) {
   const W = (i, a, b) => { const q = t => { const k = t.lastIndexOf('.'); return { comp: t.slice(0, k), pin: t.slice(k + 1) }; }; return { id: 'w' + i, a: q(a), b: q(b) }; };
   const mk = (comps, wires) => ({ comps: comps.map((c, i) => ({ id: c[0], type: c[1], x: 300 + i * 140, y: c[2] })), wires: wires.map((t, i) => W(i, ...t.split(' '))) });
+  // the last main level, whose 完成 plays the ending (v1.3: add-3; v1.4: alu-7)
+  const LAST_MAIN = 'alu-7';
   const runWith = (page, id, circuit) => dbg(page, ([id, c]) => {
     SPICE.UI.debug.gotoLevel(id);
     SPICE.UI.debug.setCircuit(c || SPICE.LEVELS.find(l => l.id === id).solution);
@@ -1258,8 +1260,8 @@ async function round4(browser) {
       await press(page, touchy, '[data-testid=open-levels]');
       const total = await dbg(page, () => SPICE.MAIN_LEVELS.length * 3); // the end card and the footer count the main path
       check(!(await page.$('.ending-note')), name + ': before the ending the level list has no closing note');
-      const res = await runWith(page, 'add-3');
-      check(res.passed && res.stars === 3, name + ': add-3 passes with ★★★', res);
+      const res = await runWith(page, LAST_MAIN);
+      check(res.passed && res.stars === 3, name + ': ' + LAST_MAIN + ' passes with ★★★', res);
       check(/完成/.test(await page.textContent('[data-testid=next]')), name + ': the last result card offers 完成');
       await press(page, touchy, '[data-testid=next]');
       await page.waitForSelector('[data-testid=dialogue]', { timeout: 5000 });
@@ -1278,7 +1280,7 @@ async function round4(browser) {
           role: card.getAttribute('role'), label: card.getAttribute('aria-label') };
       });
       check(/试玩版到此结束/.test(info.text) && info.total === total + '/' + total, name + ': it says 试玩版到此结束 and ★ ' + total + ' / ' + total, info);
-      check(/下一层级/.test(info.text) && /加\/乘法器与运算器/.test(info.text) && /v1\.3/.test(info.text), name + ': one line about what comes next, and the version', info.text);
+      check(/下一层级/.test(info.text) && /时序与存储器/.test(info.text) && /v1\.4/.test(info.text), name + ': one line about what comes next, and the version', info.text);
       check(inView(info.card, [w, hh]) && info.fits && inView(info.log, [w, hh]) && inView(info.ok, [w, hh]) && info.log.h >= 40 && info.ok.h >= 40 && !overlaps(info.log, info.ok),
         name + ': the card fits the screen without scrolling; 剧情回顾 and 选择关卡 are in view, 40 px or taller', info);
       check(info.focus === 'end-levels' && info.role === 'dialog' && !!info.label, name + ': a dialog with the focus on 选择关卡', info);
@@ -1296,7 +1298,7 @@ async function round4(browser) {
       check(!(await page.$('[data-testid=end-card]')) && st.screen === 'select' && !st.result, name + ': Esc closes it; the level list is underneath', { screen: st.screen, result: st.result });
       // R-6: the footer follows the stars (48/48 here)
       const note = await page.textContent('[data-testid=ending-note] span');
-      check(/未完待续。下一层级：加\/乘法器与运算器。/.test(note), name + ': the footer keeps 「未完待续。下一层级：加/乘法器与运算器。」', note);
+      check(/未完待续。下一层级：时序与存储器。/.test(note), name + ': the footer keeps 「未完待续。下一层级：时序与存储器。」', note);
       check(!/拿满三星/.test(note) && new RegExp('全部 ' + total + ' 颗星').test(note), name + ': at ★ ' + total + '/' + total + ' the footer congratulates, and no longer asks for three stars everywhere', note);
       // the card opens again from the footer; a click beside it closes it; 剧情回顾 opens the log
       await press(page, touchy, '[data-testid=open-end-card]');
@@ -1335,7 +1337,7 @@ async function round4(browser) {
       check(!(await page.$('[data-testid=end-card]')) && await page.isVisible('[data-testid=story-log]'), name + ': after 重播 of 尾声 the log is back and no end card shows');
       await press(page, touchy, '[data-testid=story-log-close]');
       // passing the last level again: the ending has been seen, so 完成 goes straight to the list
-      await runWith(page, 'add-3');
+      await runWith(page, LAST_MAIN);
       await press(page, touchy, '[data-testid=next]');
       await sleep(250);
       st = await state(page);
@@ -1346,7 +1348,7 @@ async function round4(browser) {
       await page.waitForSelector('[data-testid=title-screen]', { timeout: 10000 });
       await press(page, touchy, '[data-testid=open-levels]');
       const note2 = await page.textContent('[data-testid=ending-note] span');
-      check(/还差 3 颗星/.test(note2) && /拿满三星/.test(note2) && /加\/乘法器与运算器/.test(note2), name + ': at ★ ' + (total - 3) + '/' + total + ' the footer says 3 stars are missing', note2);
+      check(/还差 3 颗星/.test(note2) && /拿满三星/.test(note2) && /时序与存储器/.test(note2), name + ': at ★ ' + (total - 3) + '/' + total + ' the footer says 3 stars are missing', note2);
       await press(page, touchy, '[data-testid=open-end-card]');
       const t2 = await dbg(page, () => ({ total: document.querySelector('[data-testid=end-total]').textContent.replace(/\s+/g, ''), text: document.querySelector('[data-testid=end-card] .res-card').textContent }));
       check(t2.total === (total - 3) + '/' + total && /还差 3 颗星/.test(t2.text), name + ': and the end card counts ★ ' + (total - 3) + ' / ' + total, t2);
@@ -1506,13 +1508,13 @@ async function round4(browser) {
       await dbg(page, () => { const s = JSON.parse(localStorage.getItem('spice.save.v1') || '{}'); s.settings = Object.assign({}, s.settings, { sound: false, textSpeed: 'instant' }); localStorage.setItem('spice.save.v1', JSON.stringify(s)); });
       await page.reload();
       await page.waitForSelector('[data-testid=title-screen]', { timeout: 10000 });
-      const res = await runWith(page, 'add-3');
+      const res = await runWith(page, LAST_MAIN);
       await page.tap('[data-testid=next]');
       await page.waitForSelector('[data-testid=dialogue]', { timeout: 5000 });
       for (let k = 0; k < 120 && !(await page.$('[data-testid=end-card]')); k++) { await page.tap('[data-testid=dialogue-next]', { timeout: 500 }).catch(() => {}); await sleep(15); }
       const up = await page.waitForSelector('[data-testid=end-card]', { timeout: 3000 }).then(() => true, () => false);
       const t = up ? await dbg(page, () => ({ total: document.querySelector('[data-testid=end-total]').textContent.replace(/\s+/g, ''), line: document.querySelector('[data-testid=end-card] .end-line').textContent, n: SPICE.MAIN_LEVELS.length })) : {};
-      check(up && res.passed && t.total === res.stars + '/' + t.n * 3, 'unlockall, only add-3 passed: the end card shows ★ ' + res.stars + ' / ' + (t.n * 3), t);
+      check(up && res.passed && t.total === res.stars + '/' + t.n * 3, 'unlockall, only ' + LAST_MAIN + ' passed: the end card shows ★ ' + res.stars + ' / ' + (t.n * 3), t);
       check(up && !/全部通过/.test(t.line) && new RegExp('已通过 1 / ' + t.n + ' 关').test(t.line), 'and says 「已通过 1 / ' + t.n + ' 关」, not 「全部通过」', t.line);
       const fit = up ? await dbg(page, () => { const c = document.querySelector('[data-testid=end-card] .res-card'); return c.scrollHeight <= c.clientHeight + 1 && c.scrollWidth <= c.clientWidth + 1; }) : false;
       check(fit, 'the longer line still fits the card at 390×844 without scrolling');
@@ -1528,8 +1530,8 @@ async function round4(browser) {
       check(!(await page.$('[data-testid=reset-progress]')), 'a fresh title has no 清除进度 button');
       check(/开始游戏/.test(await page.textContent('[data-testid=start]')), 'and offers 开始游戏');
       const foot = await page.textContent('[data-testid=title-foot]');
-      check(/v1\.3(?!\d)/.test(foot) && /试玩版/.test(foot), 'the title footer says v1.3', foot);
-      check(await dbg(page, () => SPICE.UI.version) === '1.3.0', "SPICE.UI.version is '1.3.0'");
+      check(/v1\.4(?!\d)/.test(foot) && /试玩版/.test(foot) && /运算器/.test(foot), 'the title footer says v1.4 and names the 运算器 tier', foot);
+      check(await dbg(page, () => SPICE.UI.version) === '1.4.0', "SPICE.UI.version is '1.4.0'");
       const fr = await domRect(page, '[data-testid=title-foot]');
       check(fr && fr.x >= 0 && fr.x + fr.w <= 390.5 && fr.y + fr.h <= await dbg(page, () => Math.max(window.innerHeight, document.documentElement.scrollHeight)), 'the footer stays inside the page at 390×844', fr);
       await shot(page, 'r4-title-fresh');

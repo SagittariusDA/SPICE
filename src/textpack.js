@@ -17,10 +17,10 @@
   const VERSION = 1;
   const FILE_NAME = 'story.zh-CN.json';
   const CHARACTER_KEYS = ['delta', 'xiaofu', 'rewop', 'latot', 'narrator'];
-  const TIER_KEYS = ['mos', 'gate', 'adder'];
+  const TIER_KEYS = ['mos', 'gate', 'adder', 'alu'];
   // Level ids are not listed here: they are the ids of the built-in text (v1.2; levelIds below). An id is
   // <tier prefix>-<n> for a main level and <main id>s<n> for a side level (支线练习关, CONTRACT §13).
-  const LEVEL_PREFIXES = ['mos', 'gate', 'add']; // id prefix per tier, in tier order
+  const LEVEL_PREFIXES = ['mos', 'gate', 'add', 'alu']; // id prefix per tier, in tier order
   const LEVEL_ID_RE = /^([a-z]+)-(\d+)(?:s(\d+))?$/;
   const TOP_KEYS = ['format', 'version', 'lang', 'game', 'characters', 'tiers', 'prologue', 'levels', 'epilogue'];
   const GAME_FIELDS = ['title', 'subtitle'];
@@ -31,7 +31,7 @@
   const LEVEL_LINE_FIELDS = ['before', 'after'];
   const NO_LINE_FIELDS = []; // a side level has no dialogue scenes
   const MAX_LINE_CHARS = 60;
-  const LAST_EPILOGUE_LINE = '未完待续 · 下一层级：加/乘法器与运算器';
+  const LAST_EPILOGUE_LINE = '未完待续 · 下一层级：时序与存储器';
   const NOTICE_KEY = 'spice.text.notice'; // sessionStorage, v1.1: removed with the stored text (dropStored)
   const NOT_UTF8 = '文件不是 UTF-8 编码，请另存为 UTF-8 再试';
   const SIDE_FILE_RE = /^side-[\w-]+\.json$/; // text/side-<group>.json: the side levels' text (CONTRACT §13)
@@ -465,7 +465,7 @@
         const tr = pack.tiers[k];
         if (!isObj(tr)) return;
         TIER_TEXT_FIELDS.forEach((f) => spoil('tiers.' + k + '.' + f, tr[f]));   // on the level select from the start
-        if (k !== 'adder') spoilLines('tiers.' + k + '.intro', tr.intro);
+        if (k === 'mos' || k === 'gate') spoilLines('tiers.' + k + '.intro', tr.intro);   // (the later tiers start after gate-4)
         if (k === 'mos') spoilLines('tiers.' + k + '.outro', tr.outro);
       });
     }
@@ -1034,9 +1034,9 @@
   }
   // ---- copied lines (the rewrite prompt's 照抄, text/PROMPT-rewrite-story.md 交付前自检)
   // The prompt hands a rewrite over in three parts: 1 = the prologue and the mos tier, 2 = the gate tier,
-  // 3 = the adder tier and the epilogue. scenesOf(pack): every dialogue scene the pack holds, as
+  // 3 = the adder and alu tiers and the epilogue. scenesOf(pack): every dialogue scene the pack holds, as
   // { path, part, lines }, in play order (pack may be partial; a scene of the wrong type is left out).
-  const PART_OF_TIER = { mos: 1, gate: 2, adder: 3 };
+  const PART_OF_TIER = { mos: 1, gate: 2, adder: 3, alu: 3 };   // v1.4: the 运算器 tier joins part 3
   const tierOfLevel = (id) => (id.indexOf('add-') === 0 ? 'adder' : id.slice(0, id.indexOf('-')));
   function scenesOf(pack) {
     const out = [];
@@ -1206,7 +1206,7 @@
   // The 提醒 for every part that holds more copies than the prompt allows: [{ path, message }]. A warning,
   // never an error: a text the player edited by hand is full of built-in lines, and that is fine.
   // (「第 N 段」 is the prompt's part, not the Nth piece of JSON in the pasted text: the warning says what it holds)
-  const PART_NAMES = ['序章和晶体管层级', '门电路层级', '半加器层级和尾声'];
+  const PART_NAMES = ['序章和晶体管层级', '门电路层级', '半加器、运算器层级和尾声'];
   const COPY_REPLY = '按自检再数一遍照抄的句子，重写超出的部分';
   function copyWarnings(s) {
     if (!s || !s.total || !s.held) return [];

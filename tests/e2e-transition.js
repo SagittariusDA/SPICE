@@ -359,13 +359,43 @@ async function open(browser, query, ctxOpts) {
     check(problems.length === 0, 'no console errors / warnings / network', problems.slice(0, 3));
     await ctx.close();
   }
+  // v1.4 review P3-10: on a phone the 目标 chip lies across the top of the board, where the badge lands when the
+  // 零件栏 has no room for it; after alu-3 「CMP4 已入库」 covered half of alu-4's goal
+  section('the 「已入库」 badge keeps clear of the next level\'s 目标 chip');
+  for (const [name, ctxOpts] of [['desktop 1440×900', {}], ['phone 390×844', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }], ['phone 844×390', { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }], ['small phone 360×640', { viewport: { width: 360, height: 640 }, hasTouch: true, isMobile: true }]]) {
+    const { ctx, page, problems } = await open(browser, '?unlockall=1&nostory=1', ctxOpts);
+    for (const [from, to, part] of [['gate-3', 'gate-4', 'OR'], ['alu-3', 'alu-4', 'CMP4']]) {
+      const okSolve = await solve(page, from);
+      await clickNext(page);
+      const up = await waitFor(page, s => !!document.querySelector(s), B, 1500);
+      const i = await page.evaluate(sel => {
+        const b = document.querySelector(sel), g = document.querySelector('.goal-chip');
+        if (!b || !g) return { badge: !!b, goal: !!g };
+        const r = b.getBoundingClientRect(), q = g.getBoundingClientRect();
+        const shown = q.width > 0 && q.height > 0 && getComputedStyle(g).visibility !== 'hidden';
+        return { badge: true, goal: shown, level: SPICE.UI.debug.state().level, text: b.textContent,
+          rect: [r.left, r.top, r.right, r.bottom].map(Math.round), goalRect: [q.left, q.top, q.right, q.bottom].map(Math.round),
+          inView: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight,
+          onGoal: shown && r.left < q.right && r.right > q.left && r.top < q.bottom && r.bottom > q.top,
+          onButton: [...document.querySelectorAll('.pal-btn')].some(e => { const k = e.getBoundingClientRect(); return k.width > 0 && r.left < k.right && r.right > k.left && r.top < k.bottom && r.bottom > k.top; }) };
+      }, B);
+      check(okSolve && up && i.badge && i.level === to && i.text === part + ' 已入库', name + ': ' + from + ' → ' + to + ' shows 「' + part + ' 已入库」', i);
+      check(i.badge && i.inView && !i.onButton && !i.onGoal, name + ': the badge is on screen, on no 零件栏 button and not on the 目标 chip', i);
+      await page.mouse.click(5, 5);
+      await waitFor(page, s => !document.querySelector(s), T, 800);
+      await page.evaluate(() => { const b = document.querySelector('[data-testid="tutorial-skip"]'); if (b) b.click(); });
+    }
+    check(problems.length === 0, name + ': no console errors / warnings / network', problems.slice(0, 3));
+    await ctx.close();
+  }
+
   section('every level pair: a button that waits, a badge, or (nothing unlocked) neither');
   {
     const { ctx, page, problems } = await open(browser, '?unlockall=1&nostory=1');
     const pairs = await page.evaluate(() => SPICE.MAIN_LEVELS.slice(0, -1).map((l, i) => ({ from: l.id, to: SPICE.MAIN_LEVELS[i + 1].id, unlocks: l.unlocks || null, offered: !!l.unlocks && (SPICE.MAIN_LEVELS[i + 1].palette || []).indexOf(l.unlocks) >= 0 })));
-    check(pairs.length === 15, '15 level pairs (the main path: the transition never starts or ends in a side level)', pairs.length);
+    check(pairs.length === 22, '22 level pairs (the main path: the transition never starts or ends in a side level)', pairs.length);
     const lacking = pairs.filter(p => p.unlocks && !p.offered).map(p => p.from + '→' + p.to + ' ' + p.unlocks);
-    check(lacking.join() === 'gate-3→gate-4 OR', 'the only pair whose next 零件栏 lacks the new part is gate-3 → gate-4', lacking);
+    check(lacking.join() === 'gate-3→gate-4 OR,alu-3→alu-4 CMP4', 'the pairs whose next 零件栏 lacks the new part are gate-3 → gate-4 and alu-3 → alu-4 (v1.4)', lacking);
     for (const p of pairs) {
       const okSolve = await solve(page, p.from);
       await clickNext(page);

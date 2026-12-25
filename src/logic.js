@@ -170,7 +170,59 @@
     (a, b, c) => [(a + b + c) % 2 === 1, a + b + c >= 2], 9, 6,
     '把两个一位二进制数和低位进位 CIN 相加：S 是本位和，COUT 是向高位的进位。');
 
+  // Tier 4 (运算器) chips. cost / delay = the cheapest flat NAND build we know (the HA / FA rule);
+  // builds in tools/design-v14/nand.js. Pins in SPICE order, MSB first; inputs then outputs.
+  const vNum = (v) => v.reduce((s, b) => s * 2 + (b ? 1 : 0), 0);
+  const vBits = (x, n) => Array.from({ length: n }, (_, i) => (x >> (n - 1 - i)) & 1);
+  defGate('ADD4', '四位加法器', ['A3', 'A2', 'A1', 'A0', 'B3', 'B2', 'B1', 'B0', 'CIN'], ['COUT', 'S3', 'S2', 'S1', 'S0'],
+    (...v) => vBits(vNum(v.slice(0, 4)) + vNum(v.slice(4, 8)) + v[8], 5), 36, 12,
+    '把两个四位二进制数 A3A2A1A0、B3B2B1B0 和进位 CIN 相加：S3S2S1S0 是和，COUT 是第五位（进位）。');
+  defGate('SUB4', '四位减法器', ['A3', 'A2', 'A1', 'A0', 'B3', 'B2', 'B1', 'B0'], ['C', 'D3', 'D2', 'D1', 'D0'],
+    (...v) => { const a = vNum(v.slice(0, 4)), b = vNum(v.slice(4, 8)); return [a >= b ? 1 : 0].concat(vBits((a - b + 16) & 15, 4)); }, 40, 13,
+    'D3D2D1D0 = A − B（四位）。够减时 C=1；不够减时 C=0，D 是借了 16 之后的差（补码）。');
+  defGate('CMP4', '四位比较器', ['A3', 'A2', 'A1', 'A0', 'B3', 'B2', 'B1', 'B0'], ['GT', 'EQ', 'LT'],
+    (...v) => { const a = vNum(v.slice(0, 4)), b = vNum(v.slice(4, 8)); return [a > b ? 1 : 0, a === b ? 1 : 0, a < b ? 1 : 0]; }, 44, 14,
+    '比较两个四位数 A、B：A 大于 B 时 GT=1，相等时 EQ=1，小于时 LT=1。');
+  defGate('MUL2', '两位乘法器', ['A1', 'A0', 'B1', 'B0'], ['P3', 'P2', 'P1', 'P0'],
+    (...v) => vBits(vNum(v.slice(0, 2)) * vNum(v.slice(2, 4)), 4), 14, 4,
+    'P3P2P1P0 = A1A0 × B1B0（两个两位数相乘，积最多四位）。');
+  defGate('ALU1', '一位运算单元', ['F1', 'F0', 'A', 'B', 'CIN'], ['Y', 'COUT'],
+    (f1, f0, a, b, c) => {
+      if (!f1) return [f0 ? (a || b) : (a && b), 0];
+      const s = (a ? 1 : 0) + ((f0 ? !b : b) ? 1 : 0) + (c ? 1 : 0);
+      return [s & 1, s >> 1];
+    }, 25, 11,
+    '一位的运算单元：F1F0 = 00 时 Y = A 且 B，01 时 Y = A 或 B（这两种 COUT=0）；10 时加 A + B + CIN，11 时加 A + 非B + CIN。');
+  defGate('ALU4', '四位运算器', ['F1', 'F0', 'A3', 'A2', 'A1', 'A0', 'B3', 'B2', 'B1', 'B0'], ['C', 'Y3', 'Y2', 'Y1', 'Y0', 'Z'],
+    (...v) => {
+      const f1 = v[0], f0 = v[1], a = vNum(v.slice(2, 6)), b = vNum(v.slice(6, 10));
+      let y, c = 0;
+      if (!f1) y = f0 ? (a | b) : (a & b);
+      else if (!f0) { y = (a + b) & 15; c = (a + b) >> 4; }
+      else { y = (a - b + 16) & 15; c = a >= b ? 1 : 0; }
+      return [c].concat(vBits(y, 4), [y === 0 ? 1 : 0]);
+    }, 104, 22,
+    '四位运算器：F1F0 = 00 与，01 或，10 加，11 减（A − B）。C 是进位（减法时 C=1 表示够减），Z=1 表示结果是 0。');
+
   SPICE.LIB = LIB;
+
+  /**
+   * v1.4: what a group of level.groups shows for its number (CONTRACT §6 'Groups'). `n` is the group's bits read
+   * as an unsigned binary number, MSB first. -> the level's word for that value (group.labels), else the number in
+   * decimal; a group with `signed: true` reads its bits as two's complement (1111 -> 「−1」, with the minus sign
+   * U+2212). One rule for the 真值表, the status line, the fail message (ui.js) and the bracket on the board
+   * (editor.js).
+   */
+  SPICE.groupNumber = function groupNumber(group, n) {
+    const w = group && Array.isArray(group.bits) ? group.bits.length : 0;
+    return group && group.signed === true && w > 1 && n >= Math.pow(2, w - 1) ? n - Math.pow(2, w) : n;
+  };
+  SPICE.groupText = function groupText(group, n) {
+    const lab = group && group.labels;
+    if (lab && lab[n] != null) return String(lab[n]);
+    const v = SPICE.groupNumber(group, n);
+    return v < 0 ? '\u2212' + String(-v) : String(v);
+  };
 
   const isGateType = (t) => !!LIB[t] && LIB[t].mode === 'gate';
   const isFet = (t) => t === 'NMOS' || t === 'PMOS';
@@ -546,7 +598,7 @@
       net.io.sort((a, b) => rank(a) - rank(b));
       if (net.io.length) net.name = ioNameOf(pinInfo[net.io[0]].comp);
       else if (mode === 'switch' && net.pins.length === 1) net.name = fresh('NC');
-      else if (mode === 'gate' && net.drivers.length === 0 && net.pins.every((k) => pinInfo[k].dir === 'in')) net.name = '0';
+      else if (mode === 'gate' && net.drivers.length === 0 && net.pins.every((k) => pinInfo[k].dir === 'in')) net.name = level.rails === true ? fresh('NC') : '0'; // v1.4 E5: with rails, 0 is GND
       else net.name = fresh('N');
     }
     return { mode, comps, pinInfo, pinKeys, wires, nets, netOfPin };
@@ -556,7 +608,7 @@
    * 3. SPICE netlist
    * ==================================================================== */
 
-  const TIER_NAMES = { mos: '晶体管', gate: '门电路', adder: '半加器' };
+  const TIER_NAMES = { mos: '晶体管', gate: '门电路', adder: '半加器', alu: '运算器' };
 
   function tierName(level) {
     const t = (SPICE.TIERS || []).find((x) => x && x.id === level.tier);
@@ -573,7 +625,17 @@
     return String(n).padStart(2, '0');
   }
 
-  const subcktName = (level) => up(String(level.id || 'LEVEL').replace(/[^A-Za-z0-9_]/g, '')) || 'LEVEL';
+  // The level's own subcircuit name: the id without its dash (GATE5, ADD1, GATE7S1, ALU2). A name that is also a
+  // part's type would give one name two pin lists (level alu-1 is a four-bit adder, the chip ALU1 a one-bit
+  // slice), so such a level keeps its dash as an underscore: alu-1 -> ALU_1, alu-4 -> ALU_4. No LIB type has an
+  // underscore; the loop is there so that the rule holds whatever the library gets later.
+  const subcktName = (level) => {
+    const id = String(level.id || 'LEVEL');
+    let name = up(id.replace(/[^A-Za-z0-9_]/g, '')) || 'LEVEL';
+    if (LIB[name]) name = up(id.replace(/[^A-Za-z0-9_]+/g, '_'));
+    while (LIB[name]) name += '_';
+    return name;
+  };
 
   /** One netlist statement for a component, or null for IO / unknown types. */
   function elementLine(c, netName) {
@@ -584,6 +646,10 @@
     if (c.type === 'R') return [c.id, n('1'), n('2'), formatOhms(isNum(c.value) && c.value > 0 ? c.value : LIB.R.defaultValue)].join(' ');
     return [c.id].concat(lib.pins.map((p) => n(p.name)), [c.type]).join(' ');
   }
+
+  // v1.4 E8: a gate part with more inputs than this gets a header comment with its pin order (ADD4 … ALU4; the
+  // gates, MUX, MAJ, HA and FA have at most three inputs, so the headers of the earlier tiers do not change)
+  const CHIP_NOTE_INPUTS = 3;
 
   function toNetlist(level, playerCircuit) {
     const full = fullCircuit(level, playerCircuit);
@@ -600,6 +666,16 @@
       header.push('.MODEL NMOS NMOS (VTO=0.7)', '.MODEL PMOS PMOS (VTO=-0.7)');
     } else {
       header.push('* ' + T('netlist.gate'));
+      if (level.rails === true) header.push('* ' + T('netlist.gateRails')); // v1.4 E5
+      // v1.4 E8: the pin order of every big chip in use (more than three inputs), in order of first appearance
+      const shown = new Set();
+      for (const c of an.comps) {
+        if (!isGateType(c.type) || shown.has(c.type)) continue;
+        shown.add(c.type);
+        const ins = LIB[c.type].pins.filter((p) => p.dir === 'in'), outs = LIB[c.type].pins.filter((p) => p.dir !== 'in');
+        if (ins.length <= CHIP_NOTE_INPUTS) continue;
+        header.push('* ' + T('netlist.chip', { type: c.type, ins: ins.map((p) => p.name).join(' '), outs: outs.map((p) => p.name).join(' ') }));
+      }
       header.push(['.SUBCKT', subcktName(level)].concat(inputs, outputs).join(' '));
     }
 
@@ -668,6 +744,8 @@
     const inPalette = (t) => !palette || palette.includes(t);
     const notAllowed = (t) => T('logic.notAllowed', { type: t });
     const rails = level.rails === true;
+    // Gate levels without rails: node 0 means "not connected". With rails (v1.4 E5) node 0 is GND, the constant 0.
+    const zeroOpen = mode === 'gate' && !rails;
     const inputs = level.inputs || [];
     const outputs = level.outputs || [];
 
@@ -792,7 +870,7 @@
         if (canonNode(args[0]) === canonNode(args[1])) { warn(ln, T('net.warn.wireSame', { name: name })); return; }
         // Gate levels: node 0 means "not connected", so a wire to it joins nothing. Merging the other
         // node into "not connected" would silently cut every pin on it (input switch included).
-        if (mode === 'gate' && (canonNode(args[0]) === '0' || canonNode(args[1]) === '0')) {
+        if (zeroOpen && (canonNode(args[0]) === '0' || canonNode(args[1]) === '0')) {
           warn(ln, T('net.warn.wireZero', { name: name }));
           return;
         }
@@ -808,7 +886,7 @@
     // ---- node names -> groups (V lines join names) ----
     const nameUF = makeUF();
     for (const v of vLines) nameUF.union(canonNode(v.a), canonNode(v.b));
-    const unconnected = mode === 'gate' ? nameUF.find('0') : null; // gate mode: net 0 = "not connected"
+    const unconnected = zeroOpen ? nameUF.find('0') : null; // gate mode without rails: net 0 = "not connected"
 
     // Warn once about rail names when the level has no rails.
     if (!rails) {
@@ -820,7 +898,7 @@
     }
     // Gate levels: an output written on node 0 is cut off, even if other pins are written on 0 too.
     // (Inputs on 0 are the normal way to say "unconnected"; toNetlist prints them that way.)
-    if (mode === 'gate') {
+    if (zeroOpen) {
       for (const el of elements) {
         for (const [p, t] of el.nodes) {
           if (canonNode(t) !== '0' || LIB[el.type].pins.find((q) => q.name === p).dir !== 'out') continue;
@@ -1029,23 +1107,12 @@
     return res;
   }
 
-  function simGate(level, an, inv) {
-    const N = an.nets.length;
-    const val = new Array(N).fill('Z');
+  /**
+   * The part of a gate simulation that does not depend on the input row (v1.4 E4): the gate list with its net
+   * indexes, the warnings about wrong-mode parts and open inputs, and the wire directions.
+   */
+  function prepGate(an) {
     const warnings = [];
-    const pinned = new Set(); // nets whose value the sweeps must not touch
-    const conflicts = [];
-    for (let i = 0; i < N; i++) {
-      const d = an.nets[i].drivers;
-      if (d.length > 1) { conflicts.push(i); val[i] = 'X'; pinned.add(i); continue; }
-      if (d.length === 1) {
-        const c = an.pinInfo[d[0]].comp;
-        if (c.type === 'IN') { val[i] = inv[ioNameOf(c)] ? 1 : 0; pinned.add(i); }
-        else if (c.type === 'VDD') { val[i] = 1; pinned.add(i); }
-        else if (c.type === 'GND') { val[i] = 0; pinned.add(i); }
-        else val[i] = 0; // gate outputs start at 0
-      }
-    }
     for (const c of an.comps) {
       if (LIB[c.type].mode === 'switch') warnings.push(T('sim.warn.switchPartInGate', { id: c.id, name: LIB[c.type].name }));
     }
@@ -1057,13 +1124,37 @@
         outs: lib.pins.filter((p) => p.dir === 'out').map((p) => an.netOfPin[pinKey(c.id, p.name)]),
       };
     });
-    // Undriven nets never change, so floating-input warnings can be decided up front.
+    // A net without a driver reads Z on every row, so the open-input warnings are decided here.
+    // v1.4 E6: one warning per part. One open input is named; several are counted (a 4-bit chip may leave five open).
     for (const g of gates) {
-      for (const p of g.ins) {
-        if (val[p.net] !== 'Z') continue;
-        warnings.push(an.nets[p.net].pins.length === 1
-          ? T('sim.warn.inputOpen', { id: g.id, pin: p.name })
-          : T('sim.warn.inputUndriven', { id: g.id, pin: p.name }));
+      const open = g.ins.filter((p) => an.nets[p.net].drivers.length === 0);
+      if (open.length === 1) {
+        warnings.push(an.nets[open[0].net].pins.length === 1
+          ? T('sim.warn.inputOpen', { id: g.id, pin: open[0].name })
+          : T('sim.warn.inputUndriven', { id: g.id, pin: open[0].name }));
+      } else if (open.length > 1) warnings.push(T('sim.warn.inputsOpen', { id: g.id, n: open.length }));
+    }
+    return { gates, warnings, flow: wireFlow(an, an.nets.map((n) => n.drivers)) };
+  }
+
+  /** `prep` (optional) = prepGate(an), when the caller simulates many rows on one analysis. */
+  function simGate(level, an, inv, prep) {
+    const N = an.nets.length;
+    const val = new Array(N).fill('Z');
+    const pre = prep || prepGate(an);
+    const warnings = pre.warnings.slice();
+    const gates = pre.gates;
+    const pinned = new Set(); // nets whose value the sweeps must not touch
+    const conflicts = [];
+    for (let i = 0; i < N; i++) {
+      const d = an.nets[i].drivers;
+      if (d.length > 1) { conflicts.push(i); val[i] = 'X'; pinned.add(i); continue; }
+      if (d.length === 1) {
+        const c = an.pinInfo[d[0]].comp;
+        if (c.type === 'IN') { val[i] = inv[ioNameOf(c)] ? 1 : 0; pinned.add(i); }
+        else if (c.type === 'VDD') { val[i] = 1; pinned.add(i); }
+        else if (c.type === 'GND') { val[i] = 0; pinned.add(i); }
+        else val[i] = 0; // gate outputs start at 0
       }
     }
     /** One in-order sweep over the gates, updating `v` in place; returns the nets that changed. */
@@ -1108,7 +1199,7 @@
     const strength = val.map((v) => (v === 'Z' ? null : 'strong'));
     const res = baseResult(level, an, val, strength);
     res.warnings = warnings;
-    res.current = wireFlow(an, an.nets.map((n) => n.drivers));
+    res.current = pre.flow.slice();
     if (conflicts.length) {
       const ds = an.nets[conflicts[0]].drivers;
       res.ok = false;
@@ -1357,11 +1448,24 @@
     return res;
   }
 
-  function simulate(level, playerCircuit, inputs) {
+  /**
+   * v1.4 E4: the row-independent work of a simulation, done once: the net analysis and, on gate levels, prepGate.
+   * Neither simulator writes to it, so one `prepared` serves every row of a table.
+   */
+  function prepare(level, playerCircuit) {
     const an = analyse(level, fullCircuit(level, playerCircuit));
+    return { an, gate: an.mode === 'switch' ? null : prepGate(an) };
+  }
+
+  function simulateOn(level, prepared, inputs) {
+    const an = prepared.an;
     const inv = {};
     for (const n of level.inputs || []) inv[n] = inputs && inputs[n] ? 1 : 0;
-    return an.mode === 'switch' ? simSwitch(level, an, inv) : simGate(level, an, inv);
+    return an.mode === 'switch' ? simSwitch(level, an, inv) : simGate(level, an, inv, prepared.gate);
+  }
+
+  function simulate(level, playerCircuit, inputs) {
+    return simulateOn(level, prepare(level, playerCircuit), inputs);
   }
 
   /* ======================================================================
@@ -1416,12 +1520,12 @@
     return cyclic ? null : result;
   }
 
-  function computeMetrics(level, playerCircuit, rows) {
+  function computeMetrics(level, playerCircuit, rows, prepared) {
     const pc = playerCircuit || emptyCircuit();
     const reserved = reservedIds(level);
     const own = (pc.comps || []).filter((c) => c && c.id != null && !reserved.has(up(c.id)));
     const m = { parts: own.length, cost: null, delay: null, transistors: null, staticRows: null };
-    const an = analyse(level, fullCircuit(level, pc));
+    const an = prepared ? prepared.an : analyse(level, fullCircuit(level, pc));
     if (an.mode === 'gate') {
       m.cost = own.reduce((s, c) => s + ((LIB[c.type] && LIB[c.type].cost) || 0), 0);
       m.delay = gateDelay(an);
@@ -1441,8 +1545,9 @@
     return m;
   }
 
-  function runRow(level, pc, test) {
-    const sim = simulate(level, pc, test.inputs || {});
+  /** `prepared` (optional) = prepare(level, pc): the caller runs many rows on one analysis (v1.4 E4). */
+  function runRow(level, pc, test, prepared) {
+    const sim = prepared ? simulateOn(level, prepared, test.inputs || {}) : simulate(level, pc, test.inputs || {});
     const expected = Object.assign({}, test.expected);
     const actual = Object.assign({}, sim.outputs);
     let message = '';
@@ -1495,8 +1600,9 @@
     if (!level || !level.solution) return null;
     const hit = parCache.get(level.id);
     if (hit && hit.level === level && hit.solution === level.solution) return Object.assign({}, hit.par);
-    const rows = (level.tests || []).map((t) => runRow(level, level.solution, t));
-    const par = computeMetrics(level, level.solution, rows);
+    const prepared = prepare(level, level.solution);
+    const rows = (level.tests || []).map((t) => runRow(level, level.solution, t, prepared));
+    const par = computeMetrics(level, level.solution, rows, prepared);
     parCache.set(level.id, { level, solution: level.solution, par });
     return Object.assign({}, par);
   }
@@ -1514,10 +1620,11 @@
   function runLevel(level, playerCircuit) {
     const pc = playerCircuit || emptyCircuit();
     const errors = structuralErrors(level, pc);
-    const rows = (level.tests || []).map((t) => runRow(level, pc, t));
+    const prepared = prepare(level, pc); // v1.4 E4: one analysis for every row and for the metrics
+    const rows = (level.tests || []).map((t) => runRow(level, pc, t, prepared));
     const firstFail = rows.findIndex((r) => !r.passed);
     const passed = errors.length === 0 && firstFail === -1;
-    const metrics = computeMetrics(level, pc, rows);
+    const metrics = computeMetrics(level, pc, rows, prepared);
     const par = parOf(level);
     return { passed, errors, rows, firstFail, metrics, par, stars: starsFor(level, passed, metrics, par) };
   }
@@ -1559,7 +1666,7 @@
     truthTable,
   });
   // Internals, exposed for unit tests and debugging only (not part of the contract).
-  SPICE._logic = { analyse, natCompare, formatOhms, parseSpiceNumber, gateDelay, computeMetrics, evalTernary };
+  SPICE._logic = { analyse, natCompare, formatOhms, parseSpiceNumber, gateDelay, computeMetrics, evalTernary, runRow, structuralErrors };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = SPICE;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

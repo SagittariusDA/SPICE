@@ -526,7 +526,10 @@ test('side mos: no side level has the function of a later main level that it doe
   assert.notEqual(g4.mode, L('mos-4s2').mode, '… built in another mode');
   for (const id of MINE) {
     const lv = L(id), home = MAIN.indexOf(L(lv.parent));
-    const tables = ms => new Set(ms.flatMap(m => m.outputs.flatMap(o => permutations(m.inputs).map(p => p.length + ':' + column(m, o, p)))));
+    // a key starts with its input count, so only main levels with as many inputs as this side level can match it
+    // (v1.4: the 运算器 levels have up to ten inputs, whose 10! orders this would otherwise list)
+    const tables = ms => new Set(ms.filter(m => m.inputs.length === lv.inputs.length)
+      .flatMap(m => m.outputs.flatMap(o => permutations(m.inputs).map(p => p.length + ':' + column(m, o, p)))));
     const before = tables(MAIN.slice(0, home + 1)), later = tables(MAIN.slice(home + 1));
     for (const o of lv.outputs) {
       if ((SAME_FUNCTION_OK[id] || {})[o]) continue;

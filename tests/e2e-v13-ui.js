@@ -13,6 +13,8 @@
 //   U6  a part dropped (touch, 44 px above the finger) or placed anywhere on a board with rails never lies on a rail
 //       or its name; the lift itself is kept (tests/e2e-board.js B-2)
 //   V   the version: v1.3, and the footer counts the levels from the data
+//   U7  (v1.4 review) the netlist's line numbers fit wrapped lines without the field ever having the focus; no
+//       level's .SUBCKT name is a part's type
 // Fails on any console error, page error or network request that is not file:/data:/blob:.
 // Screenshots: shots/v13-ui-*.png (SPICE_SHOTS=<dir> elsewhere).
 'use strict';
@@ -216,7 +218,7 @@ async function u4(browser) {
     await page.waitForSelector('[data-testid=title-foot]');
     const foot = await page.textContent('[data-testid=title-foot]');
     const n = await dbg(page, () => ({ main: SPICE.MAIN_LEVELS.length, side: SPICE.LEVELS.length - SPICE.MAIN_LEVELS.length, v: SPICE.UI.version }));
-    check(n.v === '1.3.0' && /v1\.3(?!\d)/.test(foot), 'V: SPICE.UI.version is 1.3.0 and the title footer says v1.3', [n.v, foot]);
+    check(n.v === '1.4.0' && /v1\.4(?!\d)/.test(foot), 'V: SPICE.UI.version is 1.4.0 and the title footer says v1.4 (v1.4: the version moved on)', [n.v, foot]);
     check(foot.indexOf('共 ' + n.main + ' 关主线') >= 0 && (n.side ? foot.indexOf(n.side + ' 关支线练习') >= 0 : !/支线/.test(foot)), 'V: the footer counts the levels of the build (' + n.main + ' + ' + n.side + ')', foot);
   } catch (e) { check(false, 'U4 / V threw', String(e && e.stack || e)); }
   await o.done();
@@ -325,6 +327,67 @@ async function u6(browser) {
   await o.done();
 }
 
+// U7 (v1.4 review). P3-11: on a phone the 网表 is on a tab of its own and wraps long lines. A circuit that arrived
+// while another tab was showing (a saved one, the reference set by the tests, a part placed on 电路) got its line
+// numbers without the heights of the wrapped lines: alu-2's ADD4 line takes two rows, 「2」 stood on its second row and
+// the last line had no number, until the field was typed in. P2-6: level alu-1 was `.SUBCKT ALU1`, the chip's name.
+async function u7(browser, w, h, touch) {
+  const o = await open(browser, w, h, touch), page = o.page, tag = 'U7 ' + o.label + ': ';
+  try {
+    // where each number of the gutter is, and where each line of the text is (measured here, in a copy of the field)
+    const gutter = () => dbg(page, () => {
+      const ta = document.querySelector('[data-testid=netlist-input]'), cs = getComputedStyle(ta);
+      const spans = Array.from(document.querySelectorAll('.nl-gutter .lines span'));
+      const lines = ta.value.split('\n');
+      const m = document.createElement('div');
+      m.style.cssText = 'position:absolute;left:-9999px;top:0;visibility:hidden;box-sizing:content-box;padding:0;border:0;';
+      ['fontFamily', 'fontSize', 'fontWeight', 'lineHeight', 'letterSpacing', 'whiteSpace', 'overflowWrap', 'wordBreak', 'tabSize'].forEach(k => { m.style[k] = cs[k]; });
+      m.style.width = (ta.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)) + 'px';
+      lines.forEach(t => { const d = document.createElement('div'); d.textContent = t || '\u200b'; m.appendChild(d); });
+      document.body.appendChild(m);
+      const want = Array.from(m.children).map(d => Math.round(d.getBoundingClientRect().height));
+      m.remove();
+      const g0 = spans.length ? spans[0].getBoundingClientRect().top : 0;
+      return { lines: lines.length, wraps: /wrap/.test(cs.whiteSpace), width: ta.clientWidth, focused: document.activeElement === ta,
+        nums: spans.map(s => s.textContent), got: spans.map(s => Math.round(s.getBoundingClientRect().height)), want,
+        tops: spans.map(s => Math.round(s.getBoundingClientRect().top - g0)), wantTops: want.map((x, i) => want.slice(0, i).reduce((a, b) => a + b, 0)) };
+    });
+    const tab = async (name) => { await dbg(page, n => { const t = document.querySelector('.lv-tabs .tab-' + n); if (t && t.getClientRects().length && t.getAttribute('aria-selected') !== 'true') t.click(); }, name); await sleep(300); };
+    for (const id of ['alu-2', 'alu-3', 'alu-7s1']) {
+      await goto(page, id, false);
+      await tab('main');
+      // the circuit arrives while the 网表 is not on screen (a phone); never touch the field
+      await dbg(page, () => { const l = SPICE.LEVELS.find(l => l.id === SPICE.UI.debug.state().level); SPICE.UI.debug.setCircuit(JSON.parse(JSON.stringify(l.solution))); });
+      await sleep(200);
+      await tab('net');
+      const g = await gutter();
+      check(!g.focused && g.width > 0 && g.nums.join() === g.want.map((x, i) => i + 1).join(), tag + id + ': one number a line (' + g.lines + ' lines), the field never had the focus', g);
+      check(JSON.stringify(g.got) === JSON.stringify(g.want) && JSON.stringify(g.tops) === JSON.stringify(g.wantTops), tag + id + ': every number stands at the first row of its line (rows per line: ' + g.want.map(x => x / 20).join(' ') + ')', g);
+      if (touch) check(g.wraps && g.want.some(x => x > 20), tag + id + ': the chip\'s line wraps on this screen (so the check means something)', g.want);
+      else check(g.want.every(x => x === g.want[0]), tag + id + ': no line wraps with a wide 网表 column', g.want);
+      if (id === 'alu-2') await shot(page, 'u7-netlist-' + w + 'x' + h);
+      // a part placed on 电路 while 网表 is hidden: the new line is numbered too when the tab comes back
+      await tab('main');
+      await dbg(page, () => { const l = SPICE.LEVELS.find(l => l.id === SPICE.UI.debug.state().level); const b = document.querySelector('[data-testid=palette-' + l.palette[0] + ']'); if (b) b.click(); });
+      await sleep(250);
+      await tab('net');
+      const g2 = await gutter();
+      check(g2.lines === g.lines + 1 && JSON.stringify(g2.got) === JSON.stringify(g2.want) && JSON.stringify(g2.tops) === JSON.stringify(g2.wantTops), tag + id + ': after a part was added on 电路 the numbers still fit their lines', g2);
+    }
+    // P2-6: what the panel shows
+    const heads = {};
+    for (const id of ['alu-1', 'alu-4', 'alu-2', 'alu-6']) {
+      await goto(page, id, false);
+      heads[id] = await dbg(page, () => { const m = /\.SUBCKT (\S+)/.exec(document.querySelector('[data-testid=netlist]').textContent); return m && m[1]; });
+    }
+    check(heads['alu-1'] === 'ALU_1' && heads['alu-4'] === 'ALU_4', tag + 'the 网表 of alu-1 and alu-4 reads .SUBCKT ALU_1 / ALU_4, not the chips\' names ALU1 / ALU4', heads);
+    check(heads['alu-2'] === 'ALU2' && heads['alu-6'] === 'ALU6', tag + 'the other levels keep their names (ALU2, ALU6)', heads);
+    const clash = await dbg(page, () => SPICE.LEVELS.map(l => { const m = /^\.SUBCKT (\S+)/m.exec(SPICE.toNetlist(l, { comps: [], wires: [] }).header); return m && SPICE.LIB[m[1]] ? l.id + ' ' + m[1] : null; }).filter(Boolean));
+    check(clash.length === 0, tag + 'no level\'s .SUBCKT name is the type of a part', clash);
+  } catch (e) { check(false, 'U7 threw', String(e && e.stack || e)); }
+  await o.done();
+}
+
 (async () => {
   const browser = await chromium.launch();
   try {
@@ -351,6 +414,10 @@ async function u6(browser) {
     await u5(browser, 360, 740, 'xx-pseudo');
     section('U6 parts and the power rails');
     await u6(browser);
+    section('U7 the netlist of tier 4: line numbers on wrapped lines, .SUBCKT names (v1.4 review P3-11, P2-6)');
+    await u7(browser, 390, 844, true);
+    await u7(browser, 360, 740, true);
+    await u7(browser, 1440, 900, false);
   } finally { await browser.close(); }
   console.log('\n' + (failed ? 'FAILED' : 'OK') + ': ' + passed + ' passed, ' + failed + ' failed');
   if (failed) failures.forEach(f => console.log('  - ' + f));

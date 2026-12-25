@@ -1,0 +1,39 @@
+/* 真值表 by numbers and long tables (v1.4, CONTRACT §8): levels with `groups` or `showRows`. A level with neither
+   has none of these classes and looks as before. */
+/* the 按数 / 按位 switch in the table's heading */
+.tt-mode { display:inline-flex; flex:none; border:1px solid var(--line-2); border-radius:6px; overflow:hidden; }
+.tt-mode-b { appearance:none; border:0; margin:0; padding:0 9px; min-height:28px; background:transparent; color:var(--muted);
+  font:500 12px/1 var(--font-ui); white-space:nowrap; cursor:pointer; }
+.tt-mode-b + .tt-mode-b { border-left:1px solid var(--line-2); }
+.tt-mode-b[aria-pressed="true"] { background:rgba(57,230,255,.14); color:var(--cyan); }
+.tt-mode-b:focus-visible { outline:2px solid var(--cyan); outline-offset:-2px; }
+@media (hover:hover) { .tt-mode-b:hover { color:var(--text); } }
+/* touch (CONTRACT §8, review P2-7): each half is pressed in a box 44 px tall and at least 46 px wide; the switch still
+   looks as tall as it was, 34 px (drawn by ::before), and its 5 px of extra height above and below do not make the heading taller */
+@media (pointer:coarse) {
+  .tt-mode { border:0; border-radius:0; overflow:visible; margin:-5px 0; }
+  .tt-mode-b { position:relative; z-index:0; min-height:44px; min-width:46px; padding:0 11px; }
+  .tt-mode-b, .tt-mode-b[aria-pressed="true"] { background:transparent; }
+  .tt-mode-b + .tt-mode-b { border-left:0; }
+  .tt-mode-b::before { content:''; position:absolute; z-index:-1; left:0; right:0; top:5px; bottom:5px; border:1px solid var(--line-2);
+    border-radius:6px 0 0 6px; pointer-events:none; }
+  .tt-mode-b + .tt-mode-b::before { border-left:0; border-radius:0 6px 6px 0; }
+  .tt-mode-b[aria-pressed="true"]::before { background:rgba(57,230,255,.14); }
+  .tt-mode-b:focus-visible { outline:0; }
+  .tt-mode-b:focus-visible::before { outline:2px solid var(--cyan); outline-offset:-2px; }
+}
+/* a number (or its label) in a cell; a label is words, not digits */
+.tt td.num { font-variant-numeric:tabular-nums; }
+.tt td.num.lab { font-family:var(--font-ui); font-size:13px; color:var(--text); }
+.tt td.bits { color:#aeb9dc; letter-spacing:.04em; white-space:nowrap; }
+.tt td.act.num, .tt td.act.bits, .tt td.act.lab { color:var(--muted); }
+.tt.tt-bits th { white-space:nowrap; }
+.tt.tt-bits th.in, .tt.tt-bits th.exp, .tt.tt-bits th.act { font-size:11px; padding-left:2px; padding-right:2px; }
+.tt.tt-bits td { padding-left:2px; padding-right:2px; }
+/* the summary row of a long table: 「其余 n 行」, after a passing run 「其余 n 行全部通过」 */
+.tt tr.tt-rest { cursor:default; }
+.tt tr.tt-rest:hover { background:transparent; }
+.tt tr.tt-rest td { font-family:var(--font-ui); font-size:12.5px; color:var(--muted); border-top:1px dashed var(--line-2); }
+.tt tr.tt-rest.pass td { color:var(--good); }
+/* the tip under the table: its rows are evened out, so a narrow panel does not leave 「输出。」 alone on the last one */
+.tt-tip span { text-wrap:balance; }

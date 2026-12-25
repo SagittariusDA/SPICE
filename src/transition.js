@@ -11,6 +11,7 @@
  *     icon,      // SVG string of the part (gate-mode parts), or null = a plain chip
  *     alive(),   // false = the player left the level: remove the overlay at once, no landing
  *     onLand(),  // called when the part reaches its button (not for the fade-out variants)
+ *     avoid,     // elements the badge keeps clear of when it lands at the top of the board (the 目标 chip)
  *     badge,     // text such as 'OR 已入库', used when there is no target: the next level's 零件栏 does not
  *                // offer the new part, so it lands on a small badge with this text instead (see below)
  *   })
@@ -258,6 +259,14 @@
         } else {                                                                              // the top of the board
           const b = boardR || { x: 0, y: 0, w: vw, h: vh };
           bx = b.x + b.w / 2 - bw / 2; by = b.y + 10;
+          // v1.4 (review P3-10): … below what the UI shows there (opts.avoid: the 目标 chip, which lies across the
+          // top of the board on a phone; the badge used to cover half of the next level's goal)
+          bx = clamp(bx, 6, Math.max(6, vw - bw - 6));
+          const lim = b.y + b.h - bh - 6;
+          (Array.isArray(opts.avoid) ? opts.avoid : []).map(visibleRect).filter(Boolean).sort((p, q) => p.y - q.y).forEach(a => {
+            const hit = bx < a.x + a.w + 6 && bx + bw > a.x - 6 && by < a.y + a.h + 6 && by + bh > a.y - 6;
+            if (hit && a.y + a.h + 8 <= lim) by = a.y + a.h + 8;
+          });
         }
         bx = clamp(bx, 6, Math.max(6, vw - bw - 6)); by = clamp(by, 6, Math.max(6, vh - bh - 6));
         badge.style.left = Math.round(bx) + 'px'; badge.style.top = Math.round(by) + 'px';

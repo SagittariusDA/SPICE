@@ -19,8 +19,9 @@ const TP = require('../src/textpack.js').TextPack;
 const PARTS = [ // the prompt's three parts (输出), in play order
   ['prologue', 'mos.intro', 'mos-1', 'mos-2', 'mos-3', 'mos-4', 'mos-5', 'mos.outro'],
   ['gate.intro', 'gate-1', 'gate-2', 'gate-3', 'gate-4', 'gate-5', 'gate-6', 'gate-7', 'gate-8', 'gate.outro'],
-  ['adder.intro', 'add-1', 'add-2', 'add-3', 'adder.outro', 'epilogue'],
-].map(keys => keys.flatMap(k => (/^(mos|gate|add)-\d$/.test(k) ? [k + '.before', k + '.after'] : [k])));
+  ['adder.intro', 'add-1', 'add-2', 'add-3', 'adder.outro',
+    'alu.intro', 'alu-1', 'alu-2', 'alu-3', 'alu-4', 'alu-5', 'alu-6', 'alu-7', 'alu.outro', 'epilogue'],   // v1.4: the 运算器 tier is in part 3
+].map(keys => keys.flatMap(k => (/^(mos|gate|add|alu)-\d$/.test(k) ? [k + '.before', k + '.after'] : [k])));
 const sceneLines = (key) => {
   if (key === 'prologue' || key === 'epilogue') return S[key];
   const [a, b] = key.split('.');
@@ -124,7 +125,7 @@ test('prompt: De Morgan\'s second form (gate-4\'s answer) is printed nowhere, an
   const std = CONTRACT.match(/last-hint standard applies to ([^*]+?)\*\*/);
   assert.ok(std, 'CONTRACT §6 names the levels of the last-hint standard');
   const want = std[1].replace(/\s+/g, ' ').split(/,| and /).map(s => s.trim()).filter(Boolean).sort();
-  const got = (r8.split(/这[一二三四五六七八九十]+关/)[0].match(/(?:mos|gate|add)-\d/g) || []).sort();
+  const got = (r8.split(/这[一二三四五六七八九十]+关/)[0].match(/(?:mos|gate|add|alu)-\d/g) || []).sort();
   assert.deepEqual(got, want, 'rule 8 names the levels of CONTRACT §6');
   for (const q of quotes(r8)) assert.ok(storyText.includes(q), 'rule 8 quotes 「' + q + '」 from the story');
   assert.match(section('交付前自检'), /「必须保留」第 8 条/, 'the self-check repeats rule 8');
@@ -144,7 +145,7 @@ test('prompt: no phone-row character counting (the game keeps a last row from ho
 // ---------------------------------------------------------------- counts
 test('prompt: per-part scene and line counts, caps and the opening match the story', () => {
   const all = PARTS.flat();
-  assert.equal(new Set(all).size, 40, '40 scenes, each in one part');
+  assert.equal(new Set(all).size, 56, '56 scenes, each in one part');
   const n = PARTS.map(keys => keys.reduce((a, k) => a + sceneLines(k).length, 0));
   const caps = n.map(x => Math.floor(x * 1.1));
   PARTS.forEach((keys, i) => {
@@ -164,7 +165,7 @@ test('prompt: scene endings, narrator lines, 「……」 and the scene ranges m
   const last = (k) => { const a = sceneLines(k); return a[a.length - 1]; };
   const deltaEnds = PARTS.map(keys => keys.filter(k => last(k).who === 'delta').length);
   const all = deltaEnds.reduce((a, b) => a + b, 0);
-  assert.deepEqual(nums(/原文 (\d+) 场戏有 (\d+) 场是 Δ 收尾/, 'the Δ endings'), [40, all]);
+  assert.deepEqual(nums(/原文 (\d+) 场戏有 (\d+) 场是 Δ 收尾/, 'the Δ endings'), [56, all]);
   const under = PARTS.map(keys => Math.floor((keys.length - 1) / 2));
   assert.deepEqual(nums(/第 1 段 (\d+) 场里最多 (\d+) 场，第 2 段 (\d+) 场里最多 (\d+) 场，第 3 段 (\d+) 场里最多 (\d+) 场/, 'the Δ-ending caps'),
     PARTS.flatMap((keys, i) => [keys.length, under[i]]));
@@ -204,7 +205,7 @@ test('prompt: its format rules match CONTRACT §10 and SPICE.TextPack', () => {
   assert.deepEqual(quotes(rule(section('必须保留'), 5)), [TP.LAST_EPILOGUE_LINE]);
   assert.equal(S.epilogue[S.epilogue.length - 1].text, TP.LAST_EPILOGUE_LINE);
   const order = section('任务').match(/关卡对照[^\n]*/)[0];
-  assert.deepEqual(order.match(/(?:mos|gate|add)-\d/g), TP.MAIN_LEVEL_IDS, '关卡对照 lists the 16 main levels in play order');
+  assert.deepEqual(order.match(/(?:mos|gate|add|alu)-\d/g), TP.MAIN_LEVEL_IDS, '关卡对照 lists the 23 main levels in play order');
   // every word the validator warns about is on the prompt's 不要写 list, and the position and Markdown marks in 硬性格式
   const warns = (text) => TP.validate({ format: 'spice-story-text', version: 1, levels: { 'mos-1': { before: [{ who: 'delta', text }] } } }, S).warnings.length;
   const dont = rule(section('必须保留'), 7).split('不要写：')[1];

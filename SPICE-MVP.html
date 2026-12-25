@@ -1327,6 +1327,47 @@ html:not(:lang(zh)) .title-foot { position:static; grid-column:1 / -1; align-sel
 .tr-badge-slot { display:block; width:40px; height:26px; flex:none; }
 .tr-badge.landed { border-style:solid; box-shadow:0 0 18px 2px rgba(57,230,255,.45); transition:box-shadow .15s ease-out; }
 
+/* ==== styles/truth.css ==== */
+/* 真值表 by numbers and long tables (v1.4, CONTRACT §8): levels with `groups` or `showRows`. A level with neither
+   has none of these classes and looks as before. */
+/* the 按数 / 按位 switch in the table's heading */
+.tt-mode { display:inline-flex; flex:none; border:1px solid var(--line-2); border-radius:6px; overflow:hidden; }
+.tt-mode-b { appearance:none; border:0; margin:0; padding:0 9px; min-height:28px; background:transparent; color:var(--muted);
+  font:500 12px/1 var(--font-ui); white-space:nowrap; cursor:pointer; }
+.tt-mode-b + .tt-mode-b { border-left:1px solid var(--line-2); }
+.tt-mode-b[aria-pressed="true"] { background:rgba(57,230,255,.14); color:var(--cyan); }
+.tt-mode-b:focus-visible { outline:2px solid var(--cyan); outline-offset:-2px; }
+@media (hover:hover) { .tt-mode-b:hover { color:var(--text); } }
+/* touch (CONTRACT §8, review P2-7): each half is pressed in a box 44 px tall and at least 46 px wide; the switch still
+   looks as tall as it was, 34 px (drawn by ::before), and its 5 px of extra height above and below do not make the heading taller */
+@media (pointer:coarse) {
+  .tt-mode { border:0; border-radius:0; overflow:visible; margin:-5px 0; }
+  .tt-mode-b { position:relative; z-index:0; min-height:44px; min-width:46px; padding:0 11px; }
+  .tt-mode-b, .tt-mode-b[aria-pressed="true"] { background:transparent; }
+  .tt-mode-b + .tt-mode-b { border-left:0; }
+  .tt-mode-b::before { content:''; position:absolute; z-index:-1; left:0; right:0; top:5px; bottom:5px; border:1px solid var(--line-2);
+    border-radius:6px 0 0 6px; pointer-events:none; }
+  .tt-mode-b + .tt-mode-b::before { border-left:0; border-radius:0 6px 6px 0; }
+  .tt-mode-b[aria-pressed="true"]::before { background:rgba(57,230,255,.14); }
+  .tt-mode-b:focus-visible { outline:0; }
+  .tt-mode-b:focus-visible::before { outline:2px solid var(--cyan); outline-offset:-2px; }
+}
+/* a number (or its label) in a cell; a label is words, not digits */
+.tt td.num { font-variant-numeric:tabular-nums; }
+.tt td.num.lab { font-family:var(--font-ui); font-size:13px; color:var(--text); }
+.tt td.bits { color:#aeb9dc; letter-spacing:.04em; white-space:nowrap; }
+.tt td.act.num, .tt td.act.bits, .tt td.act.lab { color:var(--muted); }
+.tt.tt-bits th { white-space:nowrap; }
+.tt.tt-bits th.in, .tt.tt-bits th.exp, .tt.tt-bits th.act { font-size:11px; padding-left:2px; padding-right:2px; }
+.tt.tt-bits td { padding-left:2px; padding-right:2px; }
+/* the summary row of a long table: 「其余 n 行」, after a passing run 「其余 n 行全部通过」 */
+.tt tr.tt-rest { cursor:default; }
+.tt tr.tt-rest:hover { background:transparent; }
+.tt tr.tt-rest td { font-family:var(--font-ui); font-size:12.5px; color:var(--muted); border-top:1px dashed var(--line-2); }
+.tt tr.tt-rest.pass td { color:var(--good); }
+/* the tip under the table: its rows are evened out, so a narrow panel does not leave 「输出。」 alone on the last one */
+.tt-tip span { text-wrap:balance; }
+
 </style>
 </head>
 <body>
@@ -1375,8 +1416,8 @@ html:not(:lang(zh)) .title-foot { position:static; grid-column:1 / -1; align-sel
     'ui.title.levels': '选择关卡',
     'ui.title.reset': '清除进度',
     'ui.title.resetDone': '进度已清除。',
-    'ui.title.foot': '试玩版 {ver}：晶体管、门电路、半加器，共 {main} 关主线。鼠标和触屏都能玩。',
-    'ui.title.footSide': '试玩版 {ver}：晶体管、门电路、半加器，共 {main} 关主线、{side} 关支线练习。鼠标和触屏都能玩。',
+    'ui.title.foot': '试玩版 {ver}：晶体管、门电路、半加器、运算器，共 {main} 关主线。鼠标和触屏都能玩。',
+    'ui.title.footSide': '试玩版 {ver}：晶体管、门电路、半加器、运算器，共 {main} 关主线、{side} 关支线练习。鼠标和触屏都能玩。',
 
     // ---------------------------------------------------------------- level list
     'ui.select.back': '标题',
@@ -1395,7 +1436,7 @@ html:not(:lang(zh)) .title-foot { position:static; grid-column:1 / -1; align-sel
     'ui.select.sideAria': '支线 {n} {title}，还没通过',
     'ui.select.sideAriaDone': '支线 {n} {title}，{stars} 星',
     'ui.select.sideAriaLocked': '支线 {n} {title}，未解锁：先通过「{home}」',
-    'ui.select.ending': '未完待续。下一层级：加/乘法器与运算器。',
+    'ui.select.ending': '未完待续。下一层级：时序与存储器。',
     'ui.select.endingAll': '全部 {total} 颗星都到手了，干得漂亮。',
     'ui.select.endingLeft': '还差 {n} 颗星：回头把每一关都拿满三星吧。',
     'ui.select.summary': '通关小结',
@@ -1420,6 +1461,12 @@ html:not(:lang(zh)) .title-foot { position:static; grid-column:1 / -1; align-sel
     'ui.truth.want': '期望',
     'ui.truth.got': '实际',
     'ui.truth.rowTitle': '点一下：把输入设成这一行',
+    'ui.truth.byNum': '按数',
+    'ui.truth.byBits': '按位',
+    'ui.truth.modeAria': '真值表怎么显示：按数，还是按位',
+    'ui.truth.rest': '其余 {n} 行',
+    'ui.truth.restPassed': '其余 {n} 行全部通过',
+    'ui.truth.restTitle': '表里只列出一部分行；「运行测试」会把每一行都检查一遍',
     'ui.truth.tip': '点表里的一行，输入开关就拨成那一行，马上能看到实际输出。',
     'ui.goal.title': '星级',
     'ui.goal.pass': '通过全部测试',
@@ -1556,7 +1603,7 @@ html:not(:lang(zh)) .title-foot { position:static; grid-column:1 / -1; align-sel
     'ui.end.starsLeft': '还差 {n} 颗星，随时可以回去再优化。',
     'ui.end.sideAll': '支线 {passed} / {n}：练习关也全部通过了。',
     'ui.end.sideSome': '支线 {passed} / {n}：练习关不影响通关，想练手的话随时可以回去。',
-    'ui.end.next': '下一层级还在制作中：加/乘法器与运算器。',
+    'ui.end.next': '下一层级还在制作中：时序与存储器。',
 
     // ---------------------------------------------------------------- dialogue
     'ui.dlg.aria': '对话',
@@ -1655,10 +1702,10 @@ html:not(:lang(zh)) .title-foot { position:static; grid-column:1 / -1; align-sel
     'manual.colors.4': '红色闪烁：冲突（X）或短路——电源和地被直接接通了',
     'manual.stars': '星级',
     'manual.stars.1': '★ 通过全部测试，下一关就会解锁',
-    'manual.stars.2': '★★ 晶体管关：零件不比标准答案多；门电路和半加器关：成本（NAND 当量）不比标准答案高',
-    'manual.stars.3': '★★★ 晶体管关：漏电的测试行也不比标准答案多（电阻一头接 1、一头接 0 就算漏电）；门电路和半加器关：延迟也不比标准答案长',
+    'manual.stars.2': '★★ 晶体管关：零件不比标准答案多；门电路、半加器和运算器关：成本（NAND 当量）不比标准答案高',
+    'manual.stars.3': '★★★ 晶体管关：漏电的测试行也不比标准答案多（电阻一头接 1、一头接 0 就算漏电）；门电路、半加器和运算器关：延迟也不比标准答案长',
     'manual.side': '关卡列表里带「支线」的小关是练习：通过它所属的那一关就能玩，用来熟悉刚到手的零件，不影响主线。',
-    'manual.hints': '卡住了就按「提示」打开提示卡：看过的提示都留在卡片里，随时可以再看。想要新的，按卡片里的「看第 1 条提示」「看第 2 条提示」……每按一次多看一条。提示从浅到深，最后一条只指方向，不直接给答案。例外是第一关「接通」和几关认识新零件的支线（如「验货」「数到二」「数到三」）：那几关没什么可选，提示教的是怎么接。把鼠标停在零件上（触屏：长按零件栏里的零件，或者点选画布上的零件；键盘：用 Tab 键选中零件栏里的零件），能看到它的 NAND 当量和延迟。进度自动保存在这台设备的浏览器里。',
+    'manual.hints': '卡住了就按「提示」打开提示卡：看过的提示都留在卡片里，随时可以再看。想要新的，按卡片里的「看第 1 条提示」「看第 2 条提示」……每按一次多看一条。提示从浅到深，最后一条只指方向，不直接给答案。例外是第一关「接通」和几关认识新零件的支线（如「验货」「数到二」「数到三」「大材小用」）：那几关没什么可选，提示教的是怎么接。把鼠标停在零件上（触屏：长按零件栏里的零件，或者点选画布上的零件；键盘：用 Tab 键选中零件栏里的零件），能看到它的 NAND 当量和延迟。进度自动保存在这台设备的浏览器里。',
     'manual.story': '对话的文字速度在「设置」里调。对话中按「回看」能重读这一段前面的句子；看过的对话都收在「设置」的「剧情回顾」里。',
     'manual.lang': '游戏的语言也在「设置」里换。',
 
@@ -1685,7 +1732,7 @@ html:not(:lang(zh)) .title-foot { position:static; grid-column:1 / -1; align-sel
     'manual.spice.c.inverter': '这两行就是 CMOS 反相器',
     'manual.spice.c.res': '电阻：两端节点 + 阻值',
     'manual.spice.switch.1': 'NMOS 的栅极是 1 时导通，PMOS 的栅极是 0 时导通。电阻是弱连接，只在没有晶体管强行拉高或拉低时起作用。',
-    'manual.spice.gate': '门电路和半加器关',
+    'manual.spice.gate': '门电路、半加器和运算器关',
     'manual.spice.c.x': 'X 实例：按引脚顺序写节点，最后是门的类型',
     'manual.spice.c.same': '两个输入接同一个节点',
     'manual.spice.c.wire': '0 伏电压源 = 一根导线',
@@ -1696,6 +1743,8 @@ html:not(:lang(zh)) .title-foot { position:static; grid-column:1 / -1; align-sel
     'netlist.title': 'SPICE：静电纪元 —— {tier} {num} · {title}',
     'netlist.switch': '晶体管级网表（开关模型），由画布自动生成',
     'netlist.gate': '门级网表：每个 X 实例调用一个已造好的子电路',
+    'netlist.gateRails': 'vdd = 常量 1，0 = 常量 0',
+    'netlist.chip': '{type}: {ins} → {outs}',
     'netlist.input': '输入 {name}：测试时在 0V / 5V 之间切换',
     'netlist.locked': '关卡自带',
     'netlist.wire': '导线',
@@ -1762,6 +1811,7 @@ html:not(:lang(zh)) .title-foot { position:static; grid-column:1 / -1; align-sel
     'sim.warn.gatePartInSwitch': '{id}（{name}）不能用在晶体管关卡，已忽略',
     'sim.warn.inputOpen': '{id} 的输入 {pin} 没有连接，按 0 处理',
     'sim.warn.inputUndriven': '{id} 的输入 {pin} 没有接到信号源，按 0 处理',
+    'sim.warn.inputsOpen': '{id} 有 {n} 个输入没接，按 0 处理',
     'sim.warn.loop': '电路里的回路会“记住”状态：{list} 的输出取决于上电时的情况，不只取决于输入',
     'sim.warn.gateFloating': '{id} 的栅极悬空',
     'sim.warn.gateConflict': '{id} 的栅极电平冲突',
@@ -2238,7 +2288,59 @@ html:not(:lang(zh)) .title-foot { position:static; grid-column:1 / -1; align-sel
     (a, b, c) => [(a + b + c) % 2 === 1, a + b + c >= 2], 9, 6,
     '把两个一位二进制数和低位进位 CIN 相加：S 是本位和，COUT 是向高位的进位。');
 
+  // Tier 4 (运算器) chips. cost / delay = the cheapest flat NAND build we know (the HA / FA rule);
+  // builds in tools/design-v14/nand.js. Pins in SPICE order, MSB first; inputs then outputs.
+  const vNum = (v) => v.reduce((s, b) => s * 2 + (b ? 1 : 0), 0);
+  const vBits = (x, n) => Array.from({ length: n }, (_, i) => (x >> (n - 1 - i)) & 1);
+  defGate('ADD4', '四位加法器', ['A3', 'A2', 'A1', 'A0', 'B3', 'B2', 'B1', 'B0', 'CIN'], ['COUT', 'S3', 'S2', 'S1', 'S0'],
+    (...v) => vBits(vNum(v.slice(0, 4)) + vNum(v.slice(4, 8)) + v[8], 5), 36, 12,
+    '把两个四位二进制数 A3A2A1A0、B3B2B1B0 和进位 CIN 相加：S3S2S1S0 是和，COUT 是第五位（进位）。');
+  defGate('SUB4', '四位减法器', ['A3', 'A2', 'A1', 'A0', 'B3', 'B2', 'B1', 'B0'], ['C', 'D3', 'D2', 'D1', 'D0'],
+    (...v) => { const a = vNum(v.slice(0, 4)), b = vNum(v.slice(4, 8)); return [a >= b ? 1 : 0].concat(vBits((a - b + 16) & 15, 4)); }, 40, 13,
+    'D3D2D1D0 = A − B（四位）。够减时 C=1；不够减时 C=0，D 是借了 16 之后的差（补码）。');
+  defGate('CMP4', '四位比较器', ['A3', 'A2', 'A1', 'A0', 'B3', 'B2', 'B1', 'B0'], ['GT', 'EQ', 'LT'],
+    (...v) => { const a = vNum(v.slice(0, 4)), b = vNum(v.slice(4, 8)); return [a > b ? 1 : 0, a === b ? 1 : 0, a < b ? 1 : 0]; }, 44, 14,
+    '比较两个四位数 A、B：A 大于 B 时 GT=1，相等时 EQ=1，小于时 LT=1。');
+  defGate('MUL2', '两位乘法器', ['A1', 'A0', 'B1', 'B0'], ['P3', 'P2', 'P1', 'P0'],
+    (...v) => vBits(vNum(v.slice(0, 2)) * vNum(v.slice(2, 4)), 4), 14, 4,
+    'P3P2P1P0 = A1A0 × B1B0（两个两位数相乘，积最多四位）。');
+  defGate('ALU1', '一位运算单元', ['F1', 'F0', 'A', 'B', 'CIN'], ['Y', 'COUT'],
+    (f1, f0, a, b, c) => {
+      if (!f1) return [f0 ? (a || b) : (a && b), 0];
+      const s = (a ? 1 : 0) + ((f0 ? !b : b) ? 1 : 0) + (c ? 1 : 0);
+      return [s & 1, s >> 1];
+    }, 25, 11,
+    '一位的运算单元：F1F0 = 00 时 Y = A 且 B，01 时 Y = A 或 B（这两种 COUT=0）；10 时加 A + B + CIN，11 时加 A + 非B + CIN。');
+  defGate('ALU4', '四位运算器', ['F1', 'F0', 'A3', 'A2', 'A1', 'A0', 'B3', 'B2', 'B1', 'B0'], ['C', 'Y3', 'Y2', 'Y1', 'Y0', 'Z'],
+    (...v) => {
+      const f1 = v[0], f0 = v[1], a = vNum(v.slice(2, 6)), b = vNum(v.slice(6, 10));
+      let y, c = 0;
+      if (!f1) y = f0 ? (a | b) : (a & b);
+      else if (!f0) { y = (a + b) & 15; c = (a + b) >> 4; }
+      else { y = (a - b + 16) & 15; c = a >= b ? 1 : 0; }
+      return [c].concat(vBits(y, 4), [y === 0 ? 1 : 0]);
+    }, 104, 22,
+    '四位运算器：F1F0 = 00 与，01 或，10 加，11 减（A − B）。C 是进位（减法时 C=1 表示够减），Z=1 表示结果是 0。');
+
   SPICE.LIB = LIB;
+
+  /**
+   * v1.4: what a group of level.groups shows for its number (CONTRACT §6 'Groups'). `n` is the group's bits read
+   * as an unsigned binary number, MSB first. -> the level's word for that value (group.labels), else the number in
+   * decimal; a group with `signed: true` reads its bits as two's complement (1111 -> 「−1」, with the minus sign
+   * U+2212). One rule for the 真值表, the status line, the fail message (ui.js) and the bracket on the board
+   * (editor.js).
+   */
+  SPICE.groupNumber = function groupNumber(group, n) {
+    const w = group && Array.isArray(group.bits) ? group.bits.length : 0;
+    return group && group.signed === true && w > 1 && n >= Math.pow(2, w - 1) ? n - Math.pow(2, w) : n;
+  };
+  SPICE.groupText = function groupText(group, n) {
+    const lab = group && group.labels;
+    if (lab && lab[n] != null) return String(lab[n]);
+    const v = SPICE.groupNumber(group, n);
+    return v < 0 ? '\u2212' + String(-v) : String(v);
+  };
 
   const isGateType = (t) => !!LIB[t] && LIB[t].mode === 'gate';
   const isFet = (t) => t === 'NMOS' || t === 'PMOS';
@@ -2614,7 +2716,7 @@ html:not(:lang(zh)) .title-foot { position:static; grid-column:1 / -1; align-sel
       net.io.sort((a, b) => rank(a) - rank(b));
       if (net.io.length) net.name = ioNameOf(pinInfo[net.io[0]].comp);
       else if (mode === 'switch' && net.pins.length === 1) net.name = fresh('NC');
-      else if (mode === 'gate' && net.drivers.length === 0 && net.pins.every((k) => pinInfo[k].dir === 'in')) net.name = '0';
+      else if (mode === 'gate' && net.drivers.length === 0 && net.pins.every((k) => pinInfo[k].dir === 'in')) net.name = level.rails === true ? fresh('NC') : '0'; // v1.4 E5: with rails, 0 is GND
       else net.name = fresh('N');
     }
     return { mode, comps, pinInfo, pinKeys, wires, nets, netOfPin };
@@ -2624,7 +2726,7 @@ html:not(:lang(zh)) .title-foot { position:static; grid-column:1 / -1; align-sel
    * 3. SPICE netlist
    * ==================================================================== */
 
-  const TIER_NAMES = { mos: '晶体管', gate: '门电路', adder: '半加器' };
+  const TIER_NAMES = { mos: '晶体管', gate: '门电路', adder: '半加器', alu: '运算器' };
 
   function tierName(level) {
     const t = (SPICE.TIERS || []).find((x) => x && x.id === level.tier);
@@ -2641,7 +2743,17 @@ html:not(:lang(zh)) .title-foot { position:static; grid-column:1 / -1; align-sel
     return String(n).padStart(2, '0');
   }
 
-  const subcktName = (level) => up(String(level.id || 'LEVEL').replace(/[^A-Za-z0-9_]/g, '')) || 'LEVEL';
+  // The level's own subcircuit name: the id without its dash (GATE5, ADD1, GATE7S1, ALU2). A name that is also a
+  // part's type would give one name two pin lists (level alu-1 is a four-bit adder, the chip ALU1 a one-bit
+  // slice), so such a level keeps its dash as an underscore: alu-1 -> ALU_1, alu-4 -> ALU_4. No LIB type has an
+  // underscore; the loop is there so that the rule holds whatever the library gets later.
+  const subcktName = (level) => {
+    const id = String(level.id || 'LEVEL');
+    let name = up(id.replace(/[^A-Za-z0-9_]/g, '')) || 'LEVEL';
+    if (LIB[name]) name = up(id.replace(/[^A-Za-z0-9_]+/g, '_'));
+    while (LIB[name]) name += '_';
+    return name;
+  };
 
   /** One netlist statement for a component, or null for IO / unknown types. */
   function elementLine(c, netName) {
@@ -2652,6 +2764,10 @@ html:not(:lang(zh)) .title-foot { position:static; grid-column:1 / -1; align-sel
     if (c.type === 'R') return [c.id, n('1'), n('2'), formatOhms(isNum(c.value) && c.value > 0 ? c.value : LIB.R.defaultValue)].join(' ');
     return [c.id].concat(lib.pins.map((p) => n(p.name)), [c.type]).join(' ');
   }
+
+  // v1.4 E8: a gate part with more inputs than this gets a header comment with its pin order (ADD4 … ALU4; the
+  // gates, MUX, MAJ, HA and FA have at most three inputs, so the headers of the earlier tiers do not change)
+  const CHIP_NOTE_INPUTS = 3;
 
   function toNetlist(level, playerCircuit) {
     const full = fullCircuit(level, playerCircuit);
@@ -2668,6 +2784,16 @@ html:not(:lang(zh)) .title-foot { position:static; grid-column:1 / -1; align-sel
       header.push('.MODEL NMOS NMOS (VTO=0.7)', '.MODEL PMOS PMOS (VTO=-0.7)');
     } else {
       header.push('* ' + T('netlist.gate'));
+      if (level.rails === true) header.push('* ' + T('netlist.gateRails')); // v1.4 E5
+      // v1.4 E8: the pin order of every big chip in use (more than three inputs), in order of first appearance
+      const shown = new Set();
+      for (const c of an.comps) {
+        if (!isGateType(c.type) || shown.has(c.type)) continue;
+        shown.add(c.type);
+        const ins = LIB[c.type].pins.filter((p) => p.dir === 'in'), outs = LIB[c.type].pins.filter((p) => p.dir !== 'in');
+        if (ins.length <= CHIP_NOTE_INPUTS) continue;
+        header.push('* ' + T('netlist.chip', { type: c.type, ins: ins.map((p) => p.name).join(' '), outs: outs.map((p) => p.name).join(' ') }));
+      }
       header.push(['.SUBCKT', subcktName(level)].concat(inputs, outputs).join(' '));
     }
 
@@ -2736,6 +2862,8 @@ html:not(:lang(zh)) .title-foot { position:static; grid-column:1 / -1; align-sel
     const inPalette = (t) => !palette || palette.includes(t);
     const notAllowed = (t) => T('logic.notAllowed', { type: t });
     const rails = level.rails === true;
+    // Gate levels without rails: node 0 means "not connected". With rails (v1.4 E5) node 0 is GND, the constant 0.
+    const zeroOpen = mode === 'gate' && !rails;
     const inputs = level.inputs || [];
     const outputs = level.outputs || [];
 
@@ -2860,7 +2988,7 @@ html:not(:lang(zh)) .title-foot { position:static; grid-column:1 / -1; align-sel
         if (canonNode(args[0]) === canonNode(args[1])) { warn(ln, T('net.warn.wireSame', { name: name })); return; }
         // Gate levels: node 0 means "not connected", so a wire to it joins nothing. Merging the other
         // node into "not connected" would silently cut every pin on it (input switch included).
-        if (mode === 'gate' && (canonNode(args[0]) === '0' || canonNode(args[1]) === '0')) {
+        if (zeroOpen && (canonNode(args[0]) === '0' || canonNode(args[1]) === '0')) {
           warn(ln, T('net.warn.wireZero', { name: name }));
           return;
         }
@@ -2876,7 +3004,7 @@ html:not(:lang(zh)) .title-foot { position:static; grid-column:1 / -1; align-sel
     // ---- node names -> groups (V lines join names) ----
     const nameUF = makeUF();
     for (const v of vLines) nameUF.union(canonNode(v.a), canonNode(v.b));
-    const unconnected = mode === 'gate' ? nameUF.find('0') : null; // gate mode: net 0 = "not connected"
+    const unconnected = zeroOpen ? nameUF.find('0') : null; // gate mode without rails: net 0 = "not connected"
 
     // Warn once about rail names when the level has no rails.
     if (!rails) {
@@ -2888,7 +3016,7 @@ html:not(:lang(zh)) .title-foot { position:static; grid-column:1 / -1; align-sel
     }
     // Gate levels: an output written on node 0 is cut off, even if other pins are written on 0 too.
     // (Inputs on 0 are the normal way to say "unconnected"; toNetlist prints them that way.)
-    if (mode === 'gate') {
+    if (zeroOpen) {
       for (const el of elements) {
         for (const [p, t] of el.nodes) {
           if (canonNode(t) !== '0' || LIB[el.type].pins.find((q) => q.name === p).dir !== 'out') continue;
@@ -3097,23 +3225,12 @@ html:not(:lang(zh)) .title-foot { position:static; grid-column:1 / -1; align-sel
     return res;
   }
 
-  function simGate(level, an, inv) {
-    const N = an.nets.length;
-    const val = new Array(N).fill('Z');
+  /**
+   * The part of a gate simulation that does not depend on the input row (v1.4 E4): the gate list with its net
+   * indexes, the warnings about wrong-mode parts and open inputs, and the wire directions.
+   */
+  function prepGate(an) {
     const warnings = [];
-    const pinned = new Set(); // nets whose value the sweeps must not touch
-    const conflicts = [];
-    for (let i = 0; i < N; i++) {
-      const d = an.nets[i].drivers;
-      if (d.length > 1) { conflicts.push(i); val[i] = 'X'; pinned.add(i); continue; }
-      if (d.length === 1) {
-        const c = an.pinInfo[d[0]].comp;
-        if (c.type === 'IN') { val[i] = inv[ioNameOf(c)] ? 1 : 0; pinned.add(i); }
-        else if (c.type === 'VDD') { val[i] = 1; pinned.add(i); }
-        else if (c.type === 'GND') { val[i] = 0; pinned.add(i); }
-        else val[i] = 0; // gate outputs start at 0
-      }
-    }
     for (const c of an.comps) {
       if (LIB[c.type].mode === 'switch') warnings.push(T('sim.warn.switchPartInGate', { id: c.id, name: LIB[c.type].name }));
     }
@@ -3125,13 +3242,37 @@ html:not(:lang(zh)) .title-foot { position:static; grid-column:1 / -1; align-sel
         outs: lib.pins.filter((p) => p.dir === 'out').map((p) => an.netOfPin[pinKey(c.id, p.name)]),
       };
     });
-    // Undriven nets never change, so floating-input warnings can be decided up front.
+    // A net without a driver reads Z on every row, so the open-input warnings are decided here.
+    // v1.4 E6: one warning per part. One open input is named; several are counted (a 4-bit chip may leave five open).
     for (const g of gates) {
-      for (const p of g.ins) {
-        if (val[p.net] !== 'Z') continue;
-        warnings.push(an.nets[p.net].pins.length === 1
-          ? T('sim.warn.inputOpen', { id: g.id, pin: p.name })
-          : T('sim.warn.inputUndriven', { id: g.id, pin: p.name }));
+      const open = g.ins.filter((p) => an.nets[p.net].drivers.length === 0);
+      if (open.length === 1) {
+        warnings.push(an.nets[open[0].net].pins.length === 1
+          ? T('sim.warn.inputOpen', { id: g.id, pin: open[0].name })
+          : T('sim.warn.inputUndriven', { id: g.id, pin: open[0].name }));
+      } else if (open.length > 1) warnings.push(T('sim.warn.inputsOpen', { id: g.id, n: open.length }));
+    }
+    return { gates, warnings, flow: wireFlow(an, an.nets.map((n) => n.drivers)) };
+  }
+
+  /** `prep` (optional) = prepGate(an), when the caller simulates many rows on one analysis. */
+  function simGate(level, an, inv, prep) {
+    const N = an.nets.length;
+    const val = new Array(N).fill('Z');
+    const pre = prep || prepGate(an);
+    const warnings = pre.warnings.slice();
+    const gates = pre.gates;
+    const pinned = new Set(); // nets whose value the sweeps must not touch
+    const conflicts = [];
+    for (let i = 0; i < N; i++) {
+      const d = an.nets[i].drivers;
+      if (d.length > 1) { conflicts.push(i); val[i] = 'X'; pinned.add(i); continue; }
+      if (d.length === 1) {
+        const c = an.pinInfo[d[0]].comp;
+        if (c.type === 'IN') { val[i] = inv[ioNameOf(c)] ? 1 : 0; pinned.add(i); }
+        else if (c.type === 'VDD') { val[i] = 1; pinned.add(i); }
+        else if (c.type === 'GND') { val[i] = 0; pinned.add(i); }
+        else val[i] = 0; // gate outputs start at 0
       }
     }
     /** One in-order sweep over the gates, updating `v` in place; returns the nets that changed. */
@@ -3176,7 +3317,7 @@ html:not(:lang(zh)) .title-foot { position:static; grid-column:1 / -1; align-sel
     const strength = val.map((v) => (v === 'Z' ? null : 'strong'));
     const res = baseResult(level, an, val, strength);
     res.warnings = warnings;
-    res.current = wireFlow(an, an.nets.map((n) => n.drivers));
+    res.current = pre.flow.slice();
     if (conflicts.length) {
       const ds = an.nets[conflicts[0]].drivers;
       res.ok = false;
@@ -3425,11 +3566,24 @@ html:not(:lang(zh)) .title-foot { position:static; grid-column:1 / -1; align-sel
     return res;
   }
 
-  function simulate(level, playerCircuit, inputs) {
+  /**
+   * v1.4 E4: the row-independent work of a simulation, done once: the net analysis and, on gate levels, prepGate.
+   * Neither simulator writes to it, so one `prepared` serves every row of a table.
+   */
+  function prepare(level, playerCircuit) {
     const an = analyse(level, fullCircuit(level, playerCircuit));
+    return { an, gate: an.mode === 'switch' ? null : prepGate(an) };
+  }
+
+  function simulateOn(level, prepared, inputs) {
+    const an = prepared.an;
     const inv = {};
     for (const n of level.inputs || []) inv[n] = inputs && inputs[n] ? 1 : 0;
-    return an.mode === 'switch' ? simSwitch(level, an, inv) : simGate(level, an, inv);
+    return an.mode === 'switch' ? simSwitch(level, an, inv) : simGate(level, an, inv, prepared.gate);
+  }
+
+  function simulate(level, playerCircuit, inputs) {
+    return simulateOn(level, prepare(level, playerCircuit), inputs);
   }
 
   /* ======================================================================
@@ -3484,12 +3638,12 @@ html:not(:lang(zh)) .title-foot { position:static; grid-column:1 / -1; align-sel
     return cyclic ? null : result;
   }
 
-  function computeMetrics(level, playerCircuit, rows) {
+  function computeMetrics(level, playerCircuit, rows, prepared) {
     const pc = playerCircuit || emptyCircuit();
     const reserved = reservedIds(level);
     const own = (pc.comps || []).filter((c) => c && c.id != null && !reserved.has(up(c.id)));
     const m = { parts: own.length, cost: null, delay: null, transistors: null, staticRows: null };
-    const an = analyse(level, fullCircuit(level, pc));
+    const an = prepared ? prepared.an : analyse(level, fullCircuit(level, pc));
     if (an.mode === 'gate') {
       m.cost = own.reduce((s, c) => s + ((LIB[c.type] && LIB[c.type].cost) || 0), 0);
       m.delay = gateDelay(an);
@@ -3509,8 +3663,9 @@ html:not(:lang(zh)) .title-foot { position:static; grid-column:1 / -1; align-sel
     return m;
   }
 
-  function runRow(level, pc, test) {
-    const sim = simulate(level, pc, test.inputs || {});
+  /** `prepared` (optional) = prepare(level, pc): the caller runs many rows on one analysis (v1.4 E4). */
+  function runRow(level, pc, test, prepared) {
+    const sim = prepared ? simulateOn(level, prepared, test.inputs || {}) : simulate(level, pc, test.inputs || {});
     const expected = Object.assign({}, test.expected);
     const actual = Object.assign({}, sim.outputs);
     let message = '';
@@ -3563,8 +3718,9 @@ html:not(:lang(zh)) .title-foot { position:static; grid-column:1 / -1; align-sel
     if (!level || !level.solution) return null;
     const hit = parCache.get(level.id);
     if (hit && hit.level === level && hit.solution === level.solution) return Object.assign({}, hit.par);
-    const rows = (level.tests || []).map((t) => runRow(level, level.solution, t));
-    const par = computeMetrics(level, level.solution, rows);
+    const prepared = prepare(level, level.solution);
+    const rows = (level.tests || []).map((t) => runRow(level, level.solution, t, prepared));
+    const par = computeMetrics(level, level.solution, rows, prepared);
     parCache.set(level.id, { level, solution: level.solution, par });
     return Object.assign({}, par);
   }
@@ -3582,10 +3738,11 @@ html:not(:lang(zh)) .title-foot { position:static; grid-column:1 / -1; align-sel
   function runLevel(level, playerCircuit) {
     const pc = playerCircuit || emptyCircuit();
     const errors = structuralErrors(level, pc);
-    const rows = (level.tests || []).map((t) => runRow(level, pc, t));
+    const prepared = prepare(level, pc); // v1.4 E4: one analysis for every row and for the metrics
+    const rows = (level.tests || []).map((t) => runRow(level, pc, t, prepared));
     const firstFail = rows.findIndex((r) => !r.passed);
     const passed = errors.length === 0 && firstFail === -1;
-    const metrics = computeMetrics(level, pc, rows);
+    const metrics = computeMetrics(level, pc, rows, prepared);
     const par = parOf(level);
     return { passed, errors, rows, firstFail, metrics, par, stars: starsFor(level, passed, metrics, par) };
   }
@@ -3627,7 +3784,7 @@ html:not(:lang(zh)) .title-foot { position:static; grid-column:1 / -1; align-sel
     truthTable,
   });
   // Internals, exposed for unit tests and debugging only (not part of the contract).
-  SPICE._logic = { analyse, natCompare, formatOhms, parseSpiceNumber, gateDelay, computeMetrics, evalTernary };
+  SPICE._logic = { analyse, natCompare, formatOhms, parseSpiceNumber, gateDelay, computeMetrics, evalTernary, runRow, structuralErrors };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = SPICE;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
@@ -3677,11 +3834,11 @@ html:not(:lang(zh)) .title-foot { position:static; grid-column:1 / -1; align-sel
   function comp(id, type, x, y) { return { id: id, type: type, x: x, y: y }; }
   function circuit(comps, wireSpecs) { return { comps: comps, wires: wireList('w', wireSpecs || []) }; }
 
-  // Fixed IO layout: inputs at x=70, outputs at x=930, with explicit y values.
-  function ioLayout(inputs, inYs, outputs, outYs) {
+  // Fixed IO layout: inputs at x=70, outputs at x=930 (or outX), with explicit y values.
+  function ioLayout(inputs, inYs, outputs, outYs, outX) {
     const lay = {};
     inputs.forEach(function (n, i) { lay['IN:' + n] = { x: 70, y: inYs[i] }; });
-    outputs.forEach(function (n, i) { lay['OUT:' + n] = { x: 930, y: outYs[i] }; });
+    outputs.forEach(function (n, i) { lay['OUT:' + n] = { x: outX || 930, y: outYs[i] }; });
     return lay;
   }
 
@@ -3701,9 +3858,19 @@ html:not(:lang(zh)) .title-foot { position:static; grid-column:1 / -1; align-sel
 
   const not1 = function (v) { return { Y: v.A ? 0 : 1 }; };
 
+  // v1.4 (tier 运算器): switches and lamps read as one binary number, first name = most significant bit.
+  // num(v, ['A3', 'A2', 'A1', 'A0']) reads a row's switches as a number; bitsOf(['COUT', 'S3', …], x) writes x
+  // into those names (a row's expected outputs).
+  function num(v, names) { return names.reduce(function (s, n) { return s * 2 + (v[n] ? 1 : 0); }, 0); }
+  function bitsOf(names, x) {
+    const r = {};
+    names.forEach(function (n, i) { r[n] = Math.floor(x / Math.pow(2, names.length - 1 - i)) % 2; });
+    return r;
+  }
+
   const GATES_ALL = ['NAND', 'NOT', 'AND', 'OR', 'NOR', 'XOR', 'XNOR', 'MUX', 'MAJ'];
 
-  SPICE._lv = { truthTable: truthTable, pinRef: pinRef, wireList: wireList, comp: comp, circuit: circuit, ioLayout: ioLayout, level: level, not1: not1, GATES_ALL: GATES_ALL };
+  SPICE._lv = { truthTable: truthTable, pinRef: pinRef, wireList: wireList, comp: comp, circuit: circuit, ioLayout: ioLayout, level: level, not1: not1, GATES_ALL: GATES_ALL, num: num, bitsOf: bitsOf };
   SPICE._levelDefs = SPICE._levelDefs || [];
 
   if (typeof module !== 'undefined' && module.exports) module.exports = SPICE;
@@ -4079,6 +4246,1033 @@ html:not(:lang(zh)) .title-foot { position:static; grid-column:1 / -1; align-sel
       '像列竖式那样从最低位算起：每一列写下本位，进位交给高一列。例：11 + 01，最低位 1+1=10，写 0 进 1。',
       '每一列用一个加法零件：高一位要加 A1、B1 和低位送来的进位，用 FA，进位接进它的 CIN。最低位也放一个 FA，就能过关。',
       '两个 FA 能过关，可只有一颗星；2 个零件就能拿三颗星。比一比两列：每一列真正要加的数一样多吗？'
+    ]
+  }));
+
+  if (typeof module !== 'undefined' && module.exports) module.exports = SPICE;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+</script>
+<script>
+/* ==== levels/alu-1.js ==== */
+/* SPICE：静电纪元 — level alu-1: puzzle data (parts, layout, tests, solutions, hints, tutorial).
+ * Its story text (client, brief, dialogueBefore, dialogueAfter, fact) is in text/story.zh-CN.json,
+ * levels['alu-1']. Helpers come from src/levels/_lib.js. Data only, safe under Node.
+ * Design: docs/DESIGN-v14-alu.md §2 (tools/design-v14/levels-v14.js). The first level of the tier is a guided
+ * tutorial, like add-1: nothing is new in logic (add-3 already chained an adder), so the player meets what is
+ * new (switches in banks of four, numbers in the 真值表, a table of 512 rows) on an idea they know. */
+(function (root) {
+  'use strict';
+  const SPICE = root.SPICE = root.SPICE || {};
+  const { truthTable, comp, circuit, ioLayout, level, GATES_ALL, num, bitsOf } = SPICE._lv;
+
+  const A = ['A3', 'A2', 'A1', 'A0'], B = ['B3', 'B2', 'B1', 'B0'];
+  const ins = A.concat(B, ['CIN']), outs = ['COUT', 'S3', 'S2', 'S1', 'S0'];
+  // four FA, the lowest bit bottom-left, each one a step up and to the right: the carry climbs X1 → X4
+  const fa = [comp('X1', 'FA', 260, 470), comp('X2', 'FA', 400, 370), comp('X3', 'FA', 540, 270), comp('X4', 'FA', 680, 170)];
+  // the wires of a four-bit chain: per bit A_i and B_i into X(i+1), its sumPin to the lamp S_i, its carryPin into
+  // the next FA's CIN; cin: the wire into X1.CIN (or none); the last carryPin to the lamp COUT
+  function chain(cin, sumPin, carryPin) {
+    const w = [];
+    for (let i = 0; i < 4; i++) {
+      const x = 'X' + (i + 1);
+      w.push('IN:A' + i + '.P-' + x + '.A', 'IN:B' + i + '.P-' + x + '.B', x + '.' + sumPin + '-OUT:S' + i + '.P');
+      if (i < 3) w.push(x + '.' + carryPin + '-X' + (i + 2) + '.CIN');
+    }
+    if (cin) w.push(cin);
+    w.push('X4.' + carryPin + '-OUT:COUT.P');
+    return w;
+  }
+  const ok = chain('IN:CIN.P-X1.CIN', 'S', 'COUT');
+
+  SPICE._levelDefs.push(level({
+    id: 'alu-1', tier: 'alu', num: 1,
+    title: '四位加法器',
+    goal: 'A + B + CIN = S：A、B 都是四位数（0 到 15），和 S 有五位，COUT 是最高位。',
+    mode: 'gate',
+    inputs: ins, outputs: outs,
+    // numbers on the board and in the 真值表 (CONTRACT §6, v1.4): S is read with COUT as its fifth bit
+    groups: [{ name: 'A', bits: A }, { name: 'B', bits: B }, { name: 'S', bits: outs }],
+    palette: GATES_ALL.concat(['HA', 'FA']),
+    // switches in two banks at the 40-unit pitch of the chip pins, CIN apart; lamps in table order
+    // nothing near the top edge: the goal chip covers the board's top rows at 1024×600 (e2e-hints-gate), and on a
+    // landscape phone the fail card's buttons need the top right corner free (e2e-flow G1)
+    // the lamps stand at x = 900, not 930: lamp COUT (named like the ADD4 pin it becomes) reached the board's right
+    // edge at 930, and the S bracket had to break around it
+    layout: ioLayout(ins, [100, 140, 180, 220, 300, 340, 380, 420, 500], outs, [150, 215, 290, 380, 470], 900),
+    tests: truthTable(ins, outs, function (v) { return bitsOf(outs, num(v, A) + num(v, B) + v.CIN); }),
+    // 512 rows: the table shows these 16 (A, B, CIN: carries that ripple all the way, none at all, 15 + 15 + 1)
+    showRows: [[0, 0, 0], [1, 1, 0], [2, 3, 0], [5, 3, 0], [7, 1, 0], [9, 6, 0], [8, 8, 0], [15, 1, 0],
+      [0, 0, 1], [6, 6, 1], [4, 11, 1], [10, 5, 1], [12, 4, 0], [15, 0, 1], [13, 2, 1], [15, 15, 1]]
+      .map(function (r) { return (r[0] * 16 + r[1]) * 2 + r[2]; }),
+    solution: circuit(fa, ok),
+    wrong: [
+      { why: '最低位用了 HA：CIN 没算进去',
+        circuit: circuit([comp('X1', 'HA', 260, 470)].concat(fa.slice(1)),
+          chain(null, 'S', 'COUT').map(function (s) { return s === 'X1.COUT-X2.CIN' ? 'X1.C-X2.CIN' : s; })) },
+      { why: '进位没有往上传：每一位各加各的',
+        circuit: circuit(fa, ok.filter(function (s) { return !/-X[234]\.CIN$/.test(s); })) },
+      { why: 'S 和 COUT 接反了：本位当进位传了上去',
+        circuit: circuit(fa, chain('IN:CIN.P-X1.CIN', 'COUT', 'S')) },
+      { why: '最高位的 S3 和 COUT 两盏灯接反了',
+        circuit: circuit(fa, ok.map(function (s) { return s === 'X4.S-OUT:S3.P' ? 'X4.S-OUT:COUT.P' : s === 'X4.COUT-OUT:COUT.P' ? 'X4.COUT-OUT:S3.P' : s; })) }
+    ],
+    unlocks: 'ADD4',
+    hints: [
+      '列竖式，从最低位算起：每一位把 A、B 和低位送来的进位加起来，写下本位，把进位交给高一位。',
+      '每一位要加三个数，用 FA。最低位的 FA 接 A0、B0 和开关 CIN，本位 S 接灯 S0；其余三位照样各放一个 FA。',
+      '四个 FA 就能拿三颗星，可这样它们各算各的。拨 7 + 1 试试：最低位进的那个 1，要一路走到哪里？'
+    ],
+    // guided (CONTRACT §6, like add-1): the bubbles place every FA and ask for every wire of the reference
+    tutorial: [
+      { text: '这一关的开关四个一组：A3A2A1A0 是一个四位数 A，B 也一样。CIN 是从更低位送来的进位。', target: null, until: 'next' },
+      { text: '真值表把每组读成一个数。表有 512 行，这里摆出 16 行；「运行测试」会把 512 行全查一遍。点一行，开关就拨成那一行。', target: 'truth', until: 'next' },
+      { text: '最低位放一个 FA。', target: 'palette:FA', until: 'placed:FA' },
+      { text: '把开关 A0 连到 FA 圈出的引脚 A。', target: 'pin:X1.A', until: 'wire:IN:A0.P-X1.A' },
+      { text: '开关 B0 连到它的引脚 B。', target: 'pin:X1.B', until: 'wire:IN:B0.P-X1.B' },
+      { text: '开关 CIN 连到它的引脚 CIN。', target: 'pin:X1.CIN', until: 'wire:IN:CIN.P-X1.CIN' },
+      { text: 'FA 的 S 接灯 S0。', target: 'pin:X1.S', until: 'wire:X1.S-OUT:S0.P' },
+      { text: '再放一个 FA，管 A1、B1。', target: 'palette:FA', until: 'placed:FA' },
+      { text: '开关 A1 连到新 FA 的引脚 A。', target: 'pin:X2.A', until: 'wire:IN:A1.P-X2.A' },
+      { text: '开关 B1 连到它的引脚 B。', target: 'pin:X2.B', until: 'wire:IN:B1.P-X2.B' },
+      { text: '把低位 FA 的 COUT 接到它的 CIN：进位往高位走。', target: 'pin:X1.COUT', until: 'wire:X1.COUT-X2.CIN' },
+      { text: '它的 S 接灯 S1。', target: 'pin:X2.S', until: 'wire:X2.S-OUT:S1.P' },
+      { text: '第三位照样来：再放一个 FA。', target: 'palette:FA', until: 'placed:FA' },
+      { text: '开关 A2 连到它的引脚 A。', target: 'pin:X3.A', until: 'wire:IN:A2.P-X3.A' },
+      { text: '开关 B2 连到它的引脚 B。', target: 'pin:X3.B', until: 'wire:IN:B2.P-X3.B' },
+      { text: '第二个 FA 的 COUT 接到它的 CIN。', target: 'pin:X2.COUT', until: 'wire:X2.COUT-X3.CIN' },
+      { text: '它的 S 接灯 S2。', target: 'pin:X3.S', until: 'wire:X3.S-OUT:S2.P' },
+      { text: '最高位，放最后一个 FA。', target: 'palette:FA', until: 'placed:FA' },
+      { text: '开关 A3 连到它的引脚 A。', target: 'pin:X4.A', until: 'wire:IN:A3.P-X4.A' },
+      { text: '开关 B3 连到它的引脚 B。', target: 'pin:X4.B', until: 'wire:IN:B3.P-X4.B' },
+      { text: '第三个 FA 的 COUT 接到它的 CIN。', target: 'pin:X3.COUT', until: 'wire:X3.COUT-X4.CIN' },
+      { text: '它的 S 接灯 S3。', target: 'pin:X4.S', until: 'wire:X4.S-OUT:S3.P' },
+      { text: '最高位的 COUT 接灯 COUT：第五位。', target: 'pin:X4.COUT', until: 'wire:X4.COUT-OUT:COUT.P' },
+      { text: '点「运行测试」，512 行一行不落。', target: 'run', until: 'ran' }
+    ]
+  }));
+
+  if (typeof module !== 'undefined' && module.exports) module.exports = SPICE;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+</script>
+<script>
+/* ==== levels/alu-1s1.js ==== */
+/* SPICE：静电纪元 — side level alu-1s1 (支线练习, CONTRACT §13): meet the ADD4 unlocked by alu-1.
+ * Two-bit numbers through the four-bit chip: the inputs left open read 0, and the third bit of the sum comes out of
+ * S2 (COUT stays 0). Its text (client, brief, fact) is in text/side-alu.json. Data only, safe under Node. */
+(function (root) {
+  'use strict';
+  const SPICE = root.SPICE = root.SPICE || {};
+  const { truthTable, comp, circuit, ioLayout, level, num, bitsOf } = SPICE._lv;
+
+  const ins = ['A1', 'A0', 'B1', 'B0'], outs = ['S2', 'S1', 'S0'];
+  const chip = [comp('X1', 'ADD4', 500, 300)];
+  const io = function (a1, a0, b1, b0, s2) {
+    return ['IN:A1.P-X1.' + a1, 'IN:A0.P-X1.' + a0, 'IN:B1.P-X1.' + b1, 'IN:B0.P-X1.' + b0, 'X1.' + s2 + '-OUT:S2.P', 'X1.S1-OUT:S1.P', 'X1.S0-OUT:S0.P'];
+  };
+
+  SPICE._levelDefs.push(level({
+    id: 'alu-1s1', tier: 'alu', num: 1.1, side: 1, parent: 'alu-1',
+    title: '大材小用',
+    goal: '用 ADD4 算两位数相加：A1A0 + B1B0 = S2S1S0。没接线的输入都按 0 算。',
+    mode: 'gate',
+    inputs: ins, outputs: outs,
+    groups: [{ name: 'A', bits: ['A1', 'A0'] }, { name: 'B', bits: ['B1', 'B0'] }, { name: 'S', bits: outs }],
+    // ADD4 is the part to meet; NOT is the one distractor
+    palette: ['ADD4', 'NOT'],
+    layout: ioLayout(ins, [180, 220, 340, 380], outs, [260, 340, 420]),
+    tests: truthTable(ins, outs, function (v) { return bitsOf(outs, num(v, ['A1', 'A0']) + num(v, ['B1', 'B0'])); }),
+    solution: circuit(chip, io('A1', 'A0', 'B1', 'B0', 'S2')),
+    wrong: [
+      { why: 'S2 接了 COUT：两位数相加，进位出在 S2，COUT 一直是 0', circuit: circuit(chip, io('A1', 'A0', 'B1', 'B0', 'COUT')) },
+      { why: '开关接到了高位引脚 A3A2：和变成了 4 倍', circuit: circuit(chip, io('A3', 'A2', 'B3', 'B2', 'S2')) }
+    ],
+    unlocks: null,
+    hints: [
+      'ADD4 一口气能加两个四位数。两位数也能交给它：只用它的低两位，高位空着就当 0。',
+      'A1、A0 接 ADD4 的 A1、A0，B1、B0 接 B1、B0。S1、S0 直接接同名的灯。',
+      '两位数相加，最大是 3 + 3 = 6，写成 110：第三位从 ADD4 的哪个引脚出来？1 个零件就能拿三颗星。'
+    ],
+    tutorial: [
+      { text: '零件栏里多了一块 ADD4：「四位加法器」那一关的电路，装进了一块芯片。放一个 ADD4。', target: 'palette:ADD4', until: 'placed:ADD4' },
+      { text: '用不上的引脚空着就行，按 0 算。接好后点「运行测试」。', target: 'run', until: 'ran' }
+    ]
+  }));
+
+  if (typeof module !== 'undefined' && module.exports) module.exports = SPICE;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+</script>
+<script>
+/* ==== levels/alu-1s2.js ==== */
+/* SPICE：静电纪元 — side level alu-1s2 (支线练习, CONTRACT §13): ADD4 and the shift.
+ * 3 × A = 2 × A + A, and 2 × A costs no part, but in four bits it has no room: P0 = A0 goes straight to its lamp,
+ * and the five lamps above it are A + (A without its lowest bit), so A3A2A1 go one pin lower into B2B1B0 and the
+ * sum lights P1 … P5 (hints 1 → 2 → 3).
+ * The bridge to alu-5 without its function (alu-5 multiplies by a second number). Its text is in
+ * text/side-alu.json. Data only, safe under Node. */
+(function (root) {
+  'use strict';
+  const SPICE = root.SPICE = root.SPICE || {};
+  const { truthTable, comp, circuit, ioLayout, level, num, bitsOf } = SPICE._lv;
+
+  const A = ['A3', 'A2', 'A1', 'A0'], outs = ['P5', 'P4', 'P3', 'P2', 'P1', 'P0'];
+  const chip = [comp('X1', 'ADD4', 560, 300)];
+  const sumToLamps = ['X1.COUT-OUT:P5.P', 'X1.S3-OUT:P4.P', 'X1.S2-OUT:P3.P', 'X1.S1-OUT:P2.P', 'X1.S0-OUT:P1.P'];
+  const into = A.map(function (n) { return 'IN:' + n + '.P-X1.' + n; });            // A into the A group
+  const shifted = ['IN:A3.P-X1.B2', 'IN:A2.P-X1.B1', 'IN:A1.P-X1.B0'];               // 2 × A into the B group
+
+  SPICE._levelDefs.push(level({
+    id: 'alu-1s2', tier: 'alu', num: 1.2, side: 2, parent: 'alu-1',
+    title: '乘以三',
+    goal: 'P = 3 × A：A 是四位数（0 到 15），积 P 有六位。例：3 × 5 = 15，写成 001111。',
+    mode: 'gate',
+    inputs: A, outputs: outs,
+    groups: [{ name: 'A', bits: A }, { name: 'P', bits: outs }],
+    palette: ['ADD4', 'AND'],
+    layout: ioLayout(A, [160, 240, 320, 400], outs, [100, 180, 260, 340, 420, 520]),
+    tests: truthTable(A, outs, function (v) { return bitsOf(outs, 3 * num(v, A)); }),
+    solution: circuit(chip, into.concat(shifted, ['IN:A0.P-OUT:P0.P'], sumToLamps)),
+    wrong: [
+      { why: 'A 加了自己：算的是 2 × A',
+        circuit: circuit(chip, into.concat(A.map(function (n) { return 'IN:' + n + '.P-X1.B' + n.slice(1); }),
+          ['X1.COUT-OUT:P4.P', 'X1.S3-OUT:P3.P', 'X1.S2-OUT:P2.P', 'X1.S1-OUT:P1.P', 'X1.S0-OUT:P0.P'])) },
+      { why: 'P0 没接：最低位悬空', circuit: circuit(chip, into.concat(shifted, sumToLamps)) }
+    ],
+    unlocks: null,
+    hints: [
+      '3 × A = 2 × A + A。二进制里乘 2 就是整体往左挪一位、末尾补 0，像十进制乘 10。',
+      '2 × A 不用零件：A 整排往高位挪一位就是。可 ADD4 只有四位，A3 再往上挪就没有引脚了。换个办法：先把最低位单独拿出来。',
+      '2 × A 的末位是 0，所以 P0 等于 A0，不必进 ADD4。其余五盏灯合起来，是 A 加上“A 去掉最低位”：这两个数各进 ADD4 的哪一组、哪几位？'
+    ]
+  }));
+
+  if (typeof module !== 'undefined' && module.exports) module.exports = SPICE;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+</script>
+<script>
+/* ==== levels/alu-2.js ==== */
+/* SPICE：静电纪元 — level alu-2: puzzle data (parts, layout, tests, solutions, hints).
+ * Its story text (client, brief, dialogueBefore, dialogueAfter, fact) is in text/story.zh-CN.json,
+ * levels['alu-2']. Helpers come from src/levels/_lib.js. Data only, safe under Node.
+ * Design: docs/DESIGN-v14-alu.md §2. One idea: two's complement, A − B = A + 非B + 1. The +1 is the step hint 3
+ * leaves: it comes from the power rail VDD (gate mode with rails: VDD = 常量 1, GND = 常量 0) into ADD4's CIN. */
+(function (root) {
+  'use strict';
+  const SPICE = root.SPICE = root.SPICE || {};
+  const { truthTable, comp, circuit, ioLayout, level, GATES_ALL, num, bitsOf } = SPICE._lv;
+
+  const A = ['A3', 'A2', 'A1', 'A0'], B = ['B3', 'B2', 'B1', 'B0'], D = ['D3', 'D2', 'D1', 'D0'];
+  const ins = A.concat(B), outs = ['C'].concat(D);
+  const parts = [comp('X1', 'ADD4', 640, 300), comp('X2', 'NOT', 380, 250), comp('X3', 'NOT', 380, 330), comp('X4', 'NOT', 380, 410), comp('X5', 'NOT', 380, 490)];
+  // invertB: B through the four NOTs (else straight in); plusOne: VDD into CIN; cFromCout: COUT to the lamp C
+  function wires(invertB, plusOne, cFromCout) {
+    const s = [];
+    for (let i = 0; i < 4; i++) {
+      const b = 3 - i;
+      s.push('IN:A' + b + '.P-X1.A' + b);
+      if (invertB) s.push('IN:B' + b + '.P-X' + (i + 2) + '.A', 'X' + (i + 2) + '.Y-X1.B' + b);
+      else s.push('IN:B' + b + '.P-X1.B' + b);
+      s.push('X1.S' + b + '-OUT:D' + b + '.P');
+    }
+    if (plusOne) s.push('VDD.P-X1.CIN');
+    if (cFromCout) s.push('X1.COUT-OUT:C.P');
+    return s;
+  }
+
+  SPICE._levelDefs.push(level({
+    id: 'alu-2', tier: 'alu', num: 2,
+    title: '减法器',
+    goal: 'D = A − B。够减时 C 亮；不够减时 C 灭，D 显示借了 16 之后的差，例：3 − 5 得 14。',
+    mode: 'gate',
+    rails: true,
+    inputs: ins, outputs: outs,
+    groups: [{ name: 'A', bits: A }, { name: 'B', bits: B }, { name: 'D', bits: D }],
+    palette: GATES_ALL.concat(['HA', 'FA', 'ADD4']),
+    // nothing near the top edge: the goal chip covers the board's top rows at 1024×600 (e2e-hints-gate), and on a
+    // landscape phone the fail card's buttons need the top right corner free (e2e-flow G1)
+    layout: Object.assign(ioLayout(ins, [100, 140, 180, 220, 320, 360, 400, 440], outs, [180, 240, 300, 360, 420]), { GND: { x: 800, y: 560 } }),
+    tests: truthTable(ins, outs, function (v) {
+      const a = num(v, A), b = num(v, B);
+      return Object.assign({ C: a >= b ? 1 : 0 }, bitsOf(D, (a - b + 16) % 16));
+    }),
+    // 256 rows: these 16 (A, B) are shown: equal numbers, borrows, 0 − 15, 15 − 1
+    showRows: [[5, 3], [9, 9], [15, 1], [8, 1], [12, 4], [7, 0], [10, 6], [15, 15], [3, 5], [0, 1], [1, 2], [0, 15], [6, 7], [4, 12], [2, 9], [0, 0]]
+      .map(function (r) { return r[0] * 16 + r[1]; }),
+    solution: circuit(parts, wires(true, true, true)),
+    wrong: [
+      { why: '忘了 +1：每一行都少了 1', circuit: circuit(parts, wires(true, false, true)) },
+      { why: 'B 没有取反：算成了加法', circuit: circuit(parts.slice(0, 1), wires(false, true, true)) },
+      { why: 'C 接成了取反后的 COUT：够减时反而灭',
+        circuit: circuit(parts.concat([comp('X6', 'NOT', 780, 180)]), wires(true, true, false).concat(['X1.COUT-X6.A', 'X6.Y-OUT:C.P'])) }
+    ],
+    unlocks: 'SUB4',
+    hints: [
+      '减去 B，就是加上 B 的“相反数”。四位数只看低四位：−1 写成 1111，因为 1111 + 1 = 10000，低四位正好是 0。',
+      '把 B 的每一位取反（4 个 NOT），和 A 一起送进 ADD4，S 接 D，COUT 接 C。拨 5 − 3 试试，D 是几？',
+      '差了 1 吧？取反只得到 −B − 1，还得再加 1。这个 1 从哪里来，又从 ADD4 的哪里进去？5 个零件就能拿三颗星。'
+    ]
+  }));
+
+  if (typeof module !== 'undefined' && module.exports) module.exports = SPICE;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+</script>
+<script>
+/* ==== levels/alu-2s1.js ==== */
+/* SPICE：静电纪元 — side level alu-2s1 (支线练习, CONTRACT §13): meet the SUB4 unlocked by alu-2.
+ * A fixed operand from the power rail: B = 0001 is VDD on B0 (the other B pins open read 0); 0 − 1 wraps to 15.
+ * Its text (client, brief, fact) is in text/side-alu.json. Data only, safe under Node. */
+(function (root) {
+  'use strict';
+  const SPICE = root.SPICE = root.SPICE || {};
+  const { truthTable, comp, circuit, ioLayout, level, num, bitsOf } = SPICE._lv;
+
+  const A = ['A3', 'A2', 'A1', 'A0'], D = ['D3', 'D2', 'D1', 'D0'], outs = ['C'].concat(D);
+  const chip = [comp('X1', 'SUB4', 560, 300)];
+  const io = A.map(function (n) { return 'IN:' + n + '.P-X1.' + n; });
+  const lamps = ['X1.C-OUT:C.P', 'X1.D3-OUT:D3.P', 'X1.D2-OUT:D2.P', 'X1.D1-OUT:D1.P', 'X1.D0-OUT:D0.P'];
+
+  SPICE._levelDefs.push(level({
+    id: 'alu-2s1', tier: 'alu', num: 2.1, side: 1, parent: 'alu-2',
+    title: '倒计时',
+    goal: 'D = A − 1。A 是四位数；A 为 0 时不够减，C 灭，D 绕回 15（1111）。',
+    mode: 'gate',
+    rails: true,
+    inputs: A, outputs: outs,
+    groups: [{ name: 'A', bits: A }, { name: 'D', bits: D }],
+    palette: ['SUB4', 'OR'],
+    layout: Object.assign(ioLayout(A, [160, 220, 280, 340], outs, [180, 240, 300, 360, 420]), { GND: { x: 800, y: 560 } }),
+    tests: truthTable(A, outs, function (v) { const a = num(v, A); return Object.assign({ C: a >= 1 ? 1 : 0 }, bitsOf(D, (a + 15) % 16)); }),
+    solution: circuit(chip, io.concat(['VDD.P-X1.B0'], lamps)),
+    wrong: [
+      { why: '1 接到了 B3：减的是 8', circuit: circuit(chip, io.concat(['VDD.P-X1.B3'], lamps)) },
+      { why: 'B 全空着：减的是 0', circuit: circuit(chip, io.concat(lamps)) }
+    ],
+    unlocks: null,
+    hints: [
+      'SUB4 算 A − B。这一关的 B 一直是 1，写成四位就是 0001。',
+      '一直是 1 的信号从电源 VDD 来，一直是 0 的从地 GND 来；空着的输入也按 0 算。',
+      'B 的四个引脚里，只有最低位 B0 该是 1：把它接到 VDD。1 个零件就能拿三颗星。'
+    ],
+    tutorial: [
+      { text: '零件栏里多了一块 SUB4：「减法器」那一关的电路。放一个 SUB4，再看看电源 VDD 和地 GND。', target: 'palette:SUB4', until: 'placed:SUB4' }
+    ]
+  }));
+
+  if (typeof module !== 'undefined' && module.exports) module.exports = SPICE;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+</script>
+<script>
+/* ==== levels/alu-2s2.js ==== */
+/* SPICE：静电纪元 — side level alu-2s2 (支线练习, CONTRACT §13): SUB4's C as an enable.
+ * A − B, or 0 when it would borrow: each bit of the difference AND C (the COUT gate of alu-6). The palette has no
+ * inverter, so it cannot build alu-3's comparator. Its text is in text/side-alu.json. Data only, safe under Node. */
+(function (root) {
+  'use strict';
+  const SPICE = root.SPICE = root.SPICE || {};
+  const { truthTable, comp, circuit, ioLayout, level, num, bitsOf } = SPICE._lv;
+
+  const ins = ['A1', 'A0', 'B1', 'B0'], outs = ['Y1', 'Y0'];
+  const io = ['IN:A1.P-X1.A1', 'IN:A0.P-X1.A0', 'IN:B1.P-X1.B1', 'IN:B0.P-X1.B0'];
+  const gated = function (gate) {
+    return circuit([comp('X1', 'SUB4', 400, 300), comp('X2', gate, 680, 260), comp('X3', gate, 680, 400)],
+      io.concat(['X1.D1-X2.A', 'X1.C-X2.B', 'X1.D0-X3.A', 'X1.C-X3.B', 'X2.Y-OUT:Y1.P', 'X3.Y-OUT:Y0.P']));
+  };
+
+  SPICE._levelDefs.push(level({
+    id: 'alu-2s2', tier: 'alu', num: 2.2, side: 2, parent: 'alu-2',
+    title: '不赊账',
+    goal: 'Y = A − B，不够减就记 0。A1A0、B1B0 都是两位数。例：3 − 1 得 2；1 − 3 得 0。',
+    mode: 'gate',
+    inputs: ins, outputs: outs,
+    groups: [{ name: 'A', bits: ['A1', 'A0'] }, { name: 'B', bits: ['B1', 'B0'] }, { name: 'Y', bits: outs }],
+    palette: ['SUB4', 'AND', 'OR'],
+    layout: ioLayout(ins, [180, 220, 340, 380], outs, [260, 400]),
+    tests: truthTable(ins, outs, function (v) { return bitsOf(outs, Math.max(0, num(v, ['A1', 'A0']) - num(v, ['B1', 'B0']))); }),
+    solution: gated('AND'),
+    wrong: [
+      { why: '只接了差：1 − 3 显示了 2（借位后的差）',
+        circuit: circuit([comp('X1', 'SUB4', 400, 300)], io.concat(['X1.D1-OUT:Y1.P', 'X1.D0-OUT:Y0.P'])) },
+      { why: '用或门合上 C：够减时全亮', circuit: gated('OR') }
+    ],
+    unlocks: null,
+    hints: [
+      '先用 SUB4 算 A − B。够减时差就是结果；不够减时差是借过位的数，要把它压成 0。',
+      'SUB4 的 C 说明够不够减：够减是 1，不够减是 0。差的每一位都要听 C 的。',
+      '让一位差“C 是 1 才放行，C 是 0 就出 0”：哪个门能这样做？两位各用一个，3 个零件就能拿三颗星。'
+    ]
+  }));
+
+  if (typeof module !== 'undefined' && module.exports) module.exports = SPICE;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+</script>
+<script>
+/* ==== levels/alu-3.js ==== */
+/* SPICE：静电纪元 — level alu-3: puzzle data (parts, layout, tests, solutions, hints).
+ * Its story text (client, brief, dialogueBefore, dialogueAfter, fact) is in text/story.zh-CN.json,
+ * levels['alu-3']. Helpers come from src/levels/_lib.js. Data only, safe under Node.
+ * Design: docs/DESIGN-v14-alu.md §2. Reuse of alu-2 (SUB4) plus one new idea, a zero detector (the Z flag of
+ * alu-7): LT = 非C, EQ = 非(D3 或 D2 或 D1 或 D0), GT = C 且 “差不是 0” (the step hint 3 leaves). The 零件栏 is
+ * narrow on purpose, like gate-4's: with XOR and MUX a ripple comparator of gates costs 44 and the SUB4 idea would
+ * earn one star (the brief's story reason: the 接地会 lamp box takes only these chips). */
+(function (root) {
+  'use strict';
+  const SPICE = root.SPICE = root.SPICE || {};
+  const { truthTable, comp, circuit, ioLayout, level, num } = SPICE._lv;
+
+  const A = ['A3', 'A2', 'A1', 'A0'], B = ['B3', 'B2', 'B1', 'B0'];
+  const ins = A.concat(B), outs = ['GT', 'EQ', 'LT'];
+  // the lamps in table order (GT, EQ, LT, top to bottom); the OR tree in the middle, its NOT beside EQ
+  const parts = [comp('X1', 'SUB4', 300, 300), comp('X2', 'NOT', 700, 460), comp('X3', 'OR', 490, 250), comp('X4', 'OR', 490, 370),
+    comp('X5', 'OR', 640, 310), comp('X6', 'NOT', 790, 300), comp('X7', 'AND', 700, 160)];
+  const base = ins.map(function (n) { return 'IN:' + n + '.P-X1.' + n; });
+  const flags = ['X1.C-X2.A', 'X2.Y-OUT:LT.P', 'X1.D3-X3.A', 'X1.D2-X3.B', 'X1.D1-X4.A', 'X1.D0-X4.B', 'X3.Y-X5.A', 'X4.Y-X5.B',
+    'X5.Y-X6.A', 'X6.Y-OUT:EQ.P', 'X1.C-X7.A', 'X5.Y-X7.B', 'X7.Y-OUT:GT.P'];
+  const except = function (drop, add) { return base.concat(flags.filter(function (s) { return s !== drop; }), add); };
+
+  SPICE._levelDefs.push(level({
+    id: 'alu-3', tier: 'alu', num: 3,
+    title: '比较器',
+    goal: '比较 A、B 两个四位数：A 比 B 大时 GT 亮，相等时 EQ 亮，A 比 B 小时 LT 亮。',
+    mode: 'gate',
+    inputs: ins, outputs: outs,
+    groups: [{ name: 'A', bits: A }, { name: 'B', bits: B }],
+    // no NAND, XOR, XNOR, MUX, MAJ, HA, FA, ADD4 (see the head of this file)
+    palette: ['SUB4', 'NOT', 'AND', 'OR', 'NOR'],
+    // nothing near the top edge: the goal chip covers the board's top rows at 1024×600 (e2e-hints-gate), and on a
+    // landscape phone the fail card's buttons need the top right corner free (e2e-flow G1)
+    layout: ioLayout(ins, [80, 120, 160, 200, 300, 340, 380, 420], outs, [160, 300, 460]),
+    tests: truthTable(ins, outs, function (v) {
+      const a = num(v, A), b = num(v, B);
+      return { GT: a > b ? 1 : 0, EQ: a === b ? 1 : 0, LT: a < b ? 1 : 0 };
+    }),
+    // 256 rows: these 16 (A, B) are shown: equal pairs, neighbours, 0 and 15
+    showRows: [[5, 3], [3, 5], [7, 7], [0, 0], [15, 15], [8, 7], [7, 8], [15, 0], [0, 15], [9, 12], [12, 9], [1, 0], [0, 1], [10, 10], [6, 14], [14, 6]]
+      .map(function (r) { return r[0] * 16 + r[1]; }),
+    solution: circuit(parts, base.concat(flags)),
+    wrong: [
+      { why: 'GT 直接接了 C：相等时 GT 也亮', circuit: circuit(parts, except('X7.Y-OUT:GT.P', ['X1.C-OUT:GT.P'])) },
+      { why: 'EQ 只看了最低位 D0',
+        circuit: circuit(parts.concat([comp('X8', 'NOT', 790, 410)]), except('X6.Y-OUT:EQ.P', ['X1.D0-X8.A', 'X8.Y-OUT:EQ.P'])) },
+      { why: 'LT 接了没取反的 C：够减时反而亮', circuit: circuit(parts, except('X2.Y-OUT:LT.P', ['X1.C-OUT:LT.P'])) }
+    ],
+    unlocks: 'CMP4',
+    hints: [
+      '比大小，先做减法：A − B 够不够减、差是不是 0，就能分出三种情况。SUB4 的 C 已经说了够不够减。',
+      '不够减就是 A 比 B 小：LT 是 C 取反。差的四位只要有一个 1，差就不是 0：用或门把 D3、D2、D1、D0 合成一个信号。',
+      '“差不是 0”取反就是 EQ。GT 要同时满足两件事：是哪两件，用什么门把它们合起来？7 个零件就能拿三颗星。'
+    ]
+  }));
+
+  if (typeof module !== 'undefined' && module.exports) module.exports = SPICE;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+</script>
+<script>
+/* ==== levels/alu-3s1.js ==== */
+/* SPICE：静电纪元 — side level alu-3s1 (支线练习, CONTRACT §13): meet the CMP4 unlocked by alu-3.
+ * Two-bit numbers on the four-bit chip: the high pins open read 0 on both sides, so it compares the low two bits.
+ * Its text (client, brief, fact) is in text/side-alu.json. Data only, safe under Node. */
+(function (root) {
+  'use strict';
+  const SPICE = root.SPICE = root.SPICE || {};
+  const { truthTable, comp, circuit, ioLayout, level, num } = SPICE._lv;
+
+  const ins = ['A1', 'A0', 'B1', 'B0'], outs = ['GT', 'EQ', 'LT'];
+  const chip = [comp('X1', 'CMP4', 500, 300)];
+  const lamps = ['X1.GT-OUT:GT.P', 'X1.EQ-OUT:EQ.P', 'X1.LT-OUT:LT.P'];
+  const io = function (a1, a0, b1, b0) { return ['IN:A1.P-X1.' + a1, 'IN:A0.P-X1.' + a0, 'IN:B1.P-X1.' + b1, 'IN:B0.P-X1.' + b0].concat(lamps); };
+
+  SPICE._levelDefs.push(level({
+    id: 'alu-3s1', tier: 'alu', num: 3.1, side: 1, parent: 'alu-3',
+    title: '比身高',
+    goal: '比较两位数 A1A0 和 B1B0：A 大 GT 亮，一样大 EQ 亮，A 小 LT 亮。',
+    mode: 'gate',
+    inputs: ins, outputs: outs,
+    groups: [{ name: 'A', bits: ['A1', 'A0'] }, { name: 'B', bits: ['B1', 'B0'] }],
+    palette: ['CMP4', 'ADD4'],
+    layout: ioLayout(ins, [180, 220, 340, 380], outs, [220, 300, 380]),
+    tests: truthTable(ins, outs, function (v) {
+      const a = num(v, ['A1', 'A0']), b = num(v, ['B1', 'B0']);
+      return { GT: a > b ? 1 : 0, EQ: a === b ? 1 : 0, LT: a < b ? 1 : 0 };
+    }),
+    solution: circuit(chip, io('A1', 'A0', 'B1', 'B0')),
+    wrong: [
+      { why: 'B 接到了 A 的引脚上：GT 和 LT 反了', circuit: circuit(chip, io('B1', 'B0', 'A1', 'A0')) },
+      { why: '两位接反了：A1 接到了低位', circuit: circuit(chip, io('A0', 'A1', 'B1', 'B0')) }
+    ],
+    unlocks: null,
+    hints: [
+      'CMP4 比的是两个四位数。两位数也能交给它：只用低两位，高位空着就当 0。',
+      'A1、A0 接 CMP4 的 A1、A0，B1、B0 接 B1、B0，三个输出接同名的灯。',
+      '高位都空着，两边都按 0 算，比的就是低两位。1 个零件就能拿三颗星：拨几行开关仔细核对一下。'
+    ],
+    tutorial: [
+      { text: '零件栏里多了一块 CMP4：「比较器」那一关的电路，装进了一块芯片。放一个 CMP4。', target: 'palette:CMP4', until: 'placed:CMP4' }
+    ]
+  }));
+
+  if (typeof module !== 'undefined' && module.exports) module.exports = SPICE;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+</script>
+<script>
+/* ==== levels/alu-3s2.js ==== */
+/* SPICE：静电纪元 — side level alu-3s2 (支线练习, CONTRACT §13): CMP4 against a constant.
+ * The B group is the fixed 6 = 0110 from VDD (the 0 bits open or on GND); “不低于 6” is 非 LT (GT alone misses 6).
+ * Its text is in text/side-alu.json. Data only, safe under Node. */
+(function (root) {
+  'use strict';
+  const SPICE = root.SPICE = root.SPICE || {};
+  const { truthTable, comp, circuit, ioLayout, level, num } = SPICE._lv;
+
+  const A = ['A3', 'A2', 'A1', 'A0'];
+  const io = A.map(function (n) { return 'IN:' + n + '.P-X1.' + n; });
+  const parts = [comp('X1', 'CMP4', 480, 300), comp('X2', 'NOT', 700, 340)];
+
+  SPICE._levelDefs.push(level({
+    id: 'alu-3s2', tier: 'alu', num: 3.2, side: 2, parent: 'alu-3',
+    title: '及格线',
+    goal: '分数 A 是四位数（0 到 15）。A 不低于 6 分时，OK 灯就亮。',
+    mode: 'gate',
+    rails: true,
+    inputs: A, outputs: ['OK'],
+    groups: [{ name: 'A', bits: A }],
+    palette: ['CMP4', 'NOT'],
+    layout: Object.assign(ioLayout(A, [140, 180, 220, 260], ['OK'], [300]), { GND: { x: 800, y: 560 } }),
+    tests: truthTable(A, ['OK'], function (v) { return { OK: num(v, A) >= 6 ? 1 : 0 }; }),
+    solution: circuit(parts, io.concat(['VDD.P-X1.B2', 'VDD.P-X1.B1', 'X1.LT-X2.A', 'X2.Y-OUT:OK.P'])),
+    wrong: [
+      { why: 'OK 接了 GT：正好 6 分没亮', circuit: circuit(parts.slice(0, 1), io.concat(['VDD.P-X1.B2', 'VDD.P-X1.B1', 'X1.GT-OUT:OK.P'])) },
+      { why: '及格线接成了 0011（3 分）', circuit: circuit(parts, io.concat(['VDD.P-X1.B1', 'VDD.P-X1.B0', 'X1.LT-X2.A', 'X2.Y-OUT:OK.P'])) }
+    ],
+    unlocks: null,
+    hints: [
+      '拿 A 和 6 比：B 那一组不接开关，接成固定的 6。6 写成四位二进制是 0110。',
+      '是 1 的位接电源 VDD，是 0 的位接地 GND 或者空着。CMP4 会告诉你 A 比 6 大、一样还是小。',
+      '「不低于 6」包括正好 6 分，单看 GT 不够。哪一个输出亮，就说明没及格？2 个零件就能拿三颗星。'
+    ]
+  }));
+
+  if (typeof module !== 'undefined' && module.exports) module.exports = SPICE;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+</script>
+<script>
+/* ==== levels/alu-4.js ==== */
+/* SPICE：静电纪元 — level alu-4: puzzle data (parts, layout, tests, solutions, hints).
+ * Its story text (client, brief, dialogueBefore, dialogueAfter, fact) is in text/story.zh-CN.json,
+ * levels['alu-4']. Helpers come from src/levels/_lib.js. Data only, safe under Node.
+ * Design: docs/DESIGN-v14-alu.md §2. A small table on purpose (16 rows), a breather between two 256-row levels.
+ * The textbook array (4 AND + 2 HA, cost 18) earns one star; par 6 / 17 / 8 is proved minimal in this palette
+ * (tools/design-v14/search.js mul): the first HA's carry is already P3 (only 3 × 3 = 1001 has P3 = 1, and only then
+ * are all four partial products 1), so the second HA becomes one XOR. No NAND / NOT in the 零件栏: with them the
+ * best known build is 14, the MUL2 chip's cost (the brief's story reason: 小伏's own little tool box). */
+(function (root) {
+  'use strict';
+  const SPICE = root.SPICE = root.SPICE || {};
+  const { truthTable, comp, circuit, ioLayout, level, num, bitsOf } = SPICE._lv;
+
+  const ins = ['A1', 'A0', 'B1', 'B0'], outs = ['P3', 'P2', 'P1', 'P0'];
+  // X1 = A1B1, X2 = A1B0, X3 = A0B1, X4 = A0B0; X5 adds the middle column; X6 the top one
+  const parts = [comp('X1', 'AND', 280, 110), comp('X2', 'AND', 280, 200), comp('X3', 'AND', 280, 320), comp('X4', 'AND', 280, 470),
+    comp('X5', 'HA', 500, 260), comp('X6', 'XOR', 700, 140)];
+  const pp = ['IN:A1.P-X1.A', 'IN:B1.P-X1.B', 'IN:A1.P-X2.A', 'IN:B0.P-X2.B', 'IN:A0.P-X3.A', 'IN:B1.P-X3.B', 'IN:A0.P-X4.A', 'IN:B0.P-X4.B'];
+  const rest = ['X4.Y-OUT:P0.P', 'X2.Y-X5.A', 'X3.Y-X5.B', 'X5.S-OUT:P1.P', 'X1.Y-X6.A', 'X5.C-X6.B', 'X6.Y-OUT:P2.P', 'X5.C-OUT:P3.P'];
+  const except = function (drop, add) { return pp.concat(rest.filter(function (s) { return s !== drop; }), add); };
+
+  SPICE._levelDefs.push(level({
+    id: 'alu-4', tier: 'alu', num: 4,
+    title: '两位乘法器',
+    goal: 'P = A × B：A1A0、B1B0 都是两位数（0 到 3），积 P3P2P1P0 有四位。例：3 × 3 = 9，写成 1001。',
+    mode: 'gate',
+    inputs: ins, outputs: outs,
+    groups: [{ name: 'A', bits: ['A1', 'A0'] }, { name: 'B', bits: ['B1', 'B0'] }, { name: 'P', bits: outs }],
+    palette: ['AND', 'OR', 'XOR', 'HA', 'FA'],
+    // nothing near the top edge: the goal chip covers the board's top rows at 1024×600 (e2e-hints-gate), and on a
+    // landscape phone the fail card's buttons need the top right corner free (e2e-flow G1)
+    layout: ioLayout(ins, [100, 220, 340, 460], outs, [150, 220, 300, 470]),
+    tests: truthTable(ins, outs, function (v) { return bitsOf(outs, num(v, ['A1', 'A0']) * num(v, ['B1', 'B0'])); }),
+    solution: circuit(parts, pp.concat(rest)),
+    wrong: [
+      { why: '积的第二位只接了一个部分积：A1B0 和 A0B1 要相加', circuit: circuit(parts, except('X5.S-OUT:P1.P', ['X2.Y-OUT:P1.P'])) },
+      { why: '进位没有加进 P2：P2 直接接了 A1B1', circuit: circuit(parts, except('X6.Y-OUT:P2.P', ['X1.Y-OUT:P2.P'])) },
+      { why: 'P3 接了 A1B1：2 × 2 也亮了', circuit: circuit(parts, except('X5.C-OUT:P3.P', ['X1.Y-OUT:P3.P'])) }
+    ],
+    unlocks: 'MUL2',
+    hints: [
+      '像列竖式乘法：A × B0 写一行，A × B1 往左错一位再写一行，两行相加。一位乘一位，只有 1 × 1 = 1，正是与门。',
+      '4 个与门算出 A0B0、A1B0、A0B1、A1B1。P0 就是 A0B0；中间一列 A1B0 + A0B1 用 HA，本位是 P1，进位送去高一列。',
+      '高一列再用一个 HA 加上 A1B1 能过关，只有一颗星。三颗星：P3 只在哪一行是 1？那一行里，第一个 HA 的进位是几？'
+    ]
+  }));
+
+  if (typeof module !== 'undefined' && module.exports) module.exports = SPICE;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+</script>
+<script>
+/* ==== levels/alu-4s1.js ==== */
+/* SPICE：静电纪元 — side level alu-4s1 (支线练习, CONTRACT §13): meet the MUL2 unlocked by alu-4.
+ * A squared: one switch feeds two pins (A1 to MUL2's A1 and B1, A0 to A0 and B0). Its text (client, brief, fact)
+ * is in text/side-alu.json. Data only, safe under Node. */
+(function (root) {
+  'use strict';
+  const SPICE = root.SPICE = root.SPICE || {};
+  const { truthTable, comp, circuit, ioLayout, level, num, bitsOf } = SPICE._lv;
+
+  const ins = ['A1', 'A0'], outs = ['P3', 'P2', 'P1', 'P0'];
+  const chip = [comp('X1', 'MUL2', 500, 300)];
+  const lamps = ['X1.P3-OUT:P3.P', 'X1.P2-OUT:P2.P', 'X1.P1-OUT:P1.P', 'X1.P0-OUT:P0.P'];
+
+  SPICE._levelDefs.push(level({
+    id: 'alu-4s1', tier: 'alu', num: 4.1, side: 1, parent: 'alu-4',
+    title: '平方',
+    goal: 'P = A × A：A1A0 是两位数，平方 P3P2P1P0 有四位。例：3 × 3 = 9，写成 1001。',
+    mode: 'gate',
+    inputs: ins, outputs: outs,
+    groups: [{ name: 'A', bits: ins }, { name: 'P', bits: outs }],
+    palette: ['MUL2', 'HA'],
+    layout: ioLayout(ins, [240, 360], outs, [180, 260, 340, 420]),
+    tests: truthTable(ins, outs, function (v) { const a = num(v, ins); return bitsOf(outs, a * a); }),
+    solution: circuit(chip, ['IN:A1.P-X1.A1', 'IN:A0.P-X1.A0', 'IN:A1.P-X1.B1', 'IN:A0.P-X1.B0'].concat(lamps)),
+    wrong: [
+      { why: 'B 那一组空着：乘了 0', circuit: circuit(chip, ['IN:A1.P-X1.A1', 'IN:A0.P-X1.A0'].concat(lamps)) },
+      { why: 'B1、B0 交叉接了：3 × 3 对，2 × 2 错', circuit: circuit(chip, ['IN:A1.P-X1.A1', 'IN:A0.P-X1.A0', 'IN:A1.P-X1.B0', 'IN:A0.P-X1.B1'].concat(lamps)) }
+    ],
+    unlocks: null,
+    hints: [
+      'MUL2 把两个两位数相乘。平方就是自己乘自己：两组输入接的是同一个数。',
+      '一个开关可以拉好几根导线：A1 既接 MUL2 的 A1，也接 B1。A0 也一样。',
+      '四个输出接同名的灯。1 个零件就能拿三颗星：拨到 A=3，看灯是不是 1001。'
+    ],
+    tutorial: [
+      { text: '零件栏里多了一块 MUL2：「两位乘法器」那一关的电路，装进了一块芯片。放一个 MUL2。', target: 'palette:MUL2', until: 'placed:MUL2' }
+    ]
+  }));
+
+  if (typeof module !== 'undefined' && module.exports) module.exports = SPICE;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+</script>
+<script>
+/* ==== levels/alu-4s2.js ==== */
+/* SPICE：静电纪元 — side level alu-4s2 (支线练习, CONTRACT §13): reading a product's bits.
+ * BIG = 面积 ≥ 4 = P3 或 P2; ODD = P0. Its text is in text/side-alu.json. Data only, safe under Node. */
+(function (root) {
+  'use strict';
+  const SPICE = root.SPICE = root.SPICE || {};
+  const { truthTable, comp, circuit, ioLayout, level, num } = SPICE._lv;
+
+  const ins = ['A1', 'A0', 'B1', 'B0'], outs = ['BIG', 'ODD'];
+  const io = ['IN:A1.P-X1.A1', 'IN:A0.P-X1.A0', 'IN:B1.P-X1.B1', 'IN:B0.P-X1.B0'];
+  const parts = [comp('X1', 'MUL2', 420, 300), comp('X2', 'OR', 680, 220)];
+
+  SPICE._levelDefs.push(level({
+    id: 'alu-4s2', tier: 'alu', num: 4.2, side: 2, parent: 'alu-4',
+    title: '报批',
+    goal: '地块长 A1A0、宽 B1B0。面积 A × B 不小于 4 时 BIG 亮；面积是单数时 ODD 亮。',
+    mode: 'gate',
+    inputs: ins, outputs: outs,
+    groups: [{ name: 'A', bits: ['A1', 'A0'] }, { name: 'B', bits: ['B1', 'B0'] }],
+    palette: ['MUL2', 'OR'],
+    layout: ioLayout(ins, [180, 220, 340, 380], outs, [220, 400]),
+    tests: truthTable(ins, outs, function (v) { const p = num(v, ['A1', 'A0']) * num(v, ['B1', 'B0']); return { BIG: p >= 4 ? 1 : 0, ODD: p % 2 }; }),
+    solution: circuit(parts, io.concat(['X1.P3-X2.A', 'X1.P2-X2.B', 'X2.Y-OUT:BIG.P', 'X1.P0-OUT:ODD.P'])),
+    wrong: [
+      { why: 'BIG 只接了 P2：9 = 1001 没亮', circuit: circuit(parts.slice(0, 1), io.concat(['X1.P2-OUT:BIG.P', 'X1.P0-OUT:ODD.P'])) },
+      { why: 'ODD 接了 P1', circuit: circuit(parts, io.concat(['X1.P3-X2.A', 'X1.P2-X2.B', 'X2.Y-OUT:BIG.P', 'X1.P1-OUT:ODD.P'])) }
+    ],
+    unlocks: null,
+    hints: [
+      '先用 MUL2 算出面积 P3P2P1P0，两盏灯都看这四位。',
+      '单数的二进制，最低位是 1。不小于 4 的数呢？把 4、6、9 写成四位二进制看看。',
+      'ODD 直接接一个输出就行；BIG 要看两位，再加一个门。2 个零件就能拿三颗星。'
+    ]
+  }));
+
+  if (typeof module !== 'undefined' && module.exports) module.exports = SPICE;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+</script>
+<script>
+/* ==== levels/alu-5.js ==== */
+/* SPICE：静电纪元 — level alu-5: puzzle data (parts, layout, tests, solutions, hints).
+ * Its story text (client, brief, dialogueBefore, dialogueAfter, fact) is in text/story.zh-CN.json,
+ * levels['alu-5']. Helpers come from src/levels/_lib.js. Data only, safe under Node.
+ * Design: docs/DESIGN-v14-alu.md §2. Combines alu-4 (partial products) with add-3's lesson (a column of two numbers
+ * takes an HA, not an FA). Par 12 / 44 / 20: 8 AND, then per column HA, FA, FA, HA (the step hint 3 leaves: which
+ * columns need only an HA). The obvious build, both rows into one ADD4 with two inputs left open, passes with one
+ * star (cost 52). Unlocks nothing (like add-3): a 4 × 2 multiplier has no later use. */
+(function (root) {
+  'use strict';
+  const SPICE = root.SPICE = root.SPICE || {};
+  const { truthTable, comp, circuit, ioLayout, level, GATES_ALL, num, bitsOf } = SPICE._lv;
+
+  const A = ['A3', 'A2', 'A1', 'A0'];
+  const ins = A.concat(['B1', 'B0']), outs = ['P5', 'P4', 'P3', 'P2', 'P1', 'P0'];
+  // partial products: X1…X4 = A_i B0 (i = 0…3), X5…X8 = A_i B1; adders X9 HA, X10 FA, X11 FA, X12 HA
+  const ands = [0, 1, 2, 3].map(function (i) { return comp('X' + (i + 1), 'AND', 270, [530, 450, 370, 290][i]); })
+    .concat([0, 1, 2, 3].map(function (i) { return comp('X' + (i + 5), 'AND', 430, [450, 370, 290, 210][i]); }));
+  const parts = ands.concat([comp('X9', 'HA', 600, 470), comp('X10', 'FA', 600, 330), comp('X11', 'FA', 600, 185), comp('X12', 'HA', 760, 170)]);
+  const pp = [];
+  for (let i = 0; i < 4; i++) {
+    pp.push('IN:A' + i + '.P-X' + (i + 1) + '.A', 'IN:B0.P-X' + (i + 1) + '.B', 'IN:A' + i + '.P-X' + (i + 5) + '.A', 'IN:B1.P-X' + (i + 5) + '.B');
+  }
+  const add = ['X1.Y-OUT:P0.P', 'X2.Y-X9.A', 'X5.Y-X9.B', 'X9.S-OUT:P1.P', 'X3.Y-X10.A', 'X6.Y-X10.B', 'X9.C-X10.CIN', 'X10.S-OUT:P2.P',
+    'X4.Y-X11.A', 'X7.Y-X11.B', 'X10.COUT-X11.CIN', 'X11.S-OUT:P3.P', 'X8.Y-X12.A', 'X11.COUT-X12.B', 'X12.S-OUT:P4.P', 'X12.C-OUT:P5.P'];
+
+  SPICE._levelDefs.push(level({
+    id: 'alu-5', tier: 'alu', num: 5,
+    title: '移位相加',
+    goal: 'P = A × B：A 是四位数（0 到 15），B 是两位数（0 到 3），积 P 有六位。例：15 × 3 = 45，写成 101101。',
+    mode: 'gate',
+    inputs: ins, outputs: outs,
+    groups: [{ name: 'A', bits: A }, { name: 'B', bits: ['B1', 'B0'] }, { name: 'P', bits: outs }],
+    palette: GATES_ALL.concat(['HA', 'FA', 'ADD4', 'MUL2']),
+    // nothing near the top edge: the goal chip covers the board's top rows at 1024×600 (e2e-hints-gate), and on a
+    // landscape phone the fail card's buttons need the top right corner free (e2e-flow G1)
+    layout: ioLayout(ins, [140, 190, 240, 290, 400, 460], outs, [150, 210, 270, 340, 470, 540]),
+    tests: truthTable(ins, outs, function (v) { return bitsOf(outs, num(v, A) * num(v, ['B1', 'B0'])); }),
+    // 64 rows: the table shows these 16 (A, B)
+    showRows: [[0, 0], [1, 1], [3, 1], [5, 2], [7, 3], [15, 1], [15, 2], [15, 3], [9, 3], [6, 2], [11, 3], [12, 1], [13, 2], [10, 3], [8, 3], [4, 0]]
+      .map(function (r) { return r[0] * 4 + r[1]; }),
+    solution: circuit(parts, pp.concat(add)),
+    wrong: [
+      { why: '第二行部分积没有错位：A1B0 和 A1B1 加在了一起',
+        circuit: circuit(parts, pp.concat(add.map(function (s) { return s.replace('X5.Y-X9.B', 'X6.Y-X9.B').replace('X6.Y-X10.B', 'X5.Y-X10.B'); }))) },
+      { why: '最高位只接了 A3B1，忘了下面传上来的进位',
+        circuit: circuit(parts.slice(0, 11), pp.concat(add.filter(function (s) { return !/X12/.test(s); }), ['X8.Y-OUT:P4.P', 'X11.COUT-OUT:P5.P'])) },
+      { why: '只算了 A × B0：B1 那一行没加',
+        circuit: circuit(parts.slice(0, 4), pp.filter(function (s) { return /X[1-4]\./.test(s); }).concat(['X1.Y-OUT:P0.P', 'X2.Y-OUT:P1.P', 'X3.Y-OUT:P2.P', 'X4.Y-OUT:P3.P'])) }
+    ],
+    unlocks: null,
+    hints: [
+      '还是竖式：A × B0 写一行，A × B1 往左错一位再写一行，两行对齐相加。每个部分积用一个与门，一共 8 个。',
+      'P0 只有 A0B0 一个数。其余每一列，把这一列的部分积和低一列送来的进位加起来，进位再往高一列送。',
+      '两行部分积塞进一个 ADD4 也能过关，只有一颗星。数一数每一列要加几个数：两个数用什么，三个数又用什么？'
+    ]
+  }));
+
+  if (typeof module !== 'undefined' && module.exports) module.exports = SPICE;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+</script>
+<script>
+/* ==== levels/alu-6.js ==== */
+/* SPICE：静电纪元 — level alu-6: puzzle data (parts, layout, tests, solutions, hints).
+ * Its story text (client, brief, dialogueBefore, dialogueAfter, fact) is in text/story.zh-CN.json,
+ * levels['alu-6']. Helpers come from src/levels/_lib.js. Data only, safe under Node.
+ * Design: docs/DESIGN-v14-alu.md §2. A 32-row table full of ideas on a small board. Par 5 / 25 / 12:
+ * B' = XOR(B, F0) (the controlled inverter), FA(A, B', CIN); the logic half is MAJ(A, B, F0) (F0 = 0: 与,
+ * 1: 或; the step hint 3 leaves); Y = MUX(logic, S, F1); COUT = AND(FA.COUT, F1). The plain logic half (AND + OR
+ * + MUX, cost 28) earns one star. */
+(function (root) {
+  'use strict';
+  const SPICE = root.SPICE = root.SPICE || {};
+  const { truthTable, comp, circuit, ioLayout, level, GATES_ALL } = SPICE._lv;
+
+  const ins = ['F1', 'F0', 'A', 'B', 'CIN'], outs = ['Y', 'COUT'];
+  const parts = [comp('X1', 'XOR', 300, 340), comp('X2', 'FA', 480, 400), comp('X3', 'MAJ', 300, 185), comp('X4', 'MUX', 680, 220), comp('X5', 'AND', 680, 440)];
+  const wires = ['IN:B.P-X1.A', 'IN:F0.P-X1.B', 'IN:A.P-X2.A', 'X1.Y-X2.B', 'IN:CIN.P-X2.CIN',
+    'IN:A.P-X3.A', 'IN:B.P-X3.B', 'IN:F0.P-X3.C', 'X3.Y-X4.A', 'X2.S-X4.B', 'IN:F1.P-X4.S', 'X4.Y-OUT:Y.P',
+    'X2.COUT-X5.A', 'IN:F1.P-X5.B', 'X5.Y-OUT:COUT.P'];
+  const without = function (re) { return wires.filter(function (s) { return !re.test(s); }); };
+
+  SPICE._levelDefs.push(level({
+    id: 'alu-6', tier: 'alu', num: 6,
+    title: '一位运算单元',
+    goal: 'F1F0 选算法：00 时 Y = A 且 B，01 时 Y = A 或 B，这两种 COUT=0；10 时 A + B + CIN，11 时 A + 非B + CIN，Y 是本位，COUT 是进位。',
+    mode: 'gate',
+    inputs: ins, outputs: outs,
+    // the two select switches read as one number, named by the operation it picks
+    groups: [{ name: 'F', bits: ['F1', 'F0'], labels: { 0: '与', 1: '或', 2: '加', 3: '加非B' } }],
+    palette: GATES_ALL.concat(['HA', 'FA']),
+    // nothing near the top edge: the goal chip covers the board's top rows at 1024×600 (e2e-hints-gate), and on a
+    // landscape phone the fail card's buttons need the top right corner free (e2e-flow G1)
+    // lamps at x = 900: at 930 the name COUT (the ALU1 pin it becomes) reached the board's right edge
+    layout: ioLayout(ins, [140, 200, 290, 370, 470], outs, [220, 440], 900),
+    tests: truthTable(ins, outs, function (v) {
+      if (!v.F1) return { Y: v.F0 ? (v.A | v.B) : (v.A & v.B), COUT: 0 };
+      const s = v.A + (v.F0 ? 1 - v.B : v.B) + v.CIN;
+      return { Y: s % 2, COUT: s >= 2 ? 1 : 0 };
+    }),
+    solution: circuit(parts, wires),
+    wrong: [
+      { why: 'COUT 直接接了 FA 的进位：与、或两种算法也冒出了进位',
+        circuit: circuit(parts.slice(0, 4), without(/X5/).concat(['X2.COUT-OUT:COUT.P'])) },
+      { why: 'B 没有经过异或：11 算成了加法',
+        circuit: circuit(parts.slice(1), without(/X1\./).concat(['IN:B.P-X2.B'])) },
+      { why: '选择器的两个输入接反了：F1=0 时出的是和',
+        circuit: circuit(parts, wires.map(function (s) { return s === 'X3.Y-X4.A' ? 'X3.Y-X4.B' : s === 'X2.S-X4.B' ? 'X2.S-X4.A' : s; })) }
+    ],
+    unlocks: 'ALU1',
+    hints: [
+      '先分两半：F1=1 是算术，交给 FA；F1=0 是逻辑，算“与”和“或”。最后用一个 MUX 按 F1 挑出 Y。',
+      '减法要把 B 取反，而且只在 F0=1 时取反：异或门就能当这样一个“取反开关”。逻辑那两种 COUT 要是 0，F1 管得住它。',
+      '逻辑那一半用与门、或门再加一个按 F0 挑的 MUX，能过关，只有一颗星。三颗星：有一个三输入的零件，第三个输入接 F0，就能一个顶三个。'
+    ]
+  }));
+
+  if (typeof module !== 'undefined' && module.exports) module.exports = SPICE;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+</script>
+<script>
+/* ==== levels/alu-6s1.js ==== */
+/* SPICE：静电纪元 — side level alu-6s1 (支线练习, CONTRACT §13): meet the ALU1 unlocked by alu-6.
+ * The four switches on the pins of the same name, CIN open (0): the table is ALU1's own with CIN = 0. Its text
+ * (client, brief, fact) is in text/side-alu.json. Data only, safe under Node. */
+(function (root) {
+  'use strict';
+  const SPICE = root.SPICE = root.SPICE || {};
+  const { truthTable, comp, circuit, ioLayout, level } = SPICE._lv;
+
+  const ins = ['F1', 'F0', 'A', 'B'], outs = ['Y', 'COUT'];
+  const chip = [comp('X1', 'ALU1', 500, 300)];
+  const io = function (f1, f0, a, b) { return ['IN:F1.P-X1.' + f1, 'IN:F0.P-X1.' + f0, 'IN:A.P-X1.' + a, 'IN:B.P-X1.' + b, 'X1.Y-OUT:Y.P', 'X1.COUT-OUT:COUT.P']; };
+
+  SPICE._levelDefs.push(level({
+    id: 'alu-6s1', tier: 'alu', num: 6.1, side: 1, parent: 'alu-6',
+    title: '四种算法',
+    goal: '把 ALU1 接上：F1F0 = 00 与，01 或，10 加，11 加非B。没接的 CIN 按 0 算。',
+    mode: 'gate',
+    inputs: ins, outputs: outs,
+    groups: [{ name: 'F', bits: ['F1', 'F0'], labels: { 0: '与', 1: '或', 2: '加', 3: '加非B' } }],
+    palette: ['ALU1', 'OR'],
+    // lamps at x = 900: at 930 the name COUT reached the board's right edge
+    layout: ioLayout(ins, [140, 200, 320, 380], outs, [260, 340], 900),
+    tests: truthTable(ins, outs, function (v) {
+      if (!v.F1) return { Y: v.F0 ? (v.A | v.B) : (v.A & v.B), COUT: 0 };
+      const s = v.A + (v.F0 ? 1 - v.B : v.B);
+      return { Y: s % 2, COUT: s >= 2 ? 1 : 0 };
+    }),
+    solution: circuit(chip, io('F1', 'F0', 'A', 'B')),
+    wrong: [
+      { why: 'F1、F0 接反了：与、加两种算法换了位置', circuit: circuit(chip, io('F0', 'F1', 'A', 'B')) },
+      { why: '开关 B 接到了 CIN', circuit: circuit(chip, io('F1', 'F0', 'A', 'CIN')) }
+    ],
+    unlocks: null,
+    hints: [
+      'ALU1 就是「一位运算单元」那一关的电路：F1、F0 选算法，A、B 是两个数，CIN 是低位送来的进位。',
+      '四个开关接 ALU1 的同名引脚，CIN 空着。Y、COUT 接同名的灯。',
+      '接好后拨 F1F0 = 11、A=0、B=0：0 加上非 0 是 1。1 个零件就能拿三颗星。'
+    ],
+    tutorial: [
+      { text: '零件栏里多了一块 ALU1：「一位运算单元」那一关的电路。放一个 ALU1，再拨 F1、F0 试试四种算法。', target: 'palette:ALU1', until: 'placed:ALU1' }
+    ]
+  }));
+
+  if (typeof module !== 'undefined' && module.exports) module.exports = SPICE;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+</script>
+<script>
+/* ==== levels/alu-6s2.js ==== */
+/* SPICE：静电纪元 — side level alu-6s2 (支线练习, CONTRACT §13): chain two ALU1 slices.
+ * 加 on both slices (F1 = 1 from VDD, F0 open or on GND), the low slice's COUT into the high slice's CIN. Only 加:
+ * alu-7's step (the first CIN follows the operation) stays untold. Its text is in text/side-alu.json. */
+(function (root) {
+  'use strict';
+  const SPICE = root.SPICE = root.SPICE || {};
+  const { truthTable, comp, circuit, ioLayout, level, num, bitsOf } = SPICE._lv;
+
+  const ins = ['A1', 'A0', 'B1', 'B0'], outs = ['C', 'S1', 'S0'];
+  const slices = [comp('X1', 'ALU1', 340, 400), comp('X2', 'ALU1', 600, 220)];
+  const data = ['IN:A0.P-X1.A', 'IN:B0.P-X1.B', 'IN:A1.P-X2.A', 'IN:B1.P-X2.B'];
+  const lamps = ['X1.Y-OUT:S0.P', 'X2.Y-OUT:S1.P', 'X2.COUT-OUT:C.P'];
+
+  SPICE._levelDefs.push(level({
+    id: 'alu-6s2', tier: 'alu', num: 6.2, side: 2, parent: 'alu-6',
+    title: '两片拼一起',
+    goal: '用 ALU1 做两位加法：A1A0 + B1B0 = C S1 S0（C 是进位）。',
+    mode: 'gate',
+    rails: true,
+    inputs: ins, outputs: outs,
+    groups: [{ name: 'A', bits: ['A1', 'A0'] }, { name: 'B', bits: ['B1', 'B0'] }, { name: 'S', bits: outs }],
+    palette: ['ALU1', 'OR'],
+    layout: Object.assign(ioLayout(ins, [180, 220, 340, 380], outs, [160, 240, 420]), { GND: { x: 800, y: 560 } }),
+    tests: truthTable(ins, outs, function (v) { return bitsOf(outs, num(v, ['A1', 'A0']) + num(v, ['B1', 'B0'])); }),
+    solution: circuit(slices, ['VDD.P-X1.F1', 'VDD.P-X2.F1'].concat(data, ['X1.COUT-X2.CIN'], lamps)),
+    wrong: [
+      { why: 'F1 空着：算的是“与”', circuit: circuit(slices, data.concat(['X1.COUT-X2.CIN'], lamps)) },
+      { why: '进位没有传给高位那一片', circuit: circuit(slices, ['VDD.P-X1.F1', 'VDD.P-X2.F1'].concat(data, lamps)) }
+    ],
+    unlocks: null,
+    hints: [
+      '一片 ALU1 管一位：低位一片，高位一片。两片都要做加法，F1F0 该是 10。',
+      'F1 一直是 1：接电源 VDD。F0 一直是 0：接地 GND，或者空着。',
+      '低位那一片的 COUT 要送到哪里，高位那一片才算得对？2 个零件就能拿三颗星。'
+    ]
+  }));
+
+  if (typeof module !== 'undefined' && module.exports) module.exports = SPICE;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+</script>
+<script>
+/* ==== levels/alu-7.js ==== */
+/* SPICE：静电纪元 — level alu-7 (the tier's last level): puzzle data (parts, layout, tests, solutions, hints).
+ * Its story text (client, brief, dialogueBefore, dialogueAfter, fact) is in text/story.zh-CN.json,
+ * levels['alu-7']. Helpers come from src/levels/_lib.js. Data only, safe under Node.
+ * Design: docs/DESIGN-v14-alu.md §2. Combines alu-1 (the chain), alu-2 (+1 at CIN for 减), alu-3 (the zero flag) and
+ * alu-6. Par 7 / 110 / 49: four ALU1 chained, the first CIN = switch F0 (0 for 加, 1 for 减, harmless for 与 / 或:
+ * the step hint 3 leaves), Z = NOR(OR(Y3, Y2), OR(Y1, Y0)). The 零件栏 has no adders or MUX: the bit-slice build is
+ * the point (with ADD4 + XOR + MAJ + MUX a 104-cost build exists, the ALU4 chip's cost). 1024 rows. */
+(function (root) {
+  'use strict';
+  const SPICE = root.SPICE = root.SPICE || {};
+  const { truthTable, comp, circuit, ioLayout, level, num, bitsOf } = SPICE._lv;
+
+  const A = ['A3', 'A2', 'A1', 'A0'], B = ['B3', 'B2', 'B1', 'B0'], Y = ['Y3', 'Y2', 'Y1', 'Y0'];
+  const ins = ['F1', 'F0'].concat(A, B), outs = ['C'].concat(Y, ['Z']);
+  const parts = [comp('X1', 'ALU1', 300, 420), comp('X2', 'ALU1', 300, 195), comp('X3', 'ALU1', 520, 420), comp('X4', 'ALU1', 520, 195),
+    comp('X5', 'OR', 730, 330), comp('X6', 'OR', 730, 440), comp('X7', 'NOR', 730, 530)];
+  // slice X(i+1) computes bit i; cin0: the wire end into X1.CIN (or none)
+  function wires(cin0) {
+    const w = [];
+    for (let i = 0; i < 4; i++) {
+      const x = 'X' + (i + 1);
+      w.push('IN:F1.P-' + x + '.F1', 'IN:F0.P-' + x + '.F0', 'IN:A' + i + '.P-' + x + '.A', 'IN:B' + i + '.P-' + x + '.B', x + '.Y-OUT:Y' + i + '.P');
+      if (i < 3) w.push(x + '.COUT-X' + (i + 2) + '.CIN');
+    }
+    if (cin0) w.push(cin0 + '-X1.CIN');
+    return w.concat(['X4.COUT-OUT:C.P', 'X4.Y-X5.A', 'X3.Y-X5.B', 'X2.Y-X6.A', 'X1.Y-X6.B', 'X5.Y-X7.A', 'X6.Y-X7.B', 'X7.Y-OUT:Z.P']);
+  }
+  const ok = wires('IN:F0.P');
+
+  SPICE._levelDefs.push(level({
+    id: 'alu-7', tier: 'alu', num: 7,
+    title: '四位运算器',
+    goal: 'F1F0 选算法：00 与，01 或，10 加，11 减（A − B）。C 是进位，减法时 C=1 表示够减；结果是 0 时，Z 灯会亮。',
+    mode: 'gate',
+    inputs: ins, outputs: outs,
+    groups: [{ name: 'F', bits: ['F1', 'F0'], labels: { 0: '与', 1: '或', 2: '加', 3: '减' } },
+      { name: 'A', bits: A }, { name: 'B', bits: B }, { name: 'Y', bits: Y }],
+    palette: ['ALU1', 'NOT', 'NAND', 'AND', 'OR', 'NOR'],
+    // nothing near the top edge: the goal chip covers the board's top rows at 1024×600 (e2e-hints-gate), and on a
+    // landscape phone the fail card's buttons need the top right corner free (e2e-flow G1). The banks F, A, B keep
+    // 80 units between them (docs/DESIGN-v14-alu.md §3 decision 2): the label of a bank goes in that gap, above
+    // its top switch, clear of the name of the switch above (with 40 the label 「A n」 sat on F0)
+    layout: ioLayout(ins, [120, 160, 240, 280, 320, 360, 440, 480, 520, 560], outs, [120, 190, 260, 340, 420, 520]),
+    tests: truthTable(ins, outs, function (v) {
+      const op = v.F1 * 2 + v.F0, a = num(v, A), b = num(v, B);
+      let y, c = 0;
+      if (op === 0) y = a & b;
+      else if (op === 1) y = a | b;
+      else if (op === 2) { y = (a + b) % 16; c = a + b > 15 ? 1 : 0; }
+      else { y = (a - b + 16) % 16; c = a >= b ? 1 : 0; }
+      return Object.assign({ C: c }, bitsOf(Y, y), { Z: y === 0 ? 1 : 0 });
+    }),
+    // 1024 rows: these 16 (F1, F0, A, B) are shown: one pair under all four operations, borrows, zero results
+    showRows: [[0, 0, 12, 10], [0, 1, 12, 10], [1, 0, 12, 10], [1, 1, 12, 10], [1, 0, 9, 7], [1, 1, 9, 7], [1, 1, 7, 9], [1, 1, 6, 6],
+      [1, 0, 15, 1], [0, 0, 5, 10], [0, 1, 5, 10], [1, 1, 0, 1], [1, 0, 0, 0], [0, 1, 0, 0], [1, 1, 15, 15], [0, 0, 15, 15]]
+      .map(function (r) { return ((r[0] * 2 + r[1]) * 16 + r[2]) * 16 + r[3]; }),
+    solution: circuit(parts, ok),
+    wrong: [
+      { why: '最低位的 CIN 空着：减法少加了 1', circuit: circuit(parts, wires(null)) },
+      { why: '最低位的 CIN 接了 F1：加法多加了 1', circuit: circuit(parts, wires('IN:F1.P')) },
+      { why: 'Z 少看了一位：只要 Y3、Y2、Y1 是 0 就亮', circuit: circuit(parts, ok.filter(function (s) { return s !== 'X1.Y-X6.B'; })) },
+      { why: '进位链断了：每一片都从 F0 拿 CIN',
+        circuit: circuit(parts, ok.filter(function (s) { return !/COUT-X[234]/.test(s); }).concat(['IN:F0.P-X2.CIN', 'IN:F0.P-X3.CIN', 'IN:F0.P-X4.CIN'])) }
+    ],
+    unlocks: 'ALU4',
+    hints: [
+      '四片 ALU1 并排，一片管一位，像四位加法器里的四个 FA：每一片都接同一组 F1、F0，进位一片片往高位传。',
+      '加法时最低位的 CIN 要是 0，减法时要是 1：A − B = A + 非B + 1。Z 要在四位 Y 全是 0 时亮：用或门合起来再取反。',
+      '最低位的 CIN 空着，减法每一行都少 1。它要在减法时是 1、加法时是 0：对照四种算法的 F1F0，开关里就有现成的。'
+    ]
+  }));
+
+  if (typeof module !== 'undefined' && module.exports) module.exports = SPICE;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+</script>
+<script>
+/* ==== levels/alu-7s1.js ==== */
+/* SPICE：静电纪元 — side level alu-7s1 (支线练习, CONTRACT §13): ALU4's Z flag.
+ * Two numbers are equal when their difference is 0: F1F0 = 11 (both on VDD), the switches on the low pins, EQ = Z.
+ * Its text is in text/side-alu.json. Data only, safe under Node. */
+(function (root) {
+  'use strict';
+  const SPICE = root.SPICE = root.SPICE || {};
+  const { truthTable, comp, circuit, ioLayout, level } = SPICE._lv;
+
+  const ins = ['A1', 'A0', 'B1', 'B0'];
+  const chip = [comp('X1', 'ALU4', 520, 320)];
+  const data = ['IN:A1.P-X1.A1', 'IN:A0.P-X1.A0', 'IN:B1.P-X1.B1', 'IN:B0.P-X1.B0'];
+
+  SPICE._levelDefs.push(level({
+    id: 'alu-7s1', tier: 'alu', num: 7.1, side: 1, parent: 'alu-7',
+    title: '对暗号',
+    goal: '两位暗号 A1A0、B1B0 一样时 EQ 亮。',
+    mode: 'gate',
+    rails: true,
+    inputs: ins, outputs: ['EQ'],
+    groups: [{ name: 'A', bits: ['A1', 'A0'] }, { name: 'B', bits: ['B1', 'B0'] }],
+    palette: ['ALU4', 'OR'],
+    layout: Object.assign(ioLayout(ins, [200, 240, 360, 400], ['EQ'], [300]), { GND: { x: 800, y: 560 } }),
+    tests: truthTable(ins, ['EQ'], function (v) { return { EQ: v.A1 === v.B1 && v.A0 === v.B0 ? 1 : 0 }; }),
+    solution: circuit(chip, ['VDD.P-X1.F1', 'VDD.P-X1.F0'].concat(data, ['X1.Z-OUT:EQ.P'])),
+    wrong: [
+      { why: '算的是加法：只有两个都是 00 时才亮', circuit: circuit(chip, ['VDD.P-X1.F1'].concat(data, ['X1.Z-OUT:EQ.P'])) },
+      { why: 'EQ 接了 C：够减就亮', circuit: circuit(chip, ['VDD.P-X1.F1', 'VDD.P-X1.F0'].concat(data, ['X1.C-OUT:EQ.P'])) }
+    ],
+    unlocks: null,
+    hints: [
+      '两个数一样，它们的差就是 0。ALU4 能做减法：F1F0 = 11。',
+      '两个选择引脚都接电源 VDD。暗号接 ALU4 的 A、B 的低两位，高位空着。',
+      '减法做好了，ALU4 的哪一个输出正好说明“差是 0”？1 个零件就能拿三颗星。'
+    ]
+  }));
+
+  if (typeof module !== 'undefined' && module.exports) module.exports = SPICE;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+</script>
+<script>
+/* ==== levels/alu-7s2.js ==== */
+/* SPICE：静电纪元 — side level alu-7s2 (支线练习, CONTRACT §13): ALU4 makes negatives.
+ * N = 0 − A in 减 mode: the A group of the chip open (0), the switches on its B group; two's complement four bits.
+ * Its text is in text/side-alu.json. Data only, safe under Node. */
+(function (root) {
+  'use strict';
+  const SPICE = root.SPICE = root.SPICE || {};
+  const { truthTable, comp, circuit, ioLayout, level, num, bitsOf } = SPICE._lv;
+
+  const A = ['A3', 'A2', 'A1', 'A0'], N = ['N3', 'N2', 'N1', 'N0'];
+  const chip = [comp('X1', 'ALU4', 560, 320)];
+  const lamps = ['X1.Y3-OUT:N3.P', 'X1.Y2-OUT:N2.P', 'X1.Y1-OUT:N1.P', 'X1.Y0-OUT:N0.P'];
+  const toB = A.map(function (n) { return 'IN:' + n + '.P-X1.B' + n.slice(1); });
+
+  SPICE._levelDefs.push(level({
+    id: 'alu-7s2', tier: 'alu', num: 7.2, side: 2, parent: 'alu-7',
+    title: '相反数',
+    goal: 'N = −A：A 是四位数，N 是 0 − A 的四位补码。例：A=1 时 N=1111，A=0 时 N=0000。',
+    mode: 'gate',
+    rails: true,
+    inputs: A, outputs: N,
+    // N is a table of negatives: 按数 reads it as two's complement (1111 is −1), so the default view shows the point
+    groups: [{ name: 'A', bits: A }, { name: 'N', bits: N, signed: true }],
+    palette: ['ALU4', 'AND'],
+    layout: Object.assign(ioLayout(A, [260, 300, 340, 380], N, [220, 300, 380, 460]), { GND: { x: 800, y: 560 } }),
+    tests: truthTable(A, N, function (v) { return bitsOf(N, (16 - num(v, A)) % 16); }),
+    solution: circuit(chip, ['VDD.P-X1.F1', 'VDD.P-X1.F0'].concat(toB, lamps)),
+    wrong: [
+      { why: 'A 接在了 A 那一组：算的是 A − 0',
+        circuit: circuit(chip, ['VDD.P-X1.F1', 'VDD.P-X1.F0'].concat(A.map(function (n) { return 'IN:' + n + '.P-X1.' + n; }), lamps)) },
+      { why: 'F0 空着：算的是 0 + A', circuit: circuit(chip, ['VDD.P-X1.F1'].concat(toB, lamps)) }
+    ],
+    unlocks: null,
+    hints: [
+      '−A 就是 0 − A。ALU4 会做减法：F1F0 = 11，两个选择引脚都接电源 VDD。',
+      '被减数是 0：那一组输入全空着，或者都接地 GND。Y 的四位接 N 的四位。',
+      'ALU4 算的是 A − B：0 该放在哪一组，开关 A 又该接哪一组？1 个零件就能拿三颗星：A=1 时 N 是不是 1111？'
     ]
   }));
 
@@ -6097,7 +7291,7 @@ html:not(:lang(zh)) .title-foot { position:static; grid-column:1 / -1; align-sel
 </script>
 <script>
 /* ==== text/story.zh-CN.json (+ text/side-*.json) ==== */
-(function (root) { (root.SPICE = root.SPICE || {}).STORY_TEXT = {"_readme":"《SPICE：静电纪元》的全部剧情文本。改写方法见 text/README.md；格式说明见 docs/CONTRACT.md §10。","format":"spice-story-text","version":1,"lang":"zh-CN","game":{"title":"SPICE","subtitle":"静电纪元"},"characters":{"delta":{"name":"Δ","title":"前将军"},"xiaofu":{"name":"小伏","title":"追电少女"},"rewop":{"name":"Rewop","title":"全知电网总管"},"latot":{"name":"Latot la Noitcif","title":"量子无线充电之父"},"narrator":{"name":"","title":"旁白"}},"tiers":{"mos":{"name":"晶体管","era":"1947 — 1970 年代","blurb":"从电子开始：用 N 型、P 型晶体管搭出开关，点亮地下室，亲手造出第一个与非门。","intro":[{"who":"narrator","text":"第一层级 · 晶体管：从电子开始。"},{"who":"delta","text":"想瞒过电网，就得自己造机器。从最小的一颗开始：晶体管。"},{"who":"xiaofu","text":"开关嘛，我家顶灯就……不对，它早改无线了。"},{"who":"delta","text":"所以它也在汇报你几点睡觉。开工。"}],"outro":[{"who":"xiaofu","text":"对了 Δ 叔，Latot 的老档案咋会在你这儿？"},{"who":"delta","text":"……说来话长。先把这块塞进芯片壳子。"},{"who":"narrator","text":"新零件：与非门芯片。像 1960 年代那样，往后按“门”拼电路。"}]},"gate":{"name":"门电路","era":"1960 年代","blurb":"与非门封进了芯片。只用这一种砖，垒出非、与、或、异或、选择器和表决器。","intro":[{"who":"narrator","text":"第二层级 · 门电路：用门搭门。"},{"who":"rewop","text":"（街头广播）上线整一周，全城透明度直奔百分百，多谢各位配合。"},{"who":"xiaofu","text":"广播里老说“透明度”，那玩意儿好吃吗？"},{"who":"delta","text":"意思是屋里屋外的事，他全看得见。我们得抓紧。"},{"who":"xiaofu","text":"可架子上就剩这一种芯片了啊！"},{"who":"delta","text":"够用了。口令还是那句：两个都是 1，它才吐 0。"}],"outro":[{"who":"xiaofu","text":"切，一年座椅谁稀罕！我的腹肌都练出来了！"},{"who":"delta","text":"（拧灭收音机）收家伙。这一套门齐了。"},{"who":"delta","text":"门栓再查一遍。今晚别乱晃。"}]},"adder":{"name":"半加器","era":"1930 — 1970 年代","blurb":"计算机，就是飞快地数数：从 1+1=10，一直加到两位加法器。","intro":[{"who":"narrator","text":"第三层级 · 半加器：飞快地数数。"},{"who":"latot","text":"（档案批注）机器就会两手：数数，记事。先学数数。"},{"who":"xiaofu","text":"这箱电池到底几节啊？我数了三遍，蹦出来三个数！"},{"who":"delta","text":"那就造一台不会数劈叉的。它只需要两根指头，0 和 1。"},{"who":"xiaofu","text":"两根指头能数多少啊？行，我先试试。"}],"outro":[{"who":"xiaofu","text":"我拿刚搭的机器重数了电池！这格 11，那格 11，加出来 110！"},{"who":"delta","text":"六节。这回总算只有一个数。"},{"who":"xiaofu","text":"才六节啊？！难怪天天凶我别碰那箱电池。"},{"who":"delta","text":"心里有数了吧。兵力不足，士气尚可。"}]}},"prologue":[{"who":"narrator","text":"静电纪元。空气里总带点电，街上放眼过去全是爆炸头。"},{"who":"narrator","text":"Latot la Noitcif 搞出量子无线充电以后，墙上的插头全拆光了。"},{"who":"narrator","text":"路灯、牙刷、泡泡座椅全隔空取电。用了多少，上面全记着。"},{"who":"narrator","text":"Δ 曾替 Rewop 当将军，倒戈护着老百姓，硬把计划拖了好几年。"},{"who":"narrator","text":"结果官司输了，军装扒了。"},{"who":"rewop","text":"（全城广播）早上好！全知电网今日上线，往后连换灯泡都不用您操心了。"},{"who":"narrator","text":"城底下藏着间老地下室，不接电网，角落里蹲着个秃头铁三角。"},{"who":"delta","text":"一箱旧电池，一把烙铁。兵力不足，士气尚可。"},{"who":"xiaofu","text":"（门被撞开）Δ 叔！刚才那道紫闪电拐进巷口，我一路追到这里！"},{"who":"delta","text":"门带上。别碰那箱电池。"},{"who":"xiaofu","text":"哇黑成这样！你这儿停电啦？"}],"levels":{"mos-1":{"client":"小伏","brief":"小伏摸黑闯进来，差点踩翻电池箱。地下室不连电网，灯不会隔空亮起来：工作台上有开关 A 和灯 Y，中间缺一根导线。接上它，让开关管住灯。","before":[{"who":"xiaofu","text":"摸得着墙壁吗？咔哒、咔哒，墙上开关按烂了也不亮！"},{"who":"delta","text":"这屋里的电不走空中。开关到灯缺一根导线，接上。"},{"who":"delta","text":"不接，咱俩就摸黑熬到天亮。"},{"who":"xiaofu","text":"别别别，我接！手边这根蓝的够长吗？"}],"after":[{"who":"xiaofu","text":"亮了！按一下亮，再按一下灭，比闪电听话多了！"},{"who":"delta","text":"拨上去是 1，拨下来是 0。先记这两个数。"},{"who":"xiaofu","text":"那几行网表写得跟算命先生的符似的，机器真看得懂？"},{"who":"delta","text":"机器就认这种字，嫌图占地方。"},{"who":"delta","text":"……行，手稳。明天起算我手下新兵。"}],"fact":"这种网表格式来自 SPICE：1970 年代初在加州大学伯克利分校诞生的电路仿真程序。如今芯片工程师还在用它的后代检查电路。"},"mos-2":{"client":"地下室安保","brief":"门缝漏光会暴露地下室：门口传感器见人时 A=1，这时灯 Y 必须灭。关卡自带的电阻一直把 Y 轻轻往 1 拉；用 N 型晶体管（NMOS，简称 N 管）在 A=1 时把它狠狠拽到 0。","before":[{"who":"narrator","text":"（门外地板响了一声。Δ 立刻捂住灯泡。）"},{"who":"delta","text":"光从门缝溜出去，人就找上门了。"},{"who":"xiaofu","text":"半夜三更的，谁爱往地下室钻啊？"},{"who":"delta","text":"检修员，推销员，还有楼上那个闲不住的老头。"},{"who":"delta","text":"得改个规矩：门口有动静，灯自动灭。换 N 管来顶着。"},{"who":"xiaofu","text":"那我去门外蹲着当传感器！记得别把我锁外头！"}],"after":[{"who":"narrator","text":"（门外：“有人吗？Outsmart 免费帮您升级无线！”脚步声慢慢走远。）"},{"who":"xiaofu","text":"灯唰地灭了！他肯定以为这屋里只有老鼠。"},{"who":"xiaofu","text":"咦，那颗电阻怎么温乎乎的？"},{"who":"delta","text":"灯灭着它也在偷电往地里放。电池账本可记着呢。"}],"fact":"N 管下拉、负载上拉，正是 1970 年代 NMOS 逻辑的做法，Intel 8080 就是这样造的。真实芯片里的上拉负载，通常也是一只晶体管。"},"mos-2s1":{"client":"地下室安保","brief":"楼梯口又装了一盏灯 Z，和门边的灯 Y 一样挂着电阻，平时亮着。门口有人（A=1）时，两盏灯都得灭，一盏也不能漏光。","fact":"用导线连在一起的引脚，电压都一样，算作同一个节点。网表里一个节点只有一个名字，不管它连着多少只引脚。"},"mos-2s2":{"client":"小伏","brief":"小伏每次回来，门灯都“认不出”她，一下就灭了，她只好摸黑下楼。她想加一个暗号开关 B：门口有人（A=1）时，B=1 灯照常亮，B=0 才灭。","fact":"像这样把一个节点的信号放到另一个节点去的晶体管，叫传输管。内存条里的 DRAM，每个存储单元就是一只传输管加一个小电容，1966 年由 IBM 的罗伯特·登纳德想出来。"},"mos-3":{"client":"小伏","brief":"小伏要给 LEG 电池箱装一盏低电量警示灯：电量正常时 A=1，灯灭；电量不足时 A=0，灯 Y 亮。这次电阻把灯往 0 拉，要用 P 型晶体管（PMOS，简称 P 管）把它推上 1。","before":[{"who":"xiaofu","text":"（掏出两张揉皱的传单）Δ 叔你看，Outsmart 又和 LEG 杠上了！"},{"who":"xiaofu","text":"这张写“砍掉电池图标，告别焦虑”，那张回怼“看得见的电才是你的”。"},{"who":"delta","text":"当然站 LEG。没电池，你就得求着电网给你电。"},{"who":"xiaofu","text":"那我给你的宝贝电池箱加个低电量灯！没电就喊救命！"},{"who":"delta","text":"这回 A=0 才亮，N 管不听话了。得请它对头出马，P 型管。"},{"who":"xiaofu","text":"又来新家伙！这俩谁脾气更冲啊？"}],"after":[{"who":"xiaofu","text":"低电量灯亮啦！N 管和 P 管正好反着干，活像一对冤家！"},{"who":"xiaofu","text":"LEG 老板欠我一笔设计费！"},{"who":"delta","text":"LEG 会付你一节电池。没充电的那种。"}],"fact":"早期的 MOS 集成电路大多用 PMOS 工艺，因为当时它更容易稳定地制造。1971 年的 Intel 4004 就是一颗 PMOS 芯片。"},"mos-3s1":{"client":"小伏","brief":"低电量灯装好了，小伏还想在工作台上也放一盏 Z，省得老往电池箱跟前凑。两盏灯各挂一只电阻往 0 拉；电量不足（A=0）时，两盏都要亮。","fact":"P 管靠“空穴”导电，空穴跑得比电子慢。所以芯片里的 P 管通常要做得比 N 管宽两三倍，才和 N 管一样有劲。"},"mos-3s2":{"client":"小伏","brief":"小伏从旧货摊淘来两块灯板：灯 Y 焊了一只 N 管，A=1 时把它拽到 0；灯 Z 焊了一只 P 管，B=0 时把它推上 1。管子断开时灯就悬空了，得给每盏灯配一只电阻。","fact":"上拉、下拉电阻今天还到处都是。单片机读按键时，常给按键配一只上拉电阻，没按下的按键就稳稳读成 1。"},"mos-3s3":{"client":"LEG 电池铺老板","brief":"街角的 LEG 电池铺想给充电座装一盏灯：电池放上充电座（A=1）、还没充满（B=0）时亮，其余时候灭。灯上挂着一只电阻，平时把它拉成 0。","fact":"真实的晶体管不是理想开关：N 管传 0 很干脆，传 1 会打点折扣；P 管正好反过来。游戏里的开关模型把它们都当成理想开关。"},"mos-4":{"client":"电池账本","brief":"电池账本亮了红字：前两盏灯都在偷偷漏电。电阻一头是 1、一头是 0 时，电流就白白流走。再造一个“非”：这一回，谁也不许白白耗电。","before":[{"who":"delta","text":"翻了遍账本。照这漏法，电池撑不到下个雷雨季。"},{"who":"xiaofu","text":"哪个贼在偷偷吃电？"},{"who":"delta","text":"前面那几盏灯里的电阻。一边高一边低，电全白漏了。"},{"who":"delta","text":"三颗星只发给不漏电的设计。"},{"who":"xiaofu","text":"那就把电阻撤了呗！叫那对冤家一块儿值班，看它还敢漏不？"}],"after":[{"who":"xiaofu","text":"一点都不烫手！干站着真不怎么费电啊！"},{"who":"delta","text":"把电阻请出去，电池能多挺好一阵。"},{"who":"xiaofu","text":"太好了，省下来的够我追十场雷暴！"}],"fact":"CMOS 由仙童半导体的弗兰克·万拉斯（Frank Wanlass）在 1963 年发明：上下两只管子总有一只关着，静止时几乎不耗电。今天几乎所有芯片都是 CMOS。"},"mos-4s1":{"client":"LEG 电池铺老板","brief":"LEG 电池铺老板托小伏捎话：充电座那盏灯一亮，电阻就发烫，白白漏电。灯还照原样亮：电池放上充电座（A=1）、还没充满（B=0）时亮。这回别用电阻。","fact":"1968 年，RCA 推出了 CD4000 系列 CMOS 芯片。最早大批用上 CMOS 的产品里就有电子表：它静止时几乎不耗电，一颗纽扣电池能用很久。"},"mos-4s2":{"client":"地下室安保","brief":"楼上那个闲不住的老头，总爱从楼梯口探头往下瞧。安保在楼梯口也装了传感器 B：门口 A、楼梯口 B，哪边有人，门灯 Y 都得灭。灯座里的电阻焊死了，拆不掉。","fact":"1970 年代的 NMOS 芯片里到处是这样的上拉负载，输出一拉低就漏电：1978 年的 Intel 8086 要耗一两瓦。后来的 CMOS 版 80C86，静止时几乎不耗电。"},"mos-5":{"client":"Latot 档案","brief":"Latot 档案箱底有一颗“量子门”芯片，只剩这一颗。说明书烧掉了一半，只看得出：A、B 都是 1 时输出 0，其余都输出 1。用 CMOS 的办法复刻它：它将是以后所有电路的砖块。","before":[{"who":"xiaofu","text":"档案箱底摸着颗芯片，背面刻着“量子门 · L.N.”！"},{"who":"delta","text":"Latot la Noitcif 留的。无线充电是他做的，后来变了味。"},{"who":"latot","text":"（芯片背面刻字）4 管。凑合能用。后面都从它堆。"},{"who":"xiaofu","text":"纸烧掉了一半，就看清一句：两边全是 1，输出才是 0。"},{"who":"delta","text":"只剩这一颗孤品，弄坏没处找。琢磨透了，咱自己批量做。"},{"who":"delta","text":"先画草稿：什么情况必须拉到地，什么情况必须挂电源。"}],"after":[{"who":"xiaofu","text":"上面两只并肩，下面两只排纵队，跟盒子底那颗一模一样！"},{"who":"delta","text":"这下手里不缺砖了。"},{"who":"latot","text":"（说明书残页）取名“量子门”好骗投资人。其实哪有什么量子。"}],"fact":"1959 年，贝尔实验室的阿塔拉（Mohamed Atalla）和姜大元（Dawon Kahng）做出了 MOSFET。你刚搭的 4 管与非门，至今仍是芯片里最基本的单元之一。","keep":["纵队","并肩"]},"mos-5s1":{"client":"小伏","brief":"复刻的与非门封进了芯片。小伏要先验货：把开关 A、B 和灯 Y 接到芯片上，四种输入挨个试一遍，和档案里的说明逐条对一对。","fact":"从这里开始，与非门是一整块芯片：看不见里面的 4 只管子，只管它的输入和输出。工程师管这叫“抽象”：把一层做好、封起来，再在上面搭下一层。"},"mos-5s2":{"client":"地下室安保","brief":"门禁要升级：暗号拆成两半，开关 A、B 都按下才算对上。门口有人（C=1）而暗号不全时，灯 Y 灭；其余时候亮着。","fact":"信号每穿过一级门，都要多等一小会儿，这就是延迟。1970 年代的 TTL 与非门，一级大约 10 纳秒；今天芯片里的门要快上千倍。"},"gate-1":{"client":"小伏","brief":"小伏的爆炸头里藏着一个静电传感器：电荷充足时 A=1。她想要一盏提醒灯：电荷不足（A=0）时亮，提醒她去追闪电“充电”。可我们手里只有与非门这一种芯片。","before":[{"who":"xiaofu","text":"完了完了，头发又塌成湿蘑菇了！一点静电都没剩！"},{"who":"delta","text":"出厂就没装过毛囊，不操这个心。"},{"who":"xiaofu","text":"……因为你是秃的。"},{"who":"delta","text":"铁皮光头，耐蹭。三角形是原装的，改不了。"},{"who":"delta","text":"要的是反过来输出。只有与非门，先拿它练手。"},{"who":"xiaofu","text":"电荷不足就亮灯，管它用啥门，我这就去搭提醒灯！"}],"after":[{"who":"xiaofu","text":"哇，真亮了！我头发一塌它就跟警报器似的闪！"},{"who":"delta","text":"库房只屯一种货，修起来倒省事。"},{"who":"xiaofu","text":"我先爬屋顶蹭两口电去，回来接着干！"}],"fact":"1960 年代，德州仪器推出 7400 系列 TTL 逻辑芯片。系列里编号 7400 的那颗，里面装的正是四个二输入与非门。","keep":["电荷不足","提醒灯"]},"gate-1s1":{"client":"小伏","brief":"小伏想给爆炸头传感器配两盏灯：电荷充足（A=1）时灯 Y 亮，电荷不足时灯 Z 亮。这回不用拿与非门凑了，零件栏里已经有现成的非门。","fact":"非门也叫反相器。在 CMOS 芯片里，一个非门只要两只晶体管：一只 PMOS、一只 NMOS，就是你在晶体管层级搭过的那一对。"},"gate-1s2":{"client":"街角修理铺","brief":"修理铺收来一块旧面板，灯 Y 焊死在一个非门后面，拆不下来。老板想让 Y 跟着开关 A 亮，再加一盏灯 Z 反着亮。芯片要钱，能省一块是一块。","fact":"两个非门串起来，信号又变回原样。真实的芯片里常这么做：信号走远了会变弱，过两级反相器，又变得干脆有力。这样一对反相器，就叫缓冲器。","keep":["焊死"]},"gate-2":{"client":"LEG 仓库","brief":"LEG 地下仓库里存着最后一批印着电池图标的电池。仓库门要两把钥匙：A 和 B 都插上（都为 1），门才开。可锁坏了，而 Outsmart 的“回收队”已经开到了街角。","before":[{"who":"xiaofu","text":"LEG 老管理员托人捎话来，Outsmart 要上门“回收”电池啦！"},{"who":"delta","text":"Outsmart 回收电池？狐狸回收鸡蛋。"},{"who":"xiaofu","text":"门锁坏了！得两把钥匙全插上才肯开。"},{"who":"delta","text":"少一把都不开。架上那批芯片，够替他撑这一晚。"}],"after":[{"who":"xiaofu","text":"开啦！满墙架子全是电池，每颗屁股上都印着小图标！"},{"who":"delta","text":"插栓落下了。少一把，外面就只能干瞪眼。"},{"who":"delta","text":"图标让人焦虑？Outsmart 倒是替大伙儿操心。"},{"who":"narrator","text":"（街口回收车大喇叭响过：“旧电池换新生活！”，没停，开远了。）"}],"fact":"1937 年，克劳德·香农在麻省理工学院的硕士论文里指出：继电器电路可以用布尔代数来设计。开关串联就是“与”，并联就是“或”。","keep":["两把钥匙"]},"gate-2s1":{"client":"LEG 仓库","brief":"仓库连夜把电池往内库搬。两条传送带 A、B 各配一盏灯 Y、Z；老管理员打开放行开关 E，灯才跟着传送带亮，关上开关，两盏灯就都灭了。","fact":"用与门决定一路信号能不能过去，叫“门控”。今天的处理器也这么省电：暂时不干活的部分，就用门控把时钟信号挡在外面。","keep":["放行开关"]},"gate-2s2":{"client":"LEG 仓库","brief":"最后一批电池要锁进内库：四把钥匙 A、B、C、D 都插上，内库门 Y 才开。回收队随时会来，门还得开得快。","fact":"芯片设计师最在意的数字之一就是延迟：信号要穿过的门越多，电路越慢。同样多的门，排成一棵“树”，比排成一条“链”快得多。","keep":["钥匙"]},"gate-3":{"client":"追电俱乐部","brief":"今晚有雷暴！追电俱乐部在东、西两个屋顶各派了一个哨兵。只要 A 或 B 任何一边看到闪电，集合铃 Y 就要响。可仓库里一块或门也没有。","before":[{"who":"narrator","text":"（雷暴预警拉响。街坊扛着小板凳挤上屋顶等闪电。）"},{"who":"delta","text":"全抬头看天，正好没空瞅地下。"},{"who":"xiaofu","text":"追电俱乐部在东西屋顶都放了哨兵，谁先看见都得响集合铃！"},{"who":"delta","text":"库房没或门。好在以前有个叫德·摩根的帮手。"},{"who":"xiaofu","text":"德·摩根？他也爬屋顶追电吗？"},{"who":"delta","text":"早一百多年的数学家。他写的公式，能把“与”翻成“或”。"},{"who":"xiaofu","text":"行吧，不管哪国的，管用就请进来。"}],"after":[{"who":"xiaofu","text":"响了响了！刚那道紫蓝的，差点晃着眼睛。"},{"who":"delta","text":"书呆子那套换算，关键时候挺顺手。"},{"who":"xiaofu","text":"嘿嘿，俱乐部说每栋屋顶都想装个铃，我把或门全送光啦！"},{"who":"delta","text":"……全送了？"}],"fact":"德·摩根定律：非(A 且 B) = 非A 或 非B。它还有另一种写法，下一关就用得上。这条定律以 19 世纪英国数学家奥古斯都·德·摩根命名。","keep":["集合铃","德·摩根"]},"gate-3s1":{"client":"追电俱乐部","brief":"俱乐部在北边屋顶又派了一个哨兵。东 A、西 B、北 C 三个哨兵，只要有一个看到闪电，集合铃 Y 就响。","fact":"7432 是一颗老牌 TTL 芯片，里面装着四个两输入或门。要管三个哨兵，就得像你刚才那样，把两个串起来用。","keep":["哨兵"]},"gate-3s2":{"client":"追电俱乐部","brief":"俱乐部的器材室装了警报：门 A、窗 B 被打开时为 1。晚上打开布防开关 E（E=1），门窗一开，警报 Y 就响；白天关上 E，进进出出都不响。","fact":"(A 且 E) 或 (B 且 E) = (A 或 B) 且 E：这叫分配律，和算术里的 a×e + b×e = (a + b)×e 是一个道理。提出公因式，就省下一块芯片。","keep":["布防开关"]},"gate-4":{"client":"地下室安保","brief":"电网地图上多了几块“盲区”，无人机出动了。门口和通风口各有一个探头，发现无人机时为 1；两个都没发现（A=0 且 B=0），绿灯 Y 才亮。可或门全在俱乐部的铃里，控制盒又小，只塞得下 3 块芯片。","before":[{"who":"delta","text":"出了点状况。电网地图上冒出几块“盲区”，无人机出来巡街了。"},{"who":"xiaofu","text":"盲区该不会说咱这间吧？"},{"who":"delta","text":"就是咱这间。门口和通风口各装了探头，见着飞机就报 1。"},{"who":"delta","text":"两处全清净，绿灯才放行。德·摩根这回也派得上用场。"},{"who":"xiaofu","text":"可架上没或门了啊！全送俱乐部装铃去了！"},{"who":"xiaofu","text":"这小破控制盒也就塞三块芯片，咋整啊？"}],"after":[{"who":"xiaofu","text":"绿灯亮了！三块芯片严丝合缝，一点空都没剩。"},{"who":"delta","text":"盖子扣紧。没留多余空位。"},{"who":"xiaofu","text":"我下楼买早饭，顺道把或门讨回来。"},{"who":"xiaofu","text":"给你带个三角饭团？"},{"who":"delta","text":"……带两个。"}],"fact":"阿波罗制导计算机的逻辑几乎全部由三输入或非门搭成。和与非门一样，或非门也是“功能完备”的：只用它就能造出任何逻辑电路。","keep":["探头","通风口","绿灯","控制盒"]},"gate-4s1":{"client":"小伏","brief":"小伏想在屋里一眼看清外面：门口、通风口的探头 A、B 都没动静时，绿灯 Y 亮；有一个发现无人机，红灯 Z 亮。或门到现在还没要回来。","fact":"CMOS 芯片里，或非门比或门省晶体管。所以很多芯片里的或门，其实就是一个或非门后面跟一个非门。","keep":["探头","绿灯","红灯"]},"gate-4s2":{"client":"地下室安保","brief":"楼梯口也装了一个探头。门口 A、通风口 B、楼梯口 C 三个探头都没发现无人机，绿灯 Y 才亮。控制盒还是那么小，只塞得下 3 块芯片。","fact":"真实的芯片里也有现成的三输入或非门，比如 7427，一颗里装着三个。你刚才用三块零件，拼出了其中一个。","keep":["楼梯口","探头"]},"gate-5":{"client":"小伏","brief":"小伏照着 Latot 档案里的草图造闪电探测器：两根天线隔着一条街。平时都只听到电网的嗡嗡声，读数一样；闪电劈下时总有一根先听到，读数就不一样。A、B 不一样时，报警灯 Y 亮。","before":[{"who":"narrator","text":"（小伏怀里揣着两个三角饭团，夹着一盒或门钻进来。）"},{"who":"xiaofu","text":"我在 Latot 档案里摸出张天线草图，打算整台闪电探测器！"},{"who":"xiaofu","text":"两根天线隔条街摆。平时都光听见电网嗡嗡叫，读数一模一样。"},{"who":"xiaofu","text":"闪电一劈，总有一边先听着。两边不一样，那就是来了！"},{"who":"delta","text":"难得动回脑子。偷个懒，四块与非门就能搞定，自己找近路。"},{"who":"xiaofu","text":"行吧，先咬口饭团再算，你那个放桌角啦。"}],"after":[{"who":"xiaofu","text":"哔哔哔！东头劈了一道，灯闪得差点晃瞎我！"},{"who":"delta","text":"看见了。亮得挺利索。"},{"who":"xiaofu","text":"哎，草图背面还蹭着一行铅笔字。"},{"who":"latot","text":"（草图背面）闪电不听谁指挥。我原本也打算这样。"}],"fact":"1950 年，贝尔实验室的理查德·汉明发表了汉明码：用异或做奇偶校验，数据里有一位出了错，就能查出是哪一位，再把它改回来。"},"gate-5s1":{"client":"小伏","brief":"小伏给探测器换了根新天线，可它的读数是反的。她想加一个开关 S：接旧天线时拨到 0，读数 A 原样送给 Y；接新天线时拨到 1，先把 A 翻过来。","fact":"早期的电脑画鼠标光标常用异或：把光标图案和屏幕逐点异或，光标就出现了；同一个图案再异或一次，底下的画面原样回来，不用另外存一份。"},"gate-5s2":{"client":"小伏","brief":"小伏用手电给对面屋顶打两位信号，对面照着回打一遍。第一位打出去是 A、回来是 B，第二位打出去是 C、回来是 D。只要有一位对不上，提醒灯 Y 就亮，她好重打。","fact":"老式电脑终端有一种“回送”方式：你敲的每个字先送到远处的主机，再由主机发回来显示。屏幕上的字和你敲的不一样，就知道信号在路上出了错。"},"gate-5s3":{"client":"地下室安保","brief":"门口那盏暗号灯是用晶体管搭的，焊点老松。安保想换成芯片：门口有人（A=1）、暗号开关 B 没按（B=0）时，灯 Y 灭；其余时候都亮。","fact":"芯片手册里常见“低电平有效”的引脚：平时是 1，要它干活时才拉到 0。这种引脚的名字上会画一道横线。这一关的灯也一样：灭了，才是在报信。"},"gate-6":{"client":"接地会","brief":"地下抵抗组织“接地会”来接头了。来人敲出一位暗号 A，门内预设一位暗号 B：两者一样才开门（Y=1），不一样就装作家里没人。门外有无人机巡逻，开门信号要快。","before":[{"who":"narrator","text":"（敲门声响起：咚、咚、咚，停一下，又两下。）"},{"who":"delta","text":"自己人，接地会的。跟我一样，死活不肯接电网。"},{"who":"delta","text":"无人机在巷口兜圈，手脚快点。他们要一套对暗号的门锁。"},{"who":"xiaofu","text":"敲对了放人，敲错了咋办？"},{"who":"delta","text":"就装作没人。装作没人，我们是专业的。"}],"after":[{"who":"xiaofu","text":"对上啦！哇，你们头发比我还炸，平时睡高压线底下的吗？"},{"who":"delta","text":"欢迎。随便坐，别碰那箱电池。"},{"who":"narrator","text":"（三个接地会成员挤进门，头顶电弧噼啪响，找矮凳时还绕开了电池箱。）"}],"fact":"1917 年，AT&T 的工程师弗纳姆（Gilbert Vernam）发明了电传加密：明文和密钥逐位异或；收报方用同一份密钥再异或一次，原文就回来了。","keep":["暗号"]},"gate-6s1":{"client":"接地会","brief":"接地会的信使带着消息 M 来敲门。门外敲的暗号 A 和门内定的暗号 B 一样，消息才放进来；对不上，Y 就一直是 0，什么消息也传不进去。","fact":"二战时，英国给自家飞机装上“敌我识别”应答机：雷达问一声，应答对得上，屏幕上的光点就被认作自己人。","keep":["暗号","消息"]},"gate-6s2":{"client":"小伏","brief":"小伏又造了两台闪电探测器，三台摆在同一个屋顶上校准。三台的读数 A、B、C 全都一样，绿灯 Y 才亮；有一台不一样，就得拆开重调。","fact":"CPU 的缓存每读一次数据，都要先比一比地址：一排同或门逐位比较，再用与门把结果收拢，全部对上才算“命中”。","keep":["读数"]},"gate-7":{"client":"接地会","brief":"泡泡座椅一认出乘客，就把位置报给电网。接地会想加一个开关 S：S=0 时照常上报真实信号 A；S=1 时换成伪造的诱饵信号 B。电网只能看到 Y。","before":[{"who":"xiaofu","text":"再坐最后一趟泡泡座椅，凑满一百趟，腹肌就自己蹦出来了！"},{"who":"delta","text":"屁股刚沾上，座椅就切到你买的花样，认人认得死死的。"},{"who":"delta","text":"顺带量个心率称个重，你早饭买了几个三角饭团全往上报。"},{"who":"delta","text":"接地会要个切换机关，平时送真实信号，拨过去就改送诱饵。"},{"who":"xiaofu","text":"那我的腹肌可不能丢！得赶快给座椅糊弄过去！"}],"after":[{"who":"xiaofu","text":"满一百趟了！电网那边记着我在游泳馆泡水呢。"},{"who":"delta","text":"恭喜。腹肌归你，记录归游泳馆。"}],"fact":"FPGA 的核心部件“查找表”，本质上就是一棵多路选择器树。第一款商用 FPGA 是赛灵思（Xilinx）在 1985 年推出的 XC2064。","keep":["真实信号","诱饵"]},"gate-7s1":{"client":"接地会","brief":"接地会有两条暗线：线路 A 平时通东屋的灯 Y，线路 B 通西屋的灯 Z。每晚拨一下开关 S，两条线对调，电网就摸不清哪条线通哪间屋子。","fact":"铁路上的道岔就是一台选择器：扳到一边，列车走这条轨；扳到另一边，走那条。早年的电话局也靠一级级选择开关，把你的线路接到对方家里。"},"gate-7s2":{"client":"接地会","brief":"接地会的电台有两份稿子：A 是真消息，B 是给电网看的假消息，S 决定发哪份。无人机飞过头顶时，就把发射开关 E 拨到 0，这时 Y 必须是 0。","fact":"74157 芯片一颗装着四个二选一选择器，共用一个选择端。它还有一个“选通”端，一关上，四个输出全是 0，就像这一关的 E。","keep":["发射开关"]},"gate-8":{"client":"接地会","brief":"无人机盯上了接地会的据点。三个小组要决定今晚是否转移：每组投一票（A、B、C），至少两票赞成，行动信号 Y 才发出。这样就算有一组被电网收买，也翻不了天。","before":[{"who":"narrator","text":"（楼顶传来无人机低低的嗡嗡声，绕了三圈才散。）"},{"who":"xiaofu","text":"接地会三个头儿吵翻啦：一个要转移，一个赖着不动，还有一个打盹呢。"},{"who":"delta","text":"别吵了，投票。两票赞成就走人。"},{"who":"xiaofu","text":"万一里头混了个吃里扒外的呢？"},{"who":"delta","text":"一个人拍板，我吃过那亏。三人凑一块儿，一票翻不了天。"},{"who":"xiaofu","text":"好嘞，我这就去喊他们举手！"}],"after":[{"who":"xiaofu","text":"两票赞成！那帮人已经背起包袱准备转移了。"},{"who":"narrator","text":"（角落的收音机滋啦一声，插进了广播。）"},{"who":"rewop","text":"（广播插播）晚安，各位好公民。顺带一提，坦荡的人从不藏东西。"},{"who":"rewop","text":"若撞见邻居家囤旧电池，欢迎通报电网，送您一年免费泡泡座椅。"}],"fact":"土星五号火箭的数字计算机用了“三模冗余”：同一份逻辑做三份同时计算，再由多数表决电路取结果，坏掉一路也不会出错。","keep":["赞成","转移"]},"gate-8s1":{"client":"接地会","brief":"接地会搬进了新据点，门口照旧两个哨兵，各守一个按钮：A 和 B。白天（S=1）有一个人按下就开门；夜里（S=0）要两个人都按，门才开。","fact":"多数表决器很会变：把一个输入定成 0，它就是与门；定成 1，就是或门。研究中的“量子点元胞自动机”就拿它当基本积木。","keep":["白天","夜里"]},"gate-8s2":{"client":"接地会","brief":"三个小组的表决器（A、B、C）还缺一样东西：放哨的人一按 V，就说明无人机到了头顶。这时不管表决结果如何，行动信号 Y 都不能发。","fact":"联合国安理会表决实质性问题时，15 票里要有 9 票赞成，而且五个常任理事国都不能投反对票：这就是常说的“一票否决”。","keep":["放哨","行动","小组"]},"add-1":{"client":"小伏","brief":"小伏数电池总是数错。计算机数数用二进制，只有 0 和 1 两个数字。先造最小的计数单元：把两个一位二进制数 A、B 相加，得到本位 S 和进位 C。","before":[{"who":"xiaofu","text":"那 1 加 1 咋办？两根指头当场就爆表了！"},{"who":"delta","text":"往上进一位。写出来是“10”，别念十，念一零。"},{"who":"xiaofu","text":"一加一等于十……我数学老师听见得晕过去。"}],"after":[{"who":"xiaofu","text":"S=0，C=1，真是“10”。早知道不掰脚趾了。"},{"who":"delta","text":"嗯，头一步成了。歇口气，还有大的。"}],"fact":"1937 年，贝尔实验室的乔治·斯蒂比兹在自家厨房餐桌上，用继电器搭出了二进制加法器，人称“K 型机”（K 代表厨房 Kitchen）。"},"add-1s1":{"client":"小伏","brief":"小伏的充电盒有两个槽 A、B，插了电池就是 1。她想一眼看出插了几节：用新到手的 HA，把节数写成两位二进制数 N1 N0。","fact":"1703 年，莱布尼茨发表论文介绍二进制算术：只用 0 和 1，就能写出所有的数。"},"add-1s2":{"client":"LEG 电池铺老板","brief":"街角 LEG 电池铺的老板用二进制记账，卖出电池就得做减法。这一位是 A，要减去 B；不够减，就向高位借 1。算出差 D 和借位 BO。","fact":"帕斯卡在 1642 年造的机械计算器，齿轮只往一个方向转。做减法时，要先换成“补数”，把减法变成加法。"},"add-2":{"client":"LEG 仓库","brief":"LEG 老管理员要抢在回收队前头，把电池分给街坊，得先盘点清楚。多位数相加时，每一位除了 A、B，还要加上低位进上来的 CIN，得到本位 S 和新的进位 COUT。","before":[{"who":"rewop","text":"（广播）电池回收周开幕啦。全网同步日前，城里不打算留下一节旧电池。"},{"who":"xiaofu","text":"LEG 老管理员急得直跳脚，想赶在回收车前头分给街坊，得先点清数！"},{"who":"delta","text":"箱子摞得高，得一位位往后算。低位进上来的 1，也得一块儿吞进去。"},{"who":"delta","text":"加两个数咱已经会了。三个数，你琢磨琢磨能不能拆开算。"},{"who":"xiaofu","text":"A、B 再加个 CIN！三个一块儿？我拿纸先比划比划。"}],"after":[{"who":"xiaofu","text":"1 + 1 + 1 = 11！S=1，COUT=1，全算对啦！"},{"who":"delta","text":"把清单抄一份，别漏了箱角那排。"},{"who":"xiaofu","text":"得嘞！今晚老管理员就把这批全塞街坊手里。"},{"who":"narrator","text":"（门外传来几声急促的脚步，很快拐进巷子没影了。）"}],"fact":"全加器是 CPU 里做加法的基本积木。德州仪器的 74181 把一个完整的 4 位算术逻辑单元（ALU）装进了单颗芯片，被不少 1970 年代的计算机采用。"},"add-2s1":{"client":"LEG 仓库","brief":"LEG 仓库有三个货架 A、B、C，放着电池就是 1。回收队快到了，老管理员只想知道有几架电池：用一块 FA，把架数写成两位二进制数 N1 N0。","fact":"在 CMOS 芯片里，常见的一种全加器要用 28 只晶体管。"},"add-2s2":{"client":"接地会","brief":"接地会又要投票了，三个小组各投一票（A、B、C），赞成记 1。这回要两盏灯：通过灯 T 和全票灯 Q。经费紧，零件能省一个是一个。","fact":"1890 年，美国人口普查第一次用机器来数：霍尔瑞斯的打孔卡制表机。他的公司后来并入了 IBM。"},"add-3":{"client":"接地会","brief":"接地会的信标每晚换一次频率：今晚的频率 = 基准码 A 加上偏移码 B。A、B 都是两位二进制数（A1A0、B1B0）。算出三位的结果 S2S1S0，大家才能在同一个频道集合。","before":[{"who":"xiaofu","text":"昨晚上信标算岔了，一半人跑错屋顶啦！"},{"who":"delta","text":"那一半人看到了很漂亮的闪电，然后被无人机拍了照。"},{"who":"delta","text":"今晚频率是基准码加偏移码，两位加两位，最多跳出三位。"},{"who":"xiaofu","text":"从低位算起，进位往高处递，这招我熟。"},{"who":"delta","text":"抢我词了。每一位塞啥进去，你自己挑。"}],"after":[{"who":"xiaofu","text":"全对啦！总算没人再跑错屋顶了。"},{"who":"delta","text":"看，无人机今晚只能拍空屋顶。"},{"who":"xiaofu","text":"顺手让它们多兜一圈风！"}],"fact":"把全加器一级级串起来，就是“行波进位加法器”：进位像波浪一样从低位传到高位。位数一多就慢，于是有了超前进位加法器。"}},"epilogue":[{"who":"narrator","text":"（收音机哗啦响个不停，忽然截住一段清亮的频段。）"},{"who":"rewop","text":"市民们晚安。每颗芯片都挺听话，全网同步日那天，它们会一块儿报到。"},{"who":"rewop","text":"至于地下那位老朋友……电池总有用完的一天。我等着。"},{"who":"xiaofu","text":"他……在喊你呢？"},{"who":"delta","text":"随便他瞎蒙。真找得着门牌，用得着对着广播喊？"},{"who":"delta","text":"光靠咱俩手焊，跑不过他。得找个不用动烙铁也能算清电路的家伙。"},{"who":"xiaofu","text":"Δ 叔！Latot 档案盒底翻出个程序，名叫 CANCER！"},{"who":"latot","text":"（批注）CANCER，非线性电路计算机分析，不含辐射。大概不会一直叫这个。"},{"who":"delta","text":"“不含辐射”。比“全知电网”诚实多了。"},{"who":"xiaofu","text":"还等啥？现在就启动它！"},{"who":"delta","text":"得先有台能算会记的机器。下回先做乘法和运算器。"},{"who":"narrator","text":"未完待续 · 下一层级：加/乘法器与运算器"}]}; })(typeof globalThis !== 'undefined' ? globalThis : this);
+(function (root) { (root.SPICE = root.SPICE || {}).STORY_TEXT = {"_readme":"《SPICE：静电纪元》的全部剧情文本。改写方法见 text/README.md；格式说明见 docs/CONTRACT.md §10。","format":"spice-story-text","version":1,"lang":"zh-CN","game":{"title":"SPICE","subtitle":"静电纪元"},"characters":{"delta":{"name":"Δ","title":"前将军"},"xiaofu":{"name":"小伏","title":"追电少女"},"rewop":{"name":"Rewop","title":"全知电网总管"},"latot":{"name":"Latot la Noitcif","title":"量子无线充电之父"},"narrator":{"name":"","title":"旁白"}},"tiers":{"mos":{"name":"晶体管","era":"1947 — 1970 年代","blurb":"从电子开始：用 N 型、P 型晶体管搭出开关，点亮地下室，亲手造出第一个与非门。","intro":[{"who":"narrator","text":"第一层级 · 晶体管：从电子开始。"},{"who":"delta","text":"想瞒过电网，就得自己造机器。从最小的一颗开始：晶体管。"},{"who":"xiaofu","text":"开关嘛，我家顶灯就……不对，它早改无线了。"},{"who":"delta","text":"所以它也在汇报你几点睡觉。开工。"}],"outro":[{"who":"xiaofu","text":"对了 Δ 叔，Latot 的老档案咋会在你这儿？"},{"who":"delta","text":"……说来话长。先把这块塞进芯片壳子。"},{"who":"narrator","text":"新零件：与非门芯片。像 1960 年代那样，往后按“门”拼电路。"}]},"gate":{"name":"门电路","era":"1960 年代","blurb":"与非门封进了芯片。只用这一种砖，垒出非、与、或、异或、选择器和表决器。","intro":[{"who":"narrator","text":"第二层级 · 门电路：用门搭门。"},{"who":"rewop","text":"（街头广播）上线整一周，全城透明度直奔百分百，多谢各位配合。"},{"who":"xiaofu","text":"广播里老说“透明度”，那玩意儿好吃吗？"},{"who":"delta","text":"意思是屋里屋外的事，他全看得见。我们得抓紧。"},{"who":"xiaofu","text":"可架子上就剩这一种芯片了啊！"},{"who":"delta","text":"够用了。口令还是那句：两个都是 1，它才吐 0。"}],"outro":[{"who":"xiaofu","text":"切，一年座椅谁稀罕！我的腹肌都练出来了！"},{"who":"delta","text":"（拧灭收音机）收家伙。这一套门齐了。"},{"who":"delta","text":"门栓再查一遍。今晚别乱晃。"}]},"adder":{"name":"半加器","era":"1930 — 1970 年代","blurb":"计算机，就是飞快地数数：从 1+1=10，一直加到两位加法器。","intro":[{"who":"narrator","text":"第三层级 · 半加器：飞快地数数。"},{"who":"latot","text":"（档案批注）机器就会两手：数数，记事。先学数数。"},{"who":"xiaofu","text":"这箱电池到底几节啊？我数了三遍，蹦出来三个数！"},{"who":"delta","text":"那就造一台不会数劈叉的。它只需要两根指头，0 和 1。"},{"who":"xiaofu","text":"两根指头能数多少啊？行，我先试试。"}],"outro":[{"who":"xiaofu","text":"我拿刚搭的机器重数了电池！这格 11，那格 11，加出来 110！"},{"who":"delta","text":"六节。这回总算只有一个数。"},{"who":"xiaofu","text":"才六节啊？！难怪天天凶我别碰那箱电池。"},{"who":"delta","text":"心里有数了吧。兵力不足，士气尚可。"},{"who":"narrator","text":"（收音机哗啦响个不停，忽然截住一段清亮的频段。）"},{"who":"rewop","text":"市民们晚安。每颗芯片都挺听话，全网同步日那天，它们会一块儿报到。"},{"who":"rewop","text":"至于地下那位老朋友……电池总有用完的一天。我等着。"},{"who":"xiaofu","text":"他……在喊你呢？"},{"who":"delta","text":"随便他瞎蒙。真找得着门牌，用得着对着广播喊？"},{"who":"delta","text":"光靠咱俩手焊，跑不过他。得找个不用动烙铁也能算清电路的家伙。"},{"who":"xiaofu","text":"Δ 叔！Latot 档案盒底翻出个程序，名叫 CANCER！"},{"who":"latot","text":"（批注）CANCER，非线性电路计算机分析，不含辐射。大概不会一直叫这个。"},{"who":"delta","text":"“不含辐射”。比“全知电网”诚实多了。"},{"who":"xiaofu","text":"还等啥？现在就启动它！"},{"who":"delta","text":"得先有台能算会记的机器。下回先做乘法和运算器。"}]},"alu":{"name":"运算器","era":"1945 — 1975 年","blurb":"1945 年，冯·诺依曼的 EDVAC 报告把计算机分成五大部件，头一个就是运算器。这回从四位加法器起步，一块块拼出来。","intro":[{"who":"narrator","text":"第四层级 · 运算器：会算的那一半。"},{"who":"latot","text":"（档案批注）先把一位做对，再照着抄四遍。"},{"who":"delta","text":"记事那一手，往后放。先教它算。"},{"who":"xiaofu","text":"抄四遍？我最会抄了！"}],"outro":[{"who":"delta","text":"得有个地方，把数存住。"},{"who":"xiaofu","text":"拿纸抄！我抄得可快了！"},{"who":"delta","text":"CANCER 一秒要抄几百万回。"},{"who":"xiaofu","text":"那得多少张纸啊！"}]}},"prologue":[{"who":"narrator","text":"静电纪元。空气里总带点电，街上放眼过去全是爆炸头。"},{"who":"narrator","text":"Latot la Noitcif 搞出量子无线充电以后，墙上的插头全拆光了。"},{"who":"narrator","text":"路灯、牙刷、泡泡座椅全隔空取电。用了多少，上面全记着。"},{"who":"narrator","text":"Δ 曾替 Rewop 当将军，倒戈护着老百姓，硬把计划拖了好几年。"},{"who":"narrator","text":"结果官司输了，军装扒了。"},{"who":"rewop","text":"（全城广播）早上好！全知电网今日上线，往后连换灯泡都不用您操心了。"},{"who":"narrator","text":"城底下藏着间老地下室，不接电网，角落里蹲着个秃头铁三角。"},{"who":"delta","text":"一箱旧电池，一把烙铁。兵力不足，士气尚可。"},{"who":"xiaofu","text":"（门被撞开）Δ 叔！刚才那道紫闪电拐进巷口，我一路追到这里！"},{"who":"delta","text":"门带上。别碰那箱电池。"},{"who":"xiaofu","text":"哇黑成这样！你这儿停电啦？"}],"levels":{"mos-1":{"client":"小伏","brief":"小伏摸黑闯进来，差点踩翻电池箱。地下室不连电网，灯不会隔空亮起来：工作台上有开关 A 和灯 Y，中间缺一根导线。接上它，让开关管住灯。","before":[{"who":"xiaofu","text":"摸得着墙壁吗？咔哒、咔哒，墙上开关按烂了也不亮！"},{"who":"delta","text":"这屋里的电不走空中。开关到灯缺一根导线，接上。"},{"who":"delta","text":"不接，咱俩就摸黑熬到天亮。"},{"who":"xiaofu","text":"别别别，我接！手边这根蓝的够长吗？"}],"after":[{"who":"xiaofu","text":"亮了！按一下亮，再按一下灭，比闪电听话多了！"},{"who":"delta","text":"拨上去是 1，拨下来是 0。先记这两个数。"},{"who":"xiaofu","text":"那几行网表写得跟算命先生的符似的，机器真看得懂？"},{"who":"delta","text":"机器就认这种字，嫌图占地方。"},{"who":"delta","text":"……行，手稳。明天起算我手下新兵。"}],"fact":"这种网表格式来自 SPICE：1970 年代初在加州大学伯克利分校诞生的电路仿真程序。如今芯片工程师还在用它的后代检查电路。"},"mos-2":{"client":"地下室安保","brief":"门缝漏光会暴露地下室：门口传感器见人时 A=1，这时灯 Y 必须灭。关卡自带的电阻一直把 Y 轻轻往 1 拉；用 N 型晶体管（NMOS，简称 N 管）在 A=1 时把它狠狠拽到 0。","before":[{"who":"narrator","text":"（门外地板响了一声。Δ 立刻捂住灯泡。）"},{"who":"delta","text":"光从门缝溜出去，人就找上门了。"},{"who":"xiaofu","text":"半夜三更的，谁爱往地下室钻啊？"},{"who":"delta","text":"检修员，推销员，还有楼上那个闲不住的老头。"},{"who":"delta","text":"得改个规矩：门口有动静，灯自动灭。换 N 管来顶着。"},{"who":"xiaofu","text":"那我去门外蹲着当传感器！记得别把我锁外头！"}],"after":[{"who":"narrator","text":"（门外：“有人吗？Outsmart 免费帮您升级无线！”脚步声慢慢走远。）"},{"who":"xiaofu","text":"灯唰地灭了！他肯定以为这屋里只有老鼠。"},{"who":"xiaofu","text":"咦，那颗电阻怎么温乎乎的？"},{"who":"delta","text":"灯灭着它也在偷电往地里放。电池账本可记着呢。"}],"fact":"N 管下拉、负载上拉，正是 1970 年代 NMOS 逻辑的做法，Intel 8080 就是这样造的。真实芯片里的上拉负载，通常也是一只晶体管。"},"mos-2s1":{"client":"地下室安保","brief":"楼梯口又装了一盏灯 Z，和门边的灯 Y 一样挂着电阻，平时亮着。门口有人（A=1）时，两盏灯都得灭，一盏也不能漏光。","fact":"用导线连在一起的引脚，电压都一样，算作同一个节点。网表里一个节点只有一个名字，不管它连着多少只引脚。"},"mos-2s2":{"client":"小伏","brief":"小伏每次回来，门灯都“认不出”她，一下就灭了，她只好摸黑下楼。她想加一个暗号开关 B：门口有人（A=1）时，B=1 灯照常亮，B=0 才灭。","fact":"像这样把一个节点的信号放到另一个节点去的晶体管，叫传输管。内存条里的 DRAM，每个存储单元就是一只传输管加一个小电容，1966 年由 IBM 的罗伯特·登纳德想出来。"},"mos-3":{"client":"小伏","brief":"小伏要给 LEG 电池箱装一盏低电量警示灯：电量正常时 A=1，灯灭；电量不足时 A=0，灯 Y 亮。这次电阻把灯往 0 拉，要用 P 型晶体管（PMOS，简称 P 管）把它推上 1。","before":[{"who":"xiaofu","text":"（掏出两张揉皱的传单）Δ 叔你看，Outsmart 又和 LEG 杠上了！"},{"who":"xiaofu","text":"这张写“砍掉电池图标，告别焦虑”，那张回怼“看得见的电才是你的”。"},{"who":"delta","text":"当然站 LEG。没电池，你就得求着电网给你电。"},{"who":"xiaofu","text":"那我给你的宝贝电池箱加个低电量灯！没电就喊救命！"},{"who":"delta","text":"这回 A=0 才亮，N 管不听话了。得请它对头出马，P 型管。"},{"who":"xiaofu","text":"又来新家伙！这俩谁脾气更冲啊？"}],"after":[{"who":"xiaofu","text":"低电量灯亮啦！N 管和 P 管正好反着干，活像一对冤家！"},{"who":"xiaofu","text":"LEG 老板欠我一笔设计费！"},{"who":"delta","text":"LEG 会付你一节电池。没充电的那种。"}],"fact":"早期的 MOS 集成电路大多用 PMOS 工艺，因为当时它更容易稳定地制造。1971 年的 Intel 4004 就是一颗 PMOS 芯片。"},"mos-3s1":{"client":"小伏","brief":"低电量灯装好了，小伏还想在工作台上也放一盏 Z，省得老往电池箱跟前凑。两盏灯各挂一只电阻往 0 拉；电量不足（A=0）时，两盏都要亮。","fact":"P 管靠“空穴”导电，空穴跑得比电子慢。所以芯片里的 P 管通常要做得比 N 管宽两三倍，才和 N 管一样有劲。"},"mos-3s2":{"client":"小伏","brief":"小伏从旧货摊淘来两块灯板：灯 Y 焊了一只 N 管，A=1 时把它拽到 0；灯 Z 焊了一只 P 管，B=0 时把它推上 1。管子断开时灯就悬空了，得给每盏灯配一只电阻。","fact":"上拉、下拉电阻今天还到处都是。单片机读按键时，常给按键配一只上拉电阻，没按下的按键就稳稳读成 1。"},"mos-3s3":{"client":"LEG 电池铺老板","brief":"街角的 LEG 电池铺想给充电座装一盏灯：电池放上充电座（A=1）、还没充满（B=0）时亮，其余时候灭。灯上挂着一只电阻，平时把它拉成 0。","fact":"真实的晶体管不是理想开关：N 管传 0 很干脆，传 1 会打点折扣；P 管正好反过来。游戏里的开关模型把它们都当成理想开关。"},"mos-4":{"client":"电池账本","brief":"电池账本亮了红字：前两盏灯都在偷偷漏电。电阻一头是 1、一头是 0 时，电流就白白流走。再造一个“非”：这一回，谁也不许白白耗电。","before":[{"who":"delta","text":"翻了遍账本。照这漏法，电池撑不到下个雷雨季。"},{"who":"xiaofu","text":"哪个贼在偷偷吃电？"},{"who":"delta","text":"前面那几盏灯里的电阻。一边高一边低，电全白漏了。"},{"who":"delta","text":"三颗星只发给不漏电的设计。"},{"who":"xiaofu","text":"那就把电阻撤了呗！叫那对冤家一块儿值班，看它还敢漏不？"}],"after":[{"who":"xiaofu","text":"一点都不烫手！干站着真不怎么费电啊！"},{"who":"delta","text":"把电阻请出去，电池能多挺好一阵。"},{"who":"xiaofu","text":"太好了，省下来的够我追十场雷暴！"}],"fact":"CMOS 由仙童半导体的弗兰克·万拉斯（Frank Wanlass）在 1963 年发明：上下两只管子总有一只关着，静止时几乎不耗电。今天几乎所有芯片都是 CMOS。"},"mos-4s1":{"client":"LEG 电池铺老板","brief":"LEG 电池铺老板托小伏捎话：充电座那盏灯一亮，电阻就发烫，白白漏电。灯还照原样亮：电池放上充电座（A=1）、还没充满（B=0）时亮。这回别用电阻。","fact":"1968 年，RCA 推出了 CD4000 系列 CMOS 芯片。最早大批用上 CMOS 的产品里就有电子表：它静止时几乎不耗电，一颗纽扣电池能用很久。"},"mos-4s2":{"client":"地下室安保","brief":"楼上那个闲不住的老头，总爱从楼梯口探头往下瞧。安保在楼梯口也装了传感器 B：门口 A、楼梯口 B，哪边有人，门灯 Y 都得灭。灯座里的电阻焊死了，拆不掉。","fact":"1970 年代的 NMOS 芯片里到处是这样的上拉负载，输出一拉低就漏电：1978 年的 Intel 8086 要耗一两瓦。后来的 CMOS 版 80C86，静止时几乎不耗电。"},"mos-5":{"client":"Latot 档案","brief":"Latot 档案箱底有一颗“量子门”芯片，只剩这一颗。说明书烧掉了一半，只看得出：A、B 都是 1 时输出 0，其余都输出 1。用 CMOS 的办法复刻它：它将是以后所有电路的砖块。","before":[{"who":"xiaofu","text":"档案箱底摸着颗芯片，背面刻着“量子门 · L.N.”！"},{"who":"delta","text":"Latot la Noitcif 留的。无线充电是他做的，后来变了味。"},{"who":"latot","text":"（芯片背面刻字）4 管。凑合能用。后面都从它堆。"},{"who":"xiaofu","text":"纸烧掉了一半，就看清一句：两边全是 1，输出才是 0。"},{"who":"delta","text":"只剩这一颗孤品，弄坏没处找。琢磨透了，咱自己批量做。"},{"who":"delta","text":"先画草稿：什么情况必须拉到地，什么情况必须挂电源。"}],"after":[{"who":"xiaofu","text":"上面两只并肩，下面两只排纵队，跟盒子底那颗一模一样！"},{"who":"delta","text":"这下手里不缺砖了。"},{"who":"latot","text":"（说明书残页）取名“量子门”好骗投资人。其实哪有什么量子。"}],"fact":"1959 年，贝尔实验室的阿塔拉（Mohamed Atalla）和姜大元（Dawon Kahng）做出了 MOSFET。你刚搭的 4 管与非门，至今仍是芯片里最基本的单元之一。","keep":["纵队","并肩"]},"mos-5s1":{"client":"小伏","brief":"复刻的与非门封进了芯片。小伏要先验货：把开关 A、B 和灯 Y 接到芯片上，四种输入挨个试一遍，和档案里的说明逐条对一对。","fact":"从这里开始，与非门是一整块芯片：看不见里面的 4 只管子，只管它的输入和输出。工程师管这叫“抽象”：把一层做好、封起来，再在上面搭下一层。"},"mos-5s2":{"client":"地下室安保","brief":"门禁要升级：暗号拆成两半，开关 A、B 都按下才算对上。门口有人（C=1）而暗号不全时，灯 Y 灭；其余时候亮着。","fact":"信号每穿过一级门，都要多等一小会儿，这就是延迟。1970 年代的 TTL 与非门，一级大约 10 纳秒；今天芯片里的门要快上千倍。"},"gate-1":{"client":"小伏","brief":"小伏的爆炸头里藏着一个静电传感器：电荷充足时 A=1。她想要一盏提醒灯：电荷不足（A=0）时亮，提醒她去追闪电“充电”。可我们手里只有与非门这一种芯片。","before":[{"who":"xiaofu","text":"完了完了，头发又塌成湿蘑菇了！一点静电都没剩！"},{"who":"delta","text":"出厂就没装过毛囊，不操这个心。"},{"who":"xiaofu","text":"……因为你是秃的。"},{"who":"delta","text":"铁皮光头，耐蹭。三角形是原装的，改不了。"},{"who":"delta","text":"要的是反过来输出。只有与非门，先拿它练手。"},{"who":"xiaofu","text":"电荷不足就亮灯，管它用啥门，我这就去搭提醒灯！"}],"after":[{"who":"xiaofu","text":"哇，真亮了！我头发一塌它就跟警报器似的闪！"},{"who":"delta","text":"库房只屯一种货，修起来倒省事。"},{"who":"xiaofu","text":"我先爬屋顶蹭两口电去，回来接着干！"}],"fact":"1960 年代，德州仪器推出 7400 系列 TTL 逻辑芯片。系列里编号 7400 的那颗，里面装的正是四个二输入与非门。","keep":["电荷不足","提醒灯"]},"gate-1s1":{"client":"小伏","brief":"小伏想给爆炸头传感器配两盏灯：电荷充足（A=1）时灯 Y 亮，电荷不足时灯 Z 亮。这回不用拿与非门凑了，零件栏里已经有现成的非门。","fact":"非门也叫反相器。在 CMOS 芯片里，一个非门只要两只晶体管：一只 PMOS、一只 NMOS，就是你在晶体管层级搭过的那一对。"},"gate-1s2":{"client":"街角修理铺","brief":"修理铺收来一块旧面板，灯 Y 焊死在一个非门后面，拆不下来。老板想让 Y 跟着开关 A 亮，再加一盏灯 Z 反着亮。芯片要钱，能省一块是一块。","fact":"两个非门串起来，信号又变回原样。真实的芯片里常这么做：信号走远了会变弱，过两级反相器，又变得干脆有力。这样一对反相器，就叫缓冲器。","keep":["焊死"]},"gate-2":{"client":"LEG 仓库","brief":"LEG 地下仓库里存着最后一批印着电池图标的电池。仓库门要两把钥匙：A 和 B 都插上（都为 1），门才开。可锁坏了，而 Outsmart 的“回收队”已经开到了街角。","before":[{"who":"xiaofu","text":"LEG 老管理员托人捎话来，Outsmart 要上门“回收”电池啦！"},{"who":"delta","text":"Outsmart 回收电池？狐狸回收鸡蛋。"},{"who":"xiaofu","text":"门锁坏了！得两把钥匙全插上才肯开。"},{"who":"delta","text":"少一把都不开。架上那批芯片，够替他撑这一晚。"}],"after":[{"who":"xiaofu","text":"开啦！满墙架子全是电池，每颗屁股上都印着小图标！"},{"who":"delta","text":"插栓落下了。少一把，外面就只能干瞪眼。"},{"who":"delta","text":"图标让人焦虑？Outsmart 倒是替大伙儿操心。"},{"who":"narrator","text":"（街口回收车大喇叭响过：“旧电池换新生活！”，没停，开远了。）"}],"fact":"1937 年，克劳德·香农在麻省理工学院的硕士论文里指出：继电器电路可以用布尔代数来设计。开关串联就是“与”，并联就是“或”。","keep":["两把钥匙"]},"gate-2s1":{"client":"LEG 仓库","brief":"仓库连夜把电池往内库搬。两条传送带 A、B 各配一盏灯 Y、Z；老管理员打开放行开关 E，灯才跟着传送带亮，关上开关，两盏灯就都灭了。","fact":"用与门决定一路信号能不能过去，叫“门控”。今天的处理器也这么省电：暂时不干活的部分，就用门控把时钟信号挡在外面。","keep":["放行开关"]},"gate-2s2":{"client":"LEG 仓库","brief":"最后一批电池要锁进内库：四把钥匙 A、B、C、D 都插上，内库门 Y 才开。回收队随时会来，门还得开得快。","fact":"芯片设计师最在意的数字之一就是延迟：信号要穿过的门越多，电路越慢。同样多的门，排成一棵“树”，比排成一条“链”快得多。","keep":["钥匙"]},"gate-3":{"client":"追电俱乐部","brief":"今晚有雷暴！追电俱乐部在东、西两个屋顶各派了一个哨兵。只要 A 或 B 任何一边看到闪电，集合铃 Y 就要响。可仓库里一块或门也没有。","before":[{"who":"narrator","text":"（雷暴预警拉响。街坊扛着小板凳挤上屋顶等闪电。）"},{"who":"delta","text":"全抬头看天，正好没空瞅地下。"},{"who":"xiaofu","text":"追电俱乐部在东西屋顶都放了哨兵，谁先看见都得响集合铃！"},{"who":"delta","text":"库房没或门。好在以前有个叫德·摩根的帮手。"},{"who":"xiaofu","text":"德·摩根？他也爬屋顶追电吗？"},{"who":"delta","text":"早一百多年的数学家。他写的公式，能把“与”翻成“或”。"},{"who":"xiaofu","text":"行吧，不管哪国的，管用就请进来。"}],"after":[{"who":"xiaofu","text":"响了响了！刚那道紫蓝的，差点晃着眼睛。"},{"who":"delta","text":"书呆子那套换算，关键时候挺顺手。"},{"who":"xiaofu","text":"嘿嘿，俱乐部说每栋屋顶都想装个铃，我把或门全送光啦！"},{"who":"delta","text":"……全送了？"}],"fact":"德·摩根定律：非(A 且 B) = 非A 或 非B。它还有另一种写法，下一关就用得上。这条定律以 19 世纪英国数学家奥古斯都·德·摩根命名。","keep":["集合铃","德·摩根"]},"gate-3s1":{"client":"追电俱乐部","brief":"俱乐部在北边屋顶又派了一个哨兵。东 A、西 B、北 C 三个哨兵，只要有一个看到闪电，集合铃 Y 就响。","fact":"7432 是一颗老牌 TTL 芯片，里面装着四个两输入或门。要管三个哨兵，就得像你刚才那样，把两个串起来用。","keep":["哨兵"]},"gate-3s2":{"client":"追电俱乐部","brief":"俱乐部的器材室装了警报：门 A、窗 B 被打开时为 1。晚上打开布防开关 E（E=1），门窗一开，警报 Y 就响；白天关上 E，进进出出都不响。","fact":"(A 且 E) 或 (B 且 E) = (A 或 B) 且 E：这叫分配律，和算术里的 a×e + b×e = (a + b)×e 是一个道理。提出公因式，就省下一块芯片。","keep":["布防开关"]},"gate-4":{"client":"地下室安保","brief":"电网地图上多了几块“盲区”，无人机出动了。门口和通风口各有一个探头，发现无人机时为 1；两个都没发现（A=0 且 B=0），绿灯 Y 才亮。可或门全在俱乐部的铃里，控制盒又小，只塞得下 3 块芯片。","before":[{"who":"delta","text":"出了点状况。电网地图上冒出几块“盲区”，无人机出来巡街了。"},{"who":"xiaofu","text":"盲区该不会说咱这间吧？"},{"who":"delta","text":"就是咱这间。门口和通风口各装了探头，见着飞机就报 1。"},{"who":"delta","text":"两处全清净，绿灯才放行。德·摩根这回也派得上用场。"},{"who":"xiaofu","text":"可架上没或门了啊！全送俱乐部装铃去了！"},{"who":"xiaofu","text":"这小破控制盒也就塞三块芯片，咋整啊？"}],"after":[{"who":"xiaofu","text":"绿灯亮了！三块芯片严丝合缝，一点空都没剩。"},{"who":"delta","text":"盖子扣紧。没留多余空位。"},{"who":"xiaofu","text":"我下楼买早饭，顺道把或门讨回来。"},{"who":"xiaofu","text":"给你带个三角饭团？"},{"who":"delta","text":"……带两个。"}],"fact":"阿波罗制导计算机的逻辑几乎全部由三输入或非门搭成。和与非门一样，或非门也是“功能完备”的：只用它就能造出任何逻辑电路。","keep":["探头","通风口","绿灯","控制盒"]},"gate-4s1":{"client":"小伏","brief":"小伏想在屋里一眼看清外面：门口、通风口的探头 A、B 都没动静时，绿灯 Y 亮；有一个发现无人机，红灯 Z 亮。或门到现在还没要回来。","fact":"CMOS 芯片里，或非门比或门省晶体管。所以很多芯片里的或门，其实就是一个或非门后面跟一个非门。","keep":["探头","绿灯","红灯"]},"gate-4s2":{"client":"地下室安保","brief":"楼梯口也装了一个探头。门口 A、通风口 B、楼梯口 C 三个探头都没发现无人机，绿灯 Y 才亮。控制盒还是那么小，只塞得下 3 块芯片。","fact":"真实的芯片里也有现成的三输入或非门，比如 7427，一颗里装着三个。你刚才用三块零件，拼出了其中一个。","keep":["楼梯口","探头"]},"gate-5":{"client":"小伏","brief":"小伏照着 Latot 档案里的草图造闪电探测器：两根天线隔着一条街。平时都只听到电网的嗡嗡声，读数一样；闪电劈下时总有一根先听到，读数就不一样。A、B 不一样时，报警灯 Y 亮。","before":[{"who":"narrator","text":"（小伏怀里揣着两个三角饭团，夹着一盒或门钻进来。）"},{"who":"xiaofu","text":"我在 Latot 档案里摸出张天线草图，打算整台闪电探测器！"},{"who":"xiaofu","text":"两根天线隔条街摆。平时都光听见电网嗡嗡叫，读数一模一样。"},{"who":"xiaofu","text":"闪电一劈，总有一边先听着。两边不一样，那就是来了！"},{"who":"delta","text":"难得动回脑子。偷个懒，四块与非门就能搞定，自己找近路。"},{"who":"xiaofu","text":"行吧，先咬口饭团再算，你那个放桌角啦。"}],"after":[{"who":"xiaofu","text":"哔哔哔！东头劈了一道，灯闪得差点晃瞎我！"},{"who":"delta","text":"看见了。亮得挺利索。"},{"who":"xiaofu","text":"哎，草图背面还蹭着一行铅笔字。"},{"who":"latot","text":"（草图背面）闪电不听谁指挥。我原本也打算这样。"}],"fact":"1950 年，贝尔实验室的理查德·汉明发表了汉明码：用异或做奇偶校验，数据里有一位出了错，就能查出是哪一位，再把它改回来。"},"gate-5s1":{"client":"小伏","brief":"小伏给探测器换了根新天线，可它的读数是反的。她想加一个开关 S：接旧天线时拨到 0，读数 A 原样送给 Y；接新天线时拨到 1，先把 A 翻过来。","fact":"早期的电脑画鼠标光标常用异或：把光标图案和屏幕逐点异或，光标就出现了；同一个图案再异或一次，底下的画面原样回来，不用另外存一份。"},"gate-5s2":{"client":"小伏","brief":"小伏用手电给对面屋顶打两位信号，对面照着回打一遍。第一位打出去是 A、回来是 B，第二位打出去是 C、回来是 D。只要有一位对不上，提醒灯 Y 就亮，她好重打。","fact":"老式电脑终端有一种“回送”方式：你敲的每个字先送到远处的主机，再由主机发回来显示。屏幕上的字和你敲的不一样，就知道信号在路上出了错。"},"gate-5s3":{"client":"地下室安保","brief":"门口那盏暗号灯是用晶体管搭的，焊点老松。安保想换成芯片：门口有人（A=1）、暗号开关 B 没按（B=0）时，灯 Y 灭；其余时候都亮。","fact":"芯片手册里常见“低电平有效”的引脚：平时是 1，要它干活时才拉到 0。这种引脚的名字上会画一道横线。这一关的灯也一样：灭了，才是在报信。"},"gate-6":{"client":"接地会","brief":"地下抵抗组织“接地会”来接头了。来人敲出一位暗号 A，门内预设一位暗号 B：两者一样才开门（Y=1），不一样就装作家里没人。门外有无人机巡逻，开门信号要快。","before":[{"who":"narrator","text":"（敲门声响起：咚、咚、咚，停一下，又两下。）"},{"who":"delta","text":"自己人，接地会的。跟我一样，死活不肯接电网。"},{"who":"delta","text":"无人机在巷口兜圈，手脚快点。他们要一套对暗号的门锁。"},{"who":"xiaofu","text":"敲对了放人，敲错了咋办？"},{"who":"delta","text":"就装作没人。装作没人，我们是专业的。"}],"after":[{"who":"xiaofu","text":"对上啦！哇，你们头发比我还炸，平时睡高压线底下的吗？"},{"who":"delta","text":"欢迎。随便坐，别碰那箱电池。"},{"who":"narrator","text":"（三个接地会成员挤进门，头顶电弧噼啪响，找矮凳时还绕开了电池箱。）"}],"fact":"1917 年，AT&T 的工程师弗纳姆（Gilbert Vernam）发明了电传加密：明文和密钥逐位异或；收报方用同一份密钥再异或一次，原文就回来了。","keep":["暗号"]},"gate-6s1":{"client":"接地会","brief":"接地会的信使带着消息 M 来敲门。门外敲的暗号 A 和门内定的暗号 B 一样，消息才放进来；对不上，Y 就一直是 0，什么消息也传不进去。","fact":"二战时，英国给自家飞机装上“敌我识别”应答机：雷达问一声，应答对得上，屏幕上的光点就被认作自己人。","keep":["暗号","消息"]},"gate-6s2":{"client":"小伏","brief":"小伏又造了两台闪电探测器，三台摆在同一个屋顶上校准。三台的读数 A、B、C 全都一样，绿灯 Y 才亮；有一台不一样，就得拆开重调。","fact":"CPU 的缓存每读一次数据，都要先比一比地址：一排同或门逐位比较，再用与门把结果收拢，全部对上才算“命中”。","keep":["读数"]},"gate-7":{"client":"接地会","brief":"泡泡座椅一认出乘客，就把位置报给电网。接地会想加一个开关 S：S=0 时照常上报真实信号 A；S=1 时换成伪造的诱饵信号 B。电网只能看到 Y。","before":[{"who":"xiaofu","text":"再坐最后一趟泡泡座椅，凑满一百趟，腹肌就自己蹦出来了！"},{"who":"delta","text":"屁股刚沾上，座椅就切到你买的花样，认人认得死死的。"},{"who":"delta","text":"顺带量个心率称个重，你早饭买了几个三角饭团全往上报。"},{"who":"delta","text":"接地会要个切换机关，平时送真实信号，拨过去就改送诱饵。"},{"who":"xiaofu","text":"那我的腹肌可不能丢！得赶快给座椅糊弄过去！"}],"after":[{"who":"xiaofu","text":"满一百趟了！电网那边记着我在游泳馆泡水呢。"},{"who":"delta","text":"恭喜。腹肌归你，记录归游泳馆。"}],"fact":"FPGA 的核心部件“查找表”，本质上就是一棵多路选择器树。第一款商用 FPGA 是赛灵思（Xilinx）在 1985 年推出的 XC2064。","keep":["真实信号","诱饵"]},"gate-7s1":{"client":"接地会","brief":"接地会有两条暗线：线路 A 平时通东屋的灯 Y，线路 B 通西屋的灯 Z。每晚拨一下开关 S，两条线对调，电网就摸不清哪条线通哪间屋子。","fact":"铁路上的道岔就是一台选择器：扳到一边，列车走这条轨；扳到另一边，走那条。早年的电话局也靠一级级选择开关，把你的线路接到对方家里。"},"gate-7s2":{"client":"接地会","brief":"接地会的电台有两份稿子：A 是真消息，B 是给电网看的假消息，S 决定发哪份。无人机飞过头顶时，就把发射开关 E 拨到 0，这时 Y 必须是 0。","fact":"74157 芯片一颗装着四个二选一选择器，共用一个选择端。它还有一个“选通”端，一关上，四个输出全是 0，就像这一关的 E。","keep":["发射开关"]},"gate-8":{"client":"接地会","brief":"无人机盯上了接地会的据点。三个小组要决定今晚是否转移：每组投一票（A、B、C），至少两票赞成，行动信号 Y 才发出。这样就算有一组被电网收买，也翻不了天。","before":[{"who":"narrator","text":"（楼顶传来无人机低低的嗡嗡声，绕了三圈才散。）"},{"who":"xiaofu","text":"接地会三个头儿吵翻啦：一个要转移，一个赖着不动，还有一个打盹呢。"},{"who":"delta","text":"别吵了，投票。两票赞成就走人。"},{"who":"xiaofu","text":"万一里头混了个吃里扒外的呢？"},{"who":"delta","text":"一个人拍板，我吃过那亏。三人凑一块儿，一票翻不了天。"},{"who":"xiaofu","text":"好嘞，我这就去喊他们举手！"}],"after":[{"who":"xiaofu","text":"两票赞成！那帮人已经背起包袱准备转移了。"},{"who":"narrator","text":"（角落的收音机滋啦一声，插进了广播。）"},{"who":"rewop","text":"（广播插播）晚安，各位好公民。顺带一提，坦荡的人从不藏东西。"},{"who":"rewop","text":"若撞见邻居家囤旧电池，欢迎通报电网，送您一年免费泡泡座椅。"}],"fact":"土星五号火箭的数字计算机用了“三模冗余”：同一份逻辑做三份同时计算，再由多数表决电路取结果，坏掉一路也不会出错。","keep":["赞成","转移"]},"gate-8s1":{"client":"接地会","brief":"接地会搬进了新据点，门口照旧两个哨兵，各守一个按钮：A 和 B。白天（S=1）有一个人按下就开门；夜里（S=0）要两个人都按，门才开。","fact":"多数表决器很会变：把一个输入定成 0，它就是与门；定成 1，就是或门。研究中的“量子点元胞自动机”就拿它当基本积木。","keep":["白天","夜里"]},"gate-8s2":{"client":"接地会","brief":"三个小组的表决器（A、B、C）还缺一样东西：放哨的人一按 V，就说明无人机到了头顶。这时不管表决结果如何，行动信号 Y 都不能发。","fact":"联合国安理会表决实质性问题时，15 票里要有 9 票赞成，而且五个常任理事国都不能投反对票：这就是常说的“一票否决”。","keep":["放哨","行动","小组"]},"add-1":{"client":"小伏","brief":"小伏数电池总是数错。计算机数数用二进制，只有 0 和 1 两个数字。先造最小的计数单元：把两个一位二进制数 A、B 相加，得到本位 S 和进位 C。","before":[{"who":"xiaofu","text":"那 1 加 1 咋办？两根指头当场就爆表了！"},{"who":"delta","text":"往上进一位。写出来是“10”，别念十，念一零。"},{"who":"xiaofu","text":"一加一等于十……我数学老师听见得晕过去。"}],"after":[{"who":"xiaofu","text":"S=0，C=1，真是“10”。早知道不掰脚趾了。"},{"who":"delta","text":"嗯，头一步成了。歇口气，还有大的。"}],"fact":"1937 年，贝尔实验室的乔治·斯蒂比兹在自家厨房餐桌上，用继电器搭出了二进制加法器，人称“K 型机”（K 代表厨房 Kitchen）。"},"add-1s1":{"client":"小伏","brief":"小伏的充电盒有两个槽 A、B，插了电池就是 1。她想一眼看出插了几节：用新到手的 HA，把节数写成两位二进制数 N1 N0。","fact":"1703 年，莱布尼茨发表论文介绍二进制算术：只用 0 和 1，就能写出所有的数。"},"add-1s2":{"client":"LEG 电池铺老板","brief":"街角 LEG 电池铺的老板用二进制记账，卖出电池就得做减法。这一位是 A，要减去 B；不够减，就向高位借 1。算出差 D 和借位 BO。","fact":"帕斯卡在 1642 年造的机械计算器，齿轮只往一个方向转。做减法时，要先换成“补数”，把减法变成加法。"},"add-2":{"client":"LEG 仓库","brief":"LEG 老管理员要抢在回收队前头，把电池分给街坊，得先盘点清楚。多位数相加时，每一位除了 A、B，还要加上低位进上来的 CIN，得到本位 S 和新的进位 COUT。","before":[{"who":"rewop","text":"（广播）电池回收周开幕啦。全网同步日前，城里不打算留下一节旧电池。"},{"who":"xiaofu","text":"LEG 老管理员急得直跳脚，想赶在回收车前头分给街坊，得先点清数！"},{"who":"delta","text":"箱子摞得高，得一位位往后算。低位进上来的 1，也得一块儿吞进去。"},{"who":"delta","text":"加两个数咱已经会了。三个数，你琢磨琢磨能不能拆开算。"},{"who":"xiaofu","text":"A、B 再加个 CIN！三个一块儿？我拿纸先比划比划。"}],"after":[{"who":"xiaofu","text":"1 + 1 + 1 = 11！S=1，COUT=1，全算对啦！"},{"who":"delta","text":"把清单抄一份，别漏了箱角那排。"},{"who":"xiaofu","text":"得嘞！今晚老管理员就把这批全塞街坊手里。"},{"who":"narrator","text":"（门外传来几声急促的脚步，很快拐进巷子没影了。）"}],"fact":"全加器是 CPU 里做加法的基本积木。德州仪器的 74181 把一个完整的 4 位算术逻辑单元（ALU）装进了单颗芯片，被不少 1970 年代的计算机采用。"},"add-2s1":{"client":"LEG 仓库","brief":"LEG 仓库有三个货架 A、B、C，放着电池就是 1。回收队快到了，老管理员只想知道有几架电池：用一块 FA，把架数写成两位二进制数 N1 N0。","fact":"在 CMOS 芯片里，常见的一种全加器要用 28 只晶体管。"},"add-2s2":{"client":"接地会","brief":"接地会又要投票了，三个小组各投一票（A、B、C），赞成记 1。这回要两盏灯：通过灯 T 和全票灯 Q。经费紧，零件能省一个是一个。","fact":"1890 年，美国人口普查第一次用机器来数：霍尔瑞斯的打孔卡制表机。他的公司后来并入了 IBM。"},"add-3":{"client":"接地会","brief":"接地会的信标每晚换一次频率：今晚的频率 = 基准码 A 加上偏移码 B。A、B 都是两位二进制数（A1A0、B1B0）。算出三位的结果 S2S1S0，大家才能在同一个频道集合。","before":[{"who":"xiaofu","text":"昨晚上信标算岔了，一半人跑错屋顶啦！"},{"who":"delta","text":"那一半人看到了很漂亮的闪电，然后被无人机拍了照。"},{"who":"delta","text":"今晚频率是基准码加偏移码，两位加两位，最多跳出三位。"},{"who":"xiaofu","text":"从低位算起，进位往高处递，这招我熟。"},{"who":"delta","text":"抢我词了。每一位塞啥进去，你自己挑。"}],"after":[{"who":"xiaofu","text":"全对啦！总算没人再跑错屋顶了。"},{"who":"delta","text":"看，无人机今晚只能拍空屋顶。"},{"who":"xiaofu","text":"顺手让它们多兜一圈风！"}],"fact":"把全加器一级级串起来，就是“行波进位加法器”：进位像波浪一样从低位传到高位。位数一多就慢，于是有了超前进位加法器。"},"alu-1":{"client":"LEG 仓库","brief":"回收队改成按“架”收电池了。LEG 老管理员要把两架电池数 A、B 加起来报给街坊，一架最多 15 节，两位加法器不够用了。造一台四位加法器：A + B + CIN，和 S 有五位，COUT 是最高位。","before":[{"who":"xiaofu","text":"回收队改成按架收电池了！老管理员说，光这一架就有十三节。"},{"who":"xiaofu","text":"两位加法器最多算到 3 加 3，这下全乱套啦。"},{"who":"delta","text":"那就四位。每一位都一样，照着两位那台往上摞。"},{"who":"xiaofu","text":"四位？开关排成一长溜，我手指头不够拨的！"},{"who":"delta","text":"这回我带着你接。"}],"after":[{"who":"xiaofu","text":"1101 加 1001，等于 10110！二十二节，一节不差！"},{"who":"delta","text":"老管理员给的那节电池呢？"},{"who":"xiaofu","text":"……揣兜里了。没充电的那种。"}],"fact":"1960 年代的 TTL 芯片 7483 把四位全加器装进了一颗芯片。芯片里的进位不用一位位慢慢传，抄近路提前算好。"},"alu-1s1":{"client":"小伏","brief":"小伏只有两位数要加，手边却是新到的 ADD4。大芯片干小活也行：A1A0 加 B1B0，和写成 S2S1S0，用不上的引脚空着就当 0。","fact":"7483 这类四位加法器芯片，常常只用上其中几位：用不到的输入接地，当 0。"},"alu-1s2":{"client":"LEG 仓库","brief":"新到的电池一箱 3 节。老管理员报出箱数 A，想马上知道一共几节：P = 3 × A。","fact":"二进制里乘 2，就像十进制里乘 10：整排往高位挪一位，末尾补 0。"},"alu-2":{"client":"LEG 电池铺老板","brief":"街角 LEG 电池铺的老板每晚要算库存 A 减去卖出的 B，可柜台上只有加法器。造一台减法器：D = A − B，够减时 C 亮，不够减时 C 灭。","before":[{"who":"xiaofu","text":"回收队按配额扣电池，扣多扣少，老板一点数都没有！"},{"who":"xiaofu","text":"他只会加，一减就乱。算盘都让他摔了。"},{"who":"delta","text":"加法器也能减。把减数每一位翻个面。"},{"who":"xiaofu","text":"翻面？电池又不是煎饼。"},{"who":"delta","text":"翻 0 和 1。翻完还差一点，你自己找。"}],"after":[{"who":"xiaofu","text":"3 减 5，D 是 14，C 灭着！借了 16，对上啦！"},{"who":"delta","text":"让老板盯着那盏 C。灭了，就是扣多了。"},{"who":"xiaofu","text":"他说明天就拎着灯去找回收队拍桌子！"}],"fact":"补码让减法也走加法器：几乎所有现代处理器都用补码表示负数。"},"alu-2s1":{"client":"接地会","brief":"接地会的集合倒计时牌每过一刻减 1：D = A − 1。减到 0 再减，就翻回 15 重新数。","fact":"补码里，1111 就是 −1：再加 1，四位全变回 0000。"},"alu-2s2":{"client":"LEG 电池铺老板","brief":"老板从不赊账：钱不够，就记 0，绝不记成负数。算出 Y = A − B，不够减就记 0。","fact":"不够减就记 0，这叫“饱和运算”。处理声音和图像的芯片常这么算，免得数一溢出就跳到另外一头。"},"alu-3":{"client":"接地会","brief":"接地会在放哨的屋顶上数人头：放哨的人数 A 和巡逻无人机数 B 一比，就知道该冲、该躲还是该撤。A 比 B 多时 GT 亮，一样多时 EQ 亮，A 比 B 少时 LT 亮。他们的灯盒是旧货，只插得下 SUB4 和另外几样小门。","before":[{"who":"xiaofu","text":"屋顶上要装三盏灯：绿灯冲，黄灯躲，红灯撤！"},{"who":"delta","text":"人比无人机多才冲。一样多，也别硬碰。"},{"who":"xiaofu","text":"灯盒是拿旧货拼的，好多芯片都插不进去。"},{"who":"delta","text":"减一下，就知道谁多。"}],"after":[{"who":"xiaofu","text":"七对七，黄灯！大伙儿趴着不动，无人机自己飞走了。"},{"who":"delta","text":"黄灯最难熬。"},{"who":"xiaofu","text":"趴得我一身灰，爆炸头都压扁啦！"}],"fact":"74 系列里的 7485 是四位比较器，还留了级联引脚：几片串起来，就能比位数更长的数。"},"alu-3s1":{"client":"小伏","brief":"小伏和邻居家的孩子比谁攒的电池多，两人都不超过 3 节：A1A0 对 B1B0，GT、EQ、LT 三盏灯报结果。","fact":"计算机比大小，常常就是做一次减法：看够不够减，再看差是不是 0。"},"alu-3s2":{"client":"接地会","brief":"接地会考新人，满分 15，不低于 6 分才算过。分数 A 不低于 6 时 OK 亮。","fact":""},"alu-4":{"client":"小伏","brief":"小伏把电池摆成长方形的阵，一行一行地数，数到一半就乱了。她只带了自己的小工具盒，里面就那几样零件。帮她造一台两位乘法器：长 A1A0 乘宽 B1B0，积是 P3P2P1P0。","before":[{"who":"xiaofu","text":"三行三列，我数出来十个！"},{"who":"delta","text":"九个。中间那节你数了两遍。"},{"who":"xiaofu","text":"那让机器数！乘法咋算，背九九表吗？"},{"who":"delta","text":"二进制的九九表就一行。剩下的全是加法。"},{"who":"xiaofu","text":"就一行？我小时候白哭了。"}],"after":[{"who":"xiaofu","text":"11 乘 11，1001！九节，这回我服了。"},{"who":"delta","text":"中间那节，放回箱子。"},{"who":"xiaofu","text":"我就看看它还亮不亮嘛。"}],"fact":"教科书上的“阵列乘法器”就是这样搭的：与门算出每个部分积，加法器一列列加起来。位数再多，也照这个样子往外铺。"},"alu-4s1":{"client":"小伏","brief":"小伏的电池阵摆成了正方形，边长 A1A0，一共几节？平方 P3P2P1P0 有四位。","fact":"奇数的平方，写成二进制，最低两位总是 01。"},"alu-4s2":{"client":"LEG 仓库","brief":"仓库划地块放电池：长 A1A0、宽 B1B0。面积不小于 4 要报批，BIG 亮；面积是单数还得单独登记，ODD 亮。","fact":""},"alu-5":{"client":"接地会","brief":"上回的“基准码加偏移码”被无人机摸透了，接地会把信标改成基准码 A 乘上倍率 B：A 是四位数，B 是两位数，积 P 有六位。无人机还没学会乘法。","before":[{"who":"xiaofu","text":"信标又换花样了，基准码乘倍率！无人机不会乘法吧？"},{"who":"delta","text":"它们学得快。今晚就得算出来。"},{"who":"delta","text":"乘 2 不花一个零件，整排往高位挪一格。"},{"who":"rewop","text":"（广播）全网同步日定在下个月初一。那天的座椅，一律免费。"},{"who":"xiaofu","text":"下个月初一？那不就剩二十来天！"}],"after":[{"who":"xiaofu","text":"15 乘 3，101101，四十五！信标一次就对上了。"},{"who":"delta","text":"日历撕到哪天了？"},{"who":"xiaofu","text":"还剩二十三张！我拿笔圈上了。"}],"fact":"早期的计算机做一次乘法，要一遍遍“移位再相加”，一个积得花几十个节拍。1950 年代初，安德鲁·布斯想出“布斯算法”：能直接乘带负号的数，碰上一长串 1 还能少加好几次。"},"alu-6":{"client":"Latot 档案","brief":"Latot 档案里夹着一张草图：一位电路，拨两个开关 F1、F0，就能在与、或、加、加非B 四种算法之间换，做减法就靠最后一种。照着草图造出来：F1F0 选算法，Y 是结果，COUT 是进位输出。","before":[{"who":"latot","text":"（草图批注）两根线，四个档。本想做十六个，没赶上。"},{"who":"xiaofu","text":"拨两下开关就换算法？我要给它们起外号！"},{"who":"xiaofu","text":"00 叫“都要”，01 叫“有就行”，10 叫“加”，11 叫“减”！"},{"who":"delta","text":"外号随你。四个档都得对。"}],"after":[{"who":"xiaofu","text":"四个档全对！“有就行”那档最好使。"},{"who":"delta","text":"草图背面还有字。"},{"who":"latot","text":"（草图背面）拼四片，再装一盏报 0 的灯。"}],"fact":"把运算器切成一片一片再拼起来，叫“位片”设计。1975 年 AMD 的 Am2901 就是一片四位的位片。"},"alu-6s1":{"client":"小伏","brief":"小伏拿到第一片 ALU1，挨个试它的四种算法：F1F0 选算法，A、B 是两个数。","fact":"后来的处理器，每条指令里都有几位“操作码”，告诉运算器这一步算什么，就像这里的 F1F0。"},"alu-6s2":{"client":"小伏","brief":"小伏在档案草图背面看到一行字：一片管一位，两片就能算两位。用两片 ALU1 算 A1A0 + B1B0，C 是进位。","fact":"四片 Am2901 串起来，就成了一台十六位的运算器。"},"alu-7":{"client":"小伏","brief":"小伏急着让 CANCER 跑起来。它的第一段程序要一台四位运算器：F1F0 选与、或、加、减，还要会报“结果是 0”。机箱里只留了 ALU1 的插座和几样小门，全网同步日前得造好。","before":[{"who":"xiaofu","text":"CANCER 的第一行就要做减法，还要报“是不是 0”！"},{"who":"delta","text":"同步日前得造好。四片并排，一片一位。"},{"who":"xiaofu","text":"跟四位加法器一个样嘛！那减法呢？"},{"who":"delta","text":"减法那个 1，你造减法器时找过一回。"},{"who":"xiaofu","text":"那回是从电源拿的。这回呢？"}],"after":[{"who":"xiaofu","text":"5 减 3 等于 2！C 亮着，Z 灭着，成啦！"},{"who":"xiaofu","text":"哎，刚算出来的 2 呢？我一拨开关就没了！"},{"who":"delta","text":"它只管算。一松手就忘。"},{"who":"xiaofu","text":"那 CANCER 一行还没跑完，前面的数不就丢光了？"}],"fact":"1971 年的 Intel 4004 是第一款商用单片微处理器，它的运算器也只有四位宽。"},"alu-7s1":{"client":"接地会","brief":"两个人报出的两位暗号 A1A0、B1B0 一样，才放进门：一样时 EQ 亮。","fact":"很多处理器判断“相等”，就是做一次减法，再看“结果为零”的那一位标志。"},"alu-7s2":{"client":"小伏","brief":"小伏在给 CANCER 备一张负数表：−1、−2……在四位里各写成什么？N 是 0 − A，用四位补码来写。","fact":"补码的相反数还有个快算法：每一位取反，再加上 1。"}},"epilogue":[{"who":"narrator","text":"（收音机里传出滴答声，一下一下，比心跳还准。）"},{"who":"rewop","text":"（广播）各位听见了吗？全城的钟从今天起一起走。同步日那天，保证您不会掉队。"},{"who":"xiaofu","text":"全城就一个钟？他打个响指，大家一块儿起床？"},{"who":"delta","text":"他有钟。CANCER 也得有一只，外加一本账。"},{"who":"latot","text":"（批注）记事：让回路咬住自己的尾巴。两扇门，交叉接。"},{"who":"narrator","text":"未完待续 · 下一层级：时序与存储器"}]}; })(typeof globalThis !== 'undefined' ? globalThis : this);
 </script>
 <script>
 /* ==== textpack.js ==== */
@@ -6120,10 +7314,10 @@ html:not(:lang(zh)) .title-foot { position:static; grid-column:1 / -1; align-sel
   const VERSION = 1;
   const FILE_NAME = 'story.zh-CN.json';
   const CHARACTER_KEYS = ['delta', 'xiaofu', 'rewop', 'latot', 'narrator'];
-  const TIER_KEYS = ['mos', 'gate', 'adder'];
+  const TIER_KEYS = ['mos', 'gate', 'adder', 'alu'];
   // Level ids are not listed here: they are the ids of the built-in text (v1.2; levelIds below). An id is
   // <tier prefix>-<n> for a main level and <main id>s<n> for a side level (支线练习关, CONTRACT §13).
-  const LEVEL_PREFIXES = ['mos', 'gate', 'add']; // id prefix per tier, in tier order
+  const LEVEL_PREFIXES = ['mos', 'gate', 'add', 'alu']; // id prefix per tier, in tier order
   const LEVEL_ID_RE = /^([a-z]+)-(\d+)(?:s(\d+))?$/;
   const TOP_KEYS = ['format', 'version', 'lang', 'game', 'characters', 'tiers', 'prologue', 'levels', 'epilogue'];
   const GAME_FIELDS = ['title', 'subtitle'];
@@ -6134,7 +7328,7 @@ html:not(:lang(zh)) .title-foot { position:static; grid-column:1 / -1; align-sel
   const LEVEL_LINE_FIELDS = ['before', 'after'];
   const NO_LINE_FIELDS = []; // a side level has no dialogue scenes
   const MAX_LINE_CHARS = 60;
-  const LAST_EPILOGUE_LINE = '未完待续 · 下一层级：加/乘法器与运算器';
+  const LAST_EPILOGUE_LINE = '未完待续 · 下一层级：时序与存储器';
   const NOTICE_KEY = 'spice.text.notice'; // sessionStorage, v1.1: removed with the stored text (dropStored)
   const NOT_UTF8 = '文件不是 UTF-8 编码，请另存为 UTF-8 再试';
   const SIDE_FILE_RE = /^side-[\w-]+\.json$/; // text/side-<group>.json: the side levels' text (CONTRACT §13)
@@ -6568,7 +7762,7 @@ html:not(:lang(zh)) .title-foot { position:static; grid-column:1 / -1; align-sel
         const tr = pack.tiers[k];
         if (!isObj(tr)) return;
         TIER_TEXT_FIELDS.forEach((f) => spoil('tiers.' + k + '.' + f, tr[f]));   // on the level select from the start
-        if (k !== 'adder') spoilLines('tiers.' + k + '.intro', tr.intro);
+        if (k === 'mos' || k === 'gate') spoilLines('tiers.' + k + '.intro', tr.intro);   // (the later tiers start after gate-4)
         if (k === 'mos') spoilLines('tiers.' + k + '.outro', tr.outro);
       });
     }
@@ -7137,9 +8331,9 @@ html:not(:lang(zh)) .title-foot { position:static; grid-column:1 / -1; align-sel
   }
   // ---- copied lines (the rewrite prompt's 照抄, text/PROMPT-rewrite-story.md 交付前自检)
   // The prompt hands a rewrite over in three parts: 1 = the prologue and the mos tier, 2 = the gate tier,
-  // 3 = the adder tier and the epilogue. scenesOf(pack): every dialogue scene the pack holds, as
+  // 3 = the adder and alu tiers and the epilogue. scenesOf(pack): every dialogue scene the pack holds, as
   // { path, part, lines }, in play order (pack may be partial; a scene of the wrong type is left out).
-  const PART_OF_TIER = { mos: 1, gate: 2, adder: 3 };
+  const PART_OF_TIER = { mos: 1, gate: 2, adder: 3, alu: 3 };   // v1.4: the 运算器 tier joins part 3
   const tierOfLevel = (id) => (id.indexOf('add-') === 0 ? 'adder' : id.slice(0, id.indexOf('-')));
   function scenesOf(pack) {
     const out = [];
@@ -7309,7 +8503,7 @@ html:not(:lang(zh)) .title-foot { position:static; grid-column:1 / -1; align-sel
   // The 提醒 for every part that holds more copies than the prompt allows: [{ path, message }]. A warning,
   // never an error: a text the player edited by hand is full of built-in lines, and that is fine.
   // (「第 N 段」 is the prompt's part, not the Nth piece of JSON in the pasted text: the warning says what it holds)
-  const PART_NAMES = ['序章和晶体管层级', '门电路层级', '半加器层级和尾声'];
+  const PART_NAMES = ['序章和晶体管层级', '门电路层级', '半加器、运算器层级和尾声'];
   const COPY_REPLY = '按自检再数一遍照抄的句子，重写超出的部分';
   function copyWarnings(s) {
     if (!s || !s.total || !s.held) return [];
@@ -7370,7 +8564,7 @@ html:not(:lang(zh)) .title-foot { position:static; grid-column:1 / -1; align-sel
   const SPICE = root.SPICE = root.SPICE || {};
 
   // ---------------------------------------------------------------- code data (not text)
-  const TIER_MODES = [['mos', 'switch'], ['gate', 'gate'], ['adder', 'gate']];
+  const TIER_MODES = [['mos', 'switch'], ['gate', 'gate'], ['adder', 'gate'], ['alu', 'gate']];
   const COLORS = { delta: '#ffb627', xiaofu: '#39e6ff', rewop: '#ff4fd8', latot: '#3dff9a', narrator: '#8b97bd' };
 
   // ---------------------------------------------------------------- the text pack
@@ -7542,6 +8736,8 @@ html:not(:lang(zh)) .title-foot { position:static; grid-column:1 / -1; align-sel
   const IO_GAP = 20;                               // … and from an input switch or an output lamp
   const AUTO_PIN_PX = 24;                          // close-up view (focusParts): CSS px between two chip pins (40 units)
   const AUTO_BELOW_PX = 19;                        // … used only where the whole-board view shows them closer than this
+  const BANK_BELOW_PX = 22;                        // v1.4: a board whose switches (or lamps) stand closer than this in the whole-board view opens in the close-up
+  const HL_MARGIN = 44;                            // … and keeps the tutorial's target this far (units) inside the close-up
   const EDGE_PAN_PX = 28, EDGE_PAN_SPEED = 520;    // dragging near the canvas edge pans the view (CSS px, px/s)
   const TAU = Math.PI * 2;
 
@@ -7927,15 +9123,37 @@ html:not(:lang(zh)) .title-foot { position:static; grid-column:1 / -1; align-sel
       // that arrives by a typed 网表 line, gets the close-up just as a part placed from the 零件栏 does. The
       // canvas may have no size yet (the level screen is being built, or another tab is showing): _layout
       // turns the close-up on when it has one.
-      if (this._autoView && !this._focused && this._playerCount() > had) {
-        this._wantFocus = true;
+      // v1.4: a new level with switches in a bank asks for the close-up of a dense board ('dense': only if this
+      // canvas shows it dense, _layout decides; it never brings the close-up that the player's parts bring)
+      const more = this._playerCount() > had;
+      if (this._autoView && !this._focused && (more || (!same && this._bankUnits() < Infinity))) {
+        this._wantFocus = more ? true : 'dense';
         if (this.W > 0 && this.H > 0) this._layout();
       }
       this.requestDraw();
     }
     // the close-up is wished for the next canvas that needs one, but only while the player has parts on the
     // board: an emptied board is shown whole (f5 repair NP-3)
-    _wish() { this._wantFocus = this._playerCount() > 0; }
+    // v1.4: … except a board with a switch bank too tight for a finger in the whole view (_dense)
+    _wish() { this._wantFocus = this._playerCount() > 0 ? true : this._bankUnits() < Infinity ? 'dense' : false; }
+    // v1.4 (review P2-4): the smallest distance, in units, between two switches of the level or between two of
+    // its lamps (Infinity when it has fewer than two of each). alu-1's banks: 40, the pitch of the chip pins.
+    _bankUnits() {
+      let u = Infinity;
+      for (const pre of ['IN:', 'OUT:']) {
+        const io = this.comps.filter((c) => this.kindOf.get(c.id) === 'fixed' && c.id.indexOf(pre) === 0 && isFinite(c.x) && isFinite(c.y));
+        for (let i = 0; i < io.length; i++) for (let j = i + 1; j < io.length; j++) {
+          if (Math.abs(io[i].x - io[j].x) < 60) u = Math.min(u, Math.abs(io[i].y - io[j].y));
+        }
+      }
+      return u;
+    }
+    // A dense board: on this canvas the whole-board view would show two switches (or two lamps) closer than
+    // BANK_BELOW_PX, and a close-up is to be had. Such a board is in the close-up from the start, empty too, and
+    // stays in it while the tutorial points at things on it (the view moves to the target instead). Every level
+    // of tiers 1–3 has its switches and lamps 100 units or more apart: nothing changes there.
+    _dense() { return this._bankUnits() * this.fitScale < BANK_BELOW_PX && this._focusScale() > 0; }
+    isDense() { return this._dense(); }
     _playerCount() { let n = 0; for (const c of this.comps) if (this.kindOf.get(c.id) === 'player') n++; return n; }
 
     getCircuit() {
@@ -8043,13 +9261,41 @@ html:not(:lang(zh)) .title-foot { position:static; grid-column:1 / -1; align-sel
     // The tutorial's ring. While it points at something on the board the close-up gives way to the whole
     // board: the steps ask for 导线 between a part and a switch or a lamp, and both ends must be in sight.
     // The player's own zoom is left alone. The next part placed from the 零件栏 after the tutorial zooms again.
-    setHighlight(target) {
+    // v1.4 (review P2-4): on a dense board (_dense: alu-1 on a phone, switches 14.6 px apart in the whole view)
+    // the close-up stays, and the view moves so that the target is in it. `also`: more targets of the step (the
+    // other end of the wire it asks for); they are brought into view with the target when both fit, otherwise
+    // the target stands at the far edge, so that the way to the other end is in sight.
+    setHighlight(target, also) {
       this.highlight = target || null;
-      if (this.highlight && this._targetWorldRect(this.highlight)) {
+      this._hlAlso = this.highlight && Array.isArray(also) ? also.filter((t) => typeof t === 'string') : null;
+      // (a canvas without a size yet, on another tab, cannot tell whether the board is dense: _layout asks again)
+      this._hlPending = !!this.highlight && !(this.W > 0 && this.H > 0) && this._bankUnits() < Infinity;
+      if (!this._hlPending) this._hlView(false);
+      this.requestDraw();
+    }
+    _hlView(inLayout) {
+      if (!(this.highlight && this._targetWorldRect(this.highlight))) return;
+      if (this._dense()) {
+        if (this._autoView) { this._wantFocus = 'dense'; this._focused = false; if (!inLayout) this._layout(); }
+      } else {
         this._wantFocus = false;
         if (this._focused) { this._focused = false; this._frameAll(); }
       }
+    }
+    // The tutorial's 「适配」 for a target the player moved out of sight: the view that shows it. The whole board,
+    // or on a dense board the close-up at the target. Hands the view back to the editor, like fit().
+    showTarget() {
+      if (!(this.highlight && this._targetWorldRect(this.highlight) && this._dense())) { this.fit(); return; }
+      this._autoView = true; this._focused = true; this._panned = false; this._wantFocus = false;
+      this._focusId = null;
+      this._applyFocus();
       this.requestDraw();
+    }
+    // the tutorial's target on the board right now, or null: only a real spot counts, not the board as a whole
+    _hlRect(t) {
+      if (!t || t === 'board' || t === 'canvas') return null;
+      const r = this._targetWorldRect(t);
+      return r && isFinite(r.x) && isFinite(r.w) ? r : null;
     }
 
     getScreenRect(target) {
@@ -8158,6 +9404,24 @@ html:not(:lang(zh)) .title-foot { position:static; grid-column:1 / -1; align-sel
       const vw = W / s, m = pad / s, lo = vw / 2 - m, hi = BOARD_W - vw / 2 + m;
       this.view.cx = lo > hi ? BOARD_W / 2 : edge < 0 ? lo : edge > 0 ? hi : clamp(cx, lo, hi);
       this.view.cy = BOARD_H / 2;
+      // v1.4: the tutorial's target (and the other end of its wire, when both fit) is in this view
+      const t = this._hlRect(this.highlight);
+      if (t && lo <= hi) {
+        const span = vw - 2 * HL_MARGIN;
+        let a = t.x, z = t.x + t.w, far = 0;
+        for (const o of this._hlAlso || []) {
+          const r = this._hlRect(o);
+          if (!r) continue;
+          const a2 = Math.min(a, r.x), z2 = Math.max(z, r.x + r.w);
+          if (z2 - a2 <= span) { a = a2; z = z2; } else if (!far) far = r.x + r.w / 2 > t.x + t.w / 2 ? 1 : -1;
+        }
+        let x = this.view.cx;
+        if (far > 0) x = a - HL_MARGIN + vw / 2;            // the other end is out to the right: target at the left edge
+        else if (far < 0) x = z + HL_MARGIN - vw / 2;       // … to the left: target at the right edge
+        else if (a - HL_MARGIN < x - vw / 2) x = a - HL_MARGIN + vw / 2;
+        else if (z + HL_MARGIN > x + vw / 2) x = z + HL_MARGIN - vw / 2;
+        this.view.cx = clamp(x, lo, hi);
+      }
     }
     isFocused() { return !!this._focused; }
 
@@ -8206,9 +9470,14 @@ html:not(:lang(zh)) .title-foot { position:static; grid-column:1 / -1; align-sel
       if (!(W > 0 && H > 0)) return;
       // A wished close-up waits while this canvas needs none (a level that arrived with parts on a phone held on
       // its side gets it when the phone is turned upright); the player's own zoom ends the wish.
+      if (this._hlPending) { this._hlPending = false; this._hlView(true); }
       if (this._wantFocus) {
-        if (!this._autoView || this._focused || !this._playerCount()) this._wantFocus = false;
-        else if (this._focusScale()) { this._wantFocus = false; this._focused = true; this._panned = false; this._focusId = null; }
+        // v1.4: two wishes. true: the close-up that the player's parts bring (as before; it ends with the last
+        // part). 'dense': the close-up of a dense board (_dense), empty or not, also while the tutorial points at
+        // the board; on a canvas that does not show the board dense it waits and brings nothing.
+        if (this._wantFocus === true && !this._playerCount()) this._wantFocus = this._bankUnits() < Infinity ? 'dense' : false;
+        if (!this._autoView || this._focused) this._wantFocus = false;
+        else if (this._wantFocus && this._focusScale() && (this._wantFocus === true || this._dense())) { this._wantFocus = false; this._focused = true; this._panned = false; this._focusId = null; }
       }
       if (this._focused) this._applyFocus();
       // The close-up panned by a drag at the edge is still the editor's own view, not the player's zoom: on
@@ -8334,6 +9603,29 @@ html:not(:lang(zh)) .title-foot { position:static; grid-column:1 / -1; align-sel
         if (!w || !w.a || !w.b || seen.has(w.id)) return;
         const c = deepClone(w); seen.add(c.id); this.wires.push(c); this.wireKind.set(c.id, 'player');
       });
+      this._ioHit = this._bankHits();
+    }
+    // v1.4 (E7): the switches of one number stand in a bank at the chip pin pitch (40 units), closer than a
+    // switch's press box is tall (44), so two boxes would share a strip and the switch drawn later would win there.
+    // A switch or a lamp with a neighbour above or below that close gets half of the gap on that side instead.
+    // -> Map(comp id -> [x0, y0, x1, y1]) of the boxes that differ from geom(type).hit
+    _bankHits() {
+      const io = this.comps.filter((c) => this.kindOf.get(c.id) === 'fixed' && (c.type === 'IN' || c.type === 'OUT') && isFinite(c.x) && isFinite(c.y));
+      const m = new Map();
+      for (const c of io) {
+        const h = geom(c.type).hit;
+        let up = h[1], down = h[3];
+        for (const o of io) {
+          if (o === c) continue;
+          const q = geom(o.type).hit;
+          if (o.x + q[0] >= c.x + h[2] || o.x + q[2] <= c.x + h[0]) continue;   // not above or below it
+          const d = o.y - c.y;
+          if (d < 0 && d + q[3] > h[1]) up = Math.max(up, d / 2);
+          if (d > 0 && d + q[1] < h[3]) down = Math.min(down, d / 2);
+        }
+        if (up !== h[1] || down !== h[3]) m.set(c.id, [h[0], up, h[2], down]);
+      }
+      return m;
     }
     _addComp(c, kind) {
       this.comps.push(c); this.compById.set(c.id, c); this.kindOf.set(c.id, kind);
@@ -8369,6 +9661,10 @@ html:not(:lang(zh)) .title-foot { position:static; grid-column:1 / -1; align-sel
         const k = this.kindOf.get(c.id) === 'fixed' ? IO_KEEP[c.type] || RAIL_KEEP[c.type] : null;
         if (k) out.push([c.x + k[0], c.y + k[1], c.x + k[2], c.y + k[3]]);
       }
+      // v1.4 (E7): … and the name and value of a number (level.groups) above or below its switches or lamps
+      // (at the text's own size: where a part may be does not depend on the zoom)
+      this._nominalText = true;
+      try { for (const m of this._groupMarks()) out.push([m.label[0], m.label[1], m.label[2], m.label[3]]); } finally { this._nominalText = false; }
       return out;
     }
     // is a part of this type at (x, y) clear of every input switch, output lamp and power rail (with its name)?
@@ -8631,8 +9927,9 @@ html:not(:lang(zh)) .title-foot { position:static; grid-column:1 / -1; align-sel
     _compAt(wx, wy, padW) {
       for (let i = this.comps.length - 1; i >= 0; i--) {
         const c = this.comps[i];
-        const h = geom(c.type).hit;
-        if (wx >= c.x + h[0] - padW && wx <= c.x + h[2] + padW && wy >= c.y + h[1] - padW && wy <= c.y + h[3] + padW) return c;
+        const bank = this._ioHit && this._ioHit.get(c.id);   // a switch or a lamp in a bank: no padding between neighbours
+        const h = bank || geom(c.type).hit, padY = bank ? 0 : padW;
+        if (wx >= c.x + h[0] - padW && wx <= c.x + h[2] + padW && wy >= c.y + h[1] - padY && wy <= c.y + h[3] + padY) return c;
       }
       return null;
     }
@@ -9165,8 +10462,16 @@ html:not(:lang(zh)) .title-foot { position:static; grid-column:1 / -1; align-sel
       if (any) ctx.restore();
     }
     _lw(w, minPx) { return Math.max(w, (minPx || 1) / this.scale); }
+    // world-unit font size of a text of nominal `size`: never under 8.5 CSS px on the screen, at most 1.7 × size
+    _fontPx(size) { return this._nominalText ? size : Math.min(size * 1.7, Math.max(size, 8.5 / this.scale)); }
+    _textW(str, size, weight, family) {
+      const ctx = this.ctx;
+      if (!ctx) return String(str).length * this._fontPx(size) * 0.6;
+      ctx.font = (weight || '600') + ' ' + this._fontPx(size).toFixed(2) + 'px ' + (family === 'ui' ? this.theme.fontUi : this.theme.fontMono);
+      return ctx.measureText(String(str)).width;
+    }
     _text(ctx, str, x, y, size, color, align, weight, family) {
-      const px = Math.min(size * 1.7, Math.max(size, 8.5 / this.scale));
+      const px = this._fontPx(size);
       ctx.font = (weight || '600') + ' ' + px.toFixed(2) + 'px ' + (family === 'ui' ? this.theme.fontUi : this.theme.fontMono);
       ctx.textAlign = align || 'left';
       ctx.textBaseline = 'middle';
@@ -9201,6 +10506,7 @@ html:not(:lang(zh)) .title-foot { position:static; grid-column:1 / -1; align-sel
       this._drawBoard(ctx, t);
       this._drawShortGlow(ctx, t);
       this._drawWires(ctx, t);
+      this._drawGroups(ctx);
       for (const comp of this.comps) this._drawComp(ctx, comp, t);
       this._drawPins(ctx, t);
       this._drawEffects(ctx, t);
@@ -9494,8 +10800,34 @@ html:not(:lang(zh)) .title-foot { position:static; grid-column:1 / -1; align-sel
         this._text(ctx, name, p[0] < 0 ? x0 + 6 : x1 - 6, p[1], 8.5, T.label, p[0] < 0 ? 'left' : 'right', '600');
       }
       const label = libShort(c.type);
-      this._text(ctx, label, 0, 0.5, label.length > 3 ? 10 : 12, T.text, 'center', '700');
+      const at = this._chipLabelAt(g, label);
+      this._text(ctx, label, at[0], at[1] + 0.5, label.length > 3 ? 10 : 12, T.text, 'center', '700');
       this._idLabel(ctx, c, x0, y0 - 16);
+    }
+
+    // v1.4 (E7): where a chip's type name stands. In the middle when that is clear of the pin names; a tall chip
+    // with a pin on its middle row (ADD4: B3 and S2, CMP4: EQ) moves the name sideways off that pin's name, or
+    // half a row down or up between the pin rows. -> [x, y] relative to the chip's centre
+    _chipLabelAt(g, label) {
+      const size = label.length > 3 ? 10 : 12, px = this._fontPx(size), ppx = this._fontPx(8.5);
+      const key = px.toFixed(1) + '|' + label;
+      if (g._labelAt && g._labelKey === key) return g._labelAt;
+      const [x0, , x1] = g.box;
+      const w = this._textW(label, size, '700'), pad = 3;
+      const names = g.pinList.map((n) => {
+        const p = g.pins[n], pw = this._textW(n, 8.5, '600');
+        return p[0] < 0 ? [x0 + 6, p[1] - ppx / 2, x0 + 6 + pw, p[1] + ppx / 2] : [x1 - 6 - pw, p[1] - ppx / 2, x1 - 6, p[1] + ppx / 2];
+      });
+      const clear = (x, y) => x - w / 2 >= x0 + 4 && x + w / 2 <= x1 - 4 &&
+        names.every((r) => rectGap([x - w / 2, y - px / 2, x + w / 2, y + px / 2], r) >= (Math.abs((r[1] + r[3]) / 2 - y) < 1 ? pad : 0));
+      const mid = names.filter((r) => Math.abs((r[1] + r[3]) / 2) < 1);
+      const leftEnd = Math.max.apply(null, [x0 + 4 - pad].concat(mid.filter((r) => r[0] < 0).map((r) => r[2])));
+      const rightEnd = Math.min.apply(null, [x1 - 4 + pad].concat(mid.filter((r) => r[2] > 0).map((r) => r[0])));
+      const spots = [[0, 0], [(leftEnd + rightEnd) / 2, 0], [rightEnd - pad - w / 2, 0], [leftEnd + pad + w / 2, 0], [0, 20], [0, -20]];
+      let at = spots[0];
+      for (const sp of spots) if (clear(sp[0], sp[1])) { at = sp; break; }
+      g._labelAt = at; g._labelKey = key;
+      return at;
     }
 
     _drawMos(ctx, c, isP) {
@@ -9563,6 +10895,116 @@ html:not(:lang(zh)) .title-foot { position:static; grid-column:1 / -1; align-sel
       const txt = v >= 1e6 ? +(v / 1e6).toFixed(2) + 'M' : v >= 1e3 ? +(v / 1e3).toFixed(2) + 'k' : String(v);
       this._idLabel(ctx, c, 14, -8);
       this._text(ctx, txt + 'Ω', 14, 7, 9, T.label, 'left', '600');
+    }
+
+    // ---------- v1.4 (E7): numbers on the board ----------
+    // level.groups = [{ name, bits: [MSB … LSB], labels? }]: switches (or lamps) that are read together as one
+    // binary number. Each group gets a bracket on the outer side of its names and, above it (below when there is
+    // no room above), the group's name with the number as it stands now: 「A 9」, or the level's word for that
+    // value (「F 加」); 「?」 while a lamp of the group shows no 0 or 1. Nothing here can be pressed.
+    // -> [{ name, side: 'in' | 'out', value: number | null, text, x, y0, y1, cuts: [y …], label: [x0, y0, x1, y1],
+    //       rect: [x0, y0, x1, y1] }] in world units (rect: bracket and label together); also read by the tests
+    _groupMarks() {
+      const groups = (this.level && this.level.groups) || [];
+      const out = [];
+      if (!groups.length) return out;
+      const fixed = this.comps.filter((c) => this.kindOf.get(c.id) === 'fixed' && (IO_KEEP[c.type] || RAIL_KEEP[c.type]));
+      for (const g of groups) {
+        const bits = (g && g.bits) || [];
+        const pick = (pre) => bits.map((n) => this.compById.get(pre + n)).filter((c) => c && isFinite(c.x) && isFinite(c.y));
+        const ins = pick('IN:'), outs = pick('OUT:');
+        const isIn = bits.length > 0 && ins.length === bits.length;
+        const members = isIn ? ins : outs.length === bits.length ? outs : null;
+        if (!members || !members.length) continue;
+        // the number, MSB first
+        let value = 0;
+        for (const c of members) {
+          let v = null;
+          if (isIn) { const pv = this._pinVal(pk(c.id, 'P')); v = pv ? pv.v : null; }
+          else {
+            const nm = c.name || c.id.slice(4);
+            if (this.sim && this.sim.outputs && nm in this.sim.outputs) v = normVal(this.sim.outputs[nm]);
+            else { const pv = this._pinVal(pk(c.id, 'P')); v = pv ? pv.v : null; }
+          }
+          if (v !== '0' && v !== '1') { value = null; break; }
+          value = value * 2 + (v === '1' ? 1 : 0);
+        }
+        // (the level's word, or the number: two's complement for signed: true — SPICE.groupText, logic.js)
+        const word = value == null ? '?' : SPICE.groupText(g, value);
+        const name = String(g.name == null ? '' : g.name);
+        // the bracket: 7 units outside the widest name, on the board
+        const nameEdge = (c) => { const w = this._textW(c.name || c.id, 17, '700'); return isIn ? c.x - 36 - w : c.x + 27 + w; };
+        const edges = members.map(nameEdge);
+        const x = isIn ? Math.max(4, Math.min.apply(null, edges) - 7) : Math.min(BOARD_W - 4, Math.max.apply(null, edges) + 7);
+        const ys = members.map((c) => c.y);
+        const y0 = Math.min.apply(null, ys) - 22, y1 = Math.max.apply(null, ys) + 22;
+        // a name that reaches the bracket (a four-letter lamp at the board's edge): the bracket leaves a gap for it
+        const cuts = members.filter((c, i) => (isIn ? edges[i] < x + 3 : edges[i] > x - 3)).map((c) => c.y);
+        // the label: above the bracket; below it when the board's edge, a switch, a lamp or a rail is in the way
+        const px = this._fontPx(15);
+        const wordUi = /[^\x00-\x7f]/.test(word);
+        const gap = px * 0.45;
+        // (room for the widest value the group can show, so that the label's box does not change as switches flip)
+        const isUi = (t) => /[^\x00-\x7f]/.test(t);
+        const words = ['?', String(Math.pow(2, members.length) - 1)].concat(g.signed === true && members.length > 1 ? ['\u2212' + Math.pow(2, members.length - 1)] : []).concat(Object.keys(g.labels || {}).map((v) => String(g.labels[v])));
+        const wName = name ? this._textW(name, 15, '700') : 0;
+        const wWord = Math.max.apply(null, words.map((t) => this._textW(t, 15, '800', isUi(t) ? 'ui' : null)));
+        const tw = wName + (name ? gap : 0) + wWord;
+        const lx0 = isIn ? x - 1 : x + 1 - tw, lx1 = lx0 + tw;
+        // (the names grow in the small whole-board view of a phone: there the label may touch the board's frame)
+        const free = (r) => r[1] >= -6 && r[3] <= BOARD_H + 6 && out.every((m) => rectGap(r, m.label) >= 0) && fixed.every((c) => {
+          if (members.indexOf(c) >= 0) return true;
+          const k = IO_KEEP[c.type] || RAIL_KEEP[c.type];
+          return rectGap(r, [c.x + k[0], c.y + k[1], c.x + k[2], c.y + k[3]]) >= 0;
+        });
+        const above = [lx0, y0 - 5 - px, lx1, y0 - 5], below = [lx0, y1 + 5, lx1, y1 + 5 + px];
+        const label = free(above) || !free(below) ? above : below;
+        out.push({
+          name, side: isIn ? 'in' : 'out', value, word, wordUi, text: name ? name + ' ' + word : word, x, y0, y1, cuts, label, wName, gap,
+          rect: [Math.min(lx0, x - 1), Math.min(y0, label[1]), Math.max(lx1, x + 7 * (isIn ? 1 : -1), x + 1), Math.max(y1, label[3])],
+        });
+      }
+      return out;
+    }
+    // the same, for tests and the UI: world and client rects of every bracket with its label
+    getGroupMarks() {
+      const cr = this.canvas.getBoundingClientRect();
+      const toClient = (r) => { const a = this.worldToScreen(r[0], r[1]), b = this.worldToScreen(r[2], r[3]); return { x: cr.left + a[0], y: cr.top + a[1], w: b[0] - a[0], h: b[1] - a[1] }; };
+      return this._groupMarks().map((m) => ({ name: m.name, side: m.side, value: m.value, text: m.text, world: m.rect.slice(), rect: toClient(m.rect), label: toClient(m.label) }));
+    }
+    _drawGroups(ctx) {
+      const marks = this._groupMarks();
+      if (!marks.length) return;
+      const T = this.theme;
+      ctx.save();
+      for (const m of marks) {
+        const d = m.side === 'in' ? 1 : -1;
+        const col = m.side === 'in' ? T.cyan : T.amber;
+        ctx.strokeStyle = rgba(col, 0.6); ctx.lineWidth = this._lw(1.6, 1.1);
+        ctx.beginPath();
+        ctx.moveTo(m.x + 7 * d, m.y0); ctx.lineTo(m.x, m.y0);
+        let y = m.y0;
+        for (const cy of m.cuts.slice().sort((a, b) => a - b)) {
+          const h = this._fontPx(17) * 0.62;
+          if (cy - h > y) ctx.lineTo(m.x, cy - h);
+          y = Math.max(y, cy + h);
+          ctx.moveTo(m.x, Math.min(y, m.y1));
+        }
+        ctx.lineTo(m.x, m.y1); ctx.lineTo(m.x + 7 * d, m.y1);
+        ctx.stroke();
+        const ly = (m.label[1] + m.label[3]) / 2 + 0.5;
+        // switches: name then value from the bracket; lamps: the value ends at the bracket, the name before it
+        const wc = m.value == null ? T.muted : T.text, fam = m.wordUi ? 'ui' : null;
+        if (m.side === 'in') {
+          if (m.name) this._text(ctx, m.name, m.label[0], ly, 15, rgba(col, 0.95), 'left', '700');
+          this._text(ctx, m.word, m.label[0] + (m.name ? m.wName + m.gap : 0), ly, 15, wc, 'left', '800', fam);
+        } else {
+          const ww = this._textW(m.word, 15, '800', fam);
+          this._text(ctx, m.word, m.label[2], ly, 15, wc, 'right', '800', fam);
+          if (m.name) this._text(ctx, m.name, m.label[2] - ww - m.gap, ly, 15, rgba(col, 0.95), 'right', '700');
+        }
+      }
+      ctx.restore();
     }
 
     _drawIn(ctx, c) {
@@ -11278,6 +12720,7 @@ html:not(:lang(zh)) .title-foot { position:static; grid-column:1 / -1; align-sel
  *     icon,      // SVG string of the part (gate-mode parts), or null = a plain chip
  *     alive(),   // false = the player left the level: remove the overlay at once, no landing
  *     onLand(),  // called when the part reaches its button (not for the fade-out variants)
+ *     avoid,     // elements the badge keeps clear of when it lands at the top of the board (the 目标 chip)
  *     badge,     // text such as 'OR 已入库', used when there is no target: the next level's 零件栏 does not
  *                // offer the new part, so it lands on a small badge with this text instead (see below)
  *   })
@@ -11525,6 +12968,14 @@ html:not(:lang(zh)) .title-foot { position:static; grid-column:1 / -1; align-sel
         } else {                                                                              // the top of the board
           const b = boardR || { x: 0, y: 0, w: vw, h: vh };
           bx = b.x + b.w / 2 - bw / 2; by = b.y + 10;
+          // v1.4 (review P3-10): … below what the UI shows there (opts.avoid: the 目标 chip, which lies across the
+          // top of the board on a phone; the badge used to cover half of the next level's goal)
+          bx = clamp(bx, 6, Math.max(6, vw - bw - 6));
+          const lim = b.y + b.h - bh - 6;
+          (Array.isArray(opts.avoid) ? opts.avoid : []).map(visibleRect).filter(Boolean).sort((p, q) => p.y - q.y).forEach(a => {
+            const hit = bx < a.x + a.w + 6 && bx + bw > a.x - 6 && by < a.y + a.h + 6 && by + bh > a.y - 6;
+            if (hit && a.y + a.h + 8 <= lim) by = a.y + a.h + 8;
+          });
         }
         bx = clamp(bx, 6, Math.max(6, vw - bw - 6)); by = clamp(by, 6, Math.max(6, vh - bh - 6));
         badge.style.left = Math.round(bx) + 'px'; badge.style.top = Math.round(by) + 'px';
@@ -11909,6 +13360,12 @@ html:not(:lang(zh)) .title-foot { position:static; grid-column:1 / -1; align-sel
     const hints = obj(s.hints);
     Object.keys(hints).forEach(id => { const n = hintCount(hints[id]); if (n > 0) out.hints[id] = Math.min(n, 99); });
     if (!Object.prototype.hasOwnProperty.call(TEXT_SPEEDS, out.settings.textSpeed)) out.settings.textSpeed = 'normal';
+    // v1.4: the ending (seen key 'epilogue') is the scene after the last main level. A v1.3 save marked it seen
+    // after add-3; those lines are now the end of the 半加器 tier's closing scene, whose key that save also holds, so
+    // they do not play twice. The new ending has not been seen until the last main level is passed. (A save that
+    // has seen the last tier's opening scene is a v1.4 save: no v1.3 save holds that key, so it is left alone.)
+    const M = mainLevels(), last = M[M.length - 1];
+    if (out.seen.epilogue && last && !out.done[last.id] && !out.seen['tier:' + last.tier + ':intro']) delete out.seen.epilogue;
     return out;
   }
   function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S.save)); } catch (e) { /* storage full / private */ } }
@@ -12366,7 +13823,7 @@ html:not(:lang(zh)) .title-foot { position:static; grid-column:1 / -1; align-sel
         row));
     });
     if (S.save.seen.epilogue) {
-      // the last sentence follows the stars; 「加/乘法器」 is the player's own name for the next tier
+      // the last sentence follows the stars; it names the next tier, as the ending's last line does
       const allDone = L.every(l => S.save.done[l.id]);
       el.appendChild(h('div', { class: 'ending-note', testid: 'ending-note' },
         h('span', { text: tx('ui.select.ending') + (got >= total ? tx('ui.select.endingAll', { total: total }) : tx('ui.select.endingLeft', { n: total - got })) }),
@@ -12446,6 +13903,14 @@ html:not(:lang(zh)) .title-foot { position:static; grid-column:1 / -1; align-sel
       // a reload, or closed the page there (f6 G3; before, only 「继续游戏」 did this). playDialogue leaves out what
       // has been seen, so it plays once, and 剧情回顾 lists it from then on.
       if (idx > 0 && S.save.done[L[idx - 1].id]) passedSegs(L[idx - 1], level).forEach(sg => segs.push(sg));
+      // v1.4: when that level closed the tier before (its closing scene is in those segments), the closing scene
+      // and the new tier's opening are two scenes: they play as two dialogues, as they do through 「下一关」 (where
+      // the transition stands between them), not as one block of 27 lines (review P3-12)
+      const before = prevMain(level);
+      if (before && before.tier !== level.tier && segs.length) {
+        await playDialogue(segs.splice(0));
+        if (S.levelToken !== token) return;
+      }
       if (st.tierIntro && st.tierIntro[level.tier]) segs.push({ key: 'tier:' + level.tier + ':intro', lines: st.tierIntro[level.tier] });
       segs.push({ key: 'lvl:' + level.id + ':before', lines: level.dialogueBefore });
       await playDialogue(segs);
@@ -12568,6 +14033,7 @@ html:not(:lang(zh)) .title-foot { position:static; grid-column:1 / -1; align-sel
         badge: stored,
         palette: S.ref.root ? S.ref.root.querySelector('.palette') : null,
         board: S.ref.canvasHost || null,
+        avoid: [S.ref.goalChip],
         icon: built ? partIcon(type) : null,
         alive: () => S.levelToken === token && S.screen === 'level',
         onLand: () => Sound.play('place'),
@@ -12629,6 +14095,176 @@ html:not(:lang(zh)) .title-foot { position:static; grid-column:1 / -1; align-sel
     return portrait('order');
   }
 
+  // ------------------------------------------------------------------ 真值表: numbers and long tables (v1.4, CONTRACT §8)
+  // level.groups = [{ name, bits: [MSB … LSB], labels? }]: the signals of a group are read as one binary number and
+  // get one column (「按数」: decimal, or the value's label; 「按位」: the bits as one string, MSB first). A column
+  // stands where the group's first signal stands in level.inputs / level.outputs; signals in no group are columns
+  // of their own, as before. A group that mixes inputs and outputs, names a signal the level does not have or
+  // shares a signal with an earlier group is not used. A level without groups gets today's table.
+  let TRUTH_BITS = false;   // the player's 按位 / 按数 choice, kept while the page is open
+  const TT_COLS = new WeakMap(), TT_SHOWN_OF = new WeakMap();   // per level object: its columns, its shown rows
+  function truthCols(level) {
+    if (level && TT_COLS.has(level)) return TT_COLS.get(level);
+    const ins = (level && level.inputs) || [], outs = (level && level.outputs) || [];
+    const of = {};
+    let grouped = false;
+    ((level && level.groups) || []).forEach(g => {
+      const bits = g && Array.isArray(g.bits) ? g.bits : [];
+      if (!bits.length || bits.some(b => of[b]) || new Set(bits).size !== bits.length) return;
+      if (!(bits.every(b => ins.includes(b)) || bits.every(b => outs.includes(b)))) return;
+      const col = { name: String(g.name), bits: bits.slice(), group: true, labels: g.labels || null, signed: g.signed === true };
+      bits.forEach(b => { of[b] = col; });
+      grouped = true;
+    });
+    const cols = names => { const out = []; names.forEach(n => { const c = of[n] || { name: n, bits: [n], group: false, labels: null }; if (!out.includes(c)) out.push(c); }); return out; };
+    const res = { ins: cols(ins), outs: cols(outs), grouped: grouped };
+    if (level) TT_COLS.set(level, res);
+    return res;
+  }
+  // a group's number in a row of values ({ name: 0 | 1 }); null when a bit is not 0 or 1 (open, Z, X)
+  function colNum(col, vals) {
+    let n = 0;
+    for (let k = 0; k < col.bits.length; k++) { const v = (vals || {})[col.bits[k]]; if (v !== 0 && v !== 1) return null; n = n * 2 + v; }
+    return n;
+  }
+  // what a column shows for a row of values → { text, cls }. zero: a missing value counts as 0 (the inputs of a row)
+  function colShow(col, vals, zero) {
+    const get = n => { const v = (vals || {})[n]; return zero ? (v ? 1 : 0) : v; };
+    if (!col.group) { const v = get(col.name); return { text: fmtVal(v), cls: valClass(v) }; }
+    if (TRUTH_BITS) return { text: col.bits.map(n => fmtVal(get(n))).join(''), cls: 'bits' };
+    const n = colNum(col, zero ? Object.fromEntries(col.bits.map(b => [b, get(b)])) : vals);
+    if (n == null) {   // no number: all bits open reads Z, as a single lamp does; anything else is ?
+      const vs = col.bits.map(get), same = vs.every(v => v === vs[0]) && vs[0] != null;
+      return { text: same ? fmtVal(vs[0]) : '?', cls: 'num ' + (same ? valClass(vs[0]) : 'vx') };
+    }
+    // (the label, or the number: two's complement for a group with signed: true — SPICE.groupText, logic.js)
+    const lab = col.labels && col.labels[n] != null;
+    return { text: SPICE.groupText(col, n), cls: lab ? 'num lab' : 'num ' + (n ? 'v1' : 'v0') };
+  }
+  // The fail message of a row whose outputs are wrong (review P2-5). 按数: a group is reported as the table shows
+  // it, one sentence a wrong group: 「输出 D 应为 2，实际为 1」 (with the level's words where the group has labels).
+  // A group with every lamp open: 「输出 D 悬空：…」 once. 按位, levels without groups, signals in no group, and a group
+  // with some bit that is not 0 or 1 (open, X): the sentences of logic.js, one per bit. Messages about the whole circuit (a short, a loop) are not touched.
+  function failDetail(lvl, row) {
+    const base = (row && (row.message || (row.sim && row.sim.message))) || tx('ui.run.mismatch');
+    const C = truthCols(lvl);
+    if (!C.grouped || TRUTH_BITS || !row || !row.message || !row.expected || (row.sim && row.sim.ok === false)) return base;
+    const exp = row.expected, act = row.actual || {}, msgs = [];
+    const bit = o => {
+      const a = act[o];
+      if (a === 'Z') return tx('run.outFloating', { out: o });
+      if (a === 'X') return tx(lvl.mode !== 'switch' ? 'run.outLoop' : 'run.outX', { out: o });
+      if (a === undefined) return tx('run.outMissing', { out: o });
+      return tx('run.outWrong', { out: o, want: exp[o], got: a });
+    };
+    C.outs.forEach(c => {
+      const bad = c.bits.filter(b => b in exp && act[b] !== exp[b]);
+      if (!bad.length) return;
+      if (c.group && colNum(c, act) != null && colNum(c, exp) != null) msgs.push(tx('run.outWrong', { out: c.name, want: colShow(c, exp).text, got: colShow(c, act).text }));
+      else if (c.group && c.bits.every(b => act[b] === 'Z')) msgs.push(tx('run.outFloating', { out: c.name }));   // nothing wired to the whole group
+      else bad.forEach(o => msgs.push(bit(o)));
+    });
+    return msgs.length ? msgs.join(tx('list.semi')) : base;
+  }
+  const colSame = (col, a, b) => col.bits.every(n => (a || {})[n] === (b || {})[n]);
+  // 「A=9，B=7」: the inputs of a row for the status line and the fail message
+  function colsText(cols, vals, zero) { return cols.map(c => c.name + '=' + colShow(c, vals, zero).text); }
+  // Long tables (level.showRows, CONTRACT §8): a table of more than TT_LONG rows shows only the rows the level
+  // names in showRows (in the level's order) and one summary row. Without showRows a table of up to TT_ALL rows
+  // shows every row, as before, and a longer one its first TT_SHOWN rows: the table never has more than
+  // TT_ALL rows in the page, whatever the level (alu-7 has 1024 tests).
+  const TT_LONG = 32, TT_ALL = 64, TT_SHOWN = 16;
+  function truthShown(level) {
+    if (level && TT_SHOWN_OF.has(level)) return TT_SHOWN_OF.get(level);
+    const n = ((level && level.tests) || []).length;
+    let rows = [];
+    if (n > TT_LONG) ((level && level.showRows) || []).forEach(i => { if (Number.isInteger(i) && i >= 0 && i < n && !rows.includes(i) && rows.length < TT_LONG) rows.push(i); });
+    if (!rows.length) rows = Array.from({ length: n <= TT_ALL ? n : TT_SHOWN }, (_, i) => i);
+    if (level) TT_SHOWN_OF.set(level, rows);
+    return rows;
+  }
+  function truthModeSwitch() {
+    const R = S.ref;
+    const btn = (bits, key) => {
+      const b = h('button', { type: 'button', class: 'tt-mode-b', testid: 'truth-mode-' + (bits ? 'bits' : 'num'), 'aria-pressed': String(TRUTH_BITS === bits), text: tx(key) });
+      b.addEventListener('click', () => {
+        if (TRUTH_BITS === bits) return;
+        TRUTH_BITS = bits;
+        Sound.play('toggle');
+        Array.from(R.ttMode.children).forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+        rebuildTruth(); renderLiveChip();
+        // the fail message of the last run follows the table's view
+        const f = R.fail, d = f && !f.hidden && S.failRow && S.failRow.lvl === S.level ? f.querySelector('.body .d') : null;
+        if (d) { d.textContent = failDetail(S.failRow.lvl, S.failRow.row); placeFail(); }
+      });
+      return b;
+    };
+    R.ttMode = h('span', { class: 'tt-mode', role: 'group', 'aria-label': tx('ui.truth.modeAria') }, btn(false, 'ui.truth.byNum'), btn(true, 'ui.truth.byBits'));
+    return R.ttMode;
+  }
+  // the table of the 真值表 for the level: the shown rows, a row added by a run (R.ttExtra: a failing row that the
+  // table did not show) and, on a long table, the summary row. Sets R.rows (the rows in the page, each with its
+  // index i in level.tests), R.rowAt (by that index) and R.rest (the summary row).
+  function buildTruthTable(level) {
+    const R = S.ref;
+    const C = truthCols(level), ins = C.ins, outs = C.outs;
+    const tests = level.tests || [];
+    const tbl = h('table', { class: 'tt' + (C.grouped ? ' tt-num' + (TRUTH_BITS ? ' tt-bits' : '') : '') });
+    const thead = h('thead');
+    thead.appendChild(h('tr', null,
+      h('th', { class: 'grp', colspan: ins.length, text: tx('ui.truth.in') }),
+      h('th', { class: 'grp sep', colspan: outs.length, text: tx('ui.truth.want') }),
+      h('th', { class: 'grp sep', colspan: outs.length, text: tx('ui.truth.got') }),
+      h('th', { class: 'grp' })));
+    // 按位: a group's header names its first and last signal (A3…A0), so the order of the bits can be read
+    const head = (c, cls) => c.group
+      ? h('th', { class: cls, title: c.bits.join(' '), text: TRUTH_BITS && c.bits.length > 1 ? c.bits[0] + '…' + c.bits[c.bits.length - 1] : c.name })
+      : h('th', { class: cls, text: c.name });
+    thead.appendChild(h('tr', null,
+      ins.map(c => head(c, 'in')),
+      outs.map((c, j) => head(c, 'exp' + (j === 0 ? ' sep' : ''))),
+      outs.map((c, j) => head(c, 'act' + (j === 0 ? ' sep' : ''))),
+      h('th', { text: '' })));
+    tbl.appendChild(thead);
+    const tb = h('tbody');
+    R.rows = []; R.rowAt = {}; R.rest = null;
+    const addRow = (i) => {
+      const t = tests[i]; if (!t || R.rowAt[i]) return;
+      const act = outs.map((c, j) => h('td', { class: 'act' + (j === 0 ? ' sep' : ''), text: '·' }));
+      const mark = h('td', { class: 'mark', text: '' });
+      const tr = h('tr', { testid: 'truth-row-' + i, tabindex: '0', title: tx('ui.truth.rowTitle') },
+        ins.map(c => { const s = colShow(c, t.inputs, true); return h('td', { class: s.cls, text: s.text }); }),
+        outs.map((c, j) => { const s = colShow(c, t.expected); return h('td', { class: s.cls + (j === 0 ? ' sep' : ''), text: s.text }); }),
+        act, mark);
+      tr.addEventListener('click', () => setInputsFromRow(i));
+      tr.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setInputsFromRow(i); } });
+      const row = { i, tr, act, mark };
+      R.rows.push(row); R.rowAt[i] = row;
+      tb.appendChild(tr);
+    };
+    truthShown(level).forEach(addRow);
+    if (R.ttExtra != null) { addRow(R.ttExtra); if (R.rowAt[R.ttExtra]) R.rowAt[R.ttExtra].tr.classList.add('tt-added'); }
+    if (R.rows.length < tests.length) {
+      const n = tests.length - R.rows.length;
+      const td = h('td', { colspan: ins.length + 2 * outs.length, text: tx('ui.truth.rest', { n: n }) });
+      const mark = h('td', { class: 'mark', text: '' });
+      const tr = h('tr', { class: 'tt-rest', testid: 'truth-rest', title: tx('ui.truth.restTitle') }, td, mark);
+      R.rest = { tr, td, mark, n };
+      tb.appendChild(tr);
+    }
+    tbl.appendChild(tb);
+    return tbl;
+  }
+  // the table again (the 按位 / 按数 switch; a run added or took away its extra row), in the same box
+  function rebuildTruth() {
+    const R = S.ref;
+    if (!R.ttWrap || !S.level) return;
+    const top = R.ttWrap.scrollTop;
+    R.ttWrap.replaceChildren(buildTruthTable(S.level));
+    R.ttWrap.scrollTop = top;
+    renderTruth();
+  }
+
   function buildInfoPanel(level) {
     const R = S.ref;
     const who = charByClient(level);
@@ -12639,39 +14275,13 @@ html:not(:lang(zh)) .title-foot { position:static; grid-column:1 / -1; align-sel
         h('p', { text: level.brief || '' })));
     const goal = h('div', { class: 'goal' }, h('div', { class: 'lbl', text: tx('ui.info.goal') }), h('div', { class: 'txt', text: level.goal || '' }));
 
-    // truth table
-    const ins = level.inputs || [], outs = level.outputs || [];
-    const tbl = h('table', { class: 'tt' });
-    const thead = h('thead');
-    thead.appendChild(h('tr', null,
-      h('th', { class: 'grp', colspan: ins.length, text: tx('ui.truth.in') }),
-      h('th', { class: 'grp sep', colspan: outs.length, text: tx('ui.truth.want') }),
-      h('th', { class: 'grp sep', colspan: outs.length, text: tx('ui.truth.got') }),
-      h('th', { class: 'grp' })));
-    thead.appendChild(h('tr', null,
-      ins.map(n => h('th', { class: 'in', text: n })),
-      outs.map((n, j) => h('th', { class: 'exp' + (j === 0 ? ' sep' : ''), text: n })),
-      outs.map((n, j) => h('th', { class: 'act' + (j === 0 ? ' sep' : ''), text: n })),
-      h('th', { text: '' })));
-    tbl.appendChild(thead);
-    const tb = h('tbody');
-    R.rows = [];
-    (level.tests || []).forEach((t, i) => {
-      const act = outs.map((n, j) => h('td', { class: 'act' + (j === 0 ? ' sep' : ''), text: '·' }));
-      const mark = h('td', { class: 'mark', text: '' });
-      const tr = h('tr', { testid: 'truth-row-' + i, tabindex: '0', title: tx('ui.truth.rowTitle') },
-        ins.map(n => { const v = (t.inputs || {})[n] || 0; return h('td', { class: valClass(v), text: fmtVal(v) }); }),
-        outs.map((n, j) => { const v = (t.expected || {})[n]; return h('td', { class: valClass(v) + (j === 0 ? ' sep' : ''), text: fmtVal(v) }); }),
-        act, mark);
-      tr.addEventListener('click', () => setInputsFromRow(i));
-      tr.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setInputsFromRow(i); } });
-      R.rows.push({ tr, act, mark });
-      tb.appendChild(tr);
-    });
-    tbl.appendChild(tb);
+    // truth table (its rows and cells: buildTruthTable)
+    R.ttExtra = null;
+    const tbl = buildTruthTable(level);
+    const modeSw = truthCols(level).grouped ? truthModeSwitch() : null;
     const truth = h('div', { class: 'truth', testid: 'truth' },
-      h('div', { class: 'sec-h' }, h('span', { class: 'pad' }), tx('ui.truth.title'), h('span', { class: 'grow' }), h('span', { class: 'note', text: tx('ui.truth.rows', { n: (level.tests || []).length }) })),
-      h('div', { class: 'tt-wrap' }, tbl),
+      h('div', { class: 'sec-h' }, h('span', { class: 'pad' }), tx('ui.truth.title'), h('span', { class: 'grow' }), modeSw, h('span', { class: 'note', text: tx('ui.truth.rows', { n: (level.tests || []).length }) })),
+      R.ttWrap = h('div', { class: 'tt-wrap' }, tbl),
       // visible on touch screens too (a title tooltip never shows there)
       h('p', { class: 'tt-tip', testid: 'truth-tip', html: icon('tap') + '<span>' + esc(tx('ui.truth.tip')) + '</span>' }));
     R.truth = truth;
@@ -13067,8 +14677,10 @@ html:not(:lang(zh)) .title-foot { position:static; grid-column:1 / -1; align-sel
   function renderTruth() {
     const R = S.ref, lvl = S.level;
     if (!R.rows || !lvl) return;
-    const live = liveRowIndex(), outs = lvl.outputs || [];
-    R.rows.forEach((row, i) => {
+    const live = liveRowIndex(), outs = truthCols(lvl).outs;
+    // only the rows in the page (a long table shows a few of its rows: buildTruthTable)
+    R.rows.forEach(row => {
+      const i = row.i;
       const mk = S.runMarks[i];
       row.tr.classList.toggle('live', i === live);
       row.tr.classList.toggle('pass', !!(mk && mk.passed && !mk.running));
@@ -13077,24 +14689,32 @@ html:not(:lang(zh)) .title-foot { position:static; grid-column:1 / -1; align-sel
       let vals = null;
       if (mk && mk.actual) vals = mk.actual;
       else if (i === live && S.sim) vals = S.sim.outputs || {};
-      outs.forEach((n, j) => {
+      const exp = (lvl.tests[i] || {}).expected || {};
+      outs.forEach((c, j) => {
         const td = row.act[j];
-        const exp = ((lvl.tests[i] || {}).expected || {})[n];
         if (vals) {
-          const v = vals[n];
-          td.textContent = fmtVal(v);
-          td.classList.toggle('bad', !!mk && v !== exp);
+          td.textContent = colShow(c, vals).text;
+          td.classList.toggle('bad', !!mk && !colSame(c, vals, exp));
         } else { td.textContent = '·'; td.classList.remove('bad'); }
       });
       row.mark.textContent = mk ? (mk.running ? '▸' : mk.passed ? '✓' : '✗') : '';
     });
+    if (R.rest) {
+      const ok = !!S.runMarks.rest;
+      R.rest.tr.classList.toggle('pass', ok);
+      R.rest.td.textContent = tx(ok ? 'ui.truth.restPassed' : 'ui.truth.rest', { n: R.rest.n });
+      R.rest.mark.textContent = ok ? '✓' : '';
+    }
   }
   function renderLiveChip() {
     const c = S.ref.liveChip, lvl = S.level;
     if (!c || !lvl) return;
     const sim = S.sim;
-    const ins = (lvl.inputs || []).map(n => '<span class="' + (S.inputs[n] ? 'v1' : '') + '">' + esc(n) + '=' + (S.inputs[n] ? 1 : 0) + '</span>').join(' ');
-    const outs = (lvl.outputs || []).map(n => { const v = sim && sim.outputs ? sim.outputs[n] : undefined; return '<span class="' + (v === 1 ? 'v1' : '') + '">' + esc(n) + '=' + fmtVal(v) + '</span>'; }).join(' ');
+    // a group (level.groups) is one value: A=9 B=7 → S=16; other signals as before
+    const C = truthCols(lvl);
+    const piece = (col, vals, zero) => { const s = colShow(col, vals, zero); return '<span class="' + (s.cls.split(' ').includes('v1') ? 'v1' : '') + '">' + esc(col.name) + '=' + esc(s.text) + '</span>'; };
+    const ins = C.ins.map(col => piece(col, S.inputs, true)).join(' ');
+    const outs = C.outs.map(col => piece(col, sim && sim.outputs ? sim.outputs : {}, false)).join(' ');
     let extra = '';
     if (sim && !sim.ok && sim.message) extra = '  <span class="bad">' + esc(sim.message) + '</span>';
     else if (sim && sim.warnings && sim.warnings.length) extra = '  <span class="warn">' + esc(sim.warnings[0]) + '</span>';
@@ -13151,15 +14771,20 @@ html:not(:lang(zh)) .title-foot { position:static; grid-column:1 / -1; align-sel
     const R = S.ref;
     let cs = null;
     try { cs = getComputedStyle(ta); } catch (e) { cs = null; }
+    // The numbers are measured again whenever the field's width changes. That includes the field getting a width
+    // at all: on a phone the 网表 is on a tab of its own, and a text that arrived while another tab was showing
+    // could not be measured (v1.4 review P3-11: the long X lines of ADD4 wrapped under numbers one row tall, so
+    // every number after them stood a row too high until the field was typed in). Watched from the first call.
+    if (ta.__gutterRO !== true && typeof ResizeObserver !== 'undefined') {
+      ta.__gutterRO = true;
+      let w = ta.clientWidth;
+      new ResizeObserver(() => { if (S.ref.nlInput === ta && ta.clientWidth !== w) { w = ta.clientWidth; renderGutter(); } }).observe(ta);
+    }
     if (!cs || cs.whiteSpace.indexOf('wrap') < 0 || !ta.clientWidth) return null;   // no wrapping: every line is one row
     let m = R.nlMirror;
     if (!m || !m.isConnected) {
       m = R.nlMirror = h('div', { class: 'nl-mirror', 'aria-hidden': 'true' });
       ta.parentNode.appendChild(m);
-      if (typeof ResizeObserver !== 'undefined') {
-        let w = ta.clientWidth;
-        new ResizeObserver(() => { if (S.ref.nlInput === ta && ta.clientWidth !== w) { w = ta.clientWidth; renderGutter(); } }).observe(ta);
-      }
     }
     m.style.width = Math.max(0, ta.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0)) + 'px';
     m.replaceChildren.apply(m, lines.map(ln => h('div', { text: ln || '\u200b' })));
@@ -13731,6 +15356,7 @@ html:not(:lang(zh)) .title-foot { position:static; grid-column:1 / -1; align-sel
   const FAIL_SHORT_PX = 430;
   function showFail(title, detail, action) {
     const f = S.ref.fail; if (!f) return;
+    S.failRow = null;
     const tg = h('button', { class: 'tg', testid: 'fail-toggle', html: icon('chev'), onclick: () => { Sound.play('click'); setFailCompact(!f._compact); } });
     f.replaceChildren(
       h('span', { class: 'ico', html: icon('alert') }),
@@ -13881,7 +15507,14 @@ html:not(:lang(zh)) .title-foot { position:static; grid-column:1 / -1; align-sel
     // at once: the whole verdict, third star included, is over about 1.7 s after the press for any table. A slow
     // device catches up: a row whose time has already
     // passed is marked at once, without its own repaint, and the closing pause shrinks to nothing when late.
-    const step = FAST ? 0 : Math.min(RUN_ROW_MS, RUN_ROWS_MS / Math.max(1, rows.length));
+    // A long table (level.showRows): every row was checked by runLevel above; the rows of the table are played, in
+    // the table's order, with the same pacing (16 shown rows: 75 ms each), then the summary row is marked
+    // 「其余 n 行全部通过」. When all shown rows pass and another row fails, that row is added to the table and the
+    // run stops on it. A row that an earlier run added goes first.
+    const shown = truthShown(lvl).filter(i => i < rows.length);
+    const long = shown.length < rows.length;
+    if (R.ttExtra != null) { R.ttExtra = null; rebuildTruth(); }
+    const step = FAST ? 0 : Math.min(RUN_ROW_MS, RUN_ROWS_MS / Math.max(1, shown.length));
     const quick = step < 200;   // short rows: a softer tick on every other row, not a buzz
     const until = ms => sleep(Math.max(0, t0 + ms - performance.now()));
     const errs = res.errors || [];
@@ -13894,40 +15527,58 @@ html:not(:lang(zh)) .title-foot { position:static; grid-column:1 / -1; align-sel
     }
     R.runChip.hidden = false;
     let failedAt = -1;
-    for (let i = 0; i < rows.length; i++) {
-      if (S.runToken !== token) return res;
+    const showRow = (i) => {   // the board, the switches and the status line as in row i
       const row = rows[i];
+      (lvl.inputs || []).forEach(n => { S.inputs[n] = (row.inputs || {})[n] ? 1 : 0; });
+      S.sim = row.sim || S.sim;
+      edCall('setSimResult', row.sim || null);
+    };
+    for (let k = 0; k < shown.length; k++) {
+      if (S.runToken !== token) return res;
+      const i = shown[k], row = rows[i];
       // behind the clock (slow device): a passing row whose whole slot is over is marked without a
       // repaint or a wait; the next row on time (or the last row) paints all of them at once
-      if (step && row.passed && i < rows.length - 1 && performance.now() - t0 >= (i + 1) * step) {
+      if (step && row.passed && k < shown.length - 1 && performance.now() - t0 >= (k + 1) * step) {
         S.runMarks[i] = { passed: true, actual: row.actual || {} };
         continue;
       }
       S.runMarks[i] = { running: true, actual: null };
-      (lvl.inputs || []).forEach(n => { S.inputs[n] = (row.inputs || {})[n] ? 1 : 0; });
-      S.sim = row.sim || S.sim;
-      edCall('setSimResult', row.sim || null);
-      R.runChip.textContent = tx('ui.run.progress', { i: i + 1, n: rows.length });
+      showRow(i);
+      // on a long table the count runs over all the rows: they are all being checked
+      R.runChip.textContent = tx('ui.run.progress', { i: long ? (k === shown.length - 1 ? rows.length : Math.round((k + 1) * rows.length / shown.length)) : k + 1, n: rows.length });
       renderTruth(); renderLiveChip();
-      const tr = R.rows && R.rows[i] && R.rows[i].tr;
+      const tr = R.rowAt && R.rowAt[i] && R.rowAt[i].tr;
       if (tr && !FAST) runShowRow(tr);
-      if (!quick) Sound.play('tick'); else if (i % 2 === 0) Sound.play('tick-soft');
-      if (step) await until((i + 0.6) * step);
+      if (!quick) Sound.play('tick'); else if (k % 2 === 0) Sound.play('tick-soft');
+      if (step) await until((k + 0.6) * step);
       if (S.runToken !== token) return res;
       S.runMarks[i] = { passed: !!row.passed, actual: row.actual || {} };
       renderTruth();
       if (!row.passed) { failedAt = i; break; }
-      if (step) await until((i + 1) * step);
+      if (step) await until((k + 1) * step);
+    }
+    if (S.runToken !== token) return res;
+    if (long && failedAt < 0) {
+      const f = rows.findIndex((r, i) => !r.passed && !shown.includes(i));
+      if (f >= 0) {
+        // a row the table does not show fails: it joins the table, and the run stops on it
+        failedAt = f;
+        R.ttExtra = f;
+        S.runMarks[f] = { passed: false, actual: rows[f].actual || {} };
+        showRow(f);
+        rebuildTruth(); renderLiveChip();
+      } else if (res.passed) { S.runMarks.rest = true; renderTruth(); }
     }
     if (S.runToken !== token) return res;
     S.running = false; setRunUi(false);
     if (failedAt >= 0 || !res.passed) {
       const i = failedAt >= 0 ? failedAt : (res.firstFail >= 0 ? res.firstFail : 0);
       const row = rows[i] || {};
-      const insTxt = (lvl.inputs || []).map(n => n + '=' + ((row.inputs || {})[n] ? 1 : 0)).join(tx('list.comma'));
+      const insTxt = colsText(truthCols(lvl).ins, row.inputs, true).join(tx('list.comma'));
       R.runChip.textContent = tx('ui.run.rowFailed', { n: i + 1 });
-      runShowEnd(R.rows && R.rows[i] && R.rows[i].tr);
-      showFail(insTxt ? tx('ui.run.rowFailedWith', { n: i + 1, inputs: insTxt }) : tx('ui.run.rowFailed', { n: i + 1 }), row.message || (row.sim && row.sim.message) || tx('ui.run.mismatch'));
+      runShowEnd(R.rowAt && R.rowAt[i] && R.rowAt[i].tr);
+      showFail(insTxt ? tx('ui.run.rowFailedWith', { n: i + 1, inputs: insTxt }) : tx('ui.run.rowFailed', { n: i + 1 }), failDetail(lvl, row));
+      S.failRow = { lvl: lvl, row: row };
       Sound.play('fail');
       edCall('flash', 'fail');
       fx('setMood', 'tense');
@@ -13950,7 +15601,7 @@ html:not(:lang(zh)) .title-foot { position:static; grid-column:1 / -1; align-sel
     return res;
   }
   // the version of this build: SPICE.UI.version, and 「v1.2」 on the title screen and the end card
-  const VERSION = '1.3.0', VERSION_LABEL = 'v' + VERSION.split('.').slice(0, 2).join('.');
+  const VERSION = '1.4.0', VERSION_LABEL = 'v' + VERSION.split('.').slice(0, 2).join('.');
   // run pacing, ms from the press on 「运行测试」 (CONTRACT §11)
   // f6 G9: the whole verdict used to end 1.80–1.89 s after the press (rows 1.3 s, card at 1.45 s, entrance by 1.7 s,
   // stars by 1.85 s) and went over 2 s on a busy machine. Now: rows 1.2 s, card at 1.25 s, entrance over by 1.5 s,
@@ -14847,11 +16498,14 @@ html:not(:lang(zh)) .title-foot { position:static; grid-column:1 / -1; align-sel
   }
   // Does the circuit already satisfy a step? true/false for steps about the circuit (placed:, wire:),
   // null for steps that wait for an action (next, toggled, ran, netlist, …).
-  function tutStepState(step) {
+  // v1.4: a tutorial that places the same type again (alu-1: four FAs) counts: its n-th 'placed:FA' step holds
+  // once n FAs are on the board, so the second one is not taken as done by the first
+  function tutStepState(step, steps) {
     const u = (step && step.until) || '';
     if (u === 'placed' || u.indexOf('placed:') === 0) {
-      const type = u.slice(7);
-      return ((S.circuit && S.circuit.comps) || []).some(c => !type || c.type === type);
+      const type = u.slice(7), list = steps || (S.tut && S.tut.steps) || [];
+      const at = list.indexOf(step), nth = at < 0 ? 1 : list.slice(0, at + 1).filter(st => st && st.until === u).length;
+      return ((S.circuit && S.circuit.comps) || []).filter(c => !type || c.type === type).length >= nth;
     }
     const pair = wireSpec(u);
     return pair ? pinsConnected(pair[0], pair[1]) : null;
@@ -14860,9 +16514,9 @@ html:not(:lang(zh)) .title-foot { position:static; grid-column:1 / -1; align-sel
   // step is not (then there). An empty circuit starts at 0.
   function tutResumeIndex(steps) {
     let last = -1;
-    steps.forEach((st, i) => { if (tutStepState(st) === true) last = i; });
+    steps.forEach((st, i) => { if (tutStepState(st, steps) === true) last = i; });
     if (last < 0) return 0;
-    for (let i = 0; i <= last; i++) if (tutStepState(steps[i]) === false) return i;
+    for (let i = 0; i <= last; i++) if (tutStepState(steps[i], steps) === false) return i;
     return last + 1;
   }
   // first earlier circuit step that no longer holds (part deleted, wire removed, netlist edit), or -1;
@@ -14879,7 +16533,9 @@ html:not(:lang(zh)) .title-foot { position:static; grid-column:1 / -1; align-sel
     const target = step.target || null;
     showTabFor(target);
     const hl = canvasTarget(target) ? target : null;
-    edCall('setHighlight', hl);
+    // v1.4: the two ends of the wire the step asks for go along, so a close-up can show both (editor.setHighlight)
+    T.hlAlso = hl ? (wireSpec(step.until) || []).map(k => 'pin:' + k) : null;
+    edCall('setHighlight', hl, T.hlAlso);
     T.hl = hl;
     tutUndock(T);
     tutReveal(target);
@@ -14907,7 +16563,7 @@ html:not(:lang(zh)) .title-foot { position:static; grid-column:1 / -1; align-sel
     } else if (T.view === 'offscreen') {
       note = h('div', { class: 'note', text: tx('ui.tut.offscreen') });
       go = h('button', { class: 'btn btn-sm btn-primary', testid: 'tutorial-goto', text: tx('ui.tool.fitAria') });
-      go.addEventListener('click', () => { Sound.play('click'); edCall('fit'); setTimeout(placeTutorial, 30); });
+      go.addEventListener('click', () => { Sound.play('click'); edCall('showTarget'); setTimeout(placeTutorial, 30); });
     }
     const nextBtn = h('button', { class: 'btn btn-sm ' + (u === 'next' && !go ? 'btn-primary' : 'btn-ghost'), testid: 'tutorial-next', text: tx(u === 'next' ? (last ? 'ui.tut.gotIt' : 'ui.tut.next') : 'ui.tut.skipStep') });
     nextBtn.addEventListener('click', () => { Sound.play('click'); tutAdvance(true); });
@@ -14946,7 +16602,7 @@ html:not(:lang(zh)) .title-foot { position:static; grid-column:1 / -1; align-sel
   function tutReveal(target) {
     if (!target) return;
     if (canvasTarget(target)) {
-      if (tutTarget(target).offscreen) edCall('fit');
+      if (tutTarget(target).offscreen) edCall('showTarget');
       return;
     }
     const el = domTarget(target);
@@ -15099,7 +16755,7 @@ html:not(:lang(zh)) .title-foot { position:static; grid-column:1 / -1; align-sel
     if (on) { const a = document.activeElement; T.runFocus = a && T.bubble.contains(a) ? a.getAttribute('data-testid') : null; }
     T.layer.classList.toggle('tut-run', on);
     // f6 G7d: the editor's own ring around a canvas target goes with the bubble, and comes back with it
-    if (T.hl) edCall('setHighlight', on ? null : T.hl);
+    if (T.hl) edCall('setHighlight', on ? null : T.hl, T.hlAlso);
     // … and give it back when the bubble is back, unless the player (or a card) took the focus meanwhile
     if (!on && T.runFocus) {
       const b = T.bubble.querySelector('[data-testid="' + T.runFocus + '"]'), a = document.activeElement;
@@ -15177,6 +16833,12 @@ html:not(:lang(zh)) .title-foot { position:static; grid-column:1 / -1; align-sel
     ((S.circuit && S.circuit.comps) || []).forEach(c => ids.push(c.id));
     const out = [];
     ids.forEach((id, i) => { const r = edCall('getScreenRect', 'comp:' + id); if (r && isFinite(r.x) && r.w > 0 && r.h > 0) out.push({ x: r.x, y: r.y, w: r.w, h: r.h, own: i >= fixed }); });
+    // a switch's or a lamp's pin sits at the end of a long stub, well outside its box: it takes presses too
+    ids.slice(0, fixed).forEach(id => {
+      if (id.indexOf('IN:') !== 0 && id.indexOf('OUT:') !== 0) return;
+      const r = edCall('getScreenRect', 'pin:' + id + '.P');
+      if (r && isFinite(r.x)) out.push({ x: r.x, y: r.y, w: Math.max(r.w, 1), h: Math.max(r.h, 1), own: false });
+    });
     return out;
   }
   function placeTutorial() {
@@ -15230,6 +16892,24 @@ html:not(:lang(zh)) .title-foot { position:static; grid-column:1 / -1; align-sel
       // target on another tab or out of view: docked at the bottom
       left = (vw - bw) / 2;
       top = view === 'ok' ? clamp(vh * 0.28 - bh / 2, minTop, vh - bh - M) : vh - bh - M;
+      // v1.4 (review P3-16): a step without a target, read on the 任务 tab of a phone (the player went there; the
+      // board is on another tab): the bubble lay on the client's brief. It takes the place that covers least of what
+      // is read there (tutReads: brief and goal count double), which is the bottom of the screen. Decided once per
+      // step and screen size, so the bubble does not move while the panel is scrolled.
+      if (view === 'ok' && !target) {
+        const key = T.i + ':' + vw + 'x' + vh + ':' + S.tab;
+        if (!T.free || T.free.key !== key) {
+          const reads = tutReads();
+          let best = top;
+          if (reads.length) {
+            const cost = t => reads.reduce((a, p) => a + p.k * area(left, t, p), 0);
+            let c0 = cost(top);
+            [vh - bh - M, minTop].forEach(t => { const c = cost(t); if (c0 > 0 && c < c0 * 0.75) { c0 = c; best = t; } });
+          }
+          T.free = { key: key, top: best };
+        }
+        top = T.free.top;
+      }
     } else {
       // never cover the target or, for wiring steps, either pin; try hard not to cover the way between them
       const avoid = r ? [r] : [];

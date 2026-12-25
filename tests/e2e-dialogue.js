@@ -655,6 +655,41 @@ const noHScroll = page => page.evaluate(() => document.documentElement.scrollWid
       await page.click(T('settings-story-log'));
       check(!!(await page.$(T('story-scene-lvl:mos-1:after'))), '剧情回顾 lists the after-scene of mos-1');
       await ctx.close();
+      // v1.4 (review P3-12): the last level of a tier passed, its after-scene and the tier's closing scene never
+      // played. 继续游戏 plays them as one dialogue, and the next tier's opening with the level's before-scene as a
+      // second one (as 「下一关」 does with the transition between them), not as one block
+      ({ ctx, page } = await mk(await (async () => {
+        const c0 = await browser.newContext(); const p0 = await c0.newPage(); await p0.goto(BASE); await p0.waitForSelector(T('title-screen'));
+        const sv = await p0.evaluate(() => {
+          const s = { version: 1, done: {}, circuits: {}, seen: { prologue: true }, settings: { sound: false, textSpeed: 'instant' } };
+          const M = SPICE.MAIN_LEVELS, first = M.find(l => l.tier === 'alu'), prev = M[M.indexOf(first) - 1];
+          for (const l of M.slice(0, M.indexOf(first))) { s.done[l.id] = { stars: 1, metrics: {} }; s.seen['lvl:' + l.id + ':before'] = true; s.seen['lvl:' + l.id + ':after'] = true; s.seen['tut:' + l.id] = true; }
+          SPICE.TIERS.filter(t => t.id !== 'alu').forEach(t => { s.seen['tier:' + t.id + ':intro'] = true; s.seen['tier:' + t.id + ':outro'] = true; });
+          delete s.seen['lvl:' + prev.id + ':after']; delete s.seen['tier:' + prev.tier + ':outro'];
+          return s;
+        });
+        await c0.close(); return sv;
+      })(), 'dp5-tier'));
+      const tw = await sceneOf(page, () => {
+        const M = SPICE.MAIN_LEVELS, first = M.find(l => l.tier === 'alu'), prev = M[M.indexOf(first) - 1], st = SPICE.STORY;
+        return { level: first.id, closing: prev.dialogueAfter.length + st.tierOutro[prev.tier].length, firstClosing: prev.dialogueAfter[0].text,
+          opening: st.tierIntro.alu.length + first.dialogueBefore.length, firstOpening: st.tierIntro.alu[0].text };
+      });
+      await page.click(T('start'));
+      await page.waitForSelector(T('dialogue'));
+      st = await state(page);
+      check(st.level === tw.level && st.dialogue.total === tw.closing && await shownText(page) === tw.firstClosing,
+        '继续游戏 after the last level of a tier: first the after-scene and the tier\'s closing scene (' + tw.closing + ' lines)', { level: st.level, d: st.dialogue, want: tw });
+      for (let i = 0; i < tw.closing; i++) await page.click(T('dialogue-next'));
+      await page.waitForFunction(n => { const d = SPICE.UI.debug.state().dialogue; return d && d.total === n; }, tw.opening, { timeout: 5000 }).catch(() => {});
+      st = await state(page);
+      check(st.dialogue && st.dialogue.total === tw.opening && await shownText(page) === tw.firstOpening,
+        'then, as a dialogue of its own, the new tier\'s opening and the level\'s before-scene (' + tw.opening + ' lines)', { d: st.dialogue, text: await shownText(page), want: tw });
+      await page.click(T('dialogue-skip'));
+      await gone(page, 'dialogue');
+      st = await state(page);
+      check(st.save.seen['tier:adder:outro'] === true && st.save.seen['tier:alu:intro'] === true && st.save.seen['lvl:' + tw.level + ':before'] === true, 'all three scenes are marked seen', st.save.seen);
+      await ctx.close();
       // every level passed, the ending never played
       ({ ctx, page } = await mk(await (async () => {
         const c0 = await browser.newContext(); const p0 = await c0.newPage(); await p0.goto(BASE); await p0.waitForSelector(T('title-screen'));

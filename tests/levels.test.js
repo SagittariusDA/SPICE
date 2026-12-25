@@ -16,9 +16,18 @@ const NEED_LOGIC = HAVE_LOGIC ? {} : { skip: 'src/logic.js not present yet' };
 
 const ORDER = ['mos-1', 'mos-2', 'mos-3', 'mos-4', 'mos-5',
   'gate-1', 'gate-2', 'gate-3', 'gate-4', 'gate-5', 'gate-6', 'gate-7', 'gate-8',
-  'add-1', 'add-2', 'add-3'];
-const TIER_OF = { mos: 'mos', gate: 'gate', add: 'adder' };
-const MODE_OF_TIER = { mos: 'switch', gate: 'gate', adder: 'gate' };
+  'add-1', 'add-2', 'add-3',
+  'alu-1', 'alu-2', 'alu-3', 'alu-4', 'alu-5', 'alu-6', 'alu-7'];
+const TIER_OF = { mos: 'mos', gate: 'gate', add: 'adder', alu: 'alu' };
+const MODE_OF_TIER = { mos: 'switch', gate: 'gate', adder: 'gate', alu: 'gate' };
+// v1.4: the guided tutorial levels (CONTRACT §6): the tutorial places every part of the reference and asks for every wire
+const GUIDED_IDS = ['mos-1', 'mos-2', 'gate-1', 'add-1', 'alu-1'];
+// v1.4 (docs/DESIGN-v14-alu.md §3, E5): gate-mode levels with the power rails (VDD = 常量 1, GND = 常量 0 on the board)
+const GATE_RAILS = ['alu-2', 'alu-2s1', 'alu-3s2', 'alu-6s2', 'alu-7s1', 'alu-7s2'];
+// numbers of the 运算器 tier: the value of a row's switches named MSB first, and a number written into output names
+const val = (v, names) => names.reduce((s, n) => s * 2 + v[n], 0);
+const outBits = (names, x) => Object.fromEntries(names.map((n, i) => [n, Math.floor(x / 2 ** (names.length - 1 - i)) % 2]));
+const A4 = ['A3', 'A2', 'A1', 'A0'], B4 = ['B3', 'B2', 'B1', 'B0'];
 
 // Independent specification of every level's function (not read from levels.js).
 const SPEC = {
@@ -40,6 +49,26 @@ const SPEC = {
   'add-3': [['A1', 'A0', 'B1', 'B0'], ['S2', 'S1', 'S0'], v => {
     const s = 2 * v.A1 + v.A0 + 2 * v.B1 + v.B0;
     return { S2: (s >> 2) & 1, S1: (s >> 1) & 1, S0: s & 1 };
+  }],
+  'alu-1': [A4.concat(B4, ['CIN']), ['COUT', 'S3', 'S2', 'S1', 'S0'], v => outBits(['COUT', 'S3', 'S2', 'S1', 'S0'], val(v, A4) + val(v, B4) + v.CIN)],
+  'alu-2': [A4.concat(B4), ['C', 'D3', 'D2', 'D1', 'D0'], v => {
+    const a = val(v, A4), b = val(v, B4);
+    return Object.assign({ C: a >= b ? 1 : 0 }, outBits(['D3', 'D2', 'D1', 'D0'], (a - b + 16) % 16));
+  }],
+  'alu-3': [A4.concat(B4), ['GT', 'EQ', 'LT'], v => { const a = val(v, A4), b = val(v, B4); return { GT: +(a > b), EQ: +(a === b), LT: +(a < b) }; }],
+  'alu-4': [['A1', 'A0', 'B1', 'B0'], ['P3', 'P2', 'P1', 'P0'], v => outBits(['P3', 'P2', 'P1', 'P0'], val(v, ['A1', 'A0']) * val(v, ['B1', 'B0']))],
+  'alu-5': [A4.concat(['B1', 'B0']), ['P5', 'P4', 'P3', 'P2', 'P1', 'P0'], v => outBits(['P5', 'P4', 'P3', 'P2', 'P1', 'P0'], val(v, A4) * val(v, ['B1', 'B0']))],
+  'alu-6': [['F1', 'F0', 'A', 'B', 'CIN'], ['Y', 'COUT'], v => {
+    const op = v.F1 * 2 + v.F0;
+    if (op === 0) return { Y: v.A & v.B, COUT: 0 };
+    if (op === 1) return { Y: v.A | v.B, COUT: 0 };
+    const s = v.A + (op === 3 ? 1 - v.B : v.B) + v.CIN;
+    return { Y: s % 2, COUT: +(s >= 2) };
+  }],
+  'alu-7': [['F1', 'F0'].concat(A4, B4), ['C', 'Y3', 'Y2', 'Y1', 'Y0', 'Z'], v => {
+    const op = v.F1 * 2 + v.F0, a = val(v, A4), b = val(v, B4);
+    const [y, c] = op === 0 ? [a & b, 0] : op === 1 ? [a | b, 0] : op === 2 ? [(a + b) % 16, +(a + b > 15)] : [(a - b + 16) % 16, +(a >= b)];
+    return Object.assign({ C: c }, outBits(['Y3', 'Y2', 'Y1', 'Y0'], y), { Z: +(y === 0) });
   }]
 };
 
@@ -60,7 +89,15 @@ const PAR = {
   'gate-8': { parts: 5, cost: 6, delay: 4 },
   'add-1': { parts: 2, cost: 6, delay: 3 },
   'add-2': { parts: 3, cost: 13, delay: 8 },
-  'add-3': { parts: 2, cost: 14, delay: 9 }
+  'add-3': { parts: 2, cost: 14, delay: 9 },
+  // v1.4 (docs/DESIGN-v14-alu.md §2, §4; tools/design-v14/check.js and search.js)
+  'alu-1': { parts: 4, cost: 36, delay: 24 },  // four FA in a chain (36 is optimal per bit)
+  'alu-2': { parts: 5, cost: 40, delay: 13 },  // ADD4 + 4 NOT, VDD into CIN; bit 0 from gates + 3 FA: 36 / 20 → ★★
+  'alu-3': { parts: 7, cost: 53, delay: 19 },  // SUB4, NOT C, OR tree, NOT, AND (13 is the minimum after SUB4)
+  'alu-4': { parts: 6, cost: 17, delay: 8 },   // 4 AND, HA, XOR (proved minimal in its palette)
+  'alu-5': { parts: 12, cost: 44, delay: 20 }, // 8 AND, HA, FA, FA, HA
+  'alu-6': { parts: 5, cost: 25, delay: 12 },  // XOR, FA, MAJ, MUX, AND
+  'alu-7': { parts: 7, cost: 110, delay: 49 }  // 4 ALU1, OR, OR, NOR
 };
 
 const UNTIL_WORDS = ['next', 'wired', 'toggled', 'ran', 'passed', 'netlist'];
@@ -176,7 +213,7 @@ test('level data loads on its own as plain scripts (no logic.js, no require, fre
     all += src + '\n';
     vm.runInContext(src, sandbox, { filename: f });
   }
-  assert.equal(sandbox.SPICE.MAIN_LEVELS.length, 16);
+  assert.equal(sandbox.SPICE.MAIN_LEVELS.length, ORDER.length);
   assert.deepEqual(Array.from(sandbox.SPICE.MAIN_LEVELS, l => l.id), ORDER, 'assembler orders levels by tier, then num');
   assert.deepEqual(Array.from(sandbox.SPICE.LEVELS, l => l.id), L().map(l => l.id), 'the same levels as under Node, side levels included');
   assert.ok(!/\b(document|window)\b/.test(all.replace(/\/\/.*$|\/\*[\s\S]*?\*\//gm, '')), 'no DOM access');
@@ -210,8 +247,11 @@ test('story text lives only in text/story.zh-CN.json: level files and story.js c
   }
 });
 
-test('tiers: mos / gate / adder with modes and blurbs', () => {
-  assert.deepEqual(SPICE.TIERS.map(t => t.id), ['mos', 'gate', 'adder']);
+test('tiers: mos / gate / adder / alu with modes and blurbs', () => {
+  assert.deepEqual(SPICE.TIERS.map(t => t.id), ['mos', 'gate', 'adder', 'alu']);
+  // v1.4 (DESIGN Q1): the display name of tier 4 is 运算器 (the full 「加/乘法器与运算器」 stays in the v1.3 teaser)
+  const alu = SPICE.TIERS[3];
+  assert.deepEqual([alu.name, alu.era, alu.mode], ['运算器', '1945 — 1975 年', 'gate']);
   for (const t of SPICE.TIERS) {
     assert.equal(t.mode, MODE_OF_TIER[t.id]);
     for (const f of ['name', 'era', 'blurb']) assert.ok(typeof t[f] === 'string' && t[f].length > 0, `${t.id}.${f}`);
@@ -231,7 +271,7 @@ test('level ids are unique and in the documented order; tier/num/mode consistent
     assert.equal(lv.num, counters[tier], lv.id + ' num');
     assert.equal(lv.num, Number(lv.id.split('-')[1]), lv.id + ' num matches id');
     assert.equal(lv.mode, MODE_OF_TIER[tier], lv.id + ' mode');
-    if (lv.mode === 'gate') assert.equal(lv.rails, false, lv.id + ' gate levels have no rails');
+    if (lv.mode === 'gate') assert.equal(lv.rails, GATE_RAILS.includes(lv.id), lv.id + ' gate levels have no rails (v1.4: but those of GATE_RAILS)');
   }
   assert.equal(byId('mos-1').rails, false);
   for (const id of ['mos-2', 'mos-3', 'mos-4', 'mos-5']) assert.equal(byId(id).rails, true, id + ' rails');
@@ -253,7 +293,7 @@ test('side levels (v1.2, CONTRACT §13): id, parent, side, num, tier, mode, unlo
     assert.equal(lv.tier, home.tier, lv.id + ': the home\'s tier');
     assert.ok(Math.abs(lv.num - (home.num + lv.side / 10)) < 1e-9, lv.id + ': num = the home\'s num + side / 10');
     assert.ok(lv.mode === 'switch' || lv.mode === 'gate', lv.id + ' mode');
-    if (lv.mode === 'gate') assert.equal(lv.rails, false, lv.id + ' gate levels have no rails');
+    if (lv.mode === 'gate') assert.equal(lv.rails, GATE_RAILS.includes(lv.id), lv.id + ' gate levels have no rails (v1.4: but those of GATE_RAILS)');
     assert.equal(lv.unlocks, null, lv.id + ' unlocks nothing');
     assert.deepEqual(lv.dialogueBefore, [], lv.id + ' has no dialogue before');
     assert.deepEqual(lv.dialogueAfter, [], lv.id + ' has no dialogue after');
@@ -351,6 +391,18 @@ test('wrong circuits stay inside the palette and maxParts (so the UI can load th
   }
 });
 
+// v1.4 (docs/DESIGN-v14-alu.md §3, decision 2): on the 运算器 tier the switches of one number sit in a bank at the
+// 40-unit pitch of the chip pins and lamps at 60 or more (a lamp is 42 tall); chips are tall, so a part is measured
+// by its footprint (SPICE.partGeom: body and pins), 20 units clear of every other part, switch, lamp or rail, the
+// gap the editor keeps. Every other level keeps 90 units between the centres of any two.
+const typeOfPoint = (lv, id) => (id.startsWith('IN:') ? 'IN' : id.startsWith('OUT:') ? 'OUT' : id === 'VDD' || id === 'GND' ? id
+  : (lv.solution.comps.concat(lv.locked || []).find(c => c.id === id) || {}).type);
+function footprintGap(lv, a, b) {
+  if (!SPICE.partGeom) return -Infinity;
+  const r = p => { const g = SPICE.partGeom(typeOfPoint(lv, p[0])).rect; return [p[1] + g[0], p[2] + g[1], p[1] + g[2], p[2] + g[3]]; };
+  const x = r(a), y = r(b);
+  return Math.max(x[0] - y[2], y[0] - x[2], x[1] - y[3], y[1] - x[3]);
+}
 test('reference solutions: every comp type is in the palette; parts not crowded', () => {
   for (const lv of L()) {
     for (const c of lv.solution.comps) assert.ok(lv.palette.includes(c.type), `${lv.id}: ${c.type} not in palette`);
@@ -360,7 +412,14 @@ test('reference solutions: every comp type is in the palette; parts not crowded'
     for (let i = 0; i < pts.length; i++) {
       for (let j = i + 1; j < pts.length; j++) {
         const d = Math.hypot(pts[i][1] - pts[j][1], pts[i][2] - pts[j][2]);
-        assert.ok(d >= 90, `${lv.id}: ${pts[i][0]} and ${pts[j][0]} are only ${d.toFixed(0)} apart`);
+        if (lv.tier !== 'alu') { assert.ok(d >= 90, `${lv.id}: ${pts[i][0]} and ${pts[j][0]} are only ${d.toFixed(0)} apart`); continue; }
+        const ta = typeOfPoint(lv, pts[i][0]), tb = typeOfPoint(lv, pts[j][0]);
+        if (ta === tb && (ta === 'IN' || ta === 'OUT')) {
+          assert.ok(d >= (ta === 'IN' ? 40 : 60), `${lv.id}: ${pts[i][0]} and ${pts[j][0]} are only ${d.toFixed(0)} apart (a bank keeps the 40-unit pitch, lamps 60)`);
+        } else {
+          const g = footprintGap(lv, pts[i], pts[j]);
+          assert.ok(d >= 90 || g >= 20, `${lv.id}: ${pts[i][0]} and ${pts[j][0]} are ${g} units apart (the editor keeps 20)`);
+        }
       }
     }
   }
@@ -388,6 +447,22 @@ test('locked components and wires are well-formed and never use player id patter
 // Unlocked types a level withholds on purpose: type -> the one level right after its unlock that
 // leaves it out (gate-4 has no OR so NOR must come from De Morgan, not from OR + NOT).
 const HELD_BACK = { OR: 'gate-4' };
+// Unlocked types no later main level offers: the part is the player's (its side levels practise it), and the
+// transition to the next level lands it on an 「已入库」 badge (v1.4, docs/DESIGN-v14-alu.md Q14).
+const NOT_OFFERED_AGAIN = { CMP4: 'alu-4' };
+// v1.4: the 运算器 tier chooses each 零件栏 (docs/DESIGN-v14-alu.md §2, Q3): narrow on purpose where a wider one
+// would build the level more cheaply than its idea (alu-3: a ripple comparator of gates; alu-4: NAND tricks; alu-7:
+// ADD4 + XOR + MAJ + MUX), and without the chips a level does not need.
+const G9 = ['NAND', 'NOT', 'AND', 'OR', 'NOR', 'XOR', 'XNOR', 'MUX', 'MAJ'];
+const ALU_PALETTES = {
+  'alu-1': G9.concat(['HA', 'FA']),
+  'alu-2': G9.concat(['HA', 'FA', 'ADD4']),
+  'alu-3': ['SUB4', 'NOT', 'AND', 'OR', 'NOR'],
+  'alu-4': ['AND', 'OR', 'XOR', 'HA', 'FA'],
+  'alu-5': G9.concat(['HA', 'FA', 'ADD4', 'MUL2']),
+  'alu-6': G9.concat(['HA', 'FA']),
+  'alu-7': ['ALU1', 'NOT', 'NAND', 'AND', 'OR', 'NOR']
+};
 
 test('unlock chain: a type appears in palettes only after the level that unlocks it', () => {
   // (the chain is the main path's: a side level unlocks nothing)
@@ -414,7 +489,10 @@ test('unlock chain: a type appears in palettes only after the level that unlocks
     }
     if (lv.unlocks && i + 1 < M().length) {
       const next = M()[i + 1];
-      if (HELD_BACK[lv.unlocks] === next.id) {
+      if (NOT_OFFERED_AGAIN[lv.unlocks] === next.id) {
+        assert.ok(M().slice(i + 1).every(l => !l.palette.includes(lv.unlocks)), `${lv.unlocks} is offered by no main level after ${lv.id}`);
+        assert.ok(SPICE.sideLevelsOf(lv.id).every(s => s.palette.includes(lv.unlocks)), `the side levels of ${lv.id} practise ${lv.unlocks}`);
+      } else if (HELD_BACK[lv.unlocks] === next.id) {
         assert.ok(!next.palette.includes(lv.unlocks), `${next.id} withholds ${lv.unlocks} on purpose`);
         assert.ok(i + 2 < M().length && M()[i + 2].palette.includes(lv.unlocks), `${lv.unlocks} is back right after ${next.id}`);
       } else {
@@ -423,11 +501,13 @@ test('unlock chain: a type appears in palettes only after the level that unlocks
     }
   });
   assert.deepEqual(byId('gate-4').palette, ['NAND', 'NOT', 'AND']);
-  // gate-mode palettes only grow
-  const gates = M().filter(l => l.mode === 'gate');
+  // gate-mode palettes only grow, up to the 运算器 tier, whose 零件栏 are chosen per level
+  const gates = M().filter(l => l.mode === 'gate' && l.tier !== 'alu');
   for (let i = 1; i < gates.length; i++) {
     for (const t of gates[i - 1].palette) assert.ok(gates[i].palette.includes(t), `${gates[i].id} keeps ${t}`);
   }
+  assert.deepEqual(Object.fromEntries(M().filter(l => l.tier === 'alu').map(l => [l.id, l.palette])), ALU_PALETTES);
+  assert.deepEqual(M().filter(l => l.tier === 'alu').map(l => l.unlocks), ['ADD4', 'SUB4', 'CMP4', 'MUL2', null, 'ALU1', 'ALU4']);
 });
 
 test('tutorial targets and untils use only the contract vocabulary', () => {
@@ -457,11 +537,11 @@ test('tutorial targets and untils use only the contract vocabulary', () => {
       assert.ok(ok, `${where}: bad until ${u}`);
     });
   }
-  for (const id of ['mos-1', 'mos-2', 'gate-1', 'add-1']) {
+  for (const id of GUIDED_IDS) {
     assert.ok(byId(id).tutorial.length >= 5, id + ' has a detailed tutorial');
   }
-  // the tutorial wires on the four guided levels are exactly wires of the reference solution
-  for (const id of ['mos-1', 'mos-2', 'gate-1', 'add-1']) {
+  // the tutorial wires on the guided levels are exactly wires of the reference solution
+  for (const id of GUIDED_IDS) {
     const lv = byId(id);
     const sol = new Set(lv.solution.wires.map(w => [w.a.comp + '.' + w.a.pin, w.b.comp + '.' + w.b.pin].sort().join('|')));
     for (const step of lv.tutorial) {
@@ -502,10 +582,15 @@ test('dialogue and story lines: known speakers, short lines', () => {
     checkLines(S.tierOutro[t], 'tierOutro.' + t);
   }
   checkLines(S.epilogue, 'epilogue');
-  // the next tier's full agreed name (docs/LEVELS.md tier list): 加/乘法器与运算器
-  assert.equal(S.epilogue[S.epilogue.length - 1].text, '未完待续 · 下一层级：加/乘法器与运算器');
+  // the next tier's agreed name (docs/LEVELS.md tier list): 时序与存储器 (v1.4; v1.3 ended on 加/乘法器与运算器)
+  assert.equal(S.epilogue[S.epilogue.length - 1].text, '未完待续 · 下一层级：时序与存储器');
   assert.ok(S.epilogue.some(l => l.who === 'rewop'), 'epilogue has a Rewop broadcast');
   assert.ok(S.epilogue.some(l => l.text.includes('CANCER')), 'epilogue teases CANCER');
+  // v1.4 (DESIGN Q2): the v1.3 ending, without its 未完待续 line, closes the 半加器 tier: Rewop's broadcast to his
+  // 老朋友 and the CANCER find play after add-3 as before, and a v1.3 save that saw them does not play them again
+  const adder = S.tierOutro.adder.map(l => l.text);
+  assert.ok(adder.some(t => /老朋友/.test(t)) && adder.some(t => /CANCER/.test(t)), 'the 半加器 closing scene holds the v1.3 ending');
+  assert.ok(!adder.some(t => /未完待续/.test(t)), 'without its 未完待续 line');
 });
 
 // ------------------------------------------------------------------ tests that need logic.js
@@ -588,7 +673,7 @@ test('reference solutions survive the netlist round trip', NEED_LOGIC, () => {
 
 test('guided tutorials build the whole reference before they send the player to 运行测试 (R2)', () => {
   const key = (a, b) => [a, b].sort().join('|');
-  for (const id of ['mos-1', 'mos-2', 'gate-1', 'add-1']) {
+  for (const id of GUIDED_IDS) {
     const lv = byId(id);
     const tutWires = new Set();
     const placed = [];

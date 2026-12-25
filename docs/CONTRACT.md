@@ -13,6 +13,10 @@ MVP = 3 tiers, 16 levels (see `docs/LEVELS.md` for content):
 - tier `gate`  门电路  (8 levels, **gate mode**: NAND and the gates the player built)
 - tier `adder` 半加器  (3 levels, gate mode: half adder, full adder, 2-bit adder)
 
+**v1.4:** 4 tiers, 23 main levels and 42 side levels. The fourth tier is `alu` 运算器 (1945 — 1975 年; 7 levels
+alu-1 … alu-7, gate mode: 4-bit adder, subtractor, comparator, 2-bit multiplier, 4 × 2-bit multiplier, 1-bit ALU,
+4-bit ALU; design and data in `docs/DESIGN-v14-alu.md`, text in `text/story.zh-CN.json` and `text/side-alu.json`).
+
 ## 0. Files, ownership, load order
 
 | File | Owner | Purpose |
@@ -175,7 +179,9 @@ Net naming (first matching rule):
 2. contains an IN pin → that input's name (e.g. `A`)
 3. contains an OUT pin → that output's name (e.g. `Y`)
 4. switch mode, a net with a single pin → `NC<k>`; gate mode, a net with only `in` pins and no driver → `0`
-   (an unconnected gate input reads 0)
+   (an unconnected gate input reads 0). **Gate mode with `rails: true` (v1.4 E5):** node `0` is GND there
+   (rule 1), so such a net is named `NC<k>` instead (its own counter; a name the level's IO uses is skipped).
+   Two open inputs wired to each other share one `NC<k>` and the wire survives a round trip.
 5. otherwise `N<k>` (k = 1,2,… in order of first appearance: walk comps sorted by id, pins in LIB order)
 
 If a net contains more than one named IO pin (e.g. input A wired straight to output Y, or VDD
@@ -216,6 +222,29 @@ X4 N2 N3 Y NAND
 ```
 footer: `.ENDS`. Instance line: `X<n> <net per pin in LIB order> <TYPE>`.
 
+Gate-mode header lines, in this order (v1.4 E5, E8): the title; `* 门级网表：…`; on a level with rails
+`* vdd = 常量 1，0 = 常量 0`; one comment per **big chip type** on the board, in order of first use (comps sorted
+by id, locked parts included), e.g. `* ADD4: A3 A2 A1 A0 B3 B2 B1 B0 CIN → COUT S3 S2 S1 S0` (the pin order of
+its `X` line: inputs, `→`, outputs); `.SUBCKT …`; locked parts. Rule for "big chip": a gate-mode part with
+**more than three inputs** (`CHIP_NOTE_INPUTS` in logic.js): ADD4, SUB4, CMP4, MUL2, ALU1, ALU4. The gates, MUX,
+MAJ, HA and FA have at most three, so the headers of tiers 1–3 are what they were in v1.3.
+Example (`alu-2`, rails, one ADD4 and four NOT):
+```
+* SPICE：静电纪元 —— 运算器 02 · 减法器
+* 门级网表：每个 X 实例调用一个已造好的子电路
+* vdd = 常量 1，0 = 常量 0
+* ADD4: A3 A2 A1 A0 B3 B2 B1 B0 CIN → COUT S3 S2 S1 S0
+.SUBCKT ALU2 A3 A2 A1 A0 B3 B2 B1 B0 C D3 D2 D1 D0
+```
+body: `X1 A3 A2 A1 A0 N1 N2 N3 N4 vdd C D3 D2 D1 D0 ADD4`, `X2 B3 N1 NOT`, …
+
+**The `.SUBCKT` name** (`subcktName` in logic.js) is the level's id in capitals without its dash: `GATE5`, `ADD1`,
+`GATE7S1`, `ALU2`. It is never the type of a part in `SPICE.LIB` (v1.4 review P2-6: the netlist teaches that a chip
+is a subcircuit, and one name must not have two pin lists): a level whose name would be one keeps its dash as an
+underscore, so level `alu-1` (a four-bit adder) is `.SUBCKT ALU_1` and `alu-4` is `.SUBCKT ALU_4`, while the chips
+stay `ALU1` and `ALU4`. No type in the library has an underscore; if one ever did, `_` is added until the name is
+free. Every other level, all of v1.3's among them, keeps its name (tests/engine-v14.test.js).
+
 `SPICE.parseNetlist(level, bodyText, prevPlayerCircuit)` → `{ circuit, errors, warnings }`
 - Errors/warnings: `{ line: 1-based line in bodyText | null, message: Chinese string }`.
   If there are errors, `circuit` is `null`.
@@ -233,6 +262,10 @@ footer: `.ENDS`. Instance line: `X<n> <net per pin in LIB order> <TYPE>`.
   get `SPICE.autoPlace`. Wires: for every net name, connect all its pins in a star from one root
   pin (in gate mode the driver). Net `0` in gate mode means "unconnected" (no wires). A net name
   used by only one pin produces no wire.
+- Gate mode with `rails: true` (v1.4 E5): net `0` (`gnd`) is the GND pin and `vdd` the VDD pin, both drivers.
+  A pin written on `0` is wired to GND; `V1 N1 0` joins N1 to GND (no "已忽略" warning); an output written on
+  `0` or `vdd` is a two-driver error ("节点 0 被两个信号源同时驱动（地 GND、X1 的输出 Y）"). `NC<k>` is an ordinary
+  net name. Gate levels without rails are unchanged (`0` = unconnected, the two warnings about it stay).
 - Round trip: `parseNetlist(level, toNetlist(level, c).body, c).circuit` has the same comps and the
   same nets as `c` (wires may differ in shape). Tested.
 
@@ -252,12 +285,17 @@ SimResult = {
   transistors: { M1: true|false|null },          // switch mode: conducting? null = gate floating/unknown
   shortNets: [netIndex, …],                      // switch mode: nets where strong 1 meets strong 0
   current: [ { from: pinKey, to: pinKey } ],     // optional hint for electron animation direction
-  warnings: [ '…' ]                              // e.g. 'X3 的输入 B 没有连接，按 0 处理', 'M2 的栅极悬空'
+  warnings: [ '…' ]                              // e.g. 'X3 的输入 B 没有连接，按 0 处理', 'X1 有 5 个输入没接，按 0 处理', 'M2 的栅极悬空'
 }
 ```
 
-Gate mode: drivers of a net = IN pins + `out` pins. >1 driver → `status:'conflict'`. A net with no
+Gate mode: drivers of a net = IN pins + `out` pins (+ VDD = 1 and GND = 0 on a level with rails). >1 driver →
+`status:'conflict'`. A net with no
 driver has value `'Z'`; a gate input reading `'Z'` uses 0 (warning); an OUT reading it reports `'Z'`.
+Open-input warnings (v1.4 E6): **one per part**, in part order. A part with one such input names it
+(`X3 的输入 B 没有连接，按 0 处理`, or `…没有接到信号源…` when the pin has a wire but the wire has no driver); a part
+with two or more counts them (`X1 有 5 个输入没接，按 0 处理`). The warning is never dropped: a tier-4 side level
+that leaves chip inputs open by design shows it on every row.
 Evaluate by repeated in-order sweeps from all-zero outputs until stable; give up after
 `2*comps + 10` sweeps → `'oscillation'`.
 
@@ -296,10 +334,19 @@ LevelResult = {
   resistor (locked or player) has a strong 1 on one side and a strong 0 on the other (wasted current);
   `cost`/`delay` = null.
 - `par` = metrics of `level.solution` (memoised per level id).
+- Every row is always checked (also on a level with `showRows`). Since v1.4 (E4) the circuit is analysed
+  **once** per call (nets, gate list, open-input warnings, wire directions) and every row is simulated on that
+  analysis; each row still gets its own `sim` object, equal to `SPICE.simulate(level, playerCircuit, row.inputs)`
+  (tests/engine-v14.test.js compares the two for every level and its wrong circuits). alu-7's 1024 rows: about
+  30 ms in Node, 130–150 ms before.
 - Stars: 0 if failed; ★ pass; ★★ pass and (gate: cost ≤ par.cost | switch: parts ≤ par.parts);
   ★★★ additionally (gate: delay ≤ par.delay | switch: staticRows ≤ par.staticRows).
 - `SPICE.truthTable(inputNames, outputNames, fn)` helper → tests array, all 2^n rows in binary order
   (first input is the most significant bit); `fn` receives an object `{A:0,B:1}` and returns `{Y:…}`.
+- **Every row, always (v1.4).** `runLevel` checks every row of `level.tests` and `rows` has one entry per test, in
+  the order of `level.tests`, whatever the level's `showRows` says: `showRows` and `groups` are about what the 真值表
+  shows (§8 'The 真值表 by numbers and long tables'), never about what is checked. `firstFail` is an index into
+  `level.tests`. alu-7 has 1024 rows.
 
 ## 6. Level data (src/levels/<id>.js + src/story.js, assembled by levels.js)
 
@@ -310,7 +357,7 @@ The schema below is the assembled `SPICE.LEVELS` entry. In the source, `client`,
 ```js
 SPICE.TIERS = [ { id:'mos', name:'晶体管', era:'1947 – 1960s', mode:'switch', blurb:'…' }, { id:'gate', … }, { id:'adder', … } ];
 SPICE.LEVELS = [ {
-  id: 'mos-1', tier: 'mos', num: 1,          // ids: mos-1..mos-5, gate-1..gate-8, add-1..add-3
+  id: 'mos-1', tier: 'mos', num: 1,          // ids: mos-1..mos-5, gate-1..gate-8, add-1..add-3, alu-1..alu-7 (v1.4)
   title: '接通', client: '小伏',
   brief: '…',                                 // 2–4 short sentences, story framing of the job
   goal: '…',                                  // one line, what must be true
@@ -339,15 +386,16 @@ SPICE.STORY = { title:'SPICE', subtitle:'静电纪元', prologue:[…], tierIntr
 - **Every level** (`tests/levels.test.js`): 3 hints, each at most 100 characters, with no 答案 and no
   screen-position words. They climb idea → method → final nudge, and none gives the full answer.
 - **The last-hint standard applies to mos-2, mos-3, mos-4, mos-5, gate-1, gate-2, gate-3, gate-4, gate-5, gate-6,
-  gate-7, gate-8, add-1, add-2 and add-3**, every level but mos-1 (the lead's rule for player request 5; fix-hints
-  brought gate-2, gate-4, gate-5, gate-7, add-2, add-3 and mos-4 under it, r4-hints the other eight):
+  gate-7, gate-8, add-1, add-2, add-3, alu-1, alu-2, alu-3, alu-4, alu-5, alu-6 and alu-7**, every level but mos-1
+  (the lead's rule for player request 5; fix-hints brought gate-2, gate-4, gate-5, gate-7, add-2, add-3 and mos-4
+  under it, r4-hints the other eight; v1.4 the seven 运算器 levels, `tests/steps/alu.js`):
   - **Hint 3 leaves one real step.** The step must not be printed in any hint, the goal, the tutorial, the
     client, the brief, the dialogue before the level, the tier intro, a part's tooltip, or the previous level's
     pass card (its 历史档案 fact, the new part's text and the dialogue after it). A question whose answer is a
     name or formula from hint 1 or 2, or a part's tooltip definition, is a lookup, not a step. For this reason
     gate-3's fact prints only De Morgan's first form and says a second one exists: the second form,
     非(A 或 B) = 非A 且 非B, is gate-4's three-star circuit.
-  - **Guided tutorial levels.** On mos-2, gate-1 and add-1 the tutorial places every part of the reference and
+  - **Guided tutorial levels.** On mos-2, gate-1, add-1 and alu-1 (v1.4) the tutorial places every part of the reference and
     asks for every wire, so it dictates the answer by design. Their tutorial bubbles are left out of the "printed"
     check: the hints serve a player who skipped the bubbles or comes back later. The step must still not be
     printed anywhere else in the list above.
@@ -369,6 +417,9 @@ SPICE.STORY = { title:'SPICE', subtitle:'静电纪元', prologue:[…], tierIntr
   `manual.hints` of `src/i18n/zh-CN.js`) reads
   `提示从浅到深，最后一条只指方向，不直接给答案。例外是第一关「接通」和几关认识新零件的支线（如「验货」「数到二」「数到三」）：那几关没什么可选，提示教的是怎么接。`
   The test checks that every level it names is an exception and every exception is mos-1 or an s1.
+  **v1.4:** the 运算器 side levels add alu-1s1 大材小用, alu-2s1 倒计时, alu-3s1 比身高, alu-4s1 平方 and alu-6s1 四种算法
+  (each meets one new chip, `tests/steps/alu.js`); the sentence adds 「大材小用」 to its examples:
+  `…（如「验货」「数到二」「数到三」「大材小用」）：那几关没什么可选，提示教的是怎么接。`
 - **No screen-position words** (`tests/levels.test.js`, v1.1 f6) in hints, goals and tutorial bubbles (左边 右边 上面
   下面 顶部 底部 旁边 中间的 …): a bubble names the pin or the part (栅极 G, 漏极 D, 源极 S, 地 GND, 电源 VDD, as the board
   labels them). A gate's input pins carry no letter on the board, so a bubble says 「圈出的输入引脚」 (the
@@ -469,10 +520,11 @@ View (v1.1 round 4).
 - `load()` turns the same close-up on by itself (repair round): for a new level that arrives with player
   parts (a saved circuit), and for the same level when the new circuit has more player parts than the old
   one (a part typed into the 网表) and the view is still the editor's. If the canvas has no size yet, the
-  close-up starts when it gets one. A level that arrives empty starts with the whole board.
+  close-up starts when it gets one. A level that arrives empty starts with the whole board (v1.4: unless its
+  board is dense, below).
 - `setHighlight(target)` with a target on the board ends the editor's close-up and shows the whole board
   (the tutorial asks for 导线 between a part and a switch or lamp; both must be in sight). The player's own
-  zoom is not touched.
+  zoom is not touched. (v1.4: on a dense board the close-up stays and moves to the target, below.)
 - Zoomed in, a wire or a part dragged to within 28 px of the canvas edge pans the view toward the board that
   is out of sight; a switch or lamp out of sight to the side is named by a small tag at that edge (`‹ A1`,
   `S0 ›`). A close-up panned this way is still the editor's view: a resize keeps it while the canvas still
@@ -482,8 +534,46 @@ View (v1.1 round 4).
   turned on its side and upright again; also after an edge pan). The same holds for a part placed, or a level
   that arrived with parts, while the canvas needed none. `fit()`, `setHighlight` on the board, a new empty
   level and the player's own zoom or pan end the wish, and so does a board without any of the player's parts
-  (cleared: it is shown whole). One consequence: at sizes where the whole board leaves the pins just under
+  (cleared: it is shown whole). Dense boards (below) are the exception to the last three. One consequence: at sizes where the whole board leaves the pins just under
   19 px (540×720), a level that arrives with parts opens in the close-up, as it does after a part is placed.
+- **Dense boards (v1.4, review P2-4).** `ed.isDense()`: on this canvas a close-up is to be had (`_focusScale() > 0`)
+  and the whole-board view would show two switches of the level, or two of its lamps, closer than **22 CSS px**
+  (`BANK_BELOW_PX`; the smallest distance between two of a kind in one column, `_bankUnits()`, times `fitScale`).
+  On a 390×844 phone (0.364 px a unit) that is every board with switches or lamps 60 units apart or less: the banks
+  of tier 4 (40 units = 14.6 px). Every level of tiers 1–3 has them 100 units or more apart and is never dense; no
+  board is dense on a desktop. On a dense board, and only there:
+  - the board opens in the close-up **while it is empty** (at the switches), stays in it when it is cleared, and
+    comes back to it after a resize; the rule "a board without the player's parts is shown whole" holds for every
+    other board. `fit()` (「适配」) still shows the whole board, and the player's own zoom or pan is kept, as always;
+  - `setHighlight(target, also)` **keeps the close-up** and moves the view sideways so that the target is at least
+    44 units (`HL_MARGIN`) inside it. `also` is a list of more targets of the step; ui.js passes the two ends of
+    the wire the step asks for (`'pin:IN:A0.P'`, `'pin:X1.A'`). When target and the others fit the view together,
+    all are in it; otherwise the target stands at the edge away from the other end, so that the way to it is in
+    sight (alu-1 at 390×844: an FA's S pin at the left edge, the lamp's pin just inside the right edge; the two pins
+    of all 17 wire steps are in view together), and the edge tags name what is out of view. On a board that is not dense `setHighlight` does what it did (the whole board);
+  - the wish for this close-up (`_wantFocus === 'dense'`) is apart from the wish that the player's parts bring
+    (`true`): it waits on a canvas that does not show the board dense and never brings a close-up there, so boards
+    that are not dense behave exactly as in v1.3, tutorials included;
+  - `showTarget()` is what the tutorial bubble's 「适配视图」 button and `tutReveal` call for a board target that
+    was moved out of sight: on a dense board the close-up at the target, otherwise `fit()`.
+
+Numbers on the board (v1.4, `level.groups`, docs/DESIGN-v14-alu.md §3). Each group `{ name, bits: [MSB … LSB], labels? }` whose bits are all
+input switches (or all output lamps) gets a bracket on the outer side of their names (switches: left, cyan; lamps:
+right, amber) and a label above it, or below it when the board's edge, another switch or lamp, a rail or another
+label is in the way: the group's name and its value in decimal as the switches or lamps stand now (「A 9」), the
+level's word for that value when `labels` has one (「F 加」), 「?」 while a lamp of the group shows no 0 or 1; a group
+with `signed: true` shows two's complement (「N −1」; `value` in `getGroupMarks()` stays the unsigned number, `text` is what
+is drawn; the label's box has room for the widest value, 「−8」 for four bits). A name
+that reaches the bracket (a four-letter lamp name at the board's edge) gets a gap in the line. Drawing only: nothing
+of it can be pressed, the netlist and the simulation do not know it. A label is one more thing a part keeps 20 units
+clear of (as a switch or lamp). `ed.getGroupMarks() -> [{ name, side: 'in'|'out', value: number|null, text, world:
+[x0, y0, x1, y1], rect, label }]` (rect and label in client px) is for tests and notes.
+- Banks: switches of one number stand 40 units apart (the chip pin pitch), less than the 44 units of a switch's
+  press box. A switch or lamp whose neighbour above or below is closer than the two boxes are tall gets half of the
+  gap on that side, with no padding, so every point belongs to the nearer switch. Switches and lamps further apart
+  are not changed.
+- Chips: the type name stands in the middle of the body unless a pin name is in its way there (ADD4: B3 and S2 on
+  the middle row; CMP4: EQ); then it moves sideways off that name, or half a row down between the pin rows.
 
 Rendering: crisp on HiDPI (devicePixelRatio); dark circuit-board look using the CSS tokens below
 (read with `getComputedStyle(document.documentElement)`). IEEE-style gate symbols (NAND/AND/OR/NOR/
@@ -516,7 +606,8 @@ Stable test ids (`data-testid`), required:
 - v1.2 side levels (§13): the home's result card has a block `result-practice` with the link `practice`; the end
   card has the line `end-side`; the 说明 has the sentence `manual-side`
 - level screen `level-screen`; `back`; `canvas` (editor container); `palette-<TYPE>` per allowed type;
-  `delete`; `clear`; `hint`; `run`; `truth` (truth table) with rows `truth-row-<i>`; `fail-message`;
+  `delete`; `clear`; `hint`; `run`; `truth` (truth table) with rows `truth-row-<i>` (v1.4: also `truth-rest`,
+  `truth-mode-num`, `truth-mode-bits`, see 'The 真值表 by numbers and long tables' below); `fail-message`;
   `netlist` (panel) with `netlist-input` (editable textarea for the body) and `netlist-status`
 - dialogue overlay `dialogue`, buttons `dialogue-next`, `dialogue-skip`
 - tutorial bubble `tutorial`, buttons `tutorial-next`, `tutorial-skip`
@@ -525,13 +616,60 @@ Stable test ids (`data-testid`), required:
 
 Behaviour:
 - Live simulation after every change and input toggle (`SPICE.simulate` → `ed.setSimResult`).
-- Netlist panel: header/footer dimmed read-only, body in a monospace textarea with line numbers.
+- Netlist panel: header/footer dimmed read-only, body in a monospace textarea with line numbers. Where the body
+  wraps long lines (narrow screens), each number has the height of its line (`gutterHeights`, a hidden copy of the
+  text). The numbers are measured again whenever the field's width changes, **also from no width to some** (v1.4
+  review P3-11): on a phone the 网表 is a tab of its own, and a text that arrived while another tab was showing is
+  numbered when the tab is opened, without the field ever having the focus.
   Canvas edits regenerate it (unless the textarea has focus and unsaved edits). Typing → debounce
   400 ms → `SPICE.parseNetlist`; success → `ed.load(level, circuit)` and status "✓ 已同步到画布";
   errors → red list "第 3 行：…", canvas untouched.
 - Run: step through the rows (300 ms each at most, see §11 'Run pacing'; instantly with `?fast=1`), highlight the
   current truth row, show the row's sim on the canvas, stop at the first failure with `fail-message`; on success
   save, `SPICE.FX.flash`/`burst`, show `result-pass`. No run starts while `SPICE.Transition.active()`.
+- **The 真值表 by numbers and long tables (v1.4;** ui.js `truthCols`, `truthShown`, `buildTruthTable`, `renderTruth`,
+  `renderLiveChip`; `styles/truth.css`**).** Two optional level fields change what the table shows; a level with
+  neither has exactly the v1.3 table.
+  - `level.groups = [{ name, bits: [MSB … LSB signal names], labels?: { <value>: '<短中文>' }, signed?: true }]`: the signals of a
+    group are read as one binary number and get **one column**, placed where the group's first signal stands in
+    `level.inputs` / `level.outputs`; signals in no group stay columns of their own (0 / 1). A group is all inputs
+    or all outputs; a group that mixes them, names a signal the level does not have, or shares a signal with an
+    earlier group is not used. A level with a usable group gets the switch `truth-mode-num` 「按数」 /
+    `truth-mode-bits` 「按位」 in the table's heading (`aria-pressed`; the choice lasts while the page is open and
+    is the same on every level). 按数 (the default): the number in decimal (A 9, B 7, CIN 1 | S 17), or the
+    value's label when `labels` has one (F: 加). 按位: the bits as one string, MSB first (`1001`), and the heading
+    names the first and the last signal (`A3…A0`, `COUT…S0`); it is still one column a group, so alu-7's 22 signals
+    fit a 390 px phone either way. 实际 shows the same form; a group with an open bit reads `Z` when all its bits
+    are open, `?` otherwise. The status line on the board (`.live-chip`) and the inputs in the fail message use
+    the same columns and the same form: `A=9 B=7 → S=16`, `F=加 A=9 B=7 → C=1 Y=0 Z=1`,
+    「第 18 行没通过（F=与，A=1，B=1）」.
+  - **`signed: true`** (v1.4 review P3-8; a group of two bits or more): 按数 reads the group as a two's-complement
+    number, so `1111` is 「−1」 and `1000` is 「−8」 (the minus sign is U+2212). It holds wherever the group's number is
+    shown: the 真值表 (期望 and 实际), the status line (`A=1 → N=−1`), the fail message and the bracket on the
+    board. 按位 shows the bits, as for every group. `labels` are looked up by the unsigned value and win over the
+    number. One rule for all of them: `SPICE.groupText(group, n)` and `SPICE.groupNumber(group, n)` in logic.js
+    (`n` = the bits as an unsigned number). Used on `alu-7s2` (相反数: N).
+  - **The fail message of a row with wrong outputs** (ui.js `failDetail`, review P2-5) says what the table shows.
+    按数: **one sentence a wrong group**, with the group's name and its values in the table's form:
+    「输出 D 应为 2，实际为 1」, 「输出 N 应为 −1，实际为 1」, the level's words where the group has labels; a group
+    with every lamp open: 「输出 D 悬空：没有接到任何信号」 once. Signals in no group, and a group in which only some
+    bits are open or X, keep the sentences of logic.js, one a signal (`run.outWrong`, `run.outFloating`, …).
+    按位, and every level without groups: the message of logic.js as it is (「输出 D1 应为 1，实际为 0；输出 D0 …」).
+    The switch 按数 / 按位 turns a message that is on screen into the other form. Messages about the whole circuit
+    (a short, a loop, an oscillation) are not touched. `LevelResult.rows[i].message` itself does not change.
+  - **The switch on touch** (review P2-7): under `(pointer: coarse)` each half of 按数 / 按位 is pressed in a box
+    44 px tall and at least 46 px wide (the button itself); the switch still looks 34 px tall (drawn by the
+    buttons' `::before`), and the 5 px of box above and below it do not make the heading taller. With a mouse it is
+    28 px tall, as before.
+  - `level.showRows = [index into level.tests, …]` (at most 16, only on levels with more than 32 tests): the table
+    shows these rows, in this order, and one **summary row** `truth-rest` 「其余 n 行」 (n = the tests that are not in
+    the table). Rows keep the id `truth-row-<index into level.tests>`; a tap on a row sets every switch, as before;
+    the summary row does nothing. The heading still counts all tests (「1024 行测试」). A level with more than 32 tests
+    and no `showRows` shows all its rows up to 64 tests and its first 16 rows beyond that. **The page never holds
+    the rows of a long table:** building the table, `renderTruth` and a run touch only the rows in the page (17 on
+    alu-7, 18 after a failure on a row that was not shown).
+  - A run on a long table: see §11 'Run pacing' (the shown rows are played, the summary row is marked
+    「其余 n 行全部通过」, a failing row that the table did not show is added as `truth-row-<i>` before the summary row).
 - Persistence: `localStorage['spice.save.v1']` = `{version:1, done:{[id]:{stars, metrics}}, circuits:{[id]: playerCircuit}, seen:{[key]:true}, hints:{[id]: revealedCount}, settings:{sound:true, textSpeed:'normal'}}` (settings since v1.1: see §11). The player's language is `localStorage['spice.lang.v1']` (§14), not part of the save: 清除进度 keeps it. Two sibling keys are not part of the save and survive 清除进度: `spice.text.v1` (an imported story text, §10) and `spice.art.v1` (imported art, §12).
   `hints` (since the v1.1 fixes) = how many hints the player has revealed on each level; a save without it loads as `{}`,
   and a count is read as 0…the level's number of hints (only a finite number counts; any other value reads as 0). `loadSave` normalises what it reads: `done` keeps only entries
@@ -545,7 +683,8 @@ Behaviour:
   Story keys: `prologue`, `tier:<id>:intro`, `tier:<id>:outro`, `lvl:<id>:before`, `lvl:<id>:after`, `tut:<id>`, `epilogue`.
 - Debug hook for tests: `window.SPICE.UI.debug = { gotoLevel(id), setCircuit(playerCircuit), getCircuit(), run() /* Promise<LevelResult> */, state() }`.
 - Responsive: desktop ≥ 1200 px three columns (story/truth | canvas | netlist); tablets/phones stack
-  panels or use tabs; the canvas always gets the most room. Buttons ≥ 40 px tall for touch.
+  panels or use tabs; the canvas always gets the most room. Buttons ≥ 40 px tall for touch (v1.4: a control added
+  from now on is pressed in a box of at least 44×44 px on touch, as the 按数 / 按位 switch is).
 - Sound: tiny WebAudio blips (place, wire, run tick, pass, fail), off by `mute`.
 - 零件栏 (since v1.1 round 4, r4-board; details in §7 and docs/NOTES-v11-r4-board.md): a click or tap on a part places it
   (autoPlace); a drag from its button places it where it is released on the board. A release on the button it started
@@ -605,9 +744,9 @@ is `{ "who": <character key>, "text": <string> }`):
 
 - `src/story.js` maps it to the runtime shapes: `levels[id].before/after` → `dialogueBefore/dialogueAfter`,
   `tiers[id].intro/outro` → `STORY.tierIntro/tierOutro`, `game` → `STORY.title/subtitle`.
-- Fixed keys: character keys `delta xiaofu rewop latot narrator`; tier keys `mos gate adder`. **Level ids (v1.2) are
+- Fixed keys: character keys `delta xiaofu rewop latot narrator`; tier keys `mos gate adder alu` (v1.4: `alu`). **Level ids (v1.2) are
   not a fixed list**: they are the ids of the built-in text, `TextPack.levelIds(base?, opts?)`, in play order
-  (`TextPack.LEVEL_IDS`; `MAIN_LEVEL_IDS` for the main path). An id is `<mos|gate|add>-<n>` for a main level and
+  (`TextPack.LEVEL_IDS`; `MAIN_LEVEL_IDS` for the main path). An id is `<mos|gate|add|alu>-<n>` for a main level and
   `<main id>s<n>` for a side level (`parseLevelId`, `isSideId`); play order is tier, n, then the main level before its
   side levels (`sortLevelIds`), the order of `SPICE.LEVELS`.
 - **The built-in text (v1.2)** is `text/story.zh-CN.json` with every `text/side-*.json` merged over it in name order
@@ -637,7 +776,7 @@ come in any order; keys starting with `_` are ignored at every depth.
 - **Warnings** (the text can be used; shown in the report): a dialogue line longer than 60 characters (code points); a `keep` word
   missing from its level (judged on the level as merged: the pack's fields over the built-in ones); a technical token of the
   built-in brief missing from the new brief (pin names A, B, C, Y, S, S0…, A1…, CIN, COUT, where `A1A0` counts as A1 and A0;
-  NMOS/PMOS/CMOS; numbers); the last epilogue line changed from `未完待续 · 下一层级：加/乘法器与运算器`; a glossary or banned word
+  NMOS/PMOS/CMOS; numbers); the last epilogue line changed from `未完待续 · 下一层级：时序与存储器` (v1.4; it was `…：加/乘法器与运算器` before the 运算器 tier); a glossary or banned word
   (调色板, 元件, 网络, 「运行」, 泡泡座 without 椅; screen-position words 旁边/右边/左边/上方/下方 in dialogue lines only); Markdown
   (`**`, a backtick, a `#` heading at the start of a line); half-width `, ; ? ! :` next to a Chinese character; an empty
   client/brief/fact/tier text; an unknown level id or an unknown key anywhere (ignored; common slips such as
@@ -878,6 +1017,19 @@ built-in text and writes `text/story.zh-CN.json`, pretty-printed; nothing is wri
   at 1.5 s can end it sooner: a card added with less than 0.12 s left gets no entrance (`animation:none`) and is
   shown at once, and whatever is left of a late entrance 1.5 s after the press is dropped. So the card is fully shown
   about 1.5 s after 「运行测试」 for any truth table (the request's limit is 2.0 s).
+  **Long tables (v1.4, `level.showRows`, §8).** `runLevel` checks every row first (inside the same clock: its time
+  counts). The run then plays the rows the table shows, in the table's order, with the same step
+  (`min(300, 1200 / shown rows)`: 16 shown rows, 75 ms each), and the count in the run badge runs over all the rows
+  (测试 64 / 1024 … 测试 1024 / 1024). A shown row that fails stops the run there, as on a short table. When all the
+  shown rows pass: if every other row passed too, the summary row is marked 「其余 n 行全部通过」 (✓) and the card
+  follows as usual; if another row fails, the first such row (in the order of `level.tests`) is added to the table
+  before the summary row (which then counts one row fewer), marked as the failing row, the switches and the board
+  show it, and the run stops on it with the usual fail message (「第 18 行没通过（F=与，A=1，B=1）」). The added row is
+  a row like the others (a tap sets its switches); the next run takes it away again before it starts. An edit clears
+  the summary row's mark with the other marks. Measured on alu-7 (1024 rows, `tests/e2e-v14-truth.js`, with the
+  v1.3 `runLevel` that analyses the circuit once per row): the last star is lit 1.6–1.7 s after the press and the
+  fail message for a hidden row comes at 1.2–1.25 s; with the CPU slowed down four times `runLevel` alone takes
+  0.5–0.8 s and the verdict comes at 1.2–1.7 s (a card that comes late is shown at once, entrance and stars).
   The stars are part of the verdict (since the round-4 fixes; `lightStars`): every star carries its final class
   (`lit` / `dim`) from the moment the card is added, and a Web Animation on top lights them one after the other:
   the first starts 30 ms after the card is added, the next ones 220 ms apart, each with a 240 ms pop (a 2-row level:
@@ -923,8 +1075,8 @@ built-in text and writes `text/story.zh-CN.json`, pretty-printed; nothing is wri
     「还差 n 颗星：回头把每一关都拿满三星吧。」.
   - `reset-progress` (清除进度) is rendered only when the save has something to clear (any key in `done`, `seen`,
     `circuits` or `hints`); a fresh title has no such button. After a clear the 撤销 toast is the way back.
-  - Version: `SPICE.UI.version` = `'1.3.0'`; the title footer (`title-foot`) and the end card show 「v1.3」. The footer
-    counts the levels from the data: 「共 16 关主线、30 关支线练习」 with the build's own numbers (the side part only when
+  - Version: `SPICE.UI.version` = `'1.4.0'` (v1.4); the title footer (`title-foot`) and the end card show 「v1.4」. The footer
+    counts the levels from the data: 「共 23 关主线、42 关支线练习」 with the build's own numbers (the side part only when
     the game has side levels).
 - **Side levels** (v1.2, §13 "Runtime as built"): ui.js `isSide`, `mainLevels`, `sidesOf`, `homeOf`, `nextMain`,
   `prevMain`, `nextAfter`, `isOpen`, `levelNo`. The transition below plays only from a main level to the next main
@@ -937,14 +1089,20 @@ built-in text and writes `text/story.zh-CN.json`, pretty-printed; nothing is wri
   When the next level's 零件栏 does not offer `prev.unlocks` (gate-3 unlocks OR, gate-4 forbids it: the only such
   pair), ui.js passes `badge: '<short name> 已入库'` and the part lands on a badge inside the overlay (testid
   `transition-badge`, after the last 零件栏 button, or at the top of the board when there is no room), not in the
-  零件栏; no button gets `tr-await`. Same length, same skip, same 1.5 s limit; with reduced motion there is no badge,
+  零件栏 (v1.4: alu-3 → alu-4 with CMP4 is the second such pair). At the top of the board the badge lands **below
+  the 目标 chip** when it would touch it (`opts.avoid`, review P3-10: on a phone the chip lies across the top of the
+  board and the badge covered half of the next level's goal); no button gets `tr-await`. Same length, same skip, same 1.5 s limit; with reduced motion there is no badge,
   only the fade. A level that unlocks nothing keeps the plain fade.
 - **Tutorial bubble** (ui.js `showStep`, `tutReveal`, `placeTutorial`, `tutDockPlace`): when a step shows (and
   when the player comes back to its tab, the phone is turned, or the tabs come or go) its target is brought into view
   once: a DOM target is scrolled to the middle of its scrolling box (`block: center`; a target taller than the box:
-  its top), a canvas target that was panned or zoomed out of the canvas gets `ed.fit()`. After that the player
+  its top), a canvas target that was panned or zoomed out of the canvas gets `ed.showTarget()` (`ed.fit()`, or on a
+  dense board the close-up at the target: §7 'Dense boards'). After that the player
   scrolls freely; a new window height alone (browser bar, on-screen keyboard) places the bubble again but scrolls
-  nothing. The bubble never covers the header or the tab bar. It avoids its target, and the 零件栏 and the toolbar as
+  nothing. The bubble never covers the header or the tab bar. A step **without a target** stands over the upper
+  middle of the board; read on a tab without the board (a phone, the player went to 任务), it takes the place that
+  covers least of what is read there, which is the bottom of the screen: not the client's brief or the goal (v1.4
+  review P3-16; decided once per step, tab and screen size, so it does not move while the panel scrolls). It avoids its target, and the 零件栏 and the toolbar as
   long as any place is clear of them (first with 12 px of air around the target and the pins of a wiring step, then
   with 3 px; only when there is no such place it lies on the tools, as little as can be). Two cases share the
   target's box: the 网表 panel that fills its tab on a phone (the bubble lies on the panel's lower part) and a docked
@@ -1094,6 +1252,8 @@ main level is a big jump):
 | NOT, AND, OR, NOR | gate-1, gate-2, gate-3, gate-4 | gate-<n>s1, gate-<n>s2 | gate-a |
 | XOR, XNOR, MUX, MAJ | gate-5, gate-6, gate-7, gate-8 | gate-<n>s1, gate-<n>s2; gate-5s3 | gate-b |
 | HA, FA | add-1, add-2 | add-1s1, add-1s2, add-2s1, add-2s2 (add-2s3 allowed) | add |
+| ADD4, SUB4, CMP4, MUL2 (v1.4) | alu-1, alu-2, alu-3, alu-4 | alu-<n>s1, alu-<n>s2 | alu |
+| ALU1, ALU4 (v1.4) | alu-6, alu-7 | alu-6s1, alu-6s2, alu-7s1, alu-7s2 (alu-5 unlocks nothing, has none) | alu |
 
 **Level data.** A side level is a normal level file `src/levels/<id>.js` (§6) with these fields set:
 - `id: '<home>s<n>'` (n = 1, 2, 3), `tier`: the home's tier, `side: n`, `parent: '<home>'`,

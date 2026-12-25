@@ -776,7 +776,10 @@ async function pacing(browser) {
   section('run pacing (no ?fast): result card fully shown within 2 s for any truth table, small tables still step');
   const { ctx, page, problems } = await openCtx(browser, 1440, 900, false, 'pacing');
   try {
-    const sizes = await dbg(page, () => SPICE.LEVELS.map(l => ({ id: l.id, rows: l.tests.length })));
+    // v1.4 (E3): a table of more than 32 rows with level.showRows lists only those rows and a summary row, and the
+    // run steps through the listed rows (runLevel still checks all of them): `shown` is the number of rows stepped
+    const sizes = await dbg(page, () => SPICE.LEVELS.map(l => ({ id: l.id, rows: l.tests.length,
+      shown: l.tests.length > 32 && Array.isArray(l.showRows) && l.showRows.length ? l.showRows.length : l.tests.length })));
     const big = sizes.filter(s => s.rows >= 8);
     check(sizes.find(s => s.id === 'add-3').rows === 16, 'add-3 has 16 rows');
     // CONTRACT §11 (f6 G9 timing; the numbers of this section were 1300 / 1450 / 1700 / 1850 / 1950 before it): rows
@@ -806,8 +809,9 @@ async function pacing(browser) {
     check(r.stars <= STARS && r.lit === 3, 'gate-7 (8 rows): the third star is fully lit within 1.75 s of the press', { stars: r.stars, starAt: r.starAt });
     check(r.min >= 100 && r.max <= 250, 'gate-7: rows about 150 ms apart', r.gaps);
     for (const s of big.filter(s => s.id !== 'add-3' && s.id !== 'gate-7')) {
-      r = await bestRun(page, s.id, fine);
-      check(r.ok && r.rows === s.rows && r.total <= 1500 && r.full <= 2000, s.id + ' (' + s.rows + ' rows): the card is fully shown within 2.0 s', r);
+      // (a run on a busy machine that fell behind the clock marks an overdue row without stepping it: run again)
+      r = await bestRun(page, s.id, q => fine(q) && q.rows === s.shown);
+      check(r.ok && r.rows === s.shown && r.total <= 1500 && r.full <= 2000, s.id + ' (' + s.rows + ' rows' + (s.shown !== s.rows ? ', ' + s.shown + ' shown' : '') + '): every shown row stepped, the card is fully shown within 2.0 s', r);
       check(r.stars <= STARS, s.id + ' (' + s.rows + ' rows): the last star is fully lit within 1.75 s', { stars: r.stars, starAt: r.starAt });
     }
     r = await timedRun(page, 'gate-1');

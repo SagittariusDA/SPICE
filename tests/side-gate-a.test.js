@@ -473,10 +473,16 @@ function columns(lv, c) {
   }
   return cols;
 }
-function canon(names, rows, col) {
+function canon(names, rows, col, maxDep) {
   // the inputs the column depends on, and its table over them in every order
-  const dep = names.filter((n, i) => rows.some((r, k) => rows.some((r2, k2) => col[k] !== col[k2] &&
-    names.every((m, j) => (j === i ? r[m] !== r2[m] : r[m] === r2[m])))));
+  const at = new Map(rows.map((r, k) => [names.map(m => r[m]).join(''), k]));
+  const dep = names.filter((n, i) => rows.some((r, k) => {
+    const k2 = at.get(names.map((m, j) => (j === i ? 1 - r[m] : r[m])).join(''));
+    return k2 !== undefined && col[k] !== col[k2];
+  }));
+  // a key starts with its input count: a column of more inputs than any side level here has can match none of theirs
+  // (v1.4: the 运算器 levels have up to ten, whose 10! orders this would otherwise list)
+  if (maxDep !== undefined && dep.length > maxDep) return [dep.length + ':' + names.join() + ':' + col.join('')];
   const perms = a => (a.length <= 1 ? [a] : a.flatMap((x, i) => perms(a.slice(0, i).concat(a.slice(i + 1))).map(p => [x].concat(p))));
   return perms(dep).map(order => {
     const out = [];
@@ -487,14 +493,26 @@ function canon(names, rows, col) {
     return order.length + ':' + out.join('');
   });
 }
-const fnsOf = lv => lv.outputs.map(o => canon(lv.inputs, lv.tests.map(t => t.inputs), lv.tests.map(t => t.expected[o]))[0]);
+const MAX_SIDE_INPUTS = Math.max(...IDS.map(id => L(id).inputs.length));
+const fnsOf = lv => lv.outputs.map(o => canon(lv.inputs, lv.tests.map(t => t.inputs), lv.tests.map(t => t.expected[o]), MAX_SIDE_INPUTS)[0]);
 
+// A column a side level may share with a later main level, and why. v1.4: alu-4's P3 is 1 only at 3 × 3, so it is the
+// AND of all four bits, gate-2s2's whole lesson (the AND tree). alu-4's step is that the first HA's carry already is
+// that AND; gate-2s2 builds it from four switches and says nothing of a product or a carry (its texts are checked above).
+const SAME_COLUMN_OK = { 'gate-2s2': { 'alu-4': ['P3'] } };
 test('gate-a spoilers: no output or reference node computes the function of a later main level', () => {
   for (const id of IDS) {
     const lv = L(id);
     const known = new Set(MAIN.filter(m => !later(id).includes(m.id)).flatMap(fnsOf));
     const banned = new Map();
-    for (const m of later(id)) for (const f of fnsOf(L(m))) if (!known.has(f)) banned.set(f, m);
+    for (const m of later(id)) {
+      const ok = (SAME_COLUMN_OK[id] || {})[m] || [];
+      fnsOf(L(m)).forEach((f, k) => { if (!known.has(f) && !ok.includes(L(m).outputs[k])) banned.set(f, m); });
+    }
+    for (const [m, outs] of Object.entries(SAME_COLUMN_OK[id] || {})) {
+      const mine = new Set(Object.values(columns(lv, lv.solution)).flatMap(col => canon(lv.inputs, lv.tests.map(t => t.inputs), col)));
+      for (const o of outs) assert.ok(mine.has(fnsOf(L(m))[L(m).outputs.indexOf(o)]), id + ': the listed overlap with ' + m + ' ' + o + ' still holds');
+    }
     const cols = columns(lv, lv.solution);
     for (const [k, col] of Object.entries(cols)) {
       for (const f of canon(lv.inputs, lv.tests.map(t => t.inputs), col)) {

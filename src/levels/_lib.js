@@ -40,11 +40,11 @@
   function comp(id, type, x, y) { return { id: id, type: type, x: x, y: y }; }
   function circuit(comps, wireSpecs) { return { comps: comps, wires: wireList('w', wireSpecs || []) }; }
 
-  // Fixed IO layout: inputs at x=70, outputs at x=930, with explicit y values.
-  function ioLayout(inputs, inYs, outputs, outYs) {
+  // Fixed IO layout: inputs at x=70, outputs at x=930 (or outX), with explicit y values.
+  function ioLayout(inputs, inYs, outputs, outYs, outX) {
     const lay = {};
     inputs.forEach(function (n, i) { lay['IN:' + n] = { x: 70, y: inYs[i] }; });
-    outputs.forEach(function (n, i) { lay['OUT:' + n] = { x: 930, y: outYs[i] }; });
+    outputs.forEach(function (n, i) { lay['OUT:' + n] = { x: outX || 930, y: outYs[i] }; });
     return lay;
   }
 
@@ -64,9 +64,19 @@
 
   const not1 = function (v) { return { Y: v.A ? 0 : 1 }; };
 
+  // v1.4 (tier 运算器): switches and lamps read as one binary number, first name = most significant bit.
+  // num(v, ['A3', 'A2', 'A1', 'A0']) reads a row's switches as a number; bitsOf(['COUT', 'S3', …], x) writes x
+  // into those names (a row's expected outputs).
+  function num(v, names) { return names.reduce(function (s, n) { return s * 2 + (v[n] ? 1 : 0); }, 0); }
+  function bitsOf(names, x) {
+    const r = {};
+    names.forEach(function (n, i) { r[n] = Math.floor(x / Math.pow(2, names.length - 1 - i)) % 2; });
+    return r;
+  }
+
   const GATES_ALL = ['NAND', 'NOT', 'AND', 'OR', 'NOR', 'XOR', 'XNOR', 'MUX', 'MAJ'];
 
-  SPICE._lv = { truthTable: truthTable, pinRef: pinRef, wireList: wireList, comp: comp, circuit: circuit, ioLayout: ioLayout, level: level, not1: not1, GATES_ALL: GATES_ALL };
+  SPICE._lv = { truthTable: truthTable, pinRef: pinRef, wireList: wireList, comp: comp, circuit: circuit, ioLayout: ioLayout, level: level, not1: not1, GATES_ALL: GATES_ALL, num: num, bitsOf: bitsOf };
   SPICE._levelDefs = SPICE._levelDefs || [];
 
   if (typeof module !== 'undefined' && module.exports) module.exports = SPICE;

@@ -140,6 +140,12 @@
     const hints = obj(s.hints);
     Object.keys(hints).forEach(id => { const n = hintCount(hints[id]); if (n > 0) out.hints[id] = Math.min(n, 99); });
     if (!Object.prototype.hasOwnProperty.call(TEXT_SPEEDS, out.settings.textSpeed)) out.settings.textSpeed = 'normal';
+    // v1.4: the ending (seen key 'epilogue') is the scene after the last main level. A v1.3 save marked it seen
+    // after add-3; those lines are now the end of the 半加器 tier's closing scene, whose key that save also holds, so
+    // they do not play twice. The new ending has not been seen until the last main level is passed. (A save that
+    // has seen the last tier's opening scene is a v1.4 save: no v1.3 save holds that key, so it is left alone.)
+    const M = mainLevels(), last = M[M.length - 1];
+    if (out.seen.epilogue && last && !out.done[last.id] && !out.seen['tier:' + last.tier + ':intro']) delete out.seen.epilogue;
     return out;
   }
   function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S.save)); } catch (e) { /* storage full / private */ } }
@@ -597,7 +603,7 @@
         row));
     });
     if (S.save.seen.epilogue) {
-      // the last sentence follows the stars; 「加/乘法器」 is the player's own name for the next tier
+      // the last sentence follows the stars; it names the next tier, as the ending's last line does
       const allDone = L.every(l => S.save.done[l.id]);
       el.appendChild(h('div', { class: 'ending-note', testid: 'ending-note' },
         h('span', { text: tx('ui.select.ending') + (got >= total ? tx('ui.select.endingAll', { total: total }) : tx('ui.select.endingLeft', { n: total - got })) }),
@@ -677,6 +683,14 @@
       // a reload, or closed the page there (f6 G3; before, only 「继续游戏」 did this). playDialogue leaves out what
       // has been seen, so it plays once, and 剧情回顾 lists it from then on.
       if (idx > 0 && S.save.done[L[idx - 1].id]) passedSegs(L[idx - 1], level).forEach(sg => segs.push(sg));
+      // v1.4: when that level closed the tier before (its closing scene is in those segments), the closing scene
+      // and the new tier's opening are two scenes: they play as two dialogues, as they do through 「下一关」 (where
+      // the transition stands between them), not as one block of 27 lines (review P3-12)
+      const before = prevMain(level);
+      if (before && before.tier !== level.tier && segs.length) {
+        await playDialogue(segs.splice(0));
+        if (S.levelToken !== token) return;
+      }
       if (st.tierIntro && st.tierIntro[level.tier]) segs.push({ key: 'tier:' + level.tier + ':intro', lines: st.tierIntro[level.tier] });
       segs.push({ key: 'lvl:' + level.id + ':before', lines: level.dialogueBefore });
       await playDialogue(segs);
@@ -799,6 +813,7 @@
         badge: stored,
         palette: S.ref.root ? S.ref.root.querySelector('.palette') : null,
         board: S.ref.canvasHost || null,
+        avoid: [S.ref.goalChip],
         icon: built ? partIcon(type) : null,
         alive: () => S.levelToken === token && S.screen === 'level',
         onLand: () => Sound.play('place'),
@@ -860,6 +875,176 @@
     return portrait('order');
   }
 
+  // ------------------------------------------------------------------ 真值表: numbers and long tables (v1.4, CONTRACT §8)
+  // level.groups = [{ name, bits: [MSB … LSB], labels? }]: the signals of a group are read as one binary number and
+  // get one column (「按数」: decimal, or the value's label; 「按位」: the bits as one string, MSB first). A column
+  // stands where the group's first signal stands in level.inputs / level.outputs; signals in no group are columns
+  // of their own, as before. A group that mixes inputs and outputs, names a signal the level does not have or
+  // shares a signal with an earlier group is not used. A level without groups gets today's table.
+  let TRUTH_BITS = false;   // the player's 按位 / 按数 choice, kept while the page is open
+  const TT_COLS = new WeakMap(), TT_SHOWN_OF = new WeakMap();   // per level object: its columns, its shown rows
+  function truthCols(level) {
+    if (level && TT_COLS.has(level)) return TT_COLS.get(level);
+    const ins = (level && level.inputs) || [], outs = (level && level.outputs) || [];
+    const of = {};
+    let grouped = false;
+    ((level && level.groups) || []).forEach(g => {
+      const bits = g && Array.isArray(g.bits) ? g.bits : [];
+      if (!bits.length || bits.some(b => of[b]) || new Set(bits).size !== bits.length) return;
+      if (!(bits.every(b => ins.includes(b)) || bits.every(b => outs.includes(b)))) return;
+      const col = { name: String(g.name), bits: bits.slice(), group: true, labels: g.labels || null, signed: g.signed === true };
+      bits.forEach(b => { of[b] = col; });
+      grouped = true;
+    });
+    const cols = names => { const out = []; names.forEach(n => { const c = of[n] || { name: n, bits: [n], group: false, labels: null }; if (!out.includes(c)) out.push(c); }); return out; };
+    const res = { ins: cols(ins), outs: cols(outs), grouped: grouped };
+    if (level) TT_COLS.set(level, res);
+    return res;
+  }
+  // a group's number in a row of values ({ name: 0 | 1 }); null when a bit is not 0 or 1 (open, Z, X)
+  function colNum(col, vals) {
+    let n = 0;
+    for (let k = 0; k < col.bits.length; k++) { const v = (vals || {})[col.bits[k]]; if (v !== 0 && v !== 1) return null; n = n * 2 + v; }
+    return n;
+  }
+  // what a column shows for a row of values → { text, cls }. zero: a missing value counts as 0 (the inputs of a row)
+  function colShow(col, vals, zero) {
+    const get = n => { const v = (vals || {})[n]; return zero ? (v ? 1 : 0) : v; };
+    if (!col.group) { const v = get(col.name); return { text: fmtVal(v), cls: valClass(v) }; }
+    if (TRUTH_BITS) return { text: col.bits.map(n => fmtVal(get(n))).join(''), cls: 'bits' };
+    const n = colNum(col, zero ? Object.fromEntries(col.bits.map(b => [b, get(b)])) : vals);
+    if (n == null) {   // no number: all bits open reads Z, as a single lamp does; anything else is ?
+      const vs = col.bits.map(get), same = vs.every(v => v === vs[0]) && vs[0] != null;
+      return { text: same ? fmtVal(vs[0]) : '?', cls: 'num ' + (same ? valClass(vs[0]) : 'vx') };
+    }
+    // (the label, or the number: two's complement for a group with signed: true — SPICE.groupText, logic.js)
+    const lab = col.labels && col.labels[n] != null;
+    return { text: SPICE.groupText(col, n), cls: lab ? 'num lab' : 'num ' + (n ? 'v1' : 'v0') };
+  }
+  // The fail message of a row whose outputs are wrong (review P2-5). 按数: a group is reported as the table shows
+  // it, one sentence a wrong group: 「输出 D 应为 2，实际为 1」 (with the level's words where the group has labels).
+  // A group with every lamp open: 「输出 D 悬空：…」 once. 按位, levels without groups, signals in no group, and a group
+  // with some bit that is not 0 or 1 (open, X): the sentences of logic.js, one per bit. Messages about the whole circuit (a short, a loop) are not touched.
+  function failDetail(lvl, row) {
+    const base = (row && (row.message || (row.sim && row.sim.message))) || tx('ui.run.mismatch');
+    const C = truthCols(lvl);
+    if (!C.grouped || TRUTH_BITS || !row || !row.message || !row.expected || (row.sim && row.sim.ok === false)) return base;
+    const exp = row.expected, act = row.actual || {}, msgs = [];
+    const bit = o => {
+      const a = act[o];
+      if (a === 'Z') return tx('run.outFloating', { out: o });
+      if (a === 'X') return tx(lvl.mode !== 'switch' ? 'run.outLoop' : 'run.outX', { out: o });
+      if (a === undefined) return tx('run.outMissing', { out: o });
+      return tx('run.outWrong', { out: o, want: exp[o], got: a });
+    };
+    C.outs.forEach(c => {
+      const bad = c.bits.filter(b => b in exp && act[b] !== exp[b]);
+      if (!bad.length) return;
+      if (c.group && colNum(c, act) != null && colNum(c, exp) != null) msgs.push(tx('run.outWrong', { out: c.name, want: colShow(c, exp).text, got: colShow(c, act).text }));
+      else if (c.group && c.bits.every(b => act[b] === 'Z')) msgs.push(tx('run.outFloating', { out: c.name }));   // nothing wired to the whole group
+      else bad.forEach(o => msgs.push(bit(o)));
+    });
+    return msgs.length ? msgs.join(tx('list.semi')) : base;
+  }
+  const colSame = (col, a, b) => col.bits.every(n => (a || {})[n] === (b || {})[n]);
+  // 「A=9，B=7」: the inputs of a row for the status line and the fail message
+  function colsText(cols, vals, zero) { return cols.map(c => c.name + '=' + colShow(c, vals, zero).text); }
+  // Long tables (level.showRows, CONTRACT §8): a table of more than TT_LONG rows shows only the rows the level
+  // names in showRows (in the level's order) and one summary row. Without showRows a table of up to TT_ALL rows
+  // shows every row, as before, and a longer one its first TT_SHOWN rows: the table never has more than
+  // TT_ALL rows in the page, whatever the level (alu-7 has 1024 tests).
+  const TT_LONG = 32, TT_ALL = 64, TT_SHOWN = 16;
+  function truthShown(level) {
+    if (level && TT_SHOWN_OF.has(level)) return TT_SHOWN_OF.get(level);
+    const n = ((level && level.tests) || []).length;
+    let rows = [];
+    if (n > TT_LONG) ((level && level.showRows) || []).forEach(i => { if (Number.isInteger(i) && i >= 0 && i < n && !rows.includes(i) && rows.length < TT_LONG) rows.push(i); });
+    if (!rows.length) rows = Array.from({ length: n <= TT_ALL ? n : TT_SHOWN }, (_, i) => i);
+    if (level) TT_SHOWN_OF.set(level, rows);
+    return rows;
+  }
+  function truthModeSwitch() {
+    const R = S.ref;
+    const btn = (bits, key) => {
+      const b = h('button', { type: 'button', class: 'tt-mode-b', testid: 'truth-mode-' + (bits ? 'bits' : 'num'), 'aria-pressed': String(TRUTH_BITS === bits), text: tx(key) });
+      b.addEventListener('click', () => {
+        if (TRUTH_BITS === bits) return;
+        TRUTH_BITS = bits;
+        Sound.play('toggle');
+        Array.from(R.ttMode.children).forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+        rebuildTruth(); renderLiveChip();
+        // the fail message of the last run follows the table's view
+        const f = R.fail, d = f && !f.hidden && S.failRow && S.failRow.lvl === S.level ? f.querySelector('.body .d') : null;
+        if (d) { d.textContent = failDetail(S.failRow.lvl, S.failRow.row); placeFail(); }
+      });
+      return b;
+    };
+    R.ttMode = h('span', { class: 'tt-mode', role: 'group', 'aria-label': tx('ui.truth.modeAria') }, btn(false, 'ui.truth.byNum'), btn(true, 'ui.truth.byBits'));
+    return R.ttMode;
+  }
+  // the table of the 真值表 for the level: the shown rows, a row added by a run (R.ttExtra: a failing row that the
+  // table did not show) and, on a long table, the summary row. Sets R.rows (the rows in the page, each with its
+  // index i in level.tests), R.rowAt (by that index) and R.rest (the summary row).
+  function buildTruthTable(level) {
+    const R = S.ref;
+    const C = truthCols(level), ins = C.ins, outs = C.outs;
+    const tests = level.tests || [];
+    const tbl = h('table', { class: 'tt' + (C.grouped ? ' tt-num' + (TRUTH_BITS ? ' tt-bits' : '') : '') });
+    const thead = h('thead');
+    thead.appendChild(h('tr', null,
+      h('th', { class: 'grp', colspan: ins.length, text: tx('ui.truth.in') }),
+      h('th', { class: 'grp sep', colspan: outs.length, text: tx('ui.truth.want') }),
+      h('th', { class: 'grp sep', colspan: outs.length, text: tx('ui.truth.got') }),
+      h('th', { class: 'grp' })));
+    // 按位: a group's header names its first and last signal (A3…A0), so the order of the bits can be read
+    const head = (c, cls) => c.group
+      ? h('th', { class: cls, title: c.bits.join(' '), text: TRUTH_BITS && c.bits.length > 1 ? c.bits[0] + '…' + c.bits[c.bits.length - 1] : c.name })
+      : h('th', { class: cls, text: c.name });
+    thead.appendChild(h('tr', null,
+      ins.map(c => head(c, 'in')),
+      outs.map((c, j) => head(c, 'exp' + (j === 0 ? ' sep' : ''))),
+      outs.map((c, j) => head(c, 'act' + (j === 0 ? ' sep' : ''))),
+      h('th', { text: '' })));
+    tbl.appendChild(thead);
+    const tb = h('tbody');
+    R.rows = []; R.rowAt = {}; R.rest = null;
+    const addRow = (i) => {
+      const t = tests[i]; if (!t || R.rowAt[i]) return;
+      const act = outs.map((c, j) => h('td', { class: 'act' + (j === 0 ? ' sep' : ''), text: '·' }));
+      const mark = h('td', { class: 'mark', text: '' });
+      const tr = h('tr', { testid: 'truth-row-' + i, tabindex: '0', title: tx('ui.truth.rowTitle') },
+        ins.map(c => { const s = colShow(c, t.inputs, true); return h('td', { class: s.cls, text: s.text }); }),
+        outs.map((c, j) => { const s = colShow(c, t.expected); return h('td', { class: s.cls + (j === 0 ? ' sep' : ''), text: s.text }); }),
+        act, mark);
+      tr.addEventListener('click', () => setInputsFromRow(i));
+      tr.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setInputsFromRow(i); } });
+      const row = { i, tr, act, mark };
+      R.rows.push(row); R.rowAt[i] = row;
+      tb.appendChild(tr);
+    };
+    truthShown(level).forEach(addRow);
+    if (R.ttExtra != null) { addRow(R.ttExtra); if (R.rowAt[R.ttExtra]) R.rowAt[R.ttExtra].tr.classList.add('tt-added'); }
+    if (R.rows.length < tests.length) {
+      const n = tests.length - R.rows.length;
+      const td = h('td', { colspan: ins.length + 2 * outs.length, text: tx('ui.truth.rest', { n: n }) });
+      const mark = h('td', { class: 'mark', text: '' });
+      const tr = h('tr', { class: 'tt-rest', testid: 'truth-rest', title: tx('ui.truth.restTitle') }, td, mark);
+      R.rest = { tr, td, mark, n };
+      tb.appendChild(tr);
+    }
+    tbl.appendChild(tb);
+    return tbl;
+  }
+  // the table again (the 按位 / 按数 switch; a run added or took away its extra row), in the same box
+  function rebuildTruth() {
+    const R = S.ref;
+    if (!R.ttWrap || !S.level) return;
+    const top = R.ttWrap.scrollTop;
+    R.ttWrap.replaceChildren(buildTruthTable(S.level));
+    R.ttWrap.scrollTop = top;
+    renderTruth();
+  }
+
   function buildInfoPanel(level) {
     const R = S.ref;
     const who = charByClient(level);
@@ -870,39 +1055,13 @@
         h('p', { text: level.brief || '' })));
     const goal = h('div', { class: 'goal' }, h('div', { class: 'lbl', text: tx('ui.info.goal') }), h('div', { class: 'txt', text: level.goal || '' }));
 
-    // truth table
-    const ins = level.inputs || [], outs = level.outputs || [];
-    const tbl = h('table', { class: 'tt' });
-    const thead = h('thead');
-    thead.appendChild(h('tr', null,
-      h('th', { class: 'grp', colspan: ins.length, text: tx('ui.truth.in') }),
-      h('th', { class: 'grp sep', colspan: outs.length, text: tx('ui.truth.want') }),
-      h('th', { class: 'grp sep', colspan: outs.length, text: tx('ui.truth.got') }),
-      h('th', { class: 'grp' })));
-    thead.appendChild(h('tr', null,
-      ins.map(n => h('th', { class: 'in', text: n })),
-      outs.map((n, j) => h('th', { class: 'exp' + (j === 0 ? ' sep' : ''), text: n })),
-      outs.map((n, j) => h('th', { class: 'act' + (j === 0 ? ' sep' : ''), text: n })),
-      h('th', { text: '' })));
-    tbl.appendChild(thead);
-    const tb = h('tbody');
-    R.rows = [];
-    (level.tests || []).forEach((t, i) => {
-      const act = outs.map((n, j) => h('td', { class: 'act' + (j === 0 ? ' sep' : ''), text: '·' }));
-      const mark = h('td', { class: 'mark', text: '' });
-      const tr = h('tr', { testid: 'truth-row-' + i, tabindex: '0', title: tx('ui.truth.rowTitle') },
-        ins.map(n => { const v = (t.inputs || {})[n] || 0; return h('td', { class: valClass(v), text: fmtVal(v) }); }),
-        outs.map((n, j) => { const v = (t.expected || {})[n]; return h('td', { class: valClass(v) + (j === 0 ? ' sep' : ''), text: fmtVal(v) }); }),
-        act, mark);
-      tr.addEventListener('click', () => setInputsFromRow(i));
-      tr.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setInputsFromRow(i); } });
-      R.rows.push({ tr, act, mark });
-      tb.appendChild(tr);
-    });
-    tbl.appendChild(tb);
+    // truth table (its rows and cells: buildTruthTable)
+    R.ttExtra = null;
+    const tbl = buildTruthTable(level);
+    const modeSw = truthCols(level).grouped ? truthModeSwitch() : null;
     const truth = h('div', { class: 'truth', testid: 'truth' },
-      h('div', { class: 'sec-h' }, h('span', { class: 'pad' }), tx('ui.truth.title'), h('span', { class: 'grow' }), h('span', { class: 'note', text: tx('ui.truth.rows', { n: (level.tests || []).length }) })),
-      h('div', { class: 'tt-wrap' }, tbl),
+      h('div', { class: 'sec-h' }, h('span', { class: 'pad' }), tx('ui.truth.title'), h('span', { class: 'grow' }), modeSw, h('span', { class: 'note', text: tx('ui.truth.rows', { n: (level.tests || []).length }) })),
+      R.ttWrap = h('div', { class: 'tt-wrap' }, tbl),
       // visible on touch screens too (a title tooltip never shows there)
       h('p', { class: 'tt-tip', testid: 'truth-tip', html: icon('tap') + '<span>' + esc(tx('ui.truth.tip')) + '</span>' }));
     R.truth = truth;
@@ -1298,8 +1457,10 @@
   function renderTruth() {
     const R = S.ref, lvl = S.level;
     if (!R.rows || !lvl) return;
-    const live = liveRowIndex(), outs = lvl.outputs || [];
-    R.rows.forEach((row, i) => {
+    const live = liveRowIndex(), outs = truthCols(lvl).outs;
+    // only the rows in the page (a long table shows a few of its rows: buildTruthTable)
+    R.rows.forEach(row => {
+      const i = row.i;
       const mk = S.runMarks[i];
       row.tr.classList.toggle('live', i === live);
       row.tr.classList.toggle('pass', !!(mk && mk.passed && !mk.running));
@@ -1308,24 +1469,32 @@
       let vals = null;
       if (mk && mk.actual) vals = mk.actual;
       else if (i === live && S.sim) vals = S.sim.outputs || {};
-      outs.forEach((n, j) => {
+      const exp = (lvl.tests[i] || {}).expected || {};
+      outs.forEach((c, j) => {
         const td = row.act[j];
-        const exp = ((lvl.tests[i] || {}).expected || {})[n];
         if (vals) {
-          const v = vals[n];
-          td.textContent = fmtVal(v);
-          td.classList.toggle('bad', !!mk && v !== exp);
+          td.textContent = colShow(c, vals).text;
+          td.classList.toggle('bad', !!mk && !colSame(c, vals, exp));
         } else { td.textContent = '·'; td.classList.remove('bad'); }
       });
       row.mark.textContent = mk ? (mk.running ? '▸' : mk.passed ? '✓' : '✗') : '';
     });
+    if (R.rest) {
+      const ok = !!S.runMarks.rest;
+      R.rest.tr.classList.toggle('pass', ok);
+      R.rest.td.textContent = tx(ok ? 'ui.truth.restPassed' : 'ui.truth.rest', { n: R.rest.n });
+      R.rest.mark.textContent = ok ? '✓' : '';
+    }
   }
   function renderLiveChip() {
     const c = S.ref.liveChip, lvl = S.level;
     if (!c || !lvl) return;
     const sim = S.sim;
-    const ins = (lvl.inputs || []).map(n => '<span class="' + (S.inputs[n] ? 'v1' : '') + '">' + esc(n) + '=' + (S.inputs[n] ? 1 : 0) + '</span>').join(' ');
-    const outs = (lvl.outputs || []).map(n => { const v = sim && sim.outputs ? sim.outputs[n] : undefined; return '<span class="' + (v === 1 ? 'v1' : '') + '">' + esc(n) + '=' + fmtVal(v) + '</span>'; }).join(' ');
+    // a group (level.groups) is one value: A=9 B=7 → S=16; other signals as before
+    const C = truthCols(lvl);
+    const piece = (col, vals, zero) => { const s = colShow(col, vals, zero); return '<span class="' + (s.cls.split(' ').includes('v1') ? 'v1' : '') + '">' + esc(col.name) + '=' + esc(s.text) + '</span>'; };
+    const ins = C.ins.map(col => piece(col, S.inputs, true)).join(' ');
+    const outs = C.outs.map(col => piece(col, sim && sim.outputs ? sim.outputs : {}, false)).join(' ');
     let extra = '';
     if (sim && !sim.ok && sim.message) extra = '  <span class="bad">' + esc(sim.message) + '</span>';
     else if (sim && sim.warnings && sim.warnings.length) extra = '  <span class="warn">' + esc(sim.warnings[0]) + '</span>';
@@ -1382,15 +1551,20 @@
     const R = S.ref;
     let cs = null;
     try { cs = getComputedStyle(ta); } catch (e) { cs = null; }
+    // The numbers are measured again whenever the field's width changes. That includes the field getting a width
+    // at all: on a phone the 网表 is on a tab of its own, and a text that arrived while another tab was showing
+    // could not be measured (v1.4 review P3-11: the long X lines of ADD4 wrapped under numbers one row tall, so
+    // every number after them stood a row too high until the field was typed in). Watched from the first call.
+    if (ta.__gutterRO !== true && typeof ResizeObserver !== 'undefined') {
+      ta.__gutterRO = true;
+      let w = ta.clientWidth;
+      new ResizeObserver(() => { if (S.ref.nlInput === ta && ta.clientWidth !== w) { w = ta.clientWidth; renderGutter(); } }).observe(ta);
+    }
     if (!cs || cs.whiteSpace.indexOf('wrap') < 0 || !ta.clientWidth) return null;   // no wrapping: every line is one row
     let m = R.nlMirror;
     if (!m || !m.isConnected) {
       m = R.nlMirror = h('div', { class: 'nl-mirror', 'aria-hidden': 'true' });
       ta.parentNode.appendChild(m);
-      if (typeof ResizeObserver !== 'undefined') {
-        let w = ta.clientWidth;
-        new ResizeObserver(() => { if (S.ref.nlInput === ta && ta.clientWidth !== w) { w = ta.clientWidth; renderGutter(); } }).observe(ta);
-      }
     }
     m.style.width = Math.max(0, ta.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0)) + 'px';
     m.replaceChildren.apply(m, lines.map(ln => h('div', { text: ln || '\u200b' })));
@@ -1962,6 +2136,7 @@
   const FAIL_SHORT_PX = 430;
   function showFail(title, detail, action) {
     const f = S.ref.fail; if (!f) return;
+    S.failRow = null;
     const tg = h('button', { class: 'tg', testid: 'fail-toggle', html: icon('chev'), onclick: () => { Sound.play('click'); setFailCompact(!f._compact); } });
     f.replaceChildren(
       h('span', { class: 'ico', html: icon('alert') }),
@@ -2112,7 +2287,14 @@
     // at once: the whole verdict, third star included, is over about 1.7 s after the press for any table. A slow
     // device catches up: a row whose time has already
     // passed is marked at once, without its own repaint, and the closing pause shrinks to nothing when late.
-    const step = FAST ? 0 : Math.min(RUN_ROW_MS, RUN_ROWS_MS / Math.max(1, rows.length));
+    // A long table (level.showRows): every row was checked by runLevel above; the rows of the table are played, in
+    // the table's order, with the same pacing (16 shown rows: 75 ms each), then the summary row is marked
+    // 「其余 n 行全部通过」. When all shown rows pass and another row fails, that row is added to the table and the
+    // run stops on it. A row that an earlier run added goes first.
+    const shown = truthShown(lvl).filter(i => i < rows.length);
+    const long = shown.length < rows.length;
+    if (R.ttExtra != null) { R.ttExtra = null; rebuildTruth(); }
+    const step = FAST ? 0 : Math.min(RUN_ROW_MS, RUN_ROWS_MS / Math.max(1, shown.length));
     const quick = step < 200;   // short rows: a softer tick on every other row, not a buzz
     const until = ms => sleep(Math.max(0, t0 + ms - performance.now()));
     const errs = res.errors || [];
@@ -2125,40 +2307,58 @@
     }
     R.runChip.hidden = false;
     let failedAt = -1;
-    for (let i = 0; i < rows.length; i++) {
-      if (S.runToken !== token) return res;
+    const showRow = (i) => {   // the board, the switches and the status line as in row i
       const row = rows[i];
+      (lvl.inputs || []).forEach(n => { S.inputs[n] = (row.inputs || {})[n] ? 1 : 0; });
+      S.sim = row.sim || S.sim;
+      edCall('setSimResult', row.sim || null);
+    };
+    for (let k = 0; k < shown.length; k++) {
+      if (S.runToken !== token) return res;
+      const i = shown[k], row = rows[i];
       // behind the clock (slow device): a passing row whose whole slot is over is marked without a
       // repaint or a wait; the next row on time (or the last row) paints all of them at once
-      if (step && row.passed && i < rows.length - 1 && performance.now() - t0 >= (i + 1) * step) {
+      if (step && row.passed && k < shown.length - 1 && performance.now() - t0 >= (k + 1) * step) {
         S.runMarks[i] = { passed: true, actual: row.actual || {} };
         continue;
       }
       S.runMarks[i] = { running: true, actual: null };
-      (lvl.inputs || []).forEach(n => { S.inputs[n] = (row.inputs || {})[n] ? 1 : 0; });
-      S.sim = row.sim || S.sim;
-      edCall('setSimResult', row.sim || null);
-      R.runChip.textContent = tx('ui.run.progress', { i: i + 1, n: rows.length });
+      showRow(i);
+      // on a long table the count runs over all the rows: they are all being checked
+      R.runChip.textContent = tx('ui.run.progress', { i: long ? (k === shown.length - 1 ? rows.length : Math.round((k + 1) * rows.length / shown.length)) : k + 1, n: rows.length });
       renderTruth(); renderLiveChip();
-      const tr = R.rows && R.rows[i] && R.rows[i].tr;
+      const tr = R.rowAt && R.rowAt[i] && R.rowAt[i].tr;
       if (tr && !FAST) runShowRow(tr);
-      if (!quick) Sound.play('tick'); else if (i % 2 === 0) Sound.play('tick-soft');
-      if (step) await until((i + 0.6) * step);
+      if (!quick) Sound.play('tick'); else if (k % 2 === 0) Sound.play('tick-soft');
+      if (step) await until((k + 0.6) * step);
       if (S.runToken !== token) return res;
       S.runMarks[i] = { passed: !!row.passed, actual: row.actual || {} };
       renderTruth();
       if (!row.passed) { failedAt = i; break; }
-      if (step) await until((i + 1) * step);
+      if (step) await until((k + 1) * step);
+    }
+    if (S.runToken !== token) return res;
+    if (long && failedAt < 0) {
+      const f = rows.findIndex((r, i) => !r.passed && !shown.includes(i));
+      if (f >= 0) {
+        // a row the table does not show fails: it joins the table, and the run stops on it
+        failedAt = f;
+        R.ttExtra = f;
+        S.runMarks[f] = { passed: false, actual: rows[f].actual || {} };
+        showRow(f);
+        rebuildTruth(); renderLiveChip();
+      } else if (res.passed) { S.runMarks.rest = true; renderTruth(); }
     }
     if (S.runToken !== token) return res;
     S.running = false; setRunUi(false);
     if (failedAt >= 0 || !res.passed) {
       const i = failedAt >= 0 ? failedAt : (res.firstFail >= 0 ? res.firstFail : 0);
       const row = rows[i] || {};
-      const insTxt = (lvl.inputs || []).map(n => n + '=' + ((row.inputs || {})[n] ? 1 : 0)).join(tx('list.comma'));
+      const insTxt = colsText(truthCols(lvl).ins, row.inputs, true).join(tx('list.comma'));
       R.runChip.textContent = tx('ui.run.rowFailed', { n: i + 1 });
-      runShowEnd(R.rows && R.rows[i] && R.rows[i].tr);
-      showFail(insTxt ? tx('ui.run.rowFailedWith', { n: i + 1, inputs: insTxt }) : tx('ui.run.rowFailed', { n: i + 1 }), row.message || (row.sim && row.sim.message) || tx('ui.run.mismatch'));
+      runShowEnd(R.rowAt && R.rowAt[i] && R.rowAt[i].tr);
+      showFail(insTxt ? tx('ui.run.rowFailedWith', { n: i + 1, inputs: insTxt }) : tx('ui.run.rowFailed', { n: i + 1 }), failDetail(lvl, row));
+      S.failRow = { lvl: lvl, row: row };
       Sound.play('fail');
       edCall('flash', 'fail');
       fx('setMood', 'tense');
@@ -2181,7 +2381,7 @@
     return res;
   }
   // the version of this build: SPICE.UI.version, and 「v1.2」 on the title screen and the end card
-  const VERSION = '1.3.0', VERSION_LABEL = 'v' + VERSION.split('.').slice(0, 2).join('.');
+  const VERSION = '1.4.0', VERSION_LABEL = 'v' + VERSION.split('.').slice(0, 2).join('.');
   // run pacing, ms from the press on 「运行测试」 (CONTRACT §11)
   // f6 G9: the whole verdict used to end 1.80–1.89 s after the press (rows 1.3 s, card at 1.45 s, entrance by 1.7 s,
   // stars by 1.85 s) and went over 2 s on a busy machine. Now: rows 1.2 s, card at 1.25 s, entrance over by 1.5 s,
@@ -3078,11 +3278,14 @@
   }
   // Does the circuit already satisfy a step? true/false for steps about the circuit (placed:, wire:),
   // null for steps that wait for an action (next, toggled, ran, netlist, …).
-  function tutStepState(step) {
+  // v1.4: a tutorial that places the same type again (alu-1: four FAs) counts: its n-th 'placed:FA' step holds
+  // once n FAs are on the board, so the second one is not taken as done by the first
+  function tutStepState(step, steps) {
     const u = (step && step.until) || '';
     if (u === 'placed' || u.indexOf('placed:') === 0) {
-      const type = u.slice(7);
-      return ((S.circuit && S.circuit.comps) || []).some(c => !type || c.type === type);
+      const type = u.slice(7), list = steps || (S.tut && S.tut.steps) || [];
+      const at = list.indexOf(step), nth = at < 0 ? 1 : list.slice(0, at + 1).filter(st => st && st.until === u).length;
+      return ((S.circuit && S.circuit.comps) || []).filter(c => !type || c.type === type).length >= nth;
     }
     const pair = wireSpec(u);
     return pair ? pinsConnected(pair[0], pair[1]) : null;
@@ -3091,9 +3294,9 @@
   // step is not (then there). An empty circuit starts at 0.
   function tutResumeIndex(steps) {
     let last = -1;
-    steps.forEach((st, i) => { if (tutStepState(st) === true) last = i; });
+    steps.forEach((st, i) => { if (tutStepState(st, steps) === true) last = i; });
     if (last < 0) return 0;
-    for (let i = 0; i <= last; i++) if (tutStepState(steps[i]) === false) return i;
+    for (let i = 0; i <= last; i++) if (tutStepState(steps[i], steps) === false) return i;
     return last + 1;
   }
   // first earlier circuit step that no longer holds (part deleted, wire removed, netlist edit), or -1;
@@ -3110,7 +3313,9 @@
     const target = step.target || null;
     showTabFor(target);
     const hl = canvasTarget(target) ? target : null;
-    edCall('setHighlight', hl);
+    // v1.4: the two ends of the wire the step asks for go along, so a close-up can show both (editor.setHighlight)
+    T.hlAlso = hl ? (wireSpec(step.until) || []).map(k => 'pin:' + k) : null;
+    edCall('setHighlight', hl, T.hlAlso);
     T.hl = hl;
     tutUndock(T);
     tutReveal(target);
@@ -3138,7 +3343,7 @@
     } else if (T.view === 'offscreen') {
       note = h('div', { class: 'note', text: tx('ui.tut.offscreen') });
       go = h('button', { class: 'btn btn-sm btn-primary', testid: 'tutorial-goto', text: tx('ui.tool.fitAria') });
-      go.addEventListener('click', () => { Sound.play('click'); edCall('fit'); setTimeout(placeTutorial, 30); });
+      go.addEventListener('click', () => { Sound.play('click'); edCall('showTarget'); setTimeout(placeTutorial, 30); });
     }
     const nextBtn = h('button', { class: 'btn btn-sm ' + (u === 'next' && !go ? 'btn-primary' : 'btn-ghost'), testid: 'tutorial-next', text: tx(u === 'next' ? (last ? 'ui.tut.gotIt' : 'ui.tut.next') : 'ui.tut.skipStep') });
     nextBtn.addEventListener('click', () => { Sound.play('click'); tutAdvance(true); });
@@ -3177,7 +3382,7 @@
   function tutReveal(target) {
     if (!target) return;
     if (canvasTarget(target)) {
-      if (tutTarget(target).offscreen) edCall('fit');
+      if (tutTarget(target).offscreen) edCall('showTarget');
       return;
     }
     const el = domTarget(target);
@@ -3330,7 +3535,7 @@
     if (on) { const a = document.activeElement; T.runFocus = a && T.bubble.contains(a) ? a.getAttribute('data-testid') : null; }
     T.layer.classList.toggle('tut-run', on);
     // f6 G7d: the editor's own ring around a canvas target goes with the bubble, and comes back with it
-    if (T.hl) edCall('setHighlight', on ? null : T.hl);
+    if (T.hl) edCall('setHighlight', on ? null : T.hl, T.hlAlso);
     // … and give it back when the bubble is back, unless the player (or a card) took the focus meanwhile
     if (!on && T.runFocus) {
       const b = T.bubble.querySelector('[data-testid="' + T.runFocus + '"]'), a = document.activeElement;
@@ -3408,6 +3613,12 @@
     ((S.circuit && S.circuit.comps) || []).forEach(c => ids.push(c.id));
     const out = [];
     ids.forEach((id, i) => { const r = edCall('getScreenRect', 'comp:' + id); if (r && isFinite(r.x) && r.w > 0 && r.h > 0) out.push({ x: r.x, y: r.y, w: r.w, h: r.h, own: i >= fixed }); });
+    // a switch's or a lamp's pin sits at the end of a long stub, well outside its box: it takes presses too
+    ids.slice(0, fixed).forEach(id => {
+      if (id.indexOf('IN:') !== 0 && id.indexOf('OUT:') !== 0) return;
+      const r = edCall('getScreenRect', 'pin:' + id + '.P');
+      if (r && isFinite(r.x)) out.push({ x: r.x, y: r.y, w: Math.max(r.w, 1), h: Math.max(r.h, 1), own: false });
+    });
     return out;
   }
   function placeTutorial() {
@@ -3461,6 +3672,24 @@
       // target on another tab or out of view: docked at the bottom
       left = (vw - bw) / 2;
       top = view === 'ok' ? clamp(vh * 0.28 - bh / 2, minTop, vh - bh - M) : vh - bh - M;
+      // v1.4 (review P3-16): a step without a target, read on the 任务 tab of a phone (the player went there; the
+      // board is on another tab): the bubble lay on the client's brief. It takes the place that covers least of what
+      // is read there (tutReads: brief and goal count double), which is the bottom of the screen. Decided once per
+      // step and screen size, so the bubble does not move while the panel is scrolled.
+      if (view === 'ok' && !target) {
+        const key = T.i + ':' + vw + 'x' + vh + ':' + S.tab;
+        if (!T.free || T.free.key !== key) {
+          const reads = tutReads();
+          let best = top;
+          if (reads.length) {
+            const cost = t => reads.reduce((a, p) => a + p.k * area(left, t, p), 0);
+            let c0 = cost(top);
+            [vh - bh - M, minTop].forEach(t => { const c = cost(t); if (c0 > 0 && c < c0 * 0.75) { c0 = c; best = t; } });
+          }
+          T.free = { key: key, top: best };
+        }
+        top = T.free.top;
+      }
     } else {
       // never cover the target or, for wiring steps, either pin; try hard not to cover the way between them
       const avoid = r ? [r] : [];

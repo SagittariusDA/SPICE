@@ -19,7 +19,8 @@ const plain = v => JSON.parse(JSON.stringify(v)); // out of the vm's realm, for 
 // game's own: the few checks that say "the game does not know the fixtures" are left out there
 const PRELOAD = !!(globalThis.SPICE && globalThis.SPICE._extraLevelDirs);
 const ENV = Object.assign({}, process.env, { NODE_OPTIONS: '' });
-const MAIN = ['mos-1', 'mos-2', 'mos-3', 'mos-4', 'mos-5', 'gate-1', 'gate-2', 'gate-3', 'gate-4', 'gate-5', 'gate-6', 'gate-7', 'gate-8', 'add-1', 'add-2', 'add-3'];
+const MAIN = ['mos-1', 'mos-2', 'mos-3', 'mos-4', 'mos-5', 'gate-1', 'gate-2', 'gate-3', 'gate-4', 'gate-5', 'gate-6', 'gate-7', 'gate-8', 'add-1', 'add-2', 'add-3',
+  'alu-1', 'alu-2', 'alu-3', 'alu-4', 'alu-5', 'alu-6', 'alu-7'];
 const FIX = ['mos-5s9', 'gate-1s8', 'gate-1s9'];
 const FILE = () => JSON.parse(fs.readFileSync(path.join(ROOT, 'text', 'story.zh-CN.json'), 'utf8'));
 const FIXTEXT = () => JSON.parse(fs.readFileSync(B.FIXTURE_TEXT, 'utf8'));
@@ -42,6 +43,7 @@ test('levels.js: MAIN_LEVELS, sideLevelsOf and the order of LEVELS (fixtures)', 
   assert.ok(between('gate-1', 'gate-2').every(id => /^gate-1s\d$/.test(id)));
   assert.deepEqual(plain(S.sideLevelsOf('gate-1').map(l => l.id)), between('gate-1', 'gate-2'));
   assert.deepEqual(plain(S.sideLevelsOf('add-3')), []);
+  assert.deepEqual(plain(S.sideLevelsOf('alu-5')), []);
   assert.deepEqual(plain(S.sideLevelsOf('gate-1s8')), []);
   assert.deepEqual(plain(S.sideLevelsOf('nope')), []);
   const s9 = S.LEVELS.find(l => l.id === 'gate-1s9'), s8 = S.LEVELS.find(l => l.id === 'gate-1s8'), m9 = S.LEVELS.find(l => l.id === 'mos-5s9');
@@ -313,7 +315,7 @@ test('build --fixtures writes dist/SPICE-fixtures.html and leaves dist/SPICE-MVP
   const ctx = vm.createContext({ console });
   for (const m of html.matchAll(/<script>\n([\s\S]*?)\n<\/script>/g)) { if (/==== (editor|portraits|art|artpack|transition|ui)\b|==== art\//.test(m[1].slice(0, 80))) continue; vm.runInContext(m[1].replace(/<\\\/script/g, '</script'), ctx); }
   assert.deepEqual(plain(ctx.SPICE.LEVELS.map(l => l.id)).filter(id => FIX.includes(id)), FIX);
-  assert.equal(ctx.SPICE.MAIN_LEVELS.length, 16);
+  assert.equal(ctx.SPICE.MAIN_LEVELS.length, MAIN.length);
   fs.rmSync(dir, { recursive: true, force: true });
 });
 

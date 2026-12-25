@@ -150,7 +150,7 @@ async function g1(browser) {
           check(!(await failShown(page)), tag + ' add-2: × closes it');
         }
       }
-      check(shown === cases.length && !worst, tag + ': on all ' + cases.length + ' failed runs (16 levels) nothing that takes a press lies under the fail card (' + parts + ' places probed)', worst);
+      check(shown === cases.length && !worst, tag + ': on all ' + cases.length + ' failed runs (' + (cases.length - 1) + ' levels) nothing that takes a press lies under the fail card (' + parts + ' places probed)', worst);
       // the refused run (broken 网表): the action is behind 展开
       await goto(page, 'gate-2');
       await page.tap('.tab-net');

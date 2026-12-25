@@ -3,7 +3,7 @@
   "format": "spice-i18n-source",
   "version": 1,
   "lang": "zh-CN",
-  "part": "3/5",
+  "part": "3/6",
   "strings": {
     "level.mos-3.title#ab204b": { "zh": "P 管上拉", "where": "关卡 mos-3「P 管上拉」的名字（关卡列表的按钮上，越短越好）", "max": 24 },
     "level.mos-3.client#995192": { "zh": "小伏", "where": "关卡 mos-3「P 管上拉」的委托人（任务面板）", "max": 30 },

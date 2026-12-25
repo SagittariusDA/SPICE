@@ -15,7 +15,7 @@
   const SPICE = root.SPICE = root.SPICE || {};
 
   // ---------------------------------------------------------------- code data (not text)
-  const TIER_MODES = [['mos', 'switch'], ['gate', 'gate'], ['adder', 'gate']];
+  const TIER_MODES = [['mos', 'switch'], ['gate', 'gate'], ['adder', 'gate'], ['alu', 'gate']];
   const COLORS = { delta: '#ffb627', xiaofu: '#39e6ff', rewop: '#ff4fd8', latot: '#3dff9a', narrator: '#8b97bd' };
 
   // ---------------------------------------------------------------- the text pack

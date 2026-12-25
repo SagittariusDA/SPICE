@@ -429,7 +429,7 @@ test('f6 G4: art/README.md and the slot lists agree with the levels\' clients an
     for (const k in C) if (client && C[k] && C[k].name && k !== 'narrator' && String(client).indexOf(C[k].name.split(' ')[0] + ' ') === 0) return k;
     return 'order';
   };
-  assert.equal(SPICE.MAIN_LEVELS.length, 16);
+  assert.equal(SPICE.MAIN_LEVELS.length, 23);
   // every level, side levels too (v1.2): a side level whose client is another character changes this list, and
   // with it TASK_SLOTS and the two READMEs
   const task = Array.from(new Set(SPICE.LEVELS.map(lv => faceOf(lv.client)))).sort();

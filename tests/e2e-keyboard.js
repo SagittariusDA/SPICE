@@ -300,9 +300,9 @@ const ONLY = (process.argv.find(a => a.startsWith('--only=')) || '').slice(7); /
       await page.click(T('hint'));
       check(play.indexOf('最后一条只指方向，不直接给答案') >= 0, '「最后一条只指方向，不直接给答案」 is kept');
       const stars = play.split('\n').filter(l => /^★★/.test(l.trim()));
-      check(stars.length === 2 && stars.every(l => l.indexOf('晶体管关') >= 0 && l.indexOf('门电路和半加器关') >= 0), 'both ★★ and ★★★ rules name 晶体管关 and 门电路和半加器关', stars);
+      check(stars.length === 2 && stars.every(l => l.indexOf('晶体管关') >= 0 && l.indexOf('门电路、半加器和运算器关') >= 0), 'both ★★ and ★★★ rules name 晶体管关 and 门电路、半加器和运算器关', stars);
       const tierNames = await page.evaluate(() => SPICE.TIERS.map(t => t.name + ':' + t.mode));
-      check(JSON.stringify(tierNames) === JSON.stringify(['晶体管:switch', '门电路:gate', '半加器:gate']), 'which matches the tiers (晶体管 = switch rules; 门电路 and 半加器 = gate rules)', tierNames);
+      check(JSON.stringify(tierNames) === JSON.stringify(['晶体管:switch', '门电路:gate', '半加器:gate', '运算器:gate']), 'which matches the tiers (晶体管 = switch rules; 门电路, 半加器 and 运算器 = gate rules)', tierNames);
       check(/再按一次 Esc 跳过/.test(play) && /按两次\s*Esc\s*跳过/.test(play), 'the keys block says Esc must be pressed twice to skip a dialogue');
       check(/按\s*Tab\s*离开网表/.test(play), 'and that Tab leaves the 网表');
       check(/Ctrl\s*\+\s*Enter\s*：运行测试/.test(play), 'and Ctrl + Enter：运行测试');

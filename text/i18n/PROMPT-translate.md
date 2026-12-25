@@ -93,9 +93,9 @@
 | 电路 | 关卡画面中间的标签名（circuit） |
 | 目标 | 每关要做到的事（goal） |
 | 委托 | 每关的委托人（client / commission） |
-| 主线 | 16 关主线关卡（main levels） |
+| 主线 | 23 关主线关卡（main levels） |
 | 支线 | 挂在主线关下面的练习小关（side level / practice level）。“支线练习”“支线练习关”用同一个词根 |
-| 层级 | 游戏的三大章：晶体管、门电路、半加器（tier / layer） |
+| 层级 | 游戏的四大章：晶体管、门电路、半加器、运算器（tier / layer） |
 | 关卡 | level |
 | 星级 | 每关最多三颗星（star rating） |
 | 标准 | 过关卡片上参考答案的数值（par / standard） |
@@ -115,6 +115,7 @@
 | 门电路 | 逻辑门（logic gate）；第二层级的名字 |
 | 与非门 | NAND gate。其余门同理：非门 NOT、与门 AND、或门 OR、或非门 NOR、异或门 XOR、同或门 XNOR |
 | 半加器 | half adder（HA）；全加器 full adder（FA） |
+| 运算器 | arithmetic logic unit（ALU）；第四层级的名字 |
 | 历史档案 | 过关卡片上的史实小注（history file / archive） |
 | 静电纪元 | 游戏副标题（The Static Era）。全篇统一 |
 | 全知电网 | 反派掌管的监控一切的电网（the all-seeing Grid）。专有名词，全篇统一 |

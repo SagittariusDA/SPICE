@@ -539,17 +539,35 @@ async function b4(browser) {
     try {
       section('B-4 ' + w + '×' + h + ': the chips keep clear of the board frame');
       const all = ids || await dbg(page, () => SPICE.LEVELS.map(l => l.id));
-      const bad = [], rowsOf = {};
+      const bad = [], rowsOf = {}, denseIds = [];
       for (const id of all) {
         await goto(page, id);
         await dbg(page, () => SPICE.UI.debug.setCircuit({ comps: [], wires: [] }));
         await sleep(60);
         const m = await layoutFacts(page);
         rowsOf[id] = m.palRows;
+        // v1.4 (review P2-4): a dense board (switches under 22 px apart in the whole view: tier 4 on a phone) opens in
+        // the close-up, which is wider than the canvas; top and bottom still fit (tests/e2e-v14-board.js, section z)
+        const dense = await dbg(page, () => { const ed = SPICE.UI.debug.editor(); return ed.isDense() && ed.getView().focused; });
+        if (dense) {
+          // the close-up uses the canvas' full height, as it does once a part is placed on any level: the chips may
+          // lie on the frame's edge rows, but on no switch, lamp, rail or number label
+          denseIds.push(id);
+          const things = await dbg(page, () => {
+            const ed = SPICE.UI.debug.editor(), out = [];
+            const box = (id, r) => { if (r && isFinite(r.x)) out.push({ id, left: r.x, top: r.y, right: r.x + r.w, bottom: r.y + r.h }); };
+            ed.comps.filter(c => /^(IN:|OUT:|VDD$|GND$)/.test(c.id)).forEach(c => box(c.id, ed.getScreenRect('comp:' + c.id)));
+            ed.getGroupMarks().forEach(g => box('label ' + g.name, g.label));
+            return out;
+          });
+          const hit = things.filter(t => overlap(m.goal, t) || overlap(m.live, t)).map(t => t.id);
+          if (hit.length) bad.push({ id, chipsOn: hit, goal: m.goal && [m.goal.top, m.goal.bottom], live: m.live && [m.live.top, m.live.bottom] });
+        } else
         if (overlap(m.goal, m.frame) || overlap(m.live, m.frame)) bad.push({ id, goal: m.goal && [m.goal.top, m.goal.bottom], frame: [m.frame.top, m.frame.bottom], live: m.live && [m.live.top, m.live.bottom] });
-        if (m.frame.top < m.canvas.top - 0.5 || m.frame.bottom > m.canvas.bottom + 0.5 || m.frame.left < m.canvas.left - 0.5 || m.frame.right > m.canvas.right + 0.5) bad.push({ id, frameOutsideCanvas: m.frame });
+        if (m.frame.top < m.canvas.top - 0.5 || m.frame.bottom > m.canvas.bottom + 0.5 || (!dense && (m.frame.left < m.canvas.left - 0.5 || m.frame.right > m.canvas.right + 0.5))) bad.push({ id, frameOutsideCanvas: m.frame });
       }
-      check(!bad.length, 'on every level the 目标 chip and the status line are clear of the board frame, and the frame is inside the canvas', bad);
+      check(!bad.length, 'on every level the 目标 chip and the status line are clear of the board frame, and the frame is inside the canvas (a dense board in its close-up: clear of every switch, lamp, rail and label; top and bottom inside)', bad);
+      check(denseIds.every(id => /^alu-/.test(id)) && (w === 390 ? denseIds.length > 0 : denseIds.length === 0), 'boards in the close-up while empty: only tier-4 boards, only on the phone (' + denseIds.length + ')', denseIds);
       if (w === 1024) {
         check(rowsOf['gate-8'] === 1, "gate-8 (8 parts): the 零件栏 fits in one row", rowsOf['gate-8']);
         check(rowsOf['add-3'] === 2, 'add-3 (11 parts) still wraps into two rows, and its chips are clear all the same', rowsOf['add-3']);
@@ -582,7 +600,7 @@ async function b6(browser) {
     await page.tap('[data-testid=palette-HA]'); await sleep(400);
     let m = await layoutFacts(page);
     const whole = L => L.liveParts.length > 0 && L.liveParts.every(p => p.left >= L.live.left - 0.5 && p.right <= L.live.right + 0.5 && p.top >= L.live.top - 0.5 && p.bottom <= L.live.bottom + 0.5);
-    check(/没有连接/.test(m.liveText), 'the status line carries a warning', m.liveText);
+    check(/X1 有 2 个输入没接，按 0 处理/.test(m.liveText), 'the status line carries a warning (v1.4 E6: one per part)', m.liveText);
     check(!m.liveCut && whole(m), 'every value and the whole warning are visible (nothing cut off)', { cut: m.liveCut, live: m.live, last: m.liveParts[m.liveParts.length - 1] });
     check(m.live.right <= m.canvas.right && m.live.h <= 80, 'the status line stays inside the canvas, at most three lines', m.live);
     // a run with the reference solution: sample while the badge counts
