@@ -116,7 +116,7 @@
     save: null, screen: null, level: null, levelToken: 0,
     ed: null, circuit: null, inputs: {}, sim: null, par: null,
     running: false, runToken: null, runPromise: null, runMarks: {},
-    hintsShown: 0, tut: null, dlg: null, resultEl: null, manEl: null, setEl: null, logEl: null,
+    hintsShown: 0, tut: null, dlg: null, film: null, resultEl: null, manEl: null, setEl: null, logEl: null,
     ref: {}, tab: 'main', side: 'info', selection: null,
     nl: { dirty: false, focused: false, timer: 0, okText: null, errLines: [], errors: [] },
     lastResult: null, saveTimer: 0, toastTimer: 0, titleTimers: [], lastPlaced: null, invalidCount: 0,
@@ -197,9 +197,35 @@
   }
 
   // ------------------------------------------------------------------ sound
+  // Select once at the end of a screen/scene change. A dialogue closing and its
+  // successor opening should never slip a beat of the underlying board between them.
+  let musicFrame = 0;
+  function syncScore() {
+    if (musicFrame) return;
+    musicFrame = requestAnimationFrame(() => {
+      musicFrame = 0;
+      if (S.film) return;
+      const line = S.dlg && S.dlg.queue[S.dlg.i];
+      let track, level = .79;
+      if (line) {
+        track = SPICE.Score.scene(line.scene, line.offset, line.count);
+        level = track === 'ending' ? .88 : .61;
+      } else if (S.resultEl && S.resultEl.classList.contains('end')) {
+        track = 'ending'; level = 1;
+      } else if (S.screen === 'level' && S.level) {
+        track = SPICE.Score.board(S.level, nextMain(S.level));
+        if (S.resultEl) level = .48;
+      } else if (S.screen === 'title') {
+        track = 'opening'; level = 1;
+      } else track = 'theme';
+      SPICE.Music.set(track, level);
+    });
+  }
+
   const Sound = {
     mix() {
       const p = S.save.settings;
+      SPICE.Music.mix(p);
       if (this.master) this.master.gain.setTargetAtTime(p.sound ? .55 * p.master * p.effects / 10000 : 0, this.ctx.currentTime, .012);
     },
     ctx: null, master: null,
@@ -550,7 +576,7 @@
   // ------------------------------------------------------------------ title screen
   function showTitle() {
     teardownLevel(); closeAllOverlays(); clearTitleTimers();
-    S.screen = 'title';
+    S.screen = 'title'; syncScore();
     const anyProgress = Object.keys(S.save.done).length > 0 || S.save.seen.prologue;
     // 清除进度 is offered only when there is something to clear: a passed level, a seen scene, a saved board or a
     // revealed hint (a fresh save shows no red button). After a clear its 撤销 toast is the way back.
@@ -600,7 +626,7 @@
   function showSelect() {
     const left = S.level;   // the level the player comes from, if any
     teardownLevel(); closeAllOverlays(); clearTitleTimers();
-    S.screen = 'select';
+    S.screen = 'select'; syncScore();
     const L = mainLevels(), SL = sideLevels();
     const total = L.length * 3;
     const got = L.reduce((a, l) => a + bestStars(l.id), 0);
@@ -750,7 +776,7 @@
     if (!level) { warn('unknown level', id); return; }
     teardownLevel(); closeAllOverlays(); clearTitleTimers();
     const token = S.levelToken;
-    S.screen = 'level'; S.level = level;
+    S.screen = 'level'; S.level = level; syncScore();
     S.inputs = {}; (level.inputs || []).forEach(n => { S.inputs[n] = 0; });
     S.hintsShown = savedHints(level); S.runMarks = {}; S.selection = null; S.lastResult = null;
     S.nl = { dirty: false, focused: false, timer: 0, okText: null, errLines: [], errors: [] };
@@ -3329,7 +3355,7 @@
     };
     const el = h('div', { class: 'overlay res', testid: 'result-pass' }, h('div', { class: 'backdrop' }), card);
     S.overlays.appendChild(el);
-    S.resultEl = el;
+    S.resultEl = el; syncScore();
     fitRise();
     if (riseBy > 0 && typeof requestAnimationFrame === 'function') requestAnimationFrame(fitRise);
     // the backstop: a slow device starts the entrance well after that first frame (the card's first paint is
@@ -3374,7 +3400,7 @@
     if (!el) return;
     if (el._ro) { try { el._ro.disconnect(); } catch (e) { /* ignore */ } }
     if (el._off) el._off();
-    el.remove(); S.resultEl = null;
+    el.remove(); S.resultEl = null; syncScore();
     if (S.hud) S.hud.classList.remove('under-card');
   }
 
@@ -3426,7 +3452,7 @@
     document.addEventListener('keydown', onEsc, true);
     el._off = () => document.removeEventListener('keydown', onEsc, true);
     S.overlays.appendChild(el);
-    S.resultEl = el;
+    S.resultEl = el; syncScore();
     Sound.play('pass');
     try { okBtn.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
   }
@@ -3434,11 +3460,13 @@
   // the scenes that follow a passed level: the printer's last page (v1.7, a level with `listing`), its after-dialogue,
   // the tier's closing scene when the next level belongs to another tier (or there is none), and the epilogue after
   // the last level
-  function passedSegs(level, next) {
+  function passedSegs(level, next, side) {
     const st = story();
     const segs = level.listing ? [{ key: 'listing:' + level.id, listing: true }] : [];
     segs.push({ key: 'lvl:' + level.id + ':after', lines: level.dialogueAfter });
     if ((!next || next.tier !== level.tier) && st.tierOutro) segs.push({ key: 'tier:' + level.tier + ':outro', lines: st.tierOutro[level.tier] });
+    const cut = !side && SPICE.Score.cutAfter(SPICE.CUTS, level, next);
+    if (cut) segs.push({ key: cutKey(cut), cut, next });
     if (!next) segs.push({ key: 'epilogue', lines: st.epilogue });
     return segs;
   }
@@ -3470,7 +3498,7 @@
     closeResult();
     const token = S.levelToken;
     const ending = !main && !side && endingUnseen();
-    await playDialogue(passedSegs(level, main));
+    await playDialogue(passedSegs(level, main, side));
     if (S.levelToken !== token || S.level !== level) return;
     if (next) enterLevel(next.id, { story: true, transition: snap ? { snap, from: level } : null });
     else { showSelect(); if (ending) showEndCard(); }
@@ -3597,9 +3625,54 @@
     if (D && D.textEl.isConnected) fitLastRow(D.textEl, D.textEl);
   }
   // opts.replay (剧情回顾 → 重播): play the scene whatever the seen flags and ?nostory say, and mark nothing
+  // The same boundary is reached from Next, a level chip, and Continue after a reload.
+  // Only completing/skipping a movie marks it seen. A replay never writes progress.
+  function cutKey(cut) { return 'film:' + cut.id; }
+  function crossedCut(cut, next) {
+    return !!(S.save.seen[cutKey(cut)] || S.save.seen['tier:' + next.tier + ':intro'] ||
+      S.save.seen['lvl:' + next.id + ':before'] || S.save.done[next.id]);
+  }
+  function playFilm(cut, replay) {
+    return new Promise(resolve => {
+      const previous = document.activeElement;
+      const done = reason => {
+        S.film = null;
+        if (!replay && reason !== 'cancel') { S.save.seen[cutKey(cut)] = true; persist(); }
+        if (previous && previous.isConnected && reason !== 'cancel') previous.focus({ preventScroll: true });
+        syncScore();
+        resolve(reason);
+      };
+      const film = SPICE.Interludes.create(cut, { h, icon, tx, settings: S.save.settings, toggleMute, reduced: REDUCED, replay, done });
+      S.film = film;
+      dismissToast();
+      S.overlays.appendChild(film.el);
+      film.start();
+    });
+  }
+  async function crossAct(segments, boundary, opts) {
+    const token = S.levelToken, { cut, next } = boundary;
+    const show = !crossedCut(cut, next);
+    // At the radio tick the first film performs the closing broadcast. Keep the complete
+    // manuscript for replay and use the spoken lines as a fallback if decoding fails.
+    let tail;
+    const head = segments.filter(s => s !== boundary).map(s => {
+      if (!show || s.key !== 'tier:alu:outro' || !Array.isArray(s.lines)) return s;
+      const radio = s.lines.findIndex(ln => ln.who === 'rewop');
+      if (radio <= 0) return s;
+      tail = { key: s.key, lines: s.lines.slice(radio) };
+      return { key: s.key, lines: s.lines.slice(0, radio) };
+    });
+    await playDialogue(head, opts);
+    if (!show || S.levelToken !== token) return;
+    const why = await playFilm(cut, false);
+    if (why === 'error' && tail && S.levelToken === token) await playDialogue([tail], { replay: true });
+  }
+
   function playDialogue(segments, opts) {
     const replay = !!(opts && opts.replay);
     if (NOSTORY && !replay) return Promise.resolve();
+    const boundary = !replay && (segments || []).find(seg => seg && seg.cut);
+    if (boundary) return crossAct(segments, boundary, opts);
     const page = replay ? null : (segments || []).find(seg => seg && seg.listing);
     if (page) {
       const token = S.levelToken, rest = segments.filter(seg => seg !== page);
@@ -3615,7 +3688,7 @@
       seg.lines.forEach((ln, i) => {
         const line = normLine(ln);
         const skyline = city || line.who === 'rewop' || (seg.key === 'epilogue' && i === seg.lines.length - 1);
-        queue.push(Object.assign(line, { src: ln, scene: seg.key, artwork: skyline ? 'skyline' : 'workshop' }));
+        queue.push(Object.assign(line, { src: ln, scene: seg.key, offset: i, count: seg.lines.length, artwork: skyline ? 'skyline' : 'workshop' }));
         if (line.who === 'rewop') city = false;
       });
     });
@@ -3670,7 +3743,7 @@
       document.addEventListener('keydown', onEsc, true);
       page.el._off = () => { document.removeEventListener('keydown', onEsc, true); page.stop(); resolve(); };
       S.overlays.appendChild(page.el);
-      S.resultEl = page.el;
+      S.resultEl = page.el; syncScore();
       page.start();
     });
   }
@@ -3686,6 +3759,7 @@
   }
   function showDialogueLine() {
     const D = S.dlg, ln = D.queue[D.i];
+    syncScore();
     SPICE.Display.attach(D.el.firstElementChild, ln.artwork);
     const C = obj(SPICE.CHARACTERS)[ln.who] || null;
     // a speaker's portrait is built once per scene and put back when that speaker talks again (showFace)
@@ -3787,7 +3861,7 @@
     if (D.ro) D.ro.disconnect();
     if (D.logRo) D.logRo.disconnect();
     D.el.remove();
-    S.dlg = null;
+    S.dlg = null; syncScore();
     if (S.tut) { S.tut.layer.hidden = false; placeTutorial(); }
     fx('setMood', S.sim && S.sim.status === 'short' ? 'tense' : 'calm');
     D.resolve();
@@ -3982,11 +4056,22 @@
         add('lvl:' + l.id + ':after', tx('ui.scene.after', { name: name }), l.dialogueAfter);
       });
       add('tier:' + t.id + ':outro', tx('ui.scene.outro', { name: t.name }), obj(st.tierOutro)[t.id]);
+      const last = mainLevels().filter(l => l.tier === t.id).at(-1);
+      const next = last && nextMain(last);
+      const cut = SPICE.Score.cutAfter(SPICE.CUTS, last, next);
+      // Existing saves may have gone beyond this boundary before movies were added.
+      if (cut && crossedCut(cut, next)) {
+        const lines = cut.cues.map((_, i) => {
+          const q = SPICE.Interludes.subtitle(cut, i, tx);
+          return { who: 'narrator', text: q.who ? q.who + ' · ' + q.text : q.text };
+        });
+        out.push({ key: cutKey(cut), label: SPICE.Interludes.label(cut, tx), cut, lines });
+      }
     });
     add('epilogue', tx('ui.scene.epilogue'), st.epilogue);
     return out;
   }
-  function seenScenes() { return storyScenes().filter(sc => S.save.seen[sc.key]); }
+  function seenScenes() { return storyScenes().filter(sc => sc.cut || S.save.seen[sc.key]); }
   // opener: the button that gets the focus back when the log closes
   function openStoryLog(opener) {
     closeStoryLog(true);
@@ -4003,14 +4088,14 @@
       const head = h('button', { class: 'slog-head', 'aria-expanded': 'false', 'aria-controls': panelId },
         h('span', { class: 'chev', 'aria-hidden': 'true', html: icon('back') }),
         h('span', { class: 'lbl', text: sc.label }),
-        h('span', { class: 'n', text: tx('ui.storyLog.lines', { n: sc.lines.length }) }));
+        h('span', { class: 'n', text: sc.cut ? SPICE.Interludes.duration(sc.cut) : tx('ui.storyLog.lines', { n: sc.lines.length }) }));
       const panel = h('div', { class: 'slog-panel', id: panelId, hidden: true });
-      const item = h('div', { class: 'slog-item', testid: 'story-scene-' + sc.key, 'data-key': sc.key }, head, panel);
+      const item = h('div', { class: 'slog-item' + (sc.cut ? ' slog-film' : ''), testid: 'story-scene-' + sc.key, 'data-key': sc.key }, head, panel);
       head.addEventListener('click', () => {
         Sound.play('click');
         const open = panel.hidden;
         if (open && !panel.firstChild) { // built on first use
-          const replay = h('button', { class: 'btn btn-sm btn-amber', testid: 'story-replay-' + sc.key, html: icon('play') + '<span>' + esc(tx('ui.storyLog.replay')) + '</span>', 'aria-label': tx('ui.storyLog.replayAria', { name: sc.label }) });
+          const replay = h('button', { class: 'btn btn-sm btn-amber', testid: 'story-replay-' + sc.key, html: icon('play') + '<span>' + esc(tx(sc.cut ? 'ui.film.watch' : 'ui.storyLog.replay')) + '</span>', 'aria-label': tx('ui.storyLog.replayAria', { name: sc.label }) });
           replay.addEventListener('click', () => { Sound.play('click'); replayScene(sc, replay); });
           panel.append(logLinesEl(sc.lines), h('div', { class: 'slog-acts' }, replay));
         }
@@ -4044,9 +4129,10 @@
   // steps aside while it plays and comes back afterwards.
   async function replayScene(sc, btn) {
     const el = S.logEl;
-    if (!el || S.dlg) return;
+    if (!el || S.dlg || S.film) return;
     el.hidden = true;
-    await playDialogue([{ key: sc.key, lines: sc.lines }], { replay: true });
+    if (sc.cut) await playFilm(sc.cut, true);
+    else await playDialogue([{ key: sc.key, lines: sc.lines }], { replay: true });
     if (S.logEl !== el) return; // closed meanwhile (the player left the screen)
     el.hidden = false;
     if (btn && btn.isConnected) { try { btn.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
@@ -5065,7 +5151,7 @@
     if (toastEl) { toastEl.remove(); toastEl = null; }
   }
   // a modal card is open: result, dialogue, manual, settings or 剧情回顾
-  function modalOpen() { return !!(S.resultEl || S.dlg || S.manEl || S.setEl || S.logEl); }
+  function modalOpen() { return !!(S.film || S.resultEl || S.dlg || S.manEl || S.setEl || S.logEl); }
   // Returns the toast element, or null when it was not shown. A toast with a button is never shown over a
   // modal card (opening one dismisses any toast, see showResult / playDialogue / openManual).
   function toast(msg, opt) {
@@ -5124,6 +5210,7 @@
   }
 
   function closeAllOverlays() {
+    if (S.film) S.film.cancel();
     closeResult(); closeManual(true); closeSettings(true); closeStoryLog(true);
     if (S.dlg) closeDialogue();
     endTutorial(false);
@@ -5133,6 +5220,7 @@
   function transitionActive() { const T = SPICE.Transition; return !!(T && typeof T.active === 'function' && T.active()); }
   // the overlay on top (the one Esc would close; the result card closes with its own buttons), or null
   function topOverlay() {
+    if (S.film) return S.film.el;
     if (S.setEl) return S.setEl;
     if (storyLogOpen()) return S.logEl;
     if (S.manEl) return S.manEl;
@@ -5180,6 +5268,7 @@
   }
   function onKey(e) {
     if (e.key === 'Tab' && !e.ctrlKey && !e.metaKey && !e.altKey) { if (trapTab(e)) return; }
+    if (S.film) { S.film.key(e); return; }
     if (e.key === 'Escape') {
       if (e.isComposing) return; // the key belongs to the input method
       const open = () => !!(S.setEl || storyLogOpen() || S.manEl || S.dlg || (S.ref.hintCard && !S.ref.hintCard.hidden));
@@ -5247,6 +5336,7 @@
     S.app = appEl || document.getElementById('app');
     S.save = loadSave();
     SPICE.Display.configure(S.save.settings);
+    Sound.mix();
     // the language: ?lang= (tests), the player's choice, the browser's languages, Chinese (I18N.init)
     try { I18N.init({ query: params.get('lang'), languages: navigator.languages && navigator.languages.length ? [].slice.call(navigator.languages) : [navigator.language] }); } catch (e) { warn('I18N.init failed', e); }
     applyDocLang();
@@ -5257,7 +5347,8 @@
     try {
       if (SPICE.FX && typeof SPICE.FX.init === 'function') SPICE.FX.init(document.getElementById('fx-bg'), document.getElementById('fx-top'));
     } catch (e) { warn('FX.init failed', e); }
-    const unlockAudio = () => Sound.unlock();
+    const unlockAudio = () => { Sound.unlock(); SPICE.Music.unlock(Sound.ctx); };
+    document.addEventListener('click', unlockAudio, true);
     document.addEventListener('pointerdown', unlockAudio, true);
     document.addEventListener('keydown', unlockAudio, true);
     document.addEventListener('pointerdown', () => { byTab = false; }, true);
@@ -5298,6 +5389,7 @@
         outputs: S.sim && S.sim.outputs ? Object.assign({}, S.sim.outputs) : null,
         simStatus: S.sim ? S.sim.status : null,
         running: S.running,
+        film: S.film ? S.film.el.dataset.film : null,
         dialogue: S.dlg ? { index: S.dlg.i, total: S.dlg.queue.length, typing: !!S.dlg.typing, log: !!S.dlg.logEl, who: (S.dlg.queue[S.dlg.i] || {}).who || null } : null,
         tutorial: S.tut ? { index: S.tut.i, total: S.tut.steps.length, until: tutNow(S.tut).until || 'next', target: tutNow(S.tut).target || null, view: S.tut.view } : null,
         result: !!S.resultEl,

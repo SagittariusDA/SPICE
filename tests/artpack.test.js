@@ -390,6 +390,7 @@ test('build: `node build.js` reports a problem in art/ as one line, without a st
   const { spawnSync } = require('child_process');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'spice-cli-'));
   for (const n of ['build.js', 'src', 'text', 'tools']) fs.cpSync(path.join(ROOT, n), path.join(dir, n), { recursive: true });
+  require('./fixtures/build-media.js')(ROOT, dir);
   fs.mkdirSync(path.join(dir, 'art'));
   fs.writeFileSync(path.join(dir, 'art', 'delta.png'), PNG);
   fs.writeFileSync(path.join(dir, 'art', 'Delta.webp'), WEBP);

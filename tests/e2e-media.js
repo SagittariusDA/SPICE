@@ -36,12 +36,13 @@ async function main() {
     const get = id => page.getByTestId(id);
     const state = () => page.evaluate(() => SPICE.UI.debug.state());
     const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('spice.save.v1')));
-    const mix = sfx => page.waitForFunction(a => probe.gains.length === 1 && Math.abs(probe.gains[0].value - a) < .002, sfx);
+    const mix = sfx => page.waitForFunction(a => probe.gains.length === 2 && Math.abs(probe.gains[0].value - a) < .002, sfx);
     await page.goto(url);
     await page.waitForSelector('.panorama .cityscape');
     assert.equal(await page.title(), 'SPICE');
     assert.equal(await page.locator('.subtitle').count(), 0);
-    assert.equal(await page.evaluate(() => 'tracks' in SPICE.MEDIA || 'Music' in SPICE), false);
+    assert.equal(await page.evaluate(() => Object.keys(SPICE.Score.tracks).length), 6);
+    assert.equal(await page.locator('template[data-mime="video/mp4"]').count(), 3);
     assert.equal(await page.locator('audio, video').count(), 0);
     const menu = await get('start').boundingBox();
     await get('title-settings').click();

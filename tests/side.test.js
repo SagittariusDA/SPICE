@@ -310,6 +310,7 @@ test('build: a level file without text stops the build; a side level that breaks
 test('build --fixtures writes dist/SPICE-fixtures.html and leaves dist/SPICE-MVP.html alone; an unknown option is refused', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'spice-side-cli-'));
   for (const n of ['build.js', 'src', 'text', 'art', 'tools']) fs.cpSync(path.join(ROOT, n), path.join(dir, n), { recursive: true });
+  require('./fixtures/build-media.js')(ROOT, dir);
   fs.mkdirSync(path.join(dir, 'tests', 'fixtures'), { recursive: true });
   fs.cpSync(B.FIXTURE_DIR, path.join(dir, 'tests', 'fixtures', 'side-levels'), { recursive: true });
   const r = spawnSync(process.execPath, ['build.js', '--fixtures'], { cwd: dir, encoding: 'utf8', env: ENV });
@@ -317,7 +318,7 @@ test('build --fixtures writes dist/SPICE-fixtures.html and leaves dist/SPICE-MVP
   assert.match(r.stdout, /built dist[\\/]SPICE-fixtures\.html/);
   assert.ok(fs.existsSync(path.join(dir, 'dist', 'SPICE-fixtures.html')) && !fs.existsSync(path.join(dir, 'dist', 'SPICE-MVP.html')));
   const html = fs.readFileSync(path.join(dir, 'dist', 'SPICE-fixtures.html'), 'utf8');
-  assert.ok(!/preload|module\.exports = \{\s*STEPS/.test(html), 'only the fixture level files are inlined (not the steps module)');
+  assert.ok(!/side-preload\.js|SPICE\._extraLevelDirs = \[DIR\]|module\.exports = \{\s*STEPS/.test(html), 'only the fixture level files are inlined (not the steps module)');
   const bad = spawnSync(process.execPath, ['build.js', '--fixture'], { cwd: dir, encoding: 'utf8', env: ENV });
   assert.equal(bad.status, 1);
   assert.match(bad.stderr, /unknown option --fixture/);

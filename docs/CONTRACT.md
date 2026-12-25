@@ -1645,7 +1645,12 @@ built-in text and writes `text/story.zh-CN.json`, pretty-printed; nothing is wri
   nothing about the text or the pictures, the 说明 names neither, and `UI.start()` calls `SPICE.TextPack.dropStored()`
   and `SPICE.ArtPack.dropStored()` (what v1.1 stored is removed, no toast).
   The three sliders `volume-master`, `volume-music`, `volume-effects` store 0–100. The first and third control sound effects.
-  The music slider stores a preference for future releases. The build excludes the soundtrack.
+  The second multiplies master × music for both the six Masters and each act break's existing soundtrack.
+  `src/score.js` maps scene keys and levels to cues. `src/music.js` streams at most two songs during a crossfade,
+  releasing blob URLs on retirement. A movie takes exclusive use of the music bus.
+  `cinematics/cuts.js` gives the three boundaries. Their `film:<id>` keys in `seen` are stored at completion or skip.
+  Saves already beyond a boundary expose the movie for replay without interrupting the next level.
+  The offline file carries all six MP3s and the three scored MP4s from `cinematics/ingame/` in inert templates.
   `resolution` selects auto, 720, 1080, 1440 or 2160 by short edge. `SPICE.Display.scale()` controls canvas pixels
   independently from pointer coordinates and CSS layout. The limit is 10 MP per surface, with a 5760 px maximum edge.
   `save.settings.textSpeed` ∈ `slow|normal|fast|instant`, default `normal` (= the v1.0 timing: 26 ms a character,

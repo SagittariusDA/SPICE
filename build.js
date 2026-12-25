@@ -38,9 +38,9 @@ function filesOf(dir, end) {
   const d = path.join(SRC, dir);
   return fs.existsSync(d) ? fs.readdirSync(d).filter(f => f.endsWith(end)).sort().map(f => dir + '/' + f) : [];
 }
-const stringFiles = () => ['i18n/zh-CN.js', ...filesOf('i18n/zh-CN', '.js')];
+const stringFiles = () => ['i18n/zh-CN.js', '../cinematics/cuts.js', ...filesOf('i18n/zh-CN', '.js')];
 const ruleFiles = () => ['logic.js', 'solver.js', 'analog.js', 'isa.js', 'bus.js', 'stage.js', ...filesOf('stages', '-engine.js')];
-const scripts = (opts) => [...stringFiles(), '@i18n-packs', 'i18n.js', ...ruleFiles(), 'levels/_lib.js', ...levelFiles(opts), '@story-text', 'textpack.js', 'story.js', 'levels.js', '@media', 'media.js', 'wire-routing.js', 'editor.js', 'editor-bus.js', 'portraits.js', '@art', 'artpack.js', 'transition.js', 'paper.js', 'ui-analog.js', 'ui-program.js', 'ui-stage.js', ...filesOf('stages', '-view.js'), 'listing.js', 'ui.js'];
+const scripts = (opts) => [...stringFiles(), '@i18n-packs', 'i18n.js', ...ruleFiles(), 'levels/_lib.js', ...levelFiles(opts), '@story-text', 'textpack.js', 'story.js', 'levels.js', '@media', 'media.js', 'score.js', 'music.js', 'interludes.js', 'wire-routing.js', 'editor.js', 'editor-bus.js', 'portraits.js', '@art', 'artpack.js', 'transition.js', 'paper.js', 'ui-analog.js', 'ui-program.js', 'ui-stage.js', ...filesOf('stages', '-view.js'), 'listing.js', 'ui.js'];
 
 // Keep file:// play fully offline. Only compressed backgrounds go into the release.
 function mediaData(opts) {
@@ -56,6 +56,25 @@ function mediaData(opts) {
     skylinePortrait: picture('scenes/skyline-portrait.webp'),
     workshop: picture('scenes/workshop.webp')
   };
+}
+
+// Inert templates keep 9 large base64 strings out of the program. Players create
+// temporary blob URLs only for the songs and film they are actually playing.
+function soundtrack(game) {
+  const Score = require('./src/score.js');
+  const asset = (id, mime, file) => {
+    if (!/^[a-z0-9-]+$/.test(id)) throw new Error('bad media id: ' + id);
+    const bytes = fs.readFileSync(path.join(__dirname, file));
+    if (!bytes.length) throw new Error('empty game media: ' + file);
+    return '<template id="spice-av-' + id + '" data-mime="' + mime + '">' + bytes.toString('base64') + '</template>';
+  };
+  const audio = Object.entries(Score.tracks).map(([id, track]) => asset(id, 'audio/mpeg', 'music/Masters/' + track.file + '.mp3'));
+  const main = game.MAIN_LEVELS;
+  const video = game.CUTS.map(c => {
+    if (!main.some((l, i) => Score.cutAfter(game.CUTS, l, main[i + 1]) === c)) throw new Error('missing act boundary: ' + c.id);
+    return asset(c.id, 'video/mp4', 'cinematics/ingame/' + c.id + '.mp4');
+  });
+  return audio.concat(video).join('\n');
 }
 
 // The built-in story text: text/story.zh-CN.json with the side levels' text (text/side-*.json, partial packs with
@@ -220,8 +239,8 @@ function build(opts) {
   const used = Object.keys(art.art);
   if (used.length && !opts.quiet) console.log('art: ' + used.map(k => k + (art.flip[k] ? ' (mirrored)' : '')).join(', ') + ' from art/');
   let html = read('index.html');
-  if (!html.includes('<!--@STYLE-->') || !html.includes('<!--@SCRIPTS-->')) {
-    throw new Error('src/index.html must contain <!--@STYLE--> and <!--@SCRIPTS--> placeholders');
+  if (!html.includes('<!--@STYLE-->') || !html.includes('<!--@SCRIPTS-->') || !html.includes('<!--@MEDIA-->')) {
+    throw new Error('src/index.html must contain <!--@STYLE-->, <!--@SCRIPTS--> and <!--@MEDIA--> placeholders');
   }
   // style.css, then every src/styles/*.css in name order (one file per feature, so parallel work does not collide)
   const dir = path.join(SRC, 'styles');
@@ -230,7 +249,8 @@ function build(opts) {
   const label = (n) => GENERATED[n] || (n.indexOf('@file:') === 0 ? path.relative(__dirname, n.slice(6)) : n);
   const js = SCRIPTS.map(n => '/* ==== ' + label(n) + ' ==== */\n' + read(n, Object.assign({}, opts, { art: art, text: text, i18n: i18n })).replace(/<\/script/gi, '<\\/script'))
     .map(code => '<script>\n' + code + '\n</script>').join('\n');
-  html = html.replace('<!--@STYLE-->', () => '<style>\n' + css + '\n</style>')
+  html = html.replace('<!--@MEDIA-->', () => soundtrack(game))
+             .replace('<!--@STYLE-->', () => '<style>\n' + css + '\n</style>')
              .replace('<!--@SCRIPTS-->', () => js);
   fs.mkdirSync(path.dirname(out), { recursive: true });
   html = html.replace(/\r\n/g, '\n');

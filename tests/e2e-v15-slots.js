@@ -76,10 +76,21 @@ async function read(p, expected, tag) {
   assert.deepEqual(lines, expected, tag + ' dialogue');
 }
 
+const films = { 'alu-7': '01-second-clock', 'spi-5': '02-tape-04', 'fpga-4': '03-one-machine' };
+async function skipFilm(p, id) {
+  if (!films[id]) return;
+  await p.waitForSelector(T('interlude'));
+  assert.equal((await state(p)).film, films[id]);
+  assert.ok(await p.locator(T('film-video')).evaluate(v => v.paused), 'reduced motion waits for Play');
+  await p.click(T('film-skip'));
+  await p.waitForSelector(T('interlude'), { state: 'detached' });
+  assert.equal((await state(p)).save.seen['film:' + films[id]], true);
+}
+
 async function board(p, id) {
   await p.waitForFunction(id => {
     const s = SPICE.UI.debug.state();
-    return s.screen === 'level' && s.level === id && !s.dialogue && !s.result && !SPICE.Transition.active();
+    return s.screen === 'level' && s.level === id && !s.dialogue && !s.result && !s.film && !SPICE.Transition.active();
   }, id);
 }
 
@@ -120,7 +131,9 @@ async function walkthrough(browser, phone) {
     assert.ok((await p.textContent(T('crumb-client'))).includes(levels[id].client), id + ' client');
     assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
     await advance(p, id, phone);
-    await read(p, [...levels[id].after, ...outro, ...(last ? epilogue : [])], id + ' after');
+    const end = id === 'alu-7' ? outro.slice(0, outro.findIndex(l => l.who === 'rewop')) : outro;
+    await read(p, [...levels[id].after, ...end, ...(last ? epilogue : [])], id + ' after');
+    await skipFilm(p, id);
   }
   await p.waitForSelector(T('end-card'));
   assert.match(await p.innerText(T('end-card')), /主线到此结束/);
@@ -133,6 +146,7 @@ async function walkthrough(browser, phone) {
   for (const id of ids.slice(1)) {
     for (const phase of ['before', 'after']) assert.equal(seen.filter(k => k === 'lvl:' + id + ':' + phase).length, 1, id);
   }
+  assert.deepEqual(seen.filter(s => s.startsWith('film:')), Object.values(films).map(id => 'film:' + id));
   assert.equal(seen.at(-1), 'epilogue');
   const s = (await state(p)).save;
   assert.ok(s.seen.epilogue && s.seen['listing:spi-5'] && ids.every(id => s.done[id]?.stars === 3));
@@ -151,6 +165,7 @@ async function oldSaves(browser) {
     const s = (await state(p)).save;
     assert.ok(s.done[id] && !s.seen.epilogue, id + ' keeps progress and clears the former teaser');
     await p.click(T('start'));
+    await skipFilm(p, id);
     await read(p, [...tiers[next].intro, ...levels[next + '-1'].before], id + ' continued');
     await board(p, next + '-1');
     const saved = await p.evaluate(() => JSON.parse(localStorage.getItem('spice.save.v1')));
@@ -174,6 +189,7 @@ async function oldSaves(browser) {
   await p.click(T('start'));
   await listing(p);
   await read(p, [...levels['spi-5'].after, ...tiers.spi.outro], 'missed closing after listing');
+  await skipFilm(p, 'spi-5');
   await read(p, [...tiers.cpu.intro, ...levels['cpu-1'].before], 'first processor level');
   await board(p, 'cpu-1');
   assert.ok((await state(p)).save.seen['listing:spi-5']);
