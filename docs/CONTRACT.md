@@ -17,11 +17,25 @@ MVP = 3 tiers, 16 levels (see `docs/LEVELS.md` for content):
 alu-1 … alu-7, gate mode: 4-bit adder, subtractor, comparator, 2-bit multiplier, 4 × 2-bit multiplier, 1-bit ALU,
 4-bit ALU; design and data in `docs/DESIGN-v14-alu.md`, text in `text/story.zh-CN.json` and `text/side-alu.json`).
 
+**v1.5:** 5 tiers, 30 main levels and 42 side levels. The fifth tier is `seq` 时序与存储器 (1940 — 1970 年代; 7 main
+levels seq-1 … seq-7, gate mode, **sequence levels**; no side levels yet; design in `docs/DESIGN-v15-seq.md`). Its
+story is the owner's script of act II (seq-1 … seq-5, the opening and the closing scene); seq-6 and seq-7 are not in
+the script: their keys are in `text/story.zh-CN.json` with empty values (**story slots**, §10).
+
+**v1.6:** 6 tiers, 36 main levels and 42 side levels. The sixth tier is `can` CANCER (1969 — 1971 年; 6 main levels
+can-1 … can-6, board mode `'analog'`: **analog levels**, on which a wire has a voltage and a part a current, §4c;
+no side levels yet; design in `docs/DESIGN-v16-analog.md`, its data and its proof in `tools/design-v16/`). Its story is the
+owner's script too: four scenes for the six levels, at can-1, can-3, can-5 and can-6; can-2 and can-4 are empty slots (§10).
+Everything is ready for tier 7 「SPICE」 (v1.7: waveforms, `analysis.type: 'tran'`): its five levels are data in
+`tools/design-v16/levels-v16.js`; the tests run them, the game does not have them.
+
 ## 0. Files, ownership, load order
 
 | File | Owner | Purpose |
 | --- | --- | --- |
 | `src/logic.js` | logic agent | component library, netlist <-> circuit, simulation, level runner, metrics |
+| `src/solver.js` | programming (v1.6) | `SPICE._solver`: the arithmetic behind the analog levels (Newton, DC curves, waveforms). Knows no level and no word a player reads (§4c) |
+| `src/analog.js` | programming (v1.6) | `SPICE.analog`: everything between an analog level and the solver: part models, run, volts and amperes of the board, numbers of the part cards, deck and its reader (§4c) |
 | `src/levels/<id>.js` | one level designer per tier (group) | one file per level: puzzle data only (parts, layout, tests, reference/wrong solutions, hints, tutorial) |
 | `src/levels/_lib.js` | programming | shared helpers for level files (`SPICE._lv`: truthTable, circuit, comp, ioLayout, level, …) |
 | `text/story.zh-CN.json` | story writer | **all narrative text**, an independent JSON file (§10): characters, tiers, prologue, per-level client/brief/dialogue/fact, epilogue. `text/README.md` + `text/PROMPT-rewrite-story.md` explain how to rewrite it with another model |
@@ -36,14 +50,16 @@ alu-1 … alu-7, gate mode: 4-bit adder, subtractor, comparator, 2-bit multiplie
 | `src/wire-routing.js` | editor agent | `SPICE.WireRouter` (board geometry, routes, crossings and junctions) |
 | `src/editor.js` | editor agent | `SPICE.Editor` (Canvas 2D schematic editor) + `SPICE.FX` (WebGL background/effects layer) |
 | `src/ui.js`, `src/style.css`, `src/index.html` | ui agent | screens, panels, netlist panel, truth table, tutorial overlay, dialogue, saves, sound |
+| `src/paper.js`, `src/styles/paper.css` | programming (v1.6) | `SPICE.Paper`: draws the 打印纸 on a 2D context; no DOM, no state (§8 'The analog board') |
+| `src/ui-analog.js`, `src/styles/analog.css` | programming (v1.6) | `SPICE.UIAnalog`: the screen of an analog level: sheet, value strip, scan bar, star lines, printed run; ui.js only asks `isAnalog(level)` in short hooks |
 | `build.js` | (exists) | inlines src into `dist/SPICE-MVP.html` |
 | `tests/logic.test.js` | logic agent | `node --test` unit tests |
 | `tests/levels.test.js` | levels agent | every reference solution passes, every wrong solution fails, data sanity |
 | `tests/e2e.js` | integration agent | Playwright: play all 16 levels in a real browser |
 
-Browser load order (build.js): `i18n/zh-CN.js`, the language files (`text/i18n/<lang>.json`, inlined as `SPICE.I18N_PACKS`, §14), `i18n.js`, `logic.js`, `levels/_lib.js`, every `levels/<id>.js` (any order: the
+Browser load order (build.js): `i18n/zh-CN.js`, the language files (`text/i18n/<lang>.json`, inlined as `SPICE.I18N_PACKS`, §14), `i18n.js`, `logic.js`, `solver.js`, `analog.js` (v1.6), `levels/_lib.js`, every `levels/<id>.js` (any order: the
 assembler sorts them), the story text (`text/story.zh-CN.json`, inlined as `SPICE.STORY_TEXT`), `textpack.js`,
-`story.js`, `levels.js`, the optional panorama and dialogue backgrounds (`SPICE.MEDIA`), `media.js`, `wire-routing.js`, `editor.js`, `portraits.js`, the art data (`art/<slot>.<ext>` inlined as `SPICE.ART`, `art/mirror.txt` as `SPICE.ART_FLIP`, §12), `artpack.js`, `transition.js`, `ui.js` (v1.1 files: §11).
+`story.js`, `levels.js`, the optional panorama and dialogue backgrounds (`SPICE.MEDIA`), `media.js`, `wire-routing.js`, `editor.js`, `portraits.js`, the art data (`art/<slot>.<ext>` inlined as `SPICE.ART`, `art/mirror.txt` as `SPICE.ART_FLIP`, §12), `artpack.js`, `transition.js`, `paper.js`, `ui-analog.js` (v1.6), `ui.js` (v1.1 files: §11).
 CSS: `style.css`, then every `src/styles/*.css` in name order (one file per feature). Level designers and the story writer
 can work in parallel because each owns separate files. No ES modules, no
 external libraries, no network requests, no external fonts. Everything is plain ES2020 scripts.
@@ -59,15 +75,19 @@ Every script uses this wrapper so it works both in the browser and under Node (`
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 ```
 
-`logic.js` and `levels.js` must not touch `document`/`window` (they run in Node tests).
+`logic.js`, `solver.js`, `analog.js`, `levels.js` and `paper.js` must not touch `document`/`window` (they run in Node tests).
 In Node, tests do `require('../src/logic.js'); require('../src/levels.js');` and then use `globalThis.SPICE`
-(in Node the assembler `levels.js` requires `levels/_lib.js`, all level files and `story.js` itself).
+(in Node `logic.js` requires `solver.js` and `analog.js`, and the assembler `levels.js` requires `levels/_lib.js`, all
+level files and `story.js` itself).
 
 ## 1. Modes, pins and the component library (`SPICE.LIB`, logic.js)
 
-Two simulation modes, chosen per level (`level.mode`):
+Three simulation modes, chosen per level (`level.mode`):
 - `'switch'`: transistor-level switch model. Wires are undirected; nets connect `io` terminals.
 - `'gate'`: gate-level boolean model. Each net must have at most one driver.
+- `'analog'` (v1.6): real voltages and currents (§4c). No 0 / 1, no Z, no X: inputs and outputs are volts. A part that
+  exists in two worlds (R, NMOS, PMOS) has one entry in the library, so **ask `level.mode` what kind of board it is,
+  never `LIB[type].mode`**, and never let `mode !== 'gate'` mean "switch".
 
 `SPICE.LIB[type]` entries:
 
@@ -76,7 +96,7 @@ Two simulation modes, chosen per level (`level.mode`):
   type: 'NAND',              // key
   name: '与非门',            // Chinese name (palette tooltip, manual)
   short: 'NAND',             // label drawn on the symbol
-  mode: 'gate',              // 'gate' | 'switch' | 'io'
+  mode: 'gate',              // 'gate' | 'switch' | 'io' | 'analog' (v1.6: a part that only analog levels have)
   pins: [ {name:'A', dir:'in'}, {name:'B', dir:'in'}, {name:'Y', dir:'out'} ], // ORDER = SPICE pin order
   desc: '两个输入都为 1 时输出 0，否则输出 1。',
   // gate mode only:
@@ -84,9 +104,13 @@ Two simulation modes, chosen per level (`level.mode`):
   cost: 1,                   // NAND-equivalent count
   delay: 1,                  // gate delays (input -> output)
   // switch mode only:
-  spice: 'M',                // netlist element letter ('M' MOSFET, 'R' resistor)
+  spice: 'M',                // netlist element letter ('M' MOSFET, 'R' resistor; v1.6 also on the analog parts: C D Q X)
+  // v1.6, on R, NMOS and PMOS: the text of the part on an analog level
+  analog: { desc: '…' },
 }
 ```
+`SPICE.partDesc(type, mode)` (v1.6) → the text of a part on a board of that mode (`LIB[type].analog.desc` on an analog
+level, else `desc`). Every place that shows a part's text on a level calls it with `level.mode`.
 
 Pin `dir`: `'in'` (sink), `'out'` (driver), `'io'` (bidirectional terminal: MOSFET D/S, resistor ends).
 
@@ -113,6 +137,60 @@ Required entries:
 | `HA` | gate | A B → S C | S=A⊕B, C=A∧B | 5 | 3 |
 | `FA` | gate | A B CIN → S COUT | full adder | 9 | 6 |
 
+**Parts with memory (v1.5, tier 5 时序与存储器).** Seven more gate-mode entries. They are state machines, run only by
+the sequential engine (§4b), i.e. on a level with `sequence: true`. Extra fields of such an entry:
+
+```js
+{
+  type: 'REG4', mode: 'gate', pins: [...], desc, cost: 45, delay: 6,   // as every gate-mode part
+  clocked: true, clock: 'CLK',  // an edge-triggered part and the name of its clock pin   — or —
+  level: true,                  // a level-sensitive part (SR, DLATCH): no clock pin
+  state: 4,                     // number of state bits
+  next: (s, v) => [...],        // level part: the state for the inputs v, whenever an input changes
+                                // clocked part: the state after a rising edge on `clock`
+  out: (s, v) => [...],         // the outputs, in output-pin order. May read only the pins of comb.pins
+  comb: { pins: ['A'], delay: 3 } | null,   // input pins that reach the outputs without the clock (RAM2's A)
+  eval: () => [0, …],           // what the combinational engine sees (a level that is not a sequence level): 0
+}
+```
+`s` = `state` bits (0 / 1), `v` = `{ pinName: 0 | 1 }` for the input pins (a clocked part's clock pin left out).
+`next` / `out` are written for 0 / 1 and may answer `null` for "not known" (SR with S = R = 1); the engine extends
+them to X inputs and X state by trying both values of every X (at most 14 per part, more → all X). `cost` = the
+cheapest flat NAND build we know that passes the part's home level in the sequential engine; `delay` of a clocked
+part = clock → output, of a level part = input → output; numbers, pins, kinds and `desc` are exactly
+`tools/design-v15/parts.js` (tests/engine-v15.test.js compares them, and `next` / `out` on every 0/1 input).
+
+| type | kind | pins (in SPICE order) | next / out | cost | delay |
+| --- | --- | --- | --- | --- | --- |
+| `SR` | level | S R → Q QN | S → 1, R → 0, both 0 hold, both 1 unknown; QN = ¬Q | 4 | 3 |
+| `DLATCH` | level | D E → Q | E ? D : hold | 4 | 4 |
+| `DFF` | clocked | D CLK → Q | ↑: D | 8 | 6 |
+| `REG4` | clocked | D3 D2 D1 D0 LD CLK → Q3 Q2 Q1 Q0 | ↑: LD ? D : hold | 45 | 6 |
+| `CNT4` | clocked | D3 D2 D1 D0 LD CLK → Q3 Q2 Q1 Q0 | ↑: LD ? D : Q + 1 (mod 16) | 60 | 6 |
+| `RAM2` | clocked, comb A | A DI3 DI2 DI1 DI0 WE CLK → DO3 DO2 DO1 DO0 | ↑: WE ? word[A] := DI; DO = word[A] | 105 | 8, A → DO 3 |
+| `ACC` | clocked | F1 F0 B3 B2 B1 B0 LD EN CLK → Q3 Q2 Q1 Q0 Z | ↑: LD ? B : EN ? ALU4(F, Q, B) : hold; Z = (Q = 0) | 159 | 11 |
+
+All seven are drawn as chips (§7); a clocked part's clock pin carries a small triangle inside the body's edge, its
+name printed behind it (`libClock` / `CLOCK_MARK` in editor.js). Sizes: SR / DLATCH / DFF 120 × 80, REG4 / CNT4
+120 × 240, RAM2 120 × 280, ACC 120 × 360.
+
+**Parts of the analog levels (v1.6, tiers 6 and 7).** Five entries with `mode: 'analog'` (C, D, DZ, NPN, INV: no `cost`, no
+`delay`, no `eval`) and three that the switch levels have too. What they do is in analog.js (`SPICE._analog.MODELS`,
+`PARTS`); the numbers are teaching values, chosen round, and stand as `.MODEL` cards in the netlist (§3).
+
+| type | line | pins (in SPICE order) | `value` | equations |
+| --- | --- | --- | --- | --- |
+| `R` | `R` | 1 2 | ohms | Ohm's law |
+| `C` | `C` | 1 2 | farads | i = C·dv/dt; on a DC curve no current |
+| `D` | `D` | A K | – | IS = 1e-14: about 0.7 V in the direction A → K |
+| `DZ` | `D` | A K | – | as D, and backwards BV = 5.1 V at IBV = 5 mA |
+| `NPN` | `Q` | C B E | – | Ebers–Moll, IS = 1e-14, BF = 100, BR = 1 |
+| `NMOS` | `M` | D G S | channel width, metres | Shichman–Hodges (LEVEL 1), VTO = 0.7 V, KP = 50 µA/V², LAMBDA = 0.02; L = 10 µm always; bulk at GND |
+| `PMOS` | `M` | D G S | channel width, metres | VTO = −0.7 V, KP = 20 µA/V², else the same; bulk at VDD |
+| `INV` | `X` | A → Y | – | a sub-circuit: PMOS 100 µm over NMOS 40 µm, 4 pF at A, 16 pF at Y; flips at 2.5 V |
+
+Junctions are at 27 °C (kT/q = 25.865 mV). No part changes with its place on the board or with the order of the parts.
+
 `SPICE.pinKey(compId, pinName)` → `"${compId}.${pinName}"` (e.g. `"X1.Y"`, `"IN:A.P"`).
 
 ## 2. Circuit model
@@ -131,7 +209,7 @@ Circuit = {
   (an unwired pin is a net by itself).
 - **Fixed IO components are not stored in saved circuits.** They come from the level:
   `SPICE.levelFixedComps(level)` returns `[{id:'IN:A', type:'IN', name:'A', x, y}, ..., {id:'OUT:Y', type:'OUT', name:'Y', x, y}, {id:'VDD',...}, {id:'GND',...}]`
-  (VDD/GND only when `level.rails === true`). Default layout: inputs at x=70 spread evenly in
+  (VDD/GND only when `level.rails === true`; v1.6: `rails: 'gnd'` = GND alone, no VDD). Default layout: inputs at x=70 spread evenly in
   y∈[120,480]; outputs at x=930 likewise; VDD at (500, 40); GND at (500, 560). A level may
   override with `level.layout = { 'IN:A': {x,y}, ... }`.
 - **Locked components/wires** (`level.locked`, `level.lockedWires`) are always added by the level,
@@ -139,7 +217,8 @@ Circuit = {
 - `SPICE.fullCircuit(level, playerCircuit)` → fixed + locked + player comps and lockedWires + player wires.
   Everything in logic.js that simulates/prints works on the full circuit internally; public functions
   take the **player circuit** plus the level.
-- Player component ids: switch mode `M<n>` for NMOS/PMOS, `R<n>` for R; gate mode `X<n>`.
+- Player component ids: switch mode `M<n>` for NMOS/PMOS, `R<n>` for R; gate mode `X<n>`; analog mode (v1.6) the letter of
+  the netlist line: `R<n>`, `C<n>`, `D<n>` (D and DZ), `Q<n>`, `M<n>`, `X<n>` (INV).
   `SPICE.nextId(level, playerCircuit, type)` returns the smallest free `<prefix><n>` (n ≥ 1), never
   colliding with locked ids. Wire ids `w<n>` via `SPICE.nextWireId(playerCircuit)`.
 - `SPICE.partGeom(type)` → `{ box:[x0,y0,x1,y1], pins:{name:[x,y]}, rect:[x0,y0,x1,y1] }`: the symbol's body
@@ -168,6 +247,10 @@ Circuit = {
   parts, because the player may have moved locked parts. Without it: `fullCircuit(level, playerCircuit)`.
   Entries without `id` are still obstacles, but wires to them are unknown to rule 6.
 - `SPICE.cloneCircuit(c)`, `SPICE.emptyCircuit()` helpers.
+- **`value` (v1.6)** of a component is a plain number in SI units: ohms (R), farads (C), or the channel width in metres (NMOS
+  and PMOS on an analog level). A part without a value has no `value` key. On an analog level a value is always one of
+  `level.values[type]`; a new part gets `SPICE.analog.initial(level, type)`, and a saved board goes through
+  `SPICE.analog.tidy(level, circuit)` when its level opens (§4c). Saves keep their format.
 
 ## 3. SPICE netlist (two-way sync) — logic.js
 
@@ -229,6 +312,18 @@ by id, locked parts included), e.g. `* ADD4: A3 A2 A1 A0 B3 B2 B1 B0 CIN → COU
 its `X` line: inputs, `→`, outputs); `.SUBCKT …`; locked parts. Rule for "big chip": a gate-mode part with
 **more than three inputs** (`CHIP_NOTE_INPUTS` in logic.js): ADD4, SUB4, CMP4, MUL2, ALU1, ALU4. The gates, MUX,
 MAJ, HA and FA have at most three, so the headers of tiers 1–3 are what they were in v1.3.
+v1.5 (E4): a **clocked** part (DFF, REG4, CNT4, RAM2, ACC) always gets its comment, whatever its size, and the
+comment names the clock pin: `* DFF: D CLK → Q（CLK 上升沿存）` ('netlist.chipClocked'); the level parts SR and DLATCH
+follow the three-input rule (no comment). After the chip comments, one line per clock input of the level
+(`level.clocks`, in that order): `* CLK：时钟（按钮）` ('netlist.clock'). Example (the reference of seq-4):
+```
+* 门级网表：每个 X 实例调用一个已造好的子电路
+* DFF: D CLK → Q（CLK 上升沿存）
+* CLK：时钟（按钮）
+.SUBCKT SEQ4 D3 D2 D1 D0 LD CLK Q3 Q2 Q1 Q0
+```
+The `X` lines and `parseNetlist` are unchanged (`X2 D N1 N2 DLATCH`, `X2 N7 N8 N9 N10 N11 CLK Q3 Q2 Q1 Q0 REG4`);
+the round trip of every tier-5 reference keeps pass, cost and delay (tests/engine-v15.test.js).
 Example (`alu-2`, rails, one ADD4 and four NOT):
 ```
 * SPICE —— 运算器 02 · 减法器
@@ -269,6 +364,46 @@ free. Every other level, all of v1.3's among them, keeps its name (tests/engine-
   net name. Gate levels without rails are unchanged (`0` = unconnected, the two warnings about it stay).
 - Round trip: `parseNetlist(level, toNetlist(level, c).body, c).circuit` has the same comps and the
   same nets as `c` (wires may differ in shape). Tested.
+
+**The netlist of an analog level (v1.6;** `SPICE.analog.deck` and `SPICE.analog.parse`; callers go on using `toNetlist` and
+`parseNetlist`, whose results have the same shape**).**
+- **Header + body + footer is a file that a real SPICE runs as it stands.** Its first line is the title comment; nothing
+  after it is Chinese except behind a `;`. `tests/fixtures/ngspice-v16.json` holds what ngspice-42 computes from the
+  decks of 25 circuits, and the game has to agree with it (§9).
+- Header, in this order: the title; `VDD vdd 0 DC 5` (`rails: true`); one card for each of `level.sources`
+  (`VBAT BAT 0 DC 9`, `VIN IN 0 PULSE(0 5 0 10n)`, `VAC AC 0 SIN(0 9 50)`; a load that is swept: `ILOAD OUT 0 DC 0`);
+  `.GLOBAL vdd` when an INV is there; the `.MODEL` card of every type on the board and in `level.loads`;
+  `.SUBCKT INV A Y` … `.ENDS`; the level's loads and locked parts, each with `; 关卡自带`.
+- Footer: `.DC VBAT 0 9 0.5` or `.TRAN 2u 40u 0 400n UIC`; `.PLOT DC V(OUT) V(GRID)` (the outputs, then `level.plot.also`);
+  `.MEAS TRAN PERIOD …` for a level that measures one; `.OPTIONS RELTOL=1e-5 CSHUNT=100f` (waveforms); `.END`.
+- Body, one line a part: `R1 BAT N1 4.7k` · `C1 OUT 0 330p` · `D1 0 N1 DZ` · `Q1 BAT N1 OUT NPN` ·
+  `M1 OUT IN vdd vdd PMOS W=25u L=10u` · `X1 N1 N2 INV`, and `V1 BAT OUT DC 0 ; 导线` for a wire between two named nets.
+  Nets are named as on a transistor level (rules 1–5; an open pin is `NC<k>`). Numbers are written the way a card has
+  them: `meg` for a million, never `M` (which is a thousandth).
+
+Example (the reference of can-5):
+```
+* SPICE：静电纪元 —— CANCER 05 · 小电流管大电流
+VBAT BAT 0 DC 9
+ILOAD OUT 0 DC 0
+.MODEL D D(IS=1e-14)
+.MODEL DZ D(IS=1e-14 BV=5.1 IBV=5m)
+.MODEL NPN NPN(IS=1e-14 BF=100 BR=1)
+DLOAD 0 OUT D ; 关卡自带
+```
+body: `D1 0 N1 DZ`, `Q1 BAT N1 OUT NPN`, `R1 BAT N1 4.7k`; footer: `.DC ILOAD 5m 50m 2.5m`, `.PLOT DC V(OUT)`, `.END`.
+
+Reading it back: every rule above holds (case, comments, `V` = a 0-volt wire only, names that are taken, star wiring,
+kept places, `level.maxParts`). New:
+- Which letters a line may start with follows the 零件栏 of the level; anything else is `net.err.letterAnalog`, which lists
+  them. `D` lines end in `D` or `DZ`, `Q` lines in `NPN`, `X` lines in `INV`; wrong number of nodes, unknown model and
+  unreadable value have a message of their own for each letter (`net.err.cap*`, `diode*`, `bjt*`, `width`).
+- **A value that is not on the level's list goes to the nearest step** (nearest on the logarithmic scale) with the note
+  `net.warn.step`: 「R1：没有 5 kΩ 这一档，改用最近的 4.7 kΩ」. A value or a `W=` that is left out is the one a new part has.
+- A number may be followed by any SPICE suffix (T G MEG K M U N P F, any case, µ too) and a unit; it must be more than 0.
+- `M` lines: the fourth node may be left out; a bulk that is not `0` (NMOS) or `vdd` (PMOS) and a length that is not 10 µm
+  are put right with a note; other parameters are left out with a note.
+- A continuation line (`+ …`) is an error; a `.` line in the body is left out with a note.
 
 ## 4. Simulation — `SPICE.simulate(level, playerCircuit, inputs)` (logic.js)
 
@@ -312,6 +447,166 @@ Switch mode (classic switch-level model):
    repeat of a previous state set → `'oscillation'`.
 OUT reads its net's value (weak counts as the logic value).
 
+An analog level (v1.6): `inputs` are volts, and the result is the one of `SPICE.analog.picture` (§4c), not a SimResult.
+
+## 4b. Sequential engine — `SPICE.seq` (logic.js, v1.5)
+
+Used only for a level with `sequence: true` (tier 5). Nothing in §4 changes for the other levels: `simulate`,
+`runLevel` and `computeMetrics` branch on `level.sequence === true` and nowhere else. The spec is
+docs/DESIGN-v15-seq.md §3.2; `tools/design-v15/engine.js` is the reference simulator, and
+tests/engine-v15.test.js holds the two together (same nets, part states and metrics on every level, wrong circuit
+and extra build of the design, in four part orders).
+
+**The model in short.** Values 0, 1, `'X'` (not known), `'Z'` (no driver; an input reads Z as 0). Integer time; a
+gate's output changes exactly its `delay` after an input (transport delay: a short pulse still comes out). A part
+with memory takes a new state only after its inputs have held for its `delay` (hold rule), else X where the
+candidates differ. A clocked part acts on clock 0 → 1; data that changes at the same instant as the edge reads X.
+Power-on: every driven net and every state X. A step that is still changing after `M.TLIMIT` (8 × the sum of the
+part delays + 64) oscillates: the nets that kept changing become X.
+
+```js
+const M = SPICE.seq.compile(level, circuit);       // the circuit as nets and parts. ~0.05–0.15 ms
+let st  = SPICE.seq.powerOn(M, inputs);            // 重新上电: everything X, then the switches settle
+st      = SPICE.seq.step(M, st, inputs);           // one switch change / button press or release
+SPICE.seq.outputs(M, st);                          // { Q: 0 | 1 | 'X' | 'Z', … }
+SPICE.seq.view(M, st);                             // a SimResult (§4) for editor.setSimResult and the status line
+```
+
+- **`compile(level, circuit)` → `M`.** Compile again after every edit of the circuit (comps or wires); a move of a
+  part does not need it. `M` is not changed by running (it only holds scratch buffers), so one `M` serves every
+  click until the next edit. Fields a caller may read: `M.level`, `M.parts` = `[{ id, type }]` of the parts with
+  memory (comps sorted by id), `M.conflict` = `null` or the Chinese message when two outputs drive one net (the
+  net then reads X; `runLevel` fails every step with that message), `M.TLIMIT`. Everything else is internal.
+- **`powerOn(M, inputs, keep?)` → `state`.** `inputs` = `{ name: 0 | 1 }` (missing = 0). Without `keep`: power-on
+  as above (「重新上电」). With `keep` = `SPICE.seq.keep(M0, state0)` of the board **before an edit**: the circuit goes
+  on from there instead of from X. A part with memory that still has the same id **and** type starts with the bits
+  it had; a net starts with the value its driving pin had (so a latch the player built from two NOR keeps its bit
+  too); anything new (a new part, the outputs of a new part) starts X. Then every part is evaluated once and the
+  circuit settles like a step: an edit that changes nothing changes nothing (`tEnd` = 0), a moved or cut wire acts
+  as if it had been changed on the live board, and a clock that is 1 after the edit is not an edge. `inputs` may
+  differ from the kept ones (that is then part of the same step). `keep` with `parts` alone (`{ parts:
+  SPICE.seq.partStates(M0, st0) }`) is the stricter rule of the design text (§3.6): nets start X, and the parts with
+  memory hold still until the gates around them have settled; a loop of plain gates loses its bit then.
+- **`step(M, state, inputs)` → the next `state`.** `state` is not changed. The switches that differ from
+  `state.inputs` change at t = 0 and the circuit runs until nothing is due. A step with equal inputs returns an
+  equal state. Level rule (not checked here, the level tests check it): a step that changes a clock changes
+  nothing else. On the live board: a toggle = one step; a clock button = one step on pointer down (1), one on
+  release (0). Throws `Error('SPICE.seq.step: this state belongs to another circuit')` when `state` does not fit
+  `M` (compiled from a circuit with other nets or parts).
+- **`state`** — treat as opaque and immutable (the engine shares arrays between states); what a caller may read:
+  ```js
+  {
+    inputs: { D: 1, CLK: 0 },   // the switch values of this state (every level input, 0 | 1)
+    warnings: [ 'X1 的时钟脉冲太窄，来不及存，结果未知。' ],   // Chinese (i18n), of THIS step only; [] normally
+    notes: [ { kind: 'narrow', id: 'X1' } ],                 // the same, as data: kind 'osc' { nets, ids } |
+                                                             // 'narrow' | 'unstable' | 'uncertain' { id }
+    oscillated: false,          // this step hit the time limit
+    tEnd: 9,                    // the time of the last change of this step, in gate delays
+    v, s, clk                   // internal: net values by net index, state bits and last clock value by part
+  }
+  ```
+  A state fits every `M` compiled from the **same circuit** (same comps and wires; positions do not matter), so
+  `row.state` of `runLevel` can be shown and stepped on with the board's own `M`. After an edit use `keep`.
+- **`outputs(M, state)`** → `{ lampName: 0 | 1 | 'X' | 'Z' }` for every level output.
+- **`view(M, state)`** → a `SimResult` exactly as §4 (`outputs`, `pinValues`, `nets`, `netOfPin`, `current`,
+  `transistors: {}`, `shortNets: []`, `warnings`) plus `sequence: true` and `oscillated`. `warnings` = the static
+  ones of the circuit first (open inputs, as §4), then `state.warnings`. `ok` is `true` and `status` `'ok'` also
+  for an oscillating step (its lamps are X and the warning says why); only a two-driver net gives `ok: false`,
+  `status: 'conflict'`, `message`. X shows as `'X'` in `pinValues` (the board draws 「?」).
+- **`keep(M, state)`** → `{ parts: { partId: { type, bits } }, nets: { drivingPinKey: 0 | 1 | 'X' } }`, plain data
+  (ids and pin keys, no net numbers) for `powerOn` after an edit. Take it from the old `M` and state **before**
+  compiling the edited circuit (or keep the old `M` around).
+- **`partStates(M, state)`** → `{ partId: { type, bits: [0 | 1 | 'X', …] } }` (REG4 / CNT4 / ACC: Q3‥Q0; RAM2:
+  word 0 then word 1, MSB first; SR / DLATCH / DFF: one bit).
+- **`replay(M, steps, upTo?)`** → the state after step `upTo` (default: the last), from power-on with `steps[0]`.
+  `steps` = `level.tests` or plain input objects. `replay(M, level.tests, k)` equals `runLevel(…).rows[k].state`.
+- **`SPICE.simulate(level, circuit, inputs)` on a sequence level** = `view(M, powerOn(M, inputs))`: the board just
+  after power-on with those switches. It keeps no state; the live board uses `SPICE.seq`.
+
+**Warnings of a step** (i18n keys `sim.warn.seq*`; texts of the design §3.9):
+`电路在振荡：{list} 一直在变，按未知处理。` (`list` = the names of the nets that kept changing, at most 6 then ` …`) ·
+`{id} 的时钟脉冲太窄，来不及存，结果未知。` (the clock left 1 before the part's delay had passed) ·
+`{id} 的输入没稳住就又变了，结果未知。` (a second target before the first was taken) ·
+`{id} 的时钟不确定（?），存的数按未知处理。` (clock 0 → X or X → 1). The last three are given only when that part ends
+the step with an unknown bit, once per part, and never for a power-on from X (nothing was lost). No reference of
+tier 5 runs with a warning.
+
+**Cost.** Per reference: a whole `runLevel` 0.15–0.5 ms, a live `step` 2–5 µs, `view` 2–20 µs, `compile` ≤ 0.15 ms
+(Node, warm; the first call of a part type fills a cache of its ternary answers). An oscillating step costs
+`TLIMIT` instants (seq-2's AND/OR loop: about 0.1 ms a step).
+
+## 4c. Analog engine — `SPICE.analog` (analog.js, solver.js, v1.6)
+
+Used only for a level with `mode: 'analog'` (tier 6; later tier 7). logic.js hands such a level over in `simulate`,
+`runLevel`, `toNetlist` and `parseNetlist`, and nothing in §3–§5 changes for the other levels. The reasons, the equations
+and the measurements behind the numbers are in docs/DESIGN-v16-analog.md §4–§6. Every function here is pure: the same
+arguments give the same answer, nothing is kept between calls, and there is no DOM.
+
+**The model in short.** Plain numbers in SI units; GND is 0 V. Every ideal source stands between one net and GND, so the
+voltage of a net with a source is known and nodal analysis finds the others. The parts and their equations: §1.
+- **A DC curve** (`analysis.type: 'dc'`) is one sweep from the first line of the sheet to the last, and each line starts
+  from the one before. So a circuit with two stable states shows the one it would really be in on the way up.
+- **A waveform** (`'tran'`) starts with the power off: every capacitor is empty at t = 0. Every net has 0.1 pF to GND.
+- **Limits are counted, never timed**, so a circuit gets the same answer on every device: Newton 80 iterations a solve (it
+  has settled when no net moves by more than 1 µV + 1 ppm), then at most 60 steps of gmin and 60 of source stepping, then an honest
+  「算不出稳定的电压…」; a waveform 1100 steps, 6000 iterations, 250 000 iterations × elements, and it ends when an output
+  rises through 2.5 V for the ninth time.
+- **Order never matters**: parts, wires and wire ends in another order give the same numbers, bit for bit.
+- **Two supplies on one net** (a source, VDD, GND) are a short: nothing is computed. **More than 10 A** in a part is a short
+  too: the part burns. (In a waveform the run fails for it only when the board uses more than 100 W on the average: the
+  spike that charges a capacitor is no short.)
+- **A net that no current can reach** from a supply or GND floats: its voltage is `null`, never 0. (In a waveform the
+  player's own capacitors are a way for a current; the 0.1 pF and the level's loads are not.)
+
+What the UI calls (`circuit`: always the player's circuit; `result`: what `run` gave; `place`: what `at` gave):
+
+| function | gives |
+| --- | --- |
+| `run(level, circuit, errors?)` | the run (§5 'Analog levels'); `SPICE.runLevel` calls it |
+| `curves(level, circuit, result)` | the lines of the sheet: `{ pencil: { x: [], y: [] } \| null, also: { GRID: { x, y } } }`; DC: four points a printed line; `null` while OUT floats or two supplies touch |
+| `trouble(level, result)` | what is wrong with the board itself, in words, or `null` (a short, a burning part, a loose output, no solution). That a line misses the band is not trouble |
+| `lines(level)`, `opening(level)` | x of every printed line (V, A or s); where the scan bar stands when the level opens |
+| `place(level, x)` | the words of the scan bar: `{ name: 'BAT', value: '4.5 V' }` (`level.sweepLabel` or the source; `t` for a time) |
+| `at(level, result, x)` | the computed state nearest to x, `{ x, line, inputs, state }`: a line of the sweep, a step of the waveform (never a value between two steps) |
+| `view(level, circuit, place)` | the board at such a place (below) |
+| `picture(level, circuit, inputs)` | the board at rest with these voltages: `view()` plus `analog: true`, `outputs`, `warnings: []`. This is what `SPICE.simulate` answers |
+| `supplies(level)`, `loads(level)` | how inputs and loads are drawn: `[{ id: 'IN:BAT', name, kind: 'battery' \| 'step' \| 'sine', swept }]`, `[{ id: 'OUT:OUT', name: '收音机', swept }]` |
+| `steps(level, type)`, `step(level, comp, dir)`, `initial(level, type)` | the value list or `null`; the value one step up (1) or down (−1); the value of a new part (`undefined`: a part without one) |
+| `tidy(level, circuit)` | a copy with every value on today's list (nearest step), for a saved board |
+| `numbers(comp, live)`, `range(level, type)` | the lines of a part card: `[own numbers, what flows now]` (`live` = `view().parts[id]`); the one line of the 零件栏 |
+| `show(v, unit, digits?)`, `card(v, digits?)`, `read(text)` | 4700 → 「4.7 kΩ」 for people (three digits, a real minus sign); → `4.7k` as a card writes it; and back (`NaN` when it is no number) |
+| `deck(level, circuit)`, `parse(level, text, previous)` | §3 |
+
+**`view()`**:
+```js
+{ ok: true,                      // false: nothing could be computed; then there are no volts, parts, wires, power
+  message: null,                 // Chinese: a short, a burning part, no solution
+  burnt: 'D1' | null,            // the part (or load) with more than 10 A
+  volts: { 'R1.1': 4.5, 'M2.G': null, … },   // every pin of the full circuit; null = floating
+  parts: { R1: { v, i, p } },    // volts across it, amperes through it from its first pin to its second, watts.
+                                 // NPN: v, i from C to E, ib into B; NMOS, PMOS: from D to S (a PMOS that conducts has
+                                 // both below 0); INV: a = V(A), v = V(Y), i out of Y
+  wires: { w1: 0.0003 },         // amperes, + from end a to end b; a wire that closes a loop carries 0
+  power: 0.0051 | null,          // watts of the whole board; null when a part burns
+  short: [ 'IN:BAT.P', … ],      // the pins where it sparks: of the net that two supplies share, or of the part that burns
+  netOfPin, nets: [{ name, pins }] }          // what is wired to what, always there
+```
+- The currents of a net add up to 0 (what is left over is the current of its source), and the power is the sum of `parts`
+  and loads: what a player reads on the board obeys Kirchhoff.
+- **A state that was computed is shown, never solved again** (`place.state`): on a circuit with two stable states a second
+  solve could find the other one. `state: null` is for a line the run did not compute.
+- Cost (Node): `view()` and a whole run of tier 6 well under 1 ms each, a waveform 2–20 ms, the longest runaway about 50 ms.
+
+**Messages** (i18n `sim.analog.*`, `run.analog.*`; the whole list with its rules: design §4.6). About the board itself:
+「BAT 直接接到了 GND：短路」, 「GRID 和 BAT 直接接在一起：两个电源顶着，短路」, 「D1 里的电流超过 10 A，等于短路：这条路上没有电阻挡着」,
+「算不出稳定的电压：…」, 「电路翻得太快，打印纸画不下：…」, 「OUT 悬空：没有一条能走电流的路通到它」. About a line:
+「BAT = 9 V 时 OUT 应在 2.85–3.15 V，实际 9 V」, 「IN = 2.25 V 时 OUT 应高于 4 V，实际 0.77 V」. The band and the number are
+printed with the same digits, as many as it takes to see that the number is outside; an edge below 0 V or above the
+highest supply is not printed (「应高于」 / 「应低于」).
+
+`SPICE._analog` and `SPICE._solver` are internals: the tests, the drawing of the sheet (`xAxis`, `VDD`) and the value strip
+(`PARTS[type].unit`) read them, nothing else.
+
 ## 5. Level runner — `SPICE.runLevel(level, playerCircuit)` (logic.js)
 
 ```js
@@ -320,8 +615,8 @@ LevelResult = {
   errors: [ '…' ],               // structural problems (types not in palette, too many parts); passed=false
   rows: [ { inputs:{A:0,B:1}, expected:{Y:1}, actual:{Y:1}, passed:true, message:'', sim: SimResult } ],
   firstFail: -1,
-  metrics: { parts, cost, delay, transistors, staticRows },
-  par: { …same fields, from level.solution… },
+  metrics: { parts, cost, delay, transistors, staticRows },   // v1.6, analog levels: also power
+  par: { …same fields, from level.solution… },                // v1.6, analog levels: level.par, { parts, power }
   stars: 0..3
 }
 ```
@@ -349,6 +644,87 @@ LevelResult = {
   shows (§8 'The 真值表 by numbers and long tables'), never about what is checked. `firstFail` is an index into
   `level.tests`. alu-7 has 1024 rows.
 
+### Sequence levels (v1.5): `level.sequence === true`
+
+What the engine reads from the level: `sequence: true`; `tests` = the **steps in order** (`tests[0]` is the
+power-on step, each later one the switches after that step); `tests[k].expected[o] === null` = lamp `o` is not
+checked in step k (shown 「–」); `clocks: ['CLK']` only for the netlist header (§3) — to the engine a clock is an
+input like any other. `runLevel` keeps its shape; a row is
+
+```js
+{
+  step: 3,                       // index into level.tests (0 = power-on); rows[k].step === k
+  inputs: { D: 1, CLK: 1 },      // copy of tests[k].inputs
+  expected: { Q: 1 },            // copy of tests[k].expected (null = not checked)
+  actual: { Q: 0 },              // every level output: 0 | 1 | 'X' | 'Z'
+  passed: false,                 // every expected value that is not null equals actual exactly (X and Z fail)
+  message: '第 3 步：Q 应为 1，实际是 0',
+  state,                         // the SPICE.seq state after this step (§4b): for click-to-replay and the board
+  sim                            // SPICE.seq.view of that state (a SimResult), built on first read
+}
+```
+- The state carries from row to row: row 0 = `powerOn(M, tests[0].inputs)`, row k = `step(M, rows[k-1].state,
+  tests[k].inputs)`. **Every step is run**, also after a failing one; `firstFail` = the first row with `passed:
+  false`, `passed` = no structural error and no failing row.
+- `message` ('run.step' + 'run.stepPin', joined by 「；」 when several lamps are wrong, in the order of `expected`):
+  `第 {k} 步：{pin} 应为 {exp}，实际是 {act}`. `k` is `row.step` (the power-on step is 第 0 步; its lamps are normally
+  not checked). `act` is `0`, `1` or `?（未知）` for X; a lamp without a signal (Z) reads `{pin} 应为 {exp}，实际悬空`
+  ('run.stepOpen'). Empty for a passing row. On a circuit with a two-driver net every row fails with the conflict
+  message of §5 and `sim.ok === false`.
+- `row.sim` is a getter that builds the view once (a run makes up to 32 rows and the game shows one or two);
+  `row.sim.warnings` holds the step's warnings after the static ones, `row.state.warnings` only the step's.
+- To show row k on the board: `editor.setSimResult(rows[k].sim)`, and go on from it with `SPICE.seq.step(M,
+  rows[k].state, inputs)` where `M = SPICE.seq.compile(level, circuit)` of the same circuit. If the circuit was
+  edited since the run: `SPICE.seq.replay(M, level.tests, k)`.
+- `metrics`: `parts`, `cost` as on every gate level; **`delay` = seqDelay** (design §3.5): the longest path from a
+  switch that ends at a lamp, or at a data pin of a clocked part that reaches a lamp. Parts are nodes; a path
+  entering a clocked part through its clock pin adds `delay`, through a `comb` pin `comb.delay`, and any other pin
+  of a clocked part ends the path. Each part at most once on a path (a latch loop is walked once round), except
+  that a path may end at a data pin of a part it already passed (a register feeding itself through logic: the
+  clock period). `null` when no path reaches a lamp or the search passes 2 × 10^6 steps. On a circuit without
+  loops and clocked parts seqDelay = the delay of §5 (tested on every shipped gate reference).
+  `par`, `stars`: unchanged rules (★ pass, ★★ cost ≤ par, ★★★ also delay ≤ par).
+- `SPICE._logic.seqDelay(level, circuit, opts)` (tests only): `opts.from` = only these switches, `opts.outsOnly` =
+  data pins count nothing (a NAND build's own clock → output delay).
+
+### Analog levels (v1.6): `level.mode === 'analog'`
+
+`runLevel` checks the parts themselves as on every level (types not in the 零件栏, too many parts) and hands over to
+`SPICE.analog.run` (§4c). Its result has the fields above and a few more; what a 0 / 1 level has and an analog level has
+not is `null`.
+
+```js
+{
+  passed, errors, firstFail, stars,
+  rows: [ {
+    inputs: { BAT: 9 } | t: 2e-6,    // the line: the value of the sweep, or the time in seconds
+    expected: { OUT: [2.85, 3.15] }, // the band, both edges inside; null = this line is not checked
+    actual: { OUT: 2.571 },          // volts; null = floating, or a line that the run did not reach
+    passed, message,                 // message: '' on a line that passed
+    bad: ['OUT'], off: 0.93          // the outputs outside, and how far, in widths of the band
+  }, {
+    measure: 'period' | 'high' | 'low', of: 'CLK', expected: [4.5e-6, 5.5e-6], actual, passed, message, bad, off
+  } ],
+  message: 'BAT = 9 V 时 …',          // the one message of a failed run ('' when it passed) …
+  named: 18,                          // … and the index of the line it speaks of (−1: about the board as a whole)
+  metrics: { parts: 2, power: 0.000925, cost: null, delay: null, transistors: null, staticRows: null },
+  par: { parts: 2, power: 0.001 },
+  curve | wave, measures              // the numbers the board shows (`at()`); never saved
+}
+```
+- **One message.** It names the line that is farthest outside its band, measured in widths of the band (the first one of
+  equals); a measured line (a period) speaks before the others. `firstFail` stays the first line that failed. The UI
+  shows `message` and moves the scan bar to `named`; the other lines are red on the sheet.
+- **A board that cannot be computed** (a short, a burning part, a run stopped early) has its message in `errors` and in `message`,
+  `rows: []`, `firstFail: -1`, `named: -1`. When Newton finds nothing on one line, that line and those after it fail
+  with 「算不出稳定的电压…」.
+- `power` = the average power of the whole board, loads included, in watts: the mean over the lines of a DC sheet, over
+  the time of a waveform; `null` when a line could not be computed. It is reported for a failing board too.
+- A line passes when every checked output is inside its band; 1 µV of tolerance, so that rounding decides nothing.
+- **Stars**: ★ every line in its band; ★★ also `parts` ≤ `par.parts`; ★★★ also `power` ≤ `par.power`. The par is written in
+  the level file, a little above what the reference uses, and is not computed from `level.solution`.
+- A row has no `sim`. To show a line on the board: `A.view(level, circuit, A.at(level, result, x))`.
+
 ## 6. Level data (src/levels/<id>.js + src/story.js, assembled by levels.js)
 
 The schema below is the assembled `SPICE.LEVELS` entry. In the source, `client`, `brief`, `dialogueBefore`,
@@ -358,7 +734,7 @@ The schema below is the assembled `SPICE.LEVELS` entry. In the source, `client`,
 ```js
 SPICE.TIERS = [ { id:'mos', name:'晶体管', era:'1947 – 1960s', mode:'switch', blurb:'…' }, { id:'gate', … }, { id:'adder', … } ];
 SPICE.LEVELS = [ {
-  id: 'mos-1', tier: 'mos', num: 1,          // ids: mos-1..mos-5, gate-1..gate-8, add-1..add-3, alu-1..alu-7 (v1.4)
+  id: 'mos-1', tier: 'mos', num: 1,          // ids: mos-1..mos-5, gate-1..gate-8, add-1..add-3, alu-1..alu-7 (v1.4), seq-1..seq-7 (v1.5), can-1..can-6 (v1.6)
   title: '接通', client: '小伏',
   brief: '…',                                 // 2–4 short sentences, story framing of the job
   goal: '…',                                  // one line, what must be true
@@ -387,17 +763,19 @@ SPICE.STORY = { title:'SPICE', prologue:[…], tierIntro:{mos:[…],gate:[…],a
 - **Every level** (`tests/levels.test.js`): 3 hints, each at most 100 characters, with no 答案 and no
   screen-position words. They climb idea → method → final nudge, and none gives the full answer.
 - **The last-hint standard applies to mos-2, mos-3, mos-4, mos-5, gate-1, gate-2, gate-3, gate-4, gate-5, gate-6,
-  gate-7, gate-8, add-1, add-2, add-3, alu-1, alu-2, alu-3, alu-4, alu-5, alu-6 and alu-7**, every level but mos-1
+  gate-7, gate-8, add-1, add-2, add-3, alu-1, alu-2, alu-3, alu-4, alu-5, alu-6, alu-7, seq-1, seq-2, seq-3, seq-4,
+  seq-5, seq-6, seq-7, can-1, can-2, can-3, can-4, can-5 and can-6**, every level but mos-1
   (the lead's rule for player request 5; fix-hints brought gate-2, gate-4, gate-5, gate-7, add-2, add-3 and mos-4
-  under it, r4-hints the other eight; v1.4 the seven 运算器 levels, `tests/steps/alu.js`):
+  under it, r4-hints the other eight; v1.4 the seven 运算器 levels, `tests/steps/alu.js`; v1.5 the seven 时序与存储器
+  levels, `tests/steps/seq.js`; v1.6 the six CANCER levels, `tests/steps/can.js`):
   - **Hint 3 leaves one real step.** The step must not be printed in any hint, the goal, the tutorial, the
     client, the brief, the dialogue before the level, the tier intro, a part's tooltip, or the previous level's
     pass card (its 历史档案 fact, the new part's text and the dialogue after it). A question whose answer is a
     name or formula from hint 1 or 2, or a part's tooltip definition, is a lookup, not a step. For this reason
     gate-3's fact prints only De Morgan's first form and says a second one exists: the second form,
     非(A 或 B) = 非A 且 非B, is gate-4's three-star circuit.
-  - **Guided tutorial levels.** On mos-2, gate-1, add-1 and alu-1 (v1.4) the tutorial places every part of the reference and
-    asks for every wire, so it dictates the answer by design. Their tutorial bubbles are left out of the "printed"
+  - **Guided tutorial levels.** On mos-2, gate-1, add-1, alu-1 (v1.4), seq-1 (v1.5) and can-1 (v1.6) the tutorial places every part
+    of the reference and asks for every wire, so it dictates the answer by design. Their tutorial bubbles are left out of the "printed"
     check: the hints serve a player who skipped the bubbles or comes back later. The step must still not be
     printed anywhere else in the list above.
   - **Hint 3 is still a strong nudge.** A stuck player who has read all three hints should earn ★★★ in a minute
@@ -445,11 +823,74 @@ SPICE.STORY = { title:'SPICE', prologue:[…], tierIntro:{mos:[…],gate:[…],a
   then the level says how its switches are ordered: gate-7's tutorial (S sits between A and B) and add-3's goal
   (开关按位分组: A1, B1 feed the FA, A0, B0 the HA). `tests/levels.test.js` lists the exceptions.
 
+**Sequence levels (v1.5, `src/levels/seq-*.js`).** `sequence: true` and `clocks` (§5) are level fields; `tests` are the
+steps in order. The rule of `tests/levels.test.js`: 2 to 32 steps; every clock is 0 in step 0; every later step changes at
+least one input, and a step that changes a clock changes nothing else (the engine applies one step's changes at once, so
+data and clock in one step would be a race).
+- `steps(ins, outs, script, model, groups)` of `src/levels/_lib.js` writes them: `script` = the inputs that change, step
+  by step (`{ LD: 1, D: 9 }`; `groups` names the numbers), `model` = the rule of the goal (`init()`, `step(state, prev,
+  cur)`, `out(state, cur)`; null = nobody knows yet, so the step does not check it). `rise(prev, cur, 'CLK')` tells a
+  rising edge.
+- **The steps have to tell wrong circuits from right ones.** `tests/seq-steps.test.js` runs every circuit that is one
+  wire away from the reference (a wire missing, an input fed from another source, two inputs crossed) and the mistakes
+  players make; each must fail, and the few that pass are listed there with the reason. A new or changed list of steps
+  has to keep that test green. Write the start for the eyes: the first ten steps (about what a phone shows of the
+  步骤表 without scrolling; a few more while the level has no brief) show the idea of the level, the numbers that catch
+  crossed wires come after them.
+- `src/levels/seq-*.js` and the design's data (`tools/design-v15/levels-v15.js`) are kept equal by the same test.
+- Board at 1024×600 (`tests/e2e-hints-gate.js`): the canvas is about 330 px tall and the board keeps all of it, so the
+  goal has to fit the goal chip on one line there (about 590 px at 12 px), or no switch, lamp or part of the reference
+  may lie above y = 90. The switches also keep clear of the live values line at the bottom (y ≤ 510): the clock button
+  is the lowest one, and it is the one pressed most.
+- Room for the parts (`tests/e2e-v15-levels.js`, p): the parts of the reference, dropped one after another where the
+  reference has them, stay there. A dropped part takes the nearest free spot on the grid of 20 that is 20 units clear
+  of the others (§7 "Where a part may be"), so rows that are too tight send the last part to another column: four MUX
+  in one column need rows 140 apart, the first at y = 80 or 100. Lamps that each take one MUX stand on the same rows.
+- seq-3, the first level with a clock, has two bubbles that explain it (↑ and ↓; a button to hold). They build nothing:
+  only seq-1 is guided.
+
+**Analog levels (v1.6, `src/levels/can-*.js`).** `mode: 'analog'`. `tests` are the lines of the 打印纸, one for each point of the
+analysis. `tests/levels.test.js` enforces the rules of this table (and that no other level has these fields).
+
+| field | content |
+| --- | --- |
+| `rails` | `'gnd'`: GND alone, the inputs are the only supplies; `true`: VDD (5 V) and GND. PMOS and INV need `true` |
+| `sources` | one for every input: `{ BAT: { dc: 9 } }`, `{ IN: { pulse: [v1, v2, delay, rise] } }` or `{ AC: { sin: [offset, amplitude, Hz] } }`; and a current that the level draws out of an output: `{ LOAD: { i: 'OUT', dc: 0 } }` (no input of the board) |
+| `analysis` | `{ type: 'dc', sweep: 'BAT', from: 0, to: 9, step: 0.5 }`, `sweep` = one of `sources`; or `{ type: 'tran', step, stop, hmax? }` |
+| `tests` | `{ inputs: { BAT: 4.5 }, expected: { OUT: [1.4, 1.6] } }`, in time `{ t: 2e-6, expected }`: one for each point of `analysis`, at most 41; `expected.OUT: null` = printed, not checked. After them, on a waveform only, measured lines `{ measure: 'period' \| 'high' \| 'low', of: 'CLK', expected: [lo, hi] }` |
+| `plot` | the axis of the sheet, `{ min: 0, max: 9, also: ['GRID'] }` (`also`: inputs drawn as faint lines); it holds every band |
+| `values`, `defaults` | for each type of the 零件栏 that has a value, and for no other: its steps, 2 to 19, ascending (`{ R: [1000, 2000, …] }`), and the step a new part starts with |
+| `loads` | what the level itself hangs on an output, `[{ type: 'R' \| 'C' \| 'D' \| 'I', id: 'RLOAD', a: 'OUT', b: '0', value \| src }]`. No parts of the player's count, but their power counts. The id must not look like one of the player's (`RLOAD`, never `R9`) |
+| `loadName` | the word for that load on the board (灯, 收音机): there exactly when `loads` holds something a player would see |
+| `sweepLabel` | the words for the sweep (负载电流): there exactly when no pin of the board has its name |
+| `par` | `{ parts, power }`, power in W: written here, a little above what the reference uses (§5) |
+| `maxParts` | 24: it bounds what a run can cost |
+
+- `src/levels/_lib.js` writes the lines: `curve(analysis, 'OUT', (x) => [lo, hi] | null)`, `wave(analysis, 'OUT', (t) => …)`, and
+  the value lists: `series(E6, from, to)` (1 1.5 2.2 3.3 4.7 6.8). All numbers are in SI units.
+- `loadName` and `sweepLabel` are player text (keys `level.<id>.loadName|sweepLabel`, §14).
+- **`wrong`**: each one fails with the message the design gives it: what a wrong circuit teaches is the line it misses, and by
+  how much. Other builds that pass, with their stars: `tests/fixtures/v16-can.js`.
+- The level files are the design's data, field by field (`tools/design-v16/levels-v16.js`; a test compares them).
+  The design's own proofs: `node tools/design-v16/check.js` (engine, texts, hints, pars; 15 s; the only thing it still
+  reports is 「… is in the game already」 for the 89 strings that v1.6 took over) and `search.js` beside it (no circuit
+  with fewer parts than the par passes, whatever its values).
+- An analog level has no `sequence`, `clocks`, `groups` or `showRows`.
+
 Tutorial `target` strings (resolved by the UI): `palette:<TYPE>`, `run`, `netlist`, `truth`, `hint`,
 `delete`, `input:<name>` (the IN switch on canvas), `output:<name>`, `pin:<compId>.<pin>`, `comp:<compId>`, or `null` (centre bubble).
+v1.6, analog levels only: `scan` (the scan bar); `truth` is the 打印纸, on a phone the small one under the board (a short phone
+keeps that one back and lays it over the board for such a step).
 Tutorial `until` values: `next` (user presses 下一步), `placed:<TYPE>`, `wired` (any new wire),
 `wire:<pinKey>-<pinKey>` (that exact connection exists, any order), `toggled` (an input switch was flipped),
 `ran` (run pressed), `passed` (level passed), `netlist` (netlist text edited).
+v1.6, analog levels only: `value:<compId>` (the value of that part was changed once), `scanned` (the scan bar or a sheet was
+moved, or ▶ pressed). The tutorial hears of both when the finger has let go and rested for 0.65 s (at once with `?fast=1`), so that
+nobody who tries three values is interrupted. There is no `toggled` there: a supply has no switch.
+**Roles (v1.6, analog levels only).** The steps name the parts of `solution` (`R1`, `C1`). On the player's board another part of the
+type may stand in that place, and an R or a C has no front: `tutCast()` in ui.js gives the names to the parts that the wires so
+far suit best, and the steps, their rings and `debug.state().tutorial` go by the parts of the board. A part that a step asks
+for lands where `solution` has it. With its part selected, a `value:` step points at the value strip.
 
 ## 7. Editor — `SPICE.Editor` (editor.js, Canvas 2D)
 
@@ -461,7 +902,9 @@ ed.addComponent(type, worldXY?) -> id   // uses SPICE.nextId / SPICE.autoPlace (
                                       // with worldXY (a drop from the 零件栏): the nearest free spot to that point, see "Where a part may be"
 ed.deleteSelection() -> boolean
 ed.clear()                            // remove all player comps & wires
-ed.setSimResult(sim | null)           // live values: wire glow, lamps, transistor on/off, shorts
+ed.setSimResult(sim | null)           // live values: wire glow, lamps, transistor on/off, shorts (v1.6: volts and amperes, 'Analog boards')
+ed.setValue(id, value) -> boolean     // v1.6: another value for one of the player's parts on an analog level; true when it changed
+ed.select({ kind:'comp'|'wire', id } | null)   // v1.6: what a tap there would select (the guide of an analog level)
 ed.setHighlight(targetString | null)  // pulsing ring around a tutorial target
 ed.getScreenRect(targetString) -> {x,y,w,h} | null   // client (viewport) coords, for the tutorial overlay
 ed.fit()  ed.zoomBy(f)  ed.resize()  ed.flash('success'|'fail')  ed.destroy()
@@ -471,7 +914,7 @@ ed.focusParts(id?) -> boolean         // the close-up view for small screens, se
 ed.getView() -> { zoom, cx, cy, scale, fitScale, focused, auto }   // not for game logic: tests and notes
 ```
 Events (via `onEvent`): `change` `{reason:'add'|'move'|'wire'|'delete'|'clear'}` (only for edits
-the player made, not for `load`), `toggleInput` `{name}`, `select` `{kind:'comp'|'wire', id} | null`,
+the player made, not for `load`; v1.6 also `{reason:'value', id}`), `toggleInput` `{name}`, `select` `{kind:'comp'|'wire', id} | null`,
 `placed` `{type, id}`, `wired` `{a:pinKey, b:pinKey}`, `invalid` `{message}` (e.g. tried to wire a
 pin to itself).
 v1.1: `hover` `{ kind:'comp', id, type, clientX, clientY } | null` — mouse only, emitted when the part under the
@@ -559,6 +1002,11 @@ View (v1.1 round 4).
     that are not dense behave exactly as in v1.3, tutorials included;
   - `showTarget()` is what the tutorial bubble's 「适配视图」 button and `tutReveal` call for a board target that
     was moved out of sight: on a dense board the close-up at the target, otherwise `fit()`.
+- **The opening view and the chips (v1.5).** The close-up puts the rows of all switches and lamps (`_ioRows(words)`, with the
+  words over their groups when they fit) between the goal at the top and the status line at the bottom (`setInsets`): the
+  view moves up or down for it, and is a little less close (never under 20 px between two chip pins) where the rows do not
+  fit otherwise. `ed.ioFits(top, bottom)` → do these rows fit between chips of that height in the view this level opens
+  with? ui.js asks it before it sets the insets (§8 'The goal on the board').
 
 Numbers on the board (v1.4, `level.groups`, docs/DESIGN-v14-alu.md §3). Each group `{ name, bits: [MSB … LSB], labels? }` whose bits are all
 input switches (or all output lamps) gets a bracket on the outer side of their names (switches: left, cyan; lamps:
@@ -576,7 +1024,67 @@ clear of (as a switch or lamp). `ed.getGroupMarks() -> [{ name, side: 'in'|'out'
   gap on that side, with no padding, so every point belongs to the nearer switch. Switches and lamps further apart
   are not changed.
 - Chips: the type name stands in the middle of the body unless a pin name is in its way there (ADD4: B3 and S2 on
-  the middle row; CMP4: EQ); then it moves sideways off that name, or half a row down between the pin rows.
+  the middle row; CMP4: EQ); then it moves sideways off that name, or half a row down between the pin rows. It keeps
+  3 units from every pin name at any zoom (v1.5; its letters get smaller for that before they touch one).
+
+**Clock buttons and unknown values (v1.5, E5; sequence levels only).** On a level with `sequence: true` every
+input named in `level.clocks` is a **push button** (a square cap with a ↑ mark and its value, sunk and lit while 1),
+not a toggle. Every other level, and every other input, is exactly as before.
+- Event `pressInput` `{ name, down: true | false, by: 'pointer' | 'key' }`: `down: true` on the pointer's press of the
+  button, `down: false` on its release (or cancel), wherever the pointer went meanwhile; a held button never pans,
+  drags or starts a wire (a press near the button's pin still starts a wire, as on a switch). The editor does not
+  emit `toggleInput` for a clock. Every `down: true` is followed by exactly one `down: false`: also when the canvas
+  loses the focus, the page is hidden, or `load()` is called.
+- **A second finger** while one finger holds a clock button is a tap of its own, not a pinch: on a plain switch it
+  emits `toggleInput` (D flipped while CLK is held, as the levels' own steps do); anywhere else it does nothing.
+- **Keys.** With the keyboard focus on the canvas, Space or Enter (no Ctrl / Meta / Alt; Ctrl+Enter stays 运行测试)
+  press the level's **first clock** (the first name of `level.inputs` that is a clock) on keydown and release it on
+  keyup; key repeat is one press. While the canvas has the keyboard focus that button carries a dashed ring. With
+  Space held, the mouse can flip a switch (one mouse cannot do both). A level with two clocks: the keys reach only
+  the first (no level has two).
+- `ed.heldClock()` → the name of the clock being held (pointer or key) or `null`.
+- `ed.pressKey(e)` → a key press meant for the board while something else has the focus: the canvas takes the focus (so the
+  release comes here too) and the key is handled as if it had it. `false` when the canvas is not on the screen. ui.js calls it
+  for the space bar (§8).
+- **Fingers (v1.5 play test; touch only).** A clock button is pressed within 20 px of its middle, sideways and up and down
+  (`CLOCK_HIT_PX`), whatever its size in the whole-board view. The tag `‹ CLK` of a clock that is out of sight is that
+  button, `‹ LD` that switch; outside the drawn tag the middle of a pin wins (within 11 px, `PIN_FIRM_PX`). A pin that
+  has its wire already is hit within 15 px instead of 24 (`PIN_HIT_WIRED_PX`):
+  from there on the press belongs to the wire under the finger, or moves the view. Free pins and the second tap of a
+  two-tap wire keep the whole 24 px.
+- **「?」.** `setSimResult(sim)` with `sim.sequence === true` and `sim.ok !== false` (a view of `SPICE.seq`, §4b):
+  a value X means *not known* and is drawn quietly in `--warn`: a lamp with 「?」 in it, a steady wire with a small
+  「?」 disc at its middle, pin dots in the same colour; no flicker, no sparks. A conflict (`ok: false`) and every sim
+  of the old engine keep the red X.
+
+**Analog boards (v1.6; `level.mode === 'analog'`; the look: docs/DESIGN-v16-analog.md §5.4, §5.6).** Every other level is drawn and
+handled exactly as before.
+- **`setSimResult(sim)`** takes `sim.analog === true`: a `view()` of §4c, plus `outputs: { OUT: volts | null }`, `expected: { OUT:
+  [lo, hi] | null }` (the band of the line the board stands at) and `place: { x, line, inputs }`. There is no 0, 1, Z or X
+  anywhere in it. `sim.ok === false`: the board is dead (no colours, no dots) and sparks at the pins of `sim.short`; `sim.burnt`:
+  it sparks at that part, a load at its output.
+- **A wire's colour is its voltage**, one ramp that gets brighter: slate at 0 V, cyan at 5 V, white at 9 V, magenta below 0;
+  a floating net is the dashed grey of Z. `SPICE.Editor.voltColor(volts)` gives the colour (the UI uses it). The dots are the
+  current: their direction, and the logarithm of it as their speed; none below 0.1 µA. A part glows with its share of the
+  board's power. Every net without a name of its own carries its voltage once; every part carries its id and its value as a
+  card writes it (`4.7k`, `25u`).
+- **An input is a supply, not a switch**: a battery, a step or a sine (`SPICE.analog.supplies`) with its voltage now. A tap on it
+  emits `toggleInput { name }` as on every level, but nothing toggles: the UI answers by flashing the scan bar. A drag that
+  starts on it draws a wire. **An output is a gauge**: its scale is the sheet's axis, the band of the present line is
+  marked on it, and the load (`loadName`) hangs below it. The other pointer and keyboard rules of this section hold.
+- **`setValue(id, value)`** keeps the part's place, the view, the selection and a drag; it may be called many times a second
+  (a finger on the slider). `addComponent` gives a new part `SPICE.analog.initial(level, type)`.
+- **A press on the words is a press on the thing**: the id and the value beside a part are the part (a finger goes for the value),
+  and so is an empty place between them; the voltage of a net is its wire, the load is its gauge. A press belongs to a part
+  when it is nearer to the middle of the part than to a pin; while a wire waits for its second tap, a pin in reach wins.
+  `getScreenRect('comp:…')` and the ring of a tutorial hold a part with its words. The words keep their places while only
+  voltages or a value change.
+- Read only, for tests and the UI: `getNetLabels()` (one voltage a net: `{ wire, pins, volts, text, rect }`), `getPartLabels()`
+  (`{ id, value, rect, px }`), `getGauge('OUT')` (`{ volts, text, inside, band, scale, load }`), `getFlow()` (wire id → speed of its
+  dots, + from its end `a` to its end `b`).
+- Symbols and pins (offsets from the centre; R, NMOS, PMOS as on the transistor levels): C 1 (0, −40), 2 (0, 40); D A (−40, 0),
+  K (40, 0); DZ K (0, −40), A (0, 40); NPN C (20, −40), B (−40, 0), E (20, 40); INV A (−60, 0), Y (60, 0). `SYMBOLS` in logic.js and
+  the editor's symbols say the same (§2 `partGeom`).
 
 Rendering: crisp on HiDPI (devicePixelRatio); dark circuit-board look using the CSS tokens below
 (read with `getComputedStyle(document.documentElement)`). IEEE-style gate symbols (NAND/AND/OR/NOR/
@@ -590,6 +1098,9 @@ bridge, even when both values are the same. A branch on a shared net has a fille
 Connectivity comes from the wire endpoints. Routing adds no nodes to the circuit or save.
 The editor caches the paths until a part or wire changes. The snapped preview, hit targets,
 selection, delete badge and moving charges use the same geometry as the visible line.
+On a board with more than 20 wires (`BIG_BOARD`) each step of a part's drag lays the wires out in one pass (`rough`); the
+passes that open more tracks where the wires crowd follow with the release. A wire being drawn there is laid out with the
+others once the pointer has rested on its pin for 120 ms (`SNAP_REST_MS`).
 Value 1 has a cyan glow with moving electron dots, 0 is dim, Z is dashed grey and X flickers
 red. Short circuits show sparks. Show component ids (X1, M2) small next to symbols.
 
@@ -615,17 +1126,63 @@ Stable test ids (`data-testid`), required:
   `side-total` in the header (支线 ★ a / b, only when the game has side levels)
 - v1.2 side levels (§13): the home's result card has a block `result-practice` with the link `practice`; the end
   card has the line `end-side`; the 说明 has the sentence `manual-side`
+- v1.5 the 说明 has the section `manual-steps` (步骤表和时钟: the table, 「?」 and 「–」, the clock button, 重新上电, a
+  second finger) when the game has sequence levels: right after 目标 on a sequence level, after 颜色 elsewhere
 - level screen `level-screen`; `back`; `canvas` (editor container); `palette-<TYPE>` per allowed type;
-  `delete`; `clear`; `hint`; `run`; `truth` (truth table) with rows `truth-row-<i>` (v1.4: also `truth-rest`,
-  `truth-mode-num`, `truth-mode-bits`, see 'The 真值表 by numbers and long tables' below); `fail-message`;
+  `delete`; `clear`; `hint`; `run`; `repower` (v1.5: 「重新上电」, on sequence levels only); `truth` (truth table)
+  with rows `truth-row-<i>` (v1.4: also `truth-rest`, `truth-mode-num`, `truth-mode-bits`, see 'The 真值表 by numbers
+  and long tables' below; v1.5: on a sequence level the same ids are the 步骤表, plus `steps-legend`, see 'The
+  步骤表'); `fail-message`;
   `netlist` (panel) with `netlist-input` (editable textarea for the body) and `netlist-status`
 - dialogue overlay `dialogue`, buttons `dialogue-next`, `dialogue-skip`
 - tutorial bubble `tutorial`, buttons `tutorial-next`, `tutorial-skip`
 - result overlay `result-pass` (stars, metrics vs par, fact, unlocked component), buttons `next`, `retry`
 - `manual` overlay and its open button `open-manual`; mute toggle `mute`
+- v1.6, on an analog level (in the place of `truth`, which it does not have): `paper` (the 打印纸 in 任务), `paper-strip` (the small
+  sheet under or beside the board on a phone), `analog-goals` (the two star lines), `value-strip` with `value-down`,
+  `value-slider`, `value-up`, and `scan-bar` with `scan-play`, `scan`; the 说明 has the section `manual-analog` when the game has such levels
 
 Behaviour:
-- Live simulation after every change and input toggle (`SPICE.simulate` → `ed.setSimResult`).
+- Live simulation after every change and input toggle (`SPICE.simulate` → `ed.setSimResult`; a sequence level:
+  'The live board of a sequence level' below; an analog level: 'The analog board' below).
+- **The live board of a sequence level (v1.5, E5; ui.js, the block 'the live board of a sequence level').** On a
+  level with `sequence: true` `simulateLive` does not call `SPICE.simulate`: the board has a memory, `S.seq =
+  { level, token, sig, M, st }` (the compiled circuit and its `SPICE.seq` state, §4b).
+  - The level opens (`enterLevel`): `powerOn(M, inputs)`, everything 「?」. A switch tapped, a clock button pressed,
+    a clock button released: one `step` each. An edit of parts or wires (canvas, 网表, 撤销, `debug.setCircuit`):
+    `keep = SPICE.seq.keep(M, st)` of the old circuit, compile, `powerOn(M', inputs, keep)`: bits and net values
+    stay, a new part starts 「?」. A move of a part changes nothing (the circuit's signature `seqSig` = parts by id
+    and type, wires by their two pins). A change of language keeps the state.
+  - **「重新上电」** (`repower`, between 提示 and 运行测试; disabled during a run): `powerOn(M, inputs)` with the
+    switches as they stand. Icon only where the toolbar is compact (phones), 44 × 44 px at least; a toolbar with it
+    has the class `has-repower` (the rail of a phone on its side closes its gaps; under 370 px of panel width the
+    hint count and the run button's triangle go).
+  - **After 运行测试** the board is in the state of the last step the run showed: the failing step when one fails,
+    else the last step; the switches stand as in that step and the next click steps on from it (`runInner`'s
+    `showRow` calls `seqShowState(row.state, true)`).
+  - The status line shows 「?」 for an unknown lamp (`Q=?`), as the board does.
+  - The clock button's tip (mouse): 「按住是 1，松开是 0」 (`ui.clock.tip`, the part card with the input's name as
+    its heading); not again after a press until the mouse has left the button.
+  - **The space bar is the clock** wherever the last click went (`clockKey` → `ed.pressKey`): after a click on 重新上电,
+    a row of the 步骤表 or 按位, and with nothing focused. Not in the 网表 or another field (it types a space there), not
+    behind a card, and not after Tab: who came to a button by key presses that button.
+  - **For the 步骤表 (E6) and tests** — functions of ui.js, also under `SPICE.UI.debug.seq`:
+    - `seqShowState(state, quiet?)` → `true | false`. The board takes over `state`, a `SPICE.seq` state **of the
+      circuit that is on the board** (`LevelResult.rows[k].state` of a run on it, or `SPICE.seq.replay`): the
+      switches (`S.inputs`) become `state.inputs`, lamps, wires, status line and table are drawn again, and the next
+      click steps on from it. `quiet` = take it over without drawing (the caller shows `row.sim` itself). `false`,
+      and nothing changes, when the level is no sequence level, `state` is missing, or it belongs to another
+      circuit (`SPICE.seq.step` refuses it). Allowed during a run. (`debug.seq.showState(state)`)
+    - `seqShowStep(k)` → `true | false`. A click on row k of the 步骤表: replays `level.tests` from power-on through
+      step `k` on the circuit as it is now (well under 1 ms, also after an edit since the run), takes the state over
+      with `seqShowState`, marks the row (`stepsMark`) and draws; the next click on the board steps on from there.
+      `false`, and nothing changes, during a run, for a step the level does not have, and on any other level.
+      (`debug.seq.showStep(k)`)
+    - `seqBoard()` → `{ M, state }` of the live board, or `null` on any other level. Read only: `M` for
+      `SPICE.seq.outputs / partStates / replay`. (`debug.seq.board()`)
+    - `onRepower()` (`debug.seq.powerOn()`); `isSeq(level)`; `isClockInput(name)`.
+  - `pressInput(name, down, by)` handles the editor's event; a press counts as the tutorial's `toggled`. During a
+    run presses are ignored.
 - Netlist panel: header/footer dimmed read-only, body in a monospace textarea with line numbers. Where the body
   wraps long lines (narrow screens), each number has the height of its line (`gutterHeights`, a hidden copy of the
   text). The numbers are measured again whenever the field's width changes, **also from no width to some** (v1.4
@@ -680,6 +1237,100 @@ Behaviour:
     alu-7, 18 after a failure on a row that was not shown).
   - A run on a long table: see §11 'Run pacing' (the shown rows are played, the summary row is marked
     「其余 n 行全部通过」, a failing row that the table did not show is added as `truth-row-<i>` before the summary row).
+- **The 步骤表 (v1.5;** ui.js section '步骤表': `stepEdge`, `stepShow`, `stepsHead`, `stepsBuildTable`,
+  `stepsRender`, `stepsCurrent`, `stepsMark`, `stepFailDetail`, `stepInsText`; `styles/steps.css`**).**
+  On a level with `sequence: true` the panel `truth` is the 步骤表 (section class `truth steps`, table `tt tt-steps`);
+  every other level has the 真值表 exactly as before (the old functions leave for the new ones on `isSeq(level)` in
+  one line each: `buildTruthTable`, `renderTruth`, `failDetail`, `setInputsFromRow`, and in `buildInfoPanel`,
+  `truthModeSwitch`, `runInner`). Test ids are the 真值表's: `truth`, `truth-row-<k>` (k = the step, from 0),
+  `truth-tip`, `truth-mode-num` / `truth-mode-bits`; new: `steps-legend`. A tutorial step's target `truth` is this
+  section on a sequence level too (the ring is on its table).
+  - Heading 「步骤表」, note 「共 n 步」, the switch 按数 / 按位 when the level has groups. Under it the legend
+    「? 未知」「– 不检查」 and, on a level with `clocks`, 「↑ 上升沿」. Under the table the tip
+    「点一行：从上电开始重放到这一步」 (also every row's `title`).
+  - One row a step, in the order of `level.tests`, time downward; no folding (`showRows` is not read; a sequence
+    level has at most 32 steps). Columns: `步` (the step's number, 0 = power-on) · the inputs · the outputs · the
+    mark (▸ ✓ ✗). The columns are those of `truthCols` (a group is one column, with its labels and `signed`). An
+    **output is one column with two halves: 期望 left, 实际 right** (`td.st-out > div.st-ea > span.e + span.a`), so
+    seq-7 is 7 columns (F B LD EN CLK | ACC Z). The header's first row reads 步 | 输入 | 期望 实际.
+  - Cells: a 1-bit value is a strip down its column (class `w w1`: filled, `w w0`: a thin line) with its digit on
+    it; a clock input (`level.clocks`) shows `↑` on the step where it goes 0 → 1 and `↓` on 1 → 0 instead of the
+    digit; `?` = X (also a group with a lamp that is not known; 按位 writes `?` for each such bit), `Z` = open,
+    `–` = not checked (`expected[o] === null`; a group is `–` when all its lamps are null), `·` = no value yet.
+  - 实际 halves: after a run the run's values (green on a passing row; **a wrong value is red**, class `bad`: some
+    checked lamp of the column differs); the failing row is red with ✗, the rows after it stay `·` (the run stops
+    there, as on the 真值表). Values that are not checked are shown too (`?` after power-on).
+  - **A click on a row** (Enter / Space on a focused row) = `seqShowStep(k)` of the live board (see 'The live board of
+    a sequence level'): the board is powered on with `tests[0].inputs`, stepped through `tests[1 … k]` and left in
+    that state; the switches (`S.inputs`) are those of row k, the status line follows. The rows 0 … k show what the
+    replay gave (not judged: no marks, no red), row k is the current row (class `live`).
+    `S.stepAt = { lvl, k, state, actual }` (`stepsMark(k, state, actual)`) names the step on the board; `actual` =
+    the outputs of the steps 0 … k after a click, `null` in a run (its marks have them). The row is current only
+    while the live board is still in that very state (`stepsCurrent`: `S.stepAt.state === S.seq.st`): a switch, a
+    clock button, an edit or 重新上电 gives the board another state, and no row is current.
+  - **A run**: today's pacing over the steps (`min(RUN_ROW_MS, RUN_ROWS_MS / n)`; §11 'Run pacing'), the running
+    row is kept in view as on the 真值表 (`runShowRow`). The badge reads 「测试 i / n」, on a failure
+    「第 k 步没通过」 (k from 0, the number in the 步 column).
+  - **The fail message of a step.** Title 「这一步没通过（D=5，LD=1，CLK=↑）」: the switches of the step as the table
+    shows them (`stepInsText`). Detail: on a level without groups, in 按位, and for a circuit that cannot run
+    (two outputs on one net) **the engine's message as it is** (§5: 「第 3 步：Q 应为 1，实际是 0」). 按数 on a level
+    with groups: the same sentence (`run.step` + `run.stepPin`), one a wrong column, a group under its name with the
+    values of the table: 「第 15 步：Q 应为 9，实际是 6」, 「第 4 步：DO 应为 5，实际是 ?（未知）」 (a group with a lamp
+    that is not 0 or 1), 「第 4 步：DO 应为 5，实际悬空」 (all its lamps open; with some of them open those lamps are named:
+    「DO1 应为 1，实际悬空」), 「第 2 步：ACC 应为 6，实际是 ?（未知）；Z 应为 0，实际是 ?（未知）」. The
+    switch 按数 / 按位 turns a message on screen into the other form. `rows[k].message` itself does not change.
+    Behind it, for a step that ends unknown and for which the engine has a note (`row.state.notes`), **why**
+    (`stepWhy`, 'run.why*'): 「。E 变成 0 的那一瞬间，圈里的信号乱了，停不下来，值没存住。」 The card starts as its one-line
+    strip when the open card would lie on a lamp this step got wrong (`failHidesLamp`) and there is no such sentence.
+  - **‹ 第 25 步 ›** (`step-chip`: `step-prev`, `step-at`, `step-next`): while the board stands on a step (a run stopped
+    there, or a row was clicked), at the lower right of the board; ‹ and › replay the step before and after it, the
+    number brings its row into view (on a phone it opens the 任务 tab). It goes with the row's mark (`stepsCurrent`).
+  - **Keys**: the table is one Tab stop, the row that was last chosen (the first at the start); ↑ ↓ and Home / End move over
+    the rows, Enter and Space replay the step.
+  - Layout. With a mouse: rows 22 px, the header two rows of 22 px; beside the board at 1440×900 the panel holds the
+    header and 32 rows at once when the table is at its top (748 of 773 px). On touch: rows 30 px. The table has
+    fixed, equal columns in 按数 (步 20 px, the mark 16 px): at 390 px seq-7's 7 columns are 44 px each. In 按位 the
+    columns follow their text (a group's bits need more than a switch does). **The header stays while the rows
+    scroll**: the table's box does not scroll (`overflow: clip`), the header is sticky in the panel
+    (`top: -14px` = the padding of `.p-info .scroll`; change the two together). During a run the box scrolls in
+    itself, as the 真值表's does.
+- **The analog board (v1.6;** ui-analog.js, paper.js, `styles/analog.css`, `styles/paper.css`; docs/DESIGN-v16-analog.md §5**).** On a
+  level with `mode: 'analog'` the 真值表 gives way to a 打印纸, and a value strip and a scan bar stand under the board. ui.js keeps
+  the screen and asks `isAnalog(level)` in one-line hooks; everything else is `SPICE.UIAnalog` (`UA` in ui.js).
+  - **打印纸** (`SPICE.Paper.draw`: a pure drawing function; its arguments and its answer stand in the header of paper.js). The
+    sweep or the time runs down, one line for each test; the voltage runs across. The green band is `expected`. The
+    **pencil line** is the circuit as it stands, drawn again at every edit, red along the lines that would fail; there is
+    none while OUT floats or two supplies touch: the message stands on the sheet. A run prints `*` for a line in its band, a red
+    `X` outside, `<` `>` beyond the axis; an edit wipes the marks. **A mark stands at the exact value and the band's edges
+    at the exact limits: a mark is inside the green exactly when its line passes.** Press and drag on a sheet moves the
+    line the board stands at; so do ↑ ↓, Page Up, Page Down, Home, End.
+  - **Value strip** (always there, so the board never jumps): the part that is selected, its value, what flows in it now,
+    −, ＋ (held down they go on) and a slider with one stop for each step of `level.values`. A part that has just been
+    placed is selected. A change goes through `ed.setValue`; netlist, numbers and pencil line follow while the finger is
+    still down. Typing is never needed.
+  - **Scan bar**: a slider with one stop for each line (a waveform: any moment), ▶ (the whole sheet in 3 s, a waveform in 4 s),
+    and beside them 「BAT = 4.5 V」, the voltage of OUT and the power. It opens at `A.opening(level)`, goes to the line
+    that the message names after a failed run, and flashes when a supply on the board is tapped.
+  - **Live loop**: one `A.run` and `A.curves` for every edit of parts, values or wires (moving a part is none), then
+    `A.view(level, circuit, A.at(level, result, x))` for the board, also at every move of the scan bar. While the last
+    solve took 4 ms or less the answer is there at once; a slower circuit is computed 120 ms after the last edit.
+  - **任务**: the goal, two star lines (`analog-goals`: the limit and 「现在 …」, which follows every edit), the sheet. Its
+    height is what the panel has room for: 10.5 to 13 px a line. The client and the brief stand above it once they are written.
+  - The status line only speaks when something is wrong with the board (`A.trouble`), never of a line that misses, and says nothing
+    of an unfinished circuit while a guide has it built wire by wire. The words are in view once: on the small sheet when it stands
+    under or beside the board, on a short upright phone under the goal above the board, else in the corner of the board.
+  - **Run**: §11 'Run pacing'. The red card: 「n 行没进带子」, 「量出来的数不对」 or 「电路还不能运行」, and the one message of
+    the run. The result card has the rows 零件数 (★★) and 平均功率 (★★★).
+  - Windows: beside the board stands the big sheet; an upright phone has board, strip, bar and the small sheet under each
+    other on one screen (a short one lays the small sheet over the board while a finger is on the strip and while a run
+    prints; after a failure it stays until the next press); a phone on its side has the small sheet beside the board. Where 任务
+    is a tab of its own, the goal stands above the board, never on it: whole, or cut, or as 「目标」 alone (a tap opens it).
+    Nothing scrolls in the 电路 tab.
+  - Part cards say `SPICE.partDesc(type, 'analog')` and `A.numbers()`, in the 零件栏 `A.range()`; cost and delay are not named. The
+    numbers of an open card go with the board. With a finger the card of a placed part comes with a long press, which selects
+    the part and never begins a wire; a tap only selects it (the value strip says the rest).
+  - Tests: `debug.analog()` → `{ rows, printed, scan: { x, line }, volts, message, result: { passed, stars, power, named } }`, `null` on
+    any other level; `debug.state().inputs` = what every source gives at the place of the scan bar, in volts and amperes.
 - Persistence: `localStorage['spice.save.v1']` = `{version:1, done:{[id]:{stars, metrics}}, circuits:{[id]: playerCircuit}, seen:{[key]:true}, hints:{[id]: revealedCount}, settings:{sound:true, textSpeed:'normal', master:85, music:55, effects:85, resolution:'auto'}}` (settings since v1.1: see §11). The player's language is `localStorage['spice.lang.v1']` (§14), not part of the save: 清除进度 keeps it. Two sibling keys are not part of the save and survive 清除进度: `spice.text.v1` (an imported story text, §10) and `spice.art.v1` (imported art, §12).
   `hints` (since the v1.1 fixes) = how many hints the player has revealed on each level; a save without it loads as `{}`,
   and a count is read as 0…the level's number of hints (only a finite number counts; any other value reads as 0). `loadSave` normalises what it reads: `done` keeps only entries
@@ -691,6 +1342,12 @@ Behaviour:
   `done[<side id>]`, `circuits[…]`, `hints[…]` and `seen['tut:<side id>']` are keyed by level id like the others, so
   a v1.1 save loads unchanged. A side level never sets a `lvl:<id>:before` / `:after` key (it plays no scene).
   Story keys: `prologue`, `tier:<id>:intro`, `tier:<id>:outro`, `lvl:<id>:before`, `lvl:<id>:after`, `tut:<id>`, `epilogue`.
+  **The ending and old saves (v1.4, v1.5).** `seen.epilogue` belongs to the scene after the *last* main level. When a
+  version adds a tier, the old ending's lines move into the closing scene of the tier before (v1.4: `tiers.adder.outro`;
+  v1.5: `tiers.alu.outro`; v1.6: the v1.5 ending was the one line 「未完待续 · …」, so nothing moves), whose key an old save already holds, and `loadSave` drops `seen.epilogue` from a save whose
+  last main level is not passed, so the new ending plays once. A save that has seen the last tier's opening scene is
+  left alone (it is a save of this version); when that scene is empty (a story slot) its key cannot be set, and the
+  rule is the last level alone. The check is by value: it changes nothing on the next load.
 - Debug hook for tests: `window.SPICE.UI.debug = { gotoLevel(id), setCircuit(playerCircuit), getCircuit(), run() /* Promise<LevelResult> */, state() }`.
 - Responsive: desktop ≥ 1200 px three columns (story/truth | canvas | netlist); tablets/phones stack
   panels or use tabs; the canvas always gets the most room. Buttons ≥ 40 px tall for touch (v1.4: a control added
@@ -704,6 +1361,15 @@ Behaviour:
 - The status line (`live-chip`) and the run badge (`run-chip`) sit in one `.chip-row` at the bottom of the board; ui.js
   writes the row's height to `--chip-h` on `.canvas-wrap`, so the panels and cards above it keep clear of it.
 - The 网表 wraps long lines instead of scrolling sideways.
+- **The goal on the board (v1.5).** `goal-chip` shows the whole goal. In the layout with tabs, where the level's switches and
+  lamps would not fit between it and the status line (`ed.ioFits`), it keeps one row with an ellipsis (class `one`); the
+  任务 tab has all of it. At 360×640 these are 9 levels of tiers 4 and 5, at 390×844 none.
+- **Ctrl+Z, Ctrl+Y / Ctrl+Shift+Z (v1.5).** `S.hist = { past, next }`: the player's circuits in this level since it was
+  opened, 120 at most (`histNote`, `histGo`). Every change is one entry, whoever made it (board, 网表, 清空, a toast's 撤销);
+  the moves of the arrow keys and the letters typed into the 网表 that follow each other within a second count as one (the
+  `merge` key of `onCircuitChanged`). The switches and the memory of a sequence level are not part of it: the memory goes on
+  as after any other edit. In the 网表 and other fields the keys belong to the text there. A wire that causes an error is
+  selected and has its own 「撤销」 in a toast.
 
 CSS tokens (`:root` in style.css; the editor reads them):
 ```
@@ -718,6 +1384,9 @@ CSS tokens (`:root` in style.css; the editor reads them):
 - `node build.js` → `dist/SPICE-MVP.html`; `node build.js --fixtures` → `dist/SPICE-fixtures.html` (the game plus the
   fixture side levels of `tests/fixtures/side-levels/`, for `tests/e2e-side.js`; never in the normal build)
 - `node --test tests/` → unit + level tests
+- `node tests/fixtures/ngspice-v16.js` (v1.6, needs ngspice; not part of the tests) → records `tests/fixtures/ngspice-v16.json`
+  again: what a real SPICE computes from the decks of 25 circuits. Run it when a model, a deck or one of those circuits
+  changes. `node tools/design-v16/check.js`, `node tools/design-v16/search.js` → the proofs of the v1.6 / v1.7 design
 - `node tools/i18n.js export | check <files> | merge <files> | status` → the translation files (§14, `text/i18n/README.md`);
   `node tests/e2e-i18n.js` → languages in the browser (builds `dist/SPICE-i18n-test.html` from `tests/fixtures/i18n/`)
 - `node tests/e2e.js` → browser playthrough (Playwright is pre-installed: `require('playwright')`, `chromium.launch()`)
@@ -754,13 +1423,13 @@ is `{ "who": <character key>, "text": <string> }`):
 
 - `src/story.js` maps it to the runtime shapes: `levels[id].before/after` → `dialogueBefore/dialogueAfter`,
   `tiers[id].intro/outro` → `STORY.tierIntro/tierOutro`, `game` → `STORY.title`.
-- The demo uses character keys `delta xiaofu rewop latot narrator` and tier keys `mos gate adder alu`.
-  The separate continuation adds `seq can spi cpu vhdl fpga mc mod` in that order.
-  **Level ids (v1.2) are
+- Fixed keys: character keys `delta xiaofu rewop latot narrator`; tier keys `mos gate adder alu seq can` (`TextPack.TIER_KEYS`: the
+  tiers the game has; v1.4: `alu`; v1.5: `seq`; v1.6: `can`). The tiers to come are `spi cpu vhdl fpga mc mod`, in that order
+  (`TextPack.NEXT_TIERS`): their story is written, their levels are not (see **Acts II–IV** below). **Level ids (v1.2) are
   not a fixed list**: they are the ids of the built-in text, `TextPack.levelIds(base?, opts?)`, in play order
-  (`TextPack.LEVEL_IDS`; `MAIN_LEVEL_IDS` for the main path). An id is `<mos|gate|add|alu>-<n>` for a main level and
-  `<main id>s<n>` for a side level (`parseLevelId`, `isSideId`). The continuation uses its tier keys as prefixes.
-  Play order is tier, n, then the main level before its
+  (`TextPack.LEVEL_IDS`; `MAIN_LEVEL_IDS` for the main path). An id is `<mos|gate|add|alu|seq|can>-<n>` for a main level and
+  `<main id>s<n>` for a side level (`parseLevelId`, `isSideId`); the tiers to come use their tier keys as prefixes. Play order
+  is tier, n, then the main level before its
   side levels (`sortLevelIds`), the order of `SPICE.LEVELS`.
 - **The built-in text (v1.2)** is `text/story.zh-CN.json` with every `text/side-*.json` merged over it in name order
   (`TextPack.loadBuiltin()`, Node only; `build.js` inlines the result as `SPICE.STORY_TEXT`, `src/story.js` reads it
@@ -768,39 +1437,66 @@ is `{ "who": <character key>, "text": <string> }`):
   "keep"? } } }`. `build.js` and `tools/check-text.js` validate the result with `opts.levelIds` = the ids of the
   level files (`TextPack.levelFileIds()`): a level file without text is an error, text without a level file a
   warning. `tools/check-text.js --merge` writes a changed side level back to the side file that holds it.
-- **Acts II–IV** are opt-in story data. `node tools/story-from-markdown.js` regenerates
-  `text/story.t5-t12.zh-CN.json` (36 mains) and `text/story.full.zh-CN.json` (all four acts including side text).
-  Both use version 1. The compiler checks every planned id. With all eight continuation tiers present,
+- **Acts II–IV** are written in three manuscripts (`text/story-act*.md`), one tier after the other. A tier whose levels are
+  in the game (`TextPack.TIER_KEYS`; from act II: `seq`) has its text in `text/story.zh-CN.json`, like the first four: that
+  file is what the game shows. For the tiers to come (`TextPack.NEXT_TIERS`) `node tools/story-from-markdown.js` regenerates
+  `text/story.t7-t12.zh-CN.json` (31 mains) and `text/story.full.zh-CN.json` (the game's text, side levels included, with those
+  tiers and the finale). Both use version 1. The compiler checks every planned id. With every tier of `NEXT_TIERS` present,
   `TextPack.validate` and `merge` can use their ids offline. The build still passes the actual puzzle ids.
-  The demo radio scene moves to `alu.outro` without its teaser. After `mod-5.after` the game plays
-  `epilogue` directly, so `mod.outro` is absent. The complete pack has a non-empty history note (`fact`)
-  for each of its 59 main levels. The compiler rejects missing or blank notes on the main path.
-  See [the story authoring guide](../text/README.md) for the activation and test workflow.
+  The game's own epilogue is one line, the teaser of the next tier: the full pack leaves it out. After `mod-5.after` the game
+  plays `epilogue` directly, so `mod.outro` is absent. Every main level has a history note (`fact`): the compiler rejects a missing or blank one.
+  **A tier gets its levels**: its key moves from `NEXT_TIERS` to `TIER_KEYS`, `text/story.zh-CN.json` gets the tier and its
+  levels with empty slots, `node tools/story-from-markdown.js --hook <tier>` fills them with the manuscript's scenes (`PLACE` in
+  that file says which level is which when the game has more levels than the script; a brief is written to fit the board, the
+  manuscript only has its summary), and the pack of the tiers to come is renamed. The tool names every place where the game's
+  text of a tier it has differs from the manuscript, and changes nothing. See [the story authoring guide](../text/README.md).
 - **Side entries**: `client`, `brief`, `fact` (may be empty or left out: the result card then has no 历史档案 block),
   `keep`. `before`/`after` on a side level is a warning and is ignored by `merge` and `story.js`. The gate-4 check
   reads every side level that comes before gate-4 in play order (the side levels of mos-2 … gate-3).
 - `keep`: words that level files (tutorials, wrong examples, hints) quote from that level's story. They must stay
   in that level's text. The built-in file's lists are the authority (the `keep` of a pack that is merged in is ignored).
+- **Story slots (v1.5, docs/DESIGN-v15-seq.md §6).** A tier's `intro` / `outro` and a main level's `client`, `brief`,
+  `before`, `after` may be **empty** (`""` or `[]`; whitespace counts as empty) in the built-in text: text to be
+  written later. The keys must be there. The game skips an empty scene and does not mark it seen (`playDialogue`), so
+  it blocks nothing: the next level, the tier boundary and the ending follow as if the scene were not there, and
+  剧情回顾 does not list it. While a level's `client` and `brief` are both empty, its 任务 panel has no such block and
+  begins with the goal. With one of the two written: an empty `brief` shows the level's `goal` in its place, an empty
+  `client` shows no client line (neither in the panel nor in the header) and the neutral work-order face. Nothing else
+  may be empty: `fact`, a tier's `name` / `era` / `blurb`, the prologue and the epilogue keep their rules, and so do a
+  side level's `client` and `brief` (§13). v1.5 ships `client`, `brief`, `before`, `after` of seq-6 and seq-7 empty
+  (8 slots: the owner's script has five scenes for the seven levels); their `fact` is written (history).
+  v1.6: the same four fields of can-2 and can-4 as well (16 slots: tier 6 has six levels and the script four scenes for it;
+  `PLACE` in `tools/story-from-markdown.js` says at which level each of them stands).
+  A complete text may hold a main level that has no level file yet, as long as all four of its slots are empty (the
+  slots are reserved: no warning); with any of them filled it is the unknown level of the warnings below.
 - A **partial pack** (one part of a chunked rewrite, or a file that holds only what changes) may hold any subset; each field it has replaces the
   built-in one (an array replaces the whole array; `levels.gate-4.before` alone replaces only that dialogue).
 
 Validation (one implementation, `SPICE.TextPack.validate(pack, base, opts?)` in `src/textpack.js`, used by
-`build.js` and `tools/check-text.js`; returns `{ errors: [{ path, message }], warnings: [{ path, message }] }`, messages in
+`build.js` and `tools/check-text.js`; returns `{ errors: [{ path, message }], warnings: [{ path, message }], todo: [{ path, message: '待补' }] }` (v1.5: `todo`), messages in
 Chinese, each with a path such as `levels.gate-4.before[2]`). With `base` (the built-in text) the pack may be partial;
 `validate(pack)` with no base checks a **complete file** (what `build.js` does): every missing key is an error. Keys may
 come in any order; keys starting with `_` are ignored at every depth.
+- **`todo` (v1.5)**: the story slots a complete text leaves empty, in file order (`levels.seq-6.client`,
+  `levels.seq-6.brief`, …). They are neither errors nor warnings: the build goes on, and `tools/check-text.js`
+  prints 「…：0 处错误，0 条提醒，16 处待补」 and one line per tier or level (`待补  seq-6：client、brief、before、after`,
+  `TextPack.todoGroups(todo)`), exit code 0; after `--merge` it says how many are left. A partial pack has no list
+  of its own (`todo` is `[]`): a slot it leaves empty where the built-in text has text is a **warning**
+  (「这里原来有文字，留空会让游戏跳过它。」 for `client` / `brief`, which `merge` does empty; for a scene, 「这里原来有台词，
+  留空不会删掉它们：合并时保留原来的这一场。」, because `merge` never replaces a scene by an empty one), and nothing where
+  the built-in slot is empty too. A filled slot keeps every rule of its kind.
 - **Errors** (`--merge` writes nothing, the build fails): not JSON / not an object; U+FFFD anywhere in a text (the file was not
   UTF-8: 「文件不是 UTF-8 编码，请另存为 UTF-8 再试」); `format` present but not `spice-story-text`, or
-  `version` present but not the number 1; a field of the wrong type; a dialogue array that is empty; a line whose `who` is
+  `version` present but not the number 1; a field of the wrong type; an empty prologue or epilogue (v1.5: an empty tier or level scene is a story slot, above); a line whose `who` is
   not a character key (obvious variants such as `Delta`, `Δ`, `小伏`, `旁白`, `Narrator` get “应写作 "delta"”) or whose `text`
   is empty; a `characters`/`tiers` key that does not exist; in a complete file, anything missing.
 - **Warnings** (the text can be used; shown in the report): a dialogue line longer than 60 characters (code points); a `keep` word
   missing from its level (judged on the level as merged: the pack's fields over the built-in ones); a technical token of the
   built-in brief missing from the new brief (pin names A, B, C, Y, S, S0…, A1…, CIN, COUT, where `A1A0` counts as A1 and A0;
-  NMOS/PMOS/CMOS; numbers); the last epilogue line changed from `未完待续 · 下一层级：时序与存储器` (v1.4; it was `…：加/乘法器与运算器` before the 运算器 tier); a glossary or banned word
+  NMOS/PMOS/CMOS; numbers); the last epilogue line changed from `未完待续 · 下一层级：SPICE` (`TextPack.LAST_EPILOGUE_LINE`; v1.6; v1.5 ended on `…：CANCER`; since v1.5 the epilogue is this one line, and the five lines of the v1.4 ending close `tiers.alu.outro`; v1.4 ended on `…：时序与存储器`, v1.3 on `…：加/乘法器与运算器`); a glossary or banned word
   (调色板, 元件, 网络, 「运行」, 泡泡座 without 椅; screen-position words 旁边/右边/左边/上方/下方 in dialogue lines only); Markdown
   (`**`, a backtick, a `#` heading at the start of a line); half-width `, ; ? ! :` next to a Chinese character; an empty
-  client/brief/fact/tier text; an unknown level id or an unknown key anywhere (ignored; common slips such as
+  fact or tier name/era/blurb, an empty client or brief of a side level (v1.5: a main level's are story slots); an unknown level id or an unknown key anywhere (ignored; common slips such as
   `dialogueBefore` get “是不是想写 "before"？”); `format`/`version` missing; a complete file whose levels are not in play order;
   gate-4's answer in a text the player reads before solving gate-4 (below).
 - **gate-4's answer.** The second form of De Morgan's law, 非(A 或 B) = 非A 且 非B, is gate-4's three-star circuit (§6), so
@@ -818,7 +1514,7 @@ come in any order; keys starting with `_` are ignored at every depth.
   非A 且 非B」; 不 is a join like any other) and two lines that only mention one side each (「非(A 或 B) 我懂。」 /
   「那 非A 且 非B 呢？」) raise it too. Both still show the player the two sides next to each other, and it is only a
   warning: nothing is blocked. `text/README.md` says so in its list of warnings.
-- The built-in file validates with no errors and no warnings.
+- The built-in file validates with no errors and no warnings (v1.5: and 8 待补; v1.6: 16).
 
 `SPICE.TextPack` also has: `merge(base, partial)` → a full pack (never mutates base; base's key order, `format`/`version`/
 `lang`, `_` notes and `keep` lists are kept; lines are reduced to `{ who, text }`), `combine(a, b)` → two partial packs as
@@ -908,9 +1604,11 @@ others`. `summaryText(summary)` is the one sentence `tools/check-text.js` prints
 in levels: 「改动了关卡之外的 5 句对话（序章 5 句）」; no difference: 「和内置文本没有区别」.
 
 Copied lines. `summarize` counts changes by position, which cannot tell a rewrite from a copy, so the summary also has
-`held`, `heldParts[3]` (the dialogue lines the pack itself holds, in all and per part), `copied`, `copiedParts[3]` (how
-many of them are copies) and `copyCaps[3]` (`copyCaps(base)`). Definitions, the rewrite prompt's own (交付前自检):
-- Parts: 1 = prologue and the mos tier (intro, levels, outro), 2 = the gate tier, 3 = the adder tier and the epilogue.
+`held`, `heldParts[5]` (the dialogue lines the pack itself holds, in all and per part), `copied`, `copiedParts[5]` (how
+many of them are copies) and `copyCaps[5]` (`copyCaps(base)`; four entries in v1.5, three before). Definitions, the rewrite prompt's own (交付前自检):
+- Parts: 1 = prologue and the mos tier (intro, levels, outro), 2 = the gate tier, 3 = the adder and alu tiers and the
+  epilogue, 4 = the seq tier (v1.5; written later than the others, from the owner's script: the rewrite prompt leaves
+  it alone unless the owner asks for it), 5 = the can tier (v1.6; the same).
 - A line is a **copy** when a line of the same scene of the built-in text has the same text, or the same text up to
   punctuation, spaces and 「……」 and at most two other characters (edit distance ≤ 2 on the stripped text, and no more
   than a quarter of the longer line, so a two-character change to a five-character line is a new line). The speaker
@@ -922,7 +1620,7 @@ many of them are copies) and `copyCaps[3]` (`copyCaps(base)`). Definitions, the 
 parts the pack holds; 「…没有照抄的句子」 for none; `''` when the pack holds no dialogue or changes nothing).
 `copyWarnings(summary)` → `[{ path: '', message }]`, one per part over its cap: 「第 2 段（门电路层级）有 64 句是照抄的（…），超过了改写提示词的
 上限 27 句。如果这是模型重写的，可以回复它「按自检再数一遍照抄的句子，重写超出的部分」。」 「第 N 段」 here is the prompt's part (1 序章和晶体管层级, 2 门电路层级,
-3 半加器层级和尾声), not the Nth piece of JSON of a parser error, so the warning names what the part holds. They are warnings, never errors (a file
+3 半加器、运算器层级和尾声, 4 时序与存储器层级, 5 CANCER 层级), not the Nth piece of JSON of a parser error, so the warning names what the part holds. They are warnings, never errors (a file
 edited by hand is full of built-in lines), and they are not part of `validate`:
 `tools/check-text.js` adds them to the validator's warnings when there are no errors.
 
@@ -1008,7 +1706,8 @@ built-in text and writes `text/story.zh-CN.json`, pretty-printed; nothing is wri
   output lamp column (`placeHintCard`, on open / reveal / resize): it covers no lamp at 1440×900 and 1024×768.
 - **Part info** (ui.js + editor.js): hover (mouse) on a palette button or a placed part shows a tooltip `part-tip`:
   name, type, and for gate-mode parts `NAND 当量 n · 延迟 n 级` (from `SPICE.LIB[type].cost/delay`). Touch: long-press a
-  palette button (the tooltip stays while the finger is down and 3 s after the release), or select a placed part.
+  palette button (the tooltip stays while the finger is down and 3 s after the release), or select a placed part (v1.6: on
+  an analog board long-press it, §8).
   Keyboard: a palette button with keyboard focus (`:focus-visible`) shows it, blur hides it.
   Editor event `hover` `{ kind:'comp', id, type, clientX, clientY } | null`, emitted when the hovered part changes;
   `ed.resetHover()` makes the next mouse move report the part again (ui.js calls it when a key press, scroll, resize
@@ -1020,7 +1719,11 @@ built-in text and writes `text/story.zh-CN.json`, pretty-printed; nothing is wri
   line, cut with an ellipsis; `fail-toggle` is shown when something is cut or there is an action). In a window
   under 430 px tall (a phone on its side) the card is the strip from the start. The strip sits above the status
   line or at the top of the canvas (`at-top`), with its buttons at either end (`btn-left`): the place where the
-  buttons lie on no switch, lamp or part and the strip covers the fewest of them (`partRects`, 8 px around each);
+  buttons lie on no switch, lamp or part and the strip covers the fewest of them (`partRects`, 8 px around each).
+  Where every place has something under a button (v1.5: seq-4 and seq-6 have a switch or a lamp in all four
+  corners), first of all no button lies over the middle of anything, so that a press on it still arrives; where no
+  place gives even that (seq-6 at 667×375), the strip moves in from its edge, 8 px at a time and 40 at most
+  (`--fail-in`), until its buttons pass between two rows;
   placed again after a pan or zoom and on resize. The open card can only swap the side of its buttons. A card whose
   text does not fit the canvas (class `scrolls`) takes touches so it can be scrolled. While the hint card lies over
   it, a press on the fail card brings it to the front instead of folding it. Any circuit change still hides it.
@@ -1070,6 +1773,11 @@ built-in text and writes `text/story.zh-CN.json`, pretty-printed; nothing is wri
   of the panel, and scrolls inside itself with its header in place; when the run ends (`runShowEnd`) it is as
   long as before, and a failing row that is out of view is then scrolled into view. Short rows (< 200 ms) tick softly on every
   other row. `?fast=1`: no waits at all.
+  **Analog levels (v1.6).** The printer goes down the sheet, one line in `min(80, 1200 / lines)` ms, on the same clock (a line
+  whose slot is over is printed together with the next one), **to the end also when a line fails**: the whole picture is
+  the help. Then as above: the result card about 1.25 s after the press, or the red card with the board at the line
+  `named`. A board that cannot be computed prints nothing and gets its red card at once. While the printer runs the board
+  shows the line it is at; after a pass it goes back to where it was. Reduced motion and `?fast=1`: the whole sheet at once.
 - **Result card, end card, title** (round-4 fixes; ui.js `showResult`, `showEndCard`, `showTitle`, `showSelect`;
   styles in `src/styles/result.css`):
   - Result rows: a green ✓ (`td.ok`) on a star row means that star is won. While the ★★ row is over the standard,
@@ -1100,9 +1808,9 @@ built-in text and writes `text/story.zh-CN.json`, pretty-printed; nothing is wri
     「还差 n 颗星：回头把每一关都拿满三星吧。」.
   - `reset-progress` (清除进度) is rendered only when the save has something to clear (any key in `done`, `seen`,
     `circuits` or `hints`); a fresh title has no such button. After a clear the 撤销 toast is the way back.
-  - Version: `SPICE.UI.version` = `'1.4.0'` (v1.4); the title footer (`title-foot`) and the end card show 「v1.4」. The footer
-    counts the levels from the data: 「共 23 关主线、42 关支线练习」 with the build's own numbers (the side part only when
-    the game has side levels).
+  - Version: `SPICE.UI.version` = `'1.6.0'` (v1.6); the title footer (`title-foot`) and the end card show 「v1.6」. The footer
+    names the first and the last tier that has main levels (`{first}`, `{last}`, from `SPICE.TIERS`) and counts the levels from the
+    data: 「从晶体管到 CANCER　·　主线 36 关，支线 42 关」 (the side part only when the game has side levels).
 - **Side levels** (v1.2, §13 "Runtime as built"): ui.js `isSide`, `mainLevels`, `sidesOf`, `homeOf`, `nextMain`,
   `prevMain`, `nextAfter`, `isOpen`, `levelNo`. The transition below plays only from a main level to the next main
   level through 「下一关」; never into or out of a side level.
@@ -1279,6 +1987,7 @@ main level is a big jump):
 | HA, FA | add-1, add-2 | add-1s1, add-1s2, add-2s1, add-2s2 (add-2s3 allowed) | add |
 | ADD4, SUB4, CMP4, MUL2 (v1.4) | alu-1, alu-2, alu-3, alu-4 | alu-<n>s1, alu-<n>s2 | alu |
 | ALU1, ALU4 (v1.4) | alu-6, alu-7 | alu-6s1, alu-6s2, alu-7s1, alu-7s2 (alu-5 unlocks nothing, has none) | alu |
+| the parts of tiers 5 and 6 (v1.5, v1.6) | seq-*, can-* | none yet | – |
 
 **Level data.** A side level is a normal level file `src/levels/<id>.js` (§6) with these fields set:
 - `id: '<home>s<n>'` (n = 1, 2, 3), `tier`: the home's tier, `side: n`, `parent: '<home>'`,
@@ -1373,18 +2082,19 @@ Chinese text; what a file does not translate shows in Chinese, one string at a t
 
 **Where the Chinese lives (unchanged):** level files (`src/levels/`), `text/story.zh-CN.json`, `text/side-*.json`,
 the part library of logic.js. New: every string of the interface and of the logic's messages is an entry of
-`src/i18n/zh-CN.js` (`SPICE.I18N_ZH`, key → Chinese); `ui.js`, `editor.js` and `logic.js` hold no Chinese text
-(only the regular expressions that read it). A test keeps it so (`tests/i18n.test.js`).
+`src/i18n/zh-CN.js` (`SPICE.I18N_ZH`, key → Chinese); `ui.js`, `editor.js` and `logic.js` (v1.6: and `solver.js`,
+`analog.js`, `paper.js`, `ui-analog.js`) hold no Chinese text (only the regular expressions that read it, and the names
+and texts of the parts in `LIB`). A test keeps it so (`tests/i18n.test.js`).
 
 **Keys.** Stable names, never positions in a file:
 
 | Keys | Text |
 | --- | --- |
 | `ui.*`, `manual.*`, `editor.*` | interface (ui.js, editor.js), from the table |
-| `logic.*`, `net.*`, `sim.*`, `run.*`, `netlist.*`, `list.*` | messages of logic.js (netlist errors, simulation, test rows), the comment lines of the generated netlist, separators |
+| `logic.*`, `net.*`, `sim.*`, `run.*`, `netlist.*`, `list.*` | messages of logic.js and (v1.6) analog.js (netlist errors, simulation, test rows; `sim.analog.*`, `run.analog.*`: a board in volts and its lines; `logic.card.*`: the numbers of a part card), the comment lines of the generated netlist, separators |
 | `char.<who>.name|title`, `tier.<id>.name|era|blurb` | story.js data |
-| `part.<TYPE>.name|tip` | `SPICE.LIB[TYPE].name|desc` |
-| `level.<id>.title|client|brief|goal|fact`, `level.<id>.hints.<n>`, `level.<id>.tutorial.<n>` | level data (n from 1) |
+| `part.<TYPE>.name|tip` | `SPICE.LIB[TYPE].name|desc`; v1.6 `part.<TYPE>.tipAnalog`: `LIB[TYPE].analog.desc` (R, NMOS, PMOS on an analog level) |
+| `level.<id>.title|client|brief|goal|fact`, `level.<id>.hints.<n>`, `level.<id>.tutorial.<n>` | level data (n from 1); v1.6, analog levels: `level.<id>.loadName|sweepLabel` |
 | `story.<scene>.<n>` | a dialogue line; scene = `prologue`, `epilogue`, `tier.<id>.intro|outro`, `<levelId>.before|after` |
 
 `I18N.entries(SPICE)` lists them all in the game's order (table first, then the data); an empty string is no entry.
@@ -1451,7 +2161,7 @@ I18N.entries(S) / zh(key) / has(key) / pseudo(str) / unspaced() / dense() / html
   (ui.js matches a level's client to a character by the Chinese name).
 - A string that falls back to Chinese is formatted as Chinese.
 - Not translated, in every language: the netlist panel's code, part types (NAND, NMOS…), pin and signal names,
-  0 / 1 / Z / X, key names. The comment lines of the netlist are (`netlist.*`).
+  0 / 1 / Z / X, key names; v1.6: numbers with their units (4.7 kΩ, 12 mA, 25 µm) and the marks of the 打印纸. The comment lines of the netlist are (`netlist.*`).
 - ui.js: `start()` calls `I18N.init`; `applyDocLang()` sets `<html lang>`, `data-lang`, `document.title` and the
   CSS variable `--t-boss`; `setLanguage(id)` (the picker; `debug.setLanguage`) switches without a reload: the
   screen is built again where it stands — a level keeps its board, switches, hints, tutorial step, an open result
@@ -1484,3 +2194,23 @@ a sentence from translated pieces: one key per sentence, placeholders for what v
 key resolves, files in sync), `tests/e2e-i18n.js` (picker, switch in place, fallback, persistence, browser
 language, `<html lang>`, the pseudo language on every screen: no Chinese left, no overflow), sample
 `tests/fixtures/i18n/en.json` (29 hand-made strings; not a translation).
+
+## 15. Stages (v1.8, tiers 9 to 12) — `SPICE.Stage` (src/stage.js), src/ui-stage.js
+
+A level that is not a board of parts has `mode: 'stage', stage: '<kind>'`. Files of a kind, picked up by the build by their names:
+`src/stages/<kind>-engine.js` (pure, Node and page), `src/stages/<kind>-view.js` (page), `src/styles/stage-<kind>.css`, `src/i18n/zh-CN/<tier>.js`
+(`Object.assign(SPICE.I18N_ZH, { '<tier>.…': '…' })`). Optional strings of the frame: `<tier>.tab.main`, `<tier>.tab.net`, `<tier>.title.net`,
+`<tier>.manual.1`, `.2` … (a section of 说明).
+
+    SPICE.Stage.engine(kind, { empty(level) → work, judge(level, work) → { passed, stars, message, at, metrics: { size, speed }, rows: [{ ok, … }] },
+      text(level, work), parse(level, text) → { work, errors: [{ line, message }] }, stars(level) → [{ label, limit, name? }], reached(level, work, name) })
+    SPICE.Stage.view(kind, { mount(host, level, api) → { update(work), play(result, ms) → Promise, target(name) → Element or rect, resize(), destroy() },
+      sheet(host, level, api) → { update(work, result | null) } })
+    api = { get(), set(work, { merge }), t(key, vars), touch, size() → { w, h }, sound(name) }
+
+- `work` is plain JSON; the save, 撤销 and the 网表 panel see it as the circuit `{ comps: [], wires: [], work }`.
+- `set` is the only way to change it: history, saving, the text and `update` follow. `merge: 'x'`: a run of quick changes is one 撤销 step.
+- `play` shows the verdict in about `ms` (≤ 1200; 0: at once); the frame waits at most ms + 400. An `update` during it means that the run was called off.
+- ★★ = `metrics.size` within `par.size`, ★★★ = `metrics.speed` within `par.speed` too; par: `level.par` or the numbers of `level.solution`.
+- A tutorial step's `target` is `run`, `netlist`, `truth` (the sheet), `hint` or a name for `target()`; `until: 'work:<name>'` asks `reached`.
+- Test: `tests/e2e-stage.js` (a toy stage registered in the page).

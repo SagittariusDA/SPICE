@@ -155,6 +155,49 @@ test('dragging one chip through a second chip keeps the base grid and restores t
   assert.deepEqual([...ed._routes().paths.values()].map(p => p.points), before);
 });
 
+test('v1.5: a big board is laid out in one pass while a part is dragged, and in full when it is let go', () => {
+  const level = S.LEVELS.find(l => l.id === 'seq-7');
+  const ed = board(level, structuredClone(level.solution));
+  const points = () => [...ed._routes().paths.values()].map(p => p.points);
+  const full = points();
+  assert.equal(ed._routes().rough, false);
+  const chip = ed.compById.get('X2'), origin = { x: chip.x, y: chip.y };
+  ed.gesture = { mode: 'move' };
+  assert.deepEqual(points(), full);                      // nothing has moved yet: the plan stays
+  ed._movePart(chip, { x: chip.x + 20, y: chip.y });
+  ed._movePart(chip, origin);
+  const plan = ed._routes();
+  assert.equal(plan.rough, true);                        // this board needs more passes than one
+  assert.equal(ed._routes(), plan);
+  assert.equal(plan.paths.size, ed.wires.length);
+  for (const w of ed.wires) assert.ok(ed._curveFor(w.a, w.b).len > 0);
+  ed.gesture = null;
+  assert.equal(ed._routes().rough, false);
+  assert.deepEqual(points(), full);
+  // a small board has its full layout at every step
+  const small = S.LEVELS.find(l => l.id === 'gate-6'), sm = board(small, structuredClone(small.solution));
+  sm.gesture = { mode: 'move' };
+  sm._movePart(sm.comps.at(-1), { x: 500, y: 300 });
+  const during = [...sm._routes().paths.values()].map(p => p.points);
+  sm.gesture = null; sm._wirePlan = null;
+  assert.deepEqual([...sm._routes().paths.values()].map(p => p.points), during);
+});
+
+test('v1.5: the layout shown for a snapped wire is the one the board has after the drop', () => {
+  for (const id of ['gate-4', 'alu-6', 'seq-4', 'seq-6']) {
+    const level = S.LEVELS.find(l => l.id === id);
+    const ed = board(level, structuredClone(level.solution)), last = ed.wires.pop();
+    const plan = ed._routes();
+    assert.equal(plan.proposed(last.a, last.b), null);
+    const shown = plan.withWire(last.a, last.b);
+    assert.equal(plan.proposed(last.a, last.b), shown);
+    assert.equal(plan.proposed(last.b, last.a), null);
+    ed.wires.push(last); ed._wirePlan = null;
+    const then = ed._routes();
+    assert.deepEqual([...shown.paths].map(([k, p]) => [k, p.pts]), [...then.paths].map(([k, p]) => [k, p.pts]), id);
+  }
+});
+
 test('locked wires, reference circuits and wrong answers avoid symbols and distinguish all crossings', () => {
   for (const l of S.LEVELS) for (const c of [l.solution, ...(l.wrong || []).map(w => w.circuit)]) {
     if (!c) continue;

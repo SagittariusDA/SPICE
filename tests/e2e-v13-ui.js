@@ -171,6 +171,14 @@ async function u3(browser, w, h, lang, firstOnly) {
   const o = await open(browser, w, h, true, lang), page = o.page, tag = 'U3 ' + o.label;
   try {
     const ids = await dbg(page, () => SPICE.LEVELS.filter(l => (l.tutorial || []).length).map(l => l.id));
+    const volts = await dbg(page, () => SPICE.LEVELS.filter(l => l.mode === 'analog').map(l => l.id));
+    // v1.6: three steps of a level in volts need everything under the board: another value (value strip, pencil line), the
+    // scan bar, 「运行测试」 while values may still change. There the bubble keeps off that, and may lie on the goal above the board
+    const WORK = { value: ['value-strip', 'paper-strip'], scanned: ['scan-bar'], ran: ['value-strip', 'paper-strip', 'run'] };
+    const covers = (names) => dbg(page, names => {
+      const b = document.querySelector('[data-testid=tutorial]').getBoundingClientRect();
+      return names.filter(n => { const e = document.querySelector('[data-testid=' + n + ']'), r = e && e.getClientRects().length ? e.getBoundingClientRect() : null; return r && b.left < r.right && b.right > r.left && b.top < r.bottom && b.bottom > r.top; });
+    }, names);
     const bad = [];
     let steps = 0, shotDone = false;
     for (const id of ids) {
@@ -181,14 +189,16 @@ async function u3(browser, w, h, lang, firstOnly) {
         await sleep(160);
         const b = await bubble(page);
         steps++;
-        if (b && b.shown && b.onChip) bad.push(id + ' step ' + (t.index + 1));
+        const work = volts.includes(id) ? WORK[t.until.split(':')[0]] : null;
+        const on = !b || !b.shown ? [] : work ? await covers(work) : b.onChip ? ['the goal'] : [];
+        if (on.length) bad.push(id + ' step ' + (t.index + 1) + ' on ' + on.join(', '));
         if (!shotDone && t.index === 0 && /s1$/.test(id)) { shotDone = true; await shot(page, 'u3-' + id + '-' + w + 'x' + h + (lang ? '-' + lang : '')); }
         if (firstOnly || t.index >= t.total - 1) break;
         await domClick(page, '[data-testid=tutorial-next]');
         if (!(await waitFor(page, i => { const u = SPICE.UI.debug.state().tutorial; return !u || u.index > i; }, t.index, 4000))) break;
       }
     }
-    check(steps >= ids.length && bad.length === 0, tag + ': no tutorial bubble lies on the 目标 chip (' + steps + ' steps of ' + ids.length + ' levels)', bad);
+    check(steps >= ids.length && bad.length === 0, tag + ': no tutorial bubble lies on the 目标 chip, or, on the steps of a level in volts that work under the board, on what they work with (' + steps + ' steps of ' + ids.length + ' levels)', bad);
   } catch (e) { check(false, tag + ' threw', String(e && e.stack || e)); }
   await o.done();
 }
@@ -218,7 +228,7 @@ async function u4(browser) {
     await page.waitForSelector('[data-testid=title-foot]');
     const foot = await page.textContent('[data-testid=title-foot]');
     const n = await dbg(page, () => ({ main: SPICE.MAIN_LEVELS.length, side: SPICE.LEVELS.length - SPICE.MAIN_LEVELS.length, v: SPICE.UI.version }));
-    check(n.v === '1.4.0' && /v1\.4(?!\d)/.test(foot), 'V: SPICE.UI.version is 1.4.0 and the title footer says v1.4 (v1.4: the version moved on)', [n.v, foot]);
+    check(n.v === '1.6.0' && /v1\.6(?!\d)/.test(foot), 'V: SPICE.UI.version is 1.6.0 and the title footer says v1.6 (v1.6: the version moved on)', [n.v, foot]);
     check(foot.endsWith('主线 ' + n.main + ' 关' + (n.side ? '，支线 ' + n.side + ' 关' : '')) && (n.side || !/支线/.test(foot)), 'V: the footer counts the levels of the build (' + n.main + ' + ' + n.side + ')', foot);
   } catch (e) { check(false, 'U4 / V threw', String(e && e.stack || e)); }
   await o.done();

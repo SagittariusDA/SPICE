@@ -1,0 +1,92 @@
+/* 步骤表 (v1.5, CONTRACT §8 'The 步骤表'): the table of a level with sequence: true. One row a step, time downward.
+   Only .tt-steps / .truth.steps: the 真值表 of every other level has none of these classes. */
+.truth.steps .sec-h { margin-bottom:6px; }
+/* the legend: ? 未知   – 不检查   ↑ 上升沿 (one row; the pieces never break inside) */
+.st-legend { display:flex; flex-wrap:wrap; gap:2px 14px; margin:0 0 6px; font-size:12px; line-height:1.5; color:var(--muted); }
+.st-key { white-space:nowrap; }
+.st-key b { display:inline-block; min-width:14px; font:700 12px/1 var(--font-mono); text-align:center; color:var(--text); }
+/* the header row stays while the rows scroll: the box does not scroll by itself (clip, not hidden), so the header
+   sticks to the panel that scrolls; during a run (.tt-run) the box scrolls inside itself, as the 真值表 does */
+.truth.steps .tt-wrap { overflow:clip; }
+.truth.steps .tt-wrap.tt-run { overflow-x:clip; overflow-y:auto; }
+/* (separate borders: with collapsed ones the rows show through the lines of the sticky header) */
+.tt-steps { table-layout:fixed; font-size:13px; border-collapse:separate; border-spacing:0; }
+.tt-steps.tt-bits { table-layout:auto; font-size:12px; }
+.tt-steps col.c-sn { width:20px; }
+.tt-steps col.c-mk { width:16px; }
+/* (six columns and more: an output has two values and two words over them, so it is wider than a switch. 按位: the
+   columns follow their text, four bits need more than that) */
+.tt-steps:not(.tt-bits) col.c-out { width:50px; }
+/* (a sticky box is held inside the padding of the box that scrolls: -14px = the padding of .p-info .scroll, so the
+   header stands at the panel's very edge and no row shows above it) */
+.tt-steps thead { position:sticky; top:-14px; z-index:1; background:#101a36; }
+.tt-steps th { background:#101a36; padding:0 1px; height:22px; font-size:11.5px; white-space:nowrap; }
+.tt-steps th.out { color:var(--amber); }
+.tt-steps th.st-n { font-family:var(--font-ui); font-weight:500; font-size:11px; color:var(--muted); padding:0; }
+/* 期望 | 实际 under the name of every output: the left half of its column is the expected value, the right half the actual one */
+.tt-steps th.st-ea { padding:0; font-size:11px; font-weight:500; letter-spacing:-.02em; }
+.tt-steps th.st-ea span { display:inline-block; width:50%; }
+/* the pairs of two outputs stay apart */
+.tt-steps th.pair, .tt-steps td.pair { border-left:1px solid rgba(34,48,90,.8); }
+.tt-steps th.st-ea .e { color:var(--amber); }
+.tt-steps th.st-ea .a { color:var(--text); }
+.tt-steps td { height:22px; padding:0; border-bottom-color:rgba(34,48,90,.35); white-space:nowrap; }
+.tt-steps td.st-n { font-size:11px; color:var(--muted); font-variant-numeric:tabular-nums; }
+.tt-steps td.mark { width:16px; font-size:12px; }
+.tt-steps td.st-in.num { color:var(--cyan); }
+.tt-steps td.st-in.num.v0 { color:#8fa0cc; }
+.tt-steps td.st-in.lab { color:var(--text); font-size:12.5px; }
+/* an output column: two halves */
+.tt-steps div.st-ea { display:grid; grid-template-columns:1fr 1fr; height:100%; align-items:stretch; }
+.tt-steps div.st-ea span { display:flex; align-items:center; justify-content:center; min-width:0; }
+.tt-steps.tt-bits div.st-ea span, .tt-steps.tt-bits td.st-in { padding:0 3px; }
+/* two numbers side by side in a narrow column (seq-7 beside the board: 17 px a half) */
+.tt-steps:not(.tt-bits) div.st-ea span.num { font-size:12px; letter-spacing:-.03em; }
+/* 按位 in the panel of 300 px beside the board: seq-7 has seven columns, four bits and four bits get 28 px each */
+@media (min-width:1200px) and (max-width:1599px) and (min-height:501px) {
+  .tt-steps.tt-bits div.st-ea span:not(.w) { font-size:11px; letter-spacing:-.04em; padding:0 1px; }
+  .tt-steps.tt-bits thead tr:nth-child(2) th:not(.st-ea) { font-size:11px; letter-spacing:-.05em; }
+}
+.tt-steps .e { color:var(--amber); }
+.tt-steps .e.sn, .tt-steps .a.sn { color:#5d6990; }
+.tt-steps .a { color:var(--muted); opacity:.55; }
+.tt-steps tr.seen .a { opacity:1; color:var(--text); }
+.tt-steps tr.pass .a { color:var(--good); }
+.tt-steps .a.sx, .tt-steps .a.sz, .tt-steps tr.seen .a.sx, .tt-steps tr.seen .a.sz, .tt-steps tr.pass .a.sx, .tt-steps tr.pass .a.sz { color:var(--warn); }
+.tt-steps tr .a.bad, .tt-steps tr.seen .a.bad { color:var(--bad); opacity:1; font-weight:700; }
+/* a 1-bit value: a strip down the column, filled = 1, a thin line = 0; the digit (or the clock's arrow) on it */
+.tt-steps .w { background-repeat:no-repeat; background-position:center; }
+.tt-steps .w0 { color:#6f7ba3; background-image:linear-gradient(rgba(111,123,163,.45), rgba(111,123,163,.45)); background-size:2px 100%; background-position:calc(50% - 7px) 0; }
+.tt-steps .w1 { color:var(--cyan); background-image:linear-gradient(90deg, var(--cyan) 0 2px, rgba(57,230,255,.2) 2px calc(100% - 2px), var(--cyan) calc(100% - 2px)); background-size:16px 100%; }
+.tt-steps .e.w1 { color:var(--amber); background-image:linear-gradient(90deg, var(--amber) 0 2px, rgba(255,182,39,.18) 2px calc(100% - 2px), var(--amber) calc(100% - 2px)); }
+.tt-steps .e.w0 { background-image:linear-gradient(rgba(255,182,39,.4), rgba(255,182,39,.4)); }
+.tt-steps tr.seen .a.w1 { color:var(--text); background-image:linear-gradient(90deg, #cfd8f5 0 2px, rgba(207,216,245,.16) 2px calc(100% - 2px), #cfd8f5 calc(100% - 2px)); }
+.tt-steps tr.seen .a.w0 { color:#8b97bd; }
+.tt-steps tr.pass .a.w1 { color:var(--good); background-image:linear-gradient(90deg, var(--good) 0 2px, rgba(61,255,154,.16) 2px calc(100% - 2px), var(--good) calc(100% - 2px)); }
+.tt-steps tr.pass .a.w0 { color:var(--good); background-image:linear-gradient(rgba(61,255,154,.5), rgba(61,255,154,.5)); }
+.tt-steps tr .a.w1.bad { color:var(--bad); background-image:linear-gradient(90deg, var(--bad) 0 2px, rgba(255,77,109,.22) 2px calc(100% - 2px), var(--bad) calc(100% - 2px)); }
+.tt-steps tr .a.w0.bad { color:var(--bad); background-image:linear-gradient(rgba(255,77,109,.7), rgba(255,77,109,.7)); }
+.tt-steps td.st-in.w1 { text-shadow:none; }
+/* a rising or falling clock is the event of its step: brighter than a level */
+.tt-steps th.clk { color:var(--magenta); }
+.tt-steps td.st-in.w { font-weight:600; }
+/* touch: rows as tall as the 真值表's */
+@media (pointer:coarse) {
+  .tt-steps td { height:30px; }
+  .tt-steps th { height:24px; }
+}
+/* a tutorial step that makes the 真值表's rows lower (24 px at least) leaves rows that are lower already alone */
+@media (pointer:fine) { .truth.tut-dense .tt.tt-steps td { height:22px; } }
+/* ‹ 第 25 步 › on the board, at the end of the status line: the step the board stands on (ui.js buildStepChip) */
+.step-chip { flex:none; margin-left:auto; display:flex; align-items:stretch; padding:0; overflow:hidden; pointer-events:auto; border-color:var(--cyan); }
+.step-chip[hidden] { display:none; }
+.step-chip button { min-width:34px; min-height:30px; border:0; background:transparent; color:var(--cyan); font:600 13px/1 var(--font-ui); white-space:nowrap; cursor:pointer; }
+.step-chip .st-go { font:700 18px/1 var(--font-mono); }
+.step-chip .st-at { padding:0 4px; color:var(--text); border:solid var(--line-2); border-width:0 1px; }
+.step-chip button:hover { background:rgba(57,230,255,.12); }
+.step-chip button:disabled { opacity:.3; cursor:default; background:transparent; }
+.step-chip.bad { border-color:var(--bad); }
+.step-chip.bad .st-at { color:#ff9db0; }
+@media (pointer:coarse) { .step-chip button { min-width:42px; min-height:40px; } }
+/* folded, the fail card of a step shows what is wrong; the switches of the step are on the board and in the table */
+.fail-msg.compact.step .t { display:none; }

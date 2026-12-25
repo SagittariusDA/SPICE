@@ -6,7 +6,8 @@
 //   … --out other.json                                write the merged result elsewhere
 // A file other than the built-in one may be partial and may be a model's raw answer (```json fences and prose
 // around the JSON are skipped; several JSON parts in one file are combined). Files must be UTF-8. Exit code 1
-// when there are errors. Rules: docs/CONTRACT.md §10; the validator is src/textpack.js, the build's own.
+// when there are errors. The story slots the built-in text leaves empty (v1.5: client, brief, before, after of a
+// main level, a tier's intro and outro) are counted as 「待补」 and listed per level; they do not change the exit code. Rules: docs/CONTRACT.md §10; the validator is src/textpack.js, the build's own.
 // The built-in text is text/story.zh-CN.json together with the side levels' text, text/side-*.json (partial
 // packs, CONTRACT §13): the default check reads them as the build does and wants text for every level file.
 // --merge writes a changed side level back to the side-*.json file that holds it.
@@ -44,8 +45,8 @@ function show(kind, list) {
 function check(file, base) {
   const parsed = TextPack.parseLoose(read(file));
   if (parsed.error) return { pack: null, errors: [{ path: '', message: parsed.error }], warnings: [] };
-  // Future scenes have a separate id list. Never apply their ending to the demo.
-  if (base && !base.tiers.seq && parsed.pack.tiers?.seq && parsed.pack.tiers?.mod) {
+  // Scenes of tiers the game does not have yet have a separate id list. Never apply their ending to the game's text.
+  if (base && !base.tiers.mod && parsed.pack.tiers?.mod) {
     const result = require('./story-from-markdown.js').check(parsed.pack, base);
     return { ...result, expanded: true };
   }
@@ -59,9 +60,13 @@ function changes(base, pack) {
   return TextPack.summaryText(s) + (copy ? '；' + copy : '');
 }
 function report(file, res, extra) {
-  console.log((path.isAbsolute(file) ? rel(file) : file) + '：' + res.errors.length + ' 处错误，' + res.warnings.length + ' 条提醒' + (extra ? '；' + extra : ''));
+  const todo = res.todo || [];
+  console.log((path.isAbsolute(file) ? rel(file) : file) + '：' + res.errors.length + ' 处错误，' + res.warnings.length + ' 条提醒' +
+    (todo.length ? '，' + todo.length + ' 处待补' : '') + (extra ? '；' + extra : ''));
   show('错误', res.errors);
   show('提醒', res.warnings);
+  // the story slots that are still empty (v1.5), one line per tier or level: 待补 is neither an error nor a warning
+  TextPack.todoGroups(todo).forEach((g) => console.log('  待补  ' + g.id + (g.fields.length ? '：' + g.fields.join('、') : '')));
 }
 
 const args = process.argv.slice(2);
@@ -87,7 +92,7 @@ const builtinRes = (() => {
   let levelIds;
   try { levelIds = TextPack.levelFileIds(); } catch (e) { return { pack: pack, errors: [{ path: '', message: '读不了关卡文件 src/levels/：' + e.message }], warnings: [] }; }
   const res = TextPack.validate(pack, null, levelIds ? { levelIds: levelIds } : undefined);
-  return { pack: pack, errors: res.errors, warnings: res.warnings };
+  return { pack: pack, errors: res.errors, warnings: res.warnings, todo: res.todo };
 })();
 const sideFiles = (() => { try { return TextPack.sideFiles(); } catch (e) { return []; } })();
 const builtinName = rel(BUILTIN) + (sideFiles.length ? '（连同 ' + sideFiles.length + ' 份支线文本 text/side-*.json）' : '');
@@ -159,3 +164,6 @@ else {
 }
 console.log('已写入 ' + rel(target) + '：相对合并前的内置文本，' + TextPack.summaryText(TextPack.summarize(base, merged)) + '。' +
   (out ? '' : '运行 node build.js 重新生成游戏。'));
+// what is still empty after the merge (the count goes down as the slots are filled)
+const left = TextPack.validate(merged, null, { levelIds: TextPack.levelIds(merged) }).todo;
+if (left.length || builtinRes.todo.length) console.log(left.length ? '还有 ' + left.length + ' 处待补（合并前 ' + builtinRes.todo.length + ' 处）。' : '待补的空位都填上了。');

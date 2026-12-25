@@ -32,6 +32,38 @@
       || (q.a.y + q.b.y) - (p.a.y + p.b.y));
   }
 
+  // The open states of a search, smallest rank first: a binary heap in typed arrays that are kept between searches
+  // (a big board is laid out again at every step of a drag, and one layout opens half a million states).
+  const heap = {
+    size: 0, id: new Int32Array(4096), g: new Float64Array(4096), rank: new Float64Array(4096),
+    push(id, g, rank) {
+      let i = this.size++;
+      if (i === this.id.length) for (const k of ['id', 'g', 'rank']) {
+        const more = new this[k].constructor(2 * i); more.set(this[k]); this[k] = more;
+      }
+      const ids = this.id, gs = this.g, ranks = this.rank;
+      while (i > 0) {
+        const up = (i - 1) >> 1;
+        if (ranks[up] <= rank) break;
+        ids[i] = ids[up]; gs[i] = gs[up]; ranks[i] = ranks[up]; i = up;
+      }
+      ids[i] = id; gs[i] = g; ranks[i] = rank;
+    },
+    drop() { // the first one, which the caller has read
+      const ids = this.id, gs = this.g, ranks = this.rank, n = --this.size;
+      const id = ids[n], g = gs[n], rank = ranks[n];
+      let i = 0;
+      for (;;) {
+        let child = 2 * i + 1;
+        if (child >= n) break;
+        if (child + 1 < n && ranks[child + 1] < ranks[child]) child++;
+        if (ranks[child] >= rank) break;
+        ids[i] = ids[child]; gs[i] = gs[child]; ranks[i] = ranks[child]; i = child;
+      }
+      ids[i] = id; gs[i] = g; ranks[i] = rank;
+    },
+  };
+
   // A board has a 20-unit placement grid. Half steps leave a channel even between parts
   // one grid square apart. Also include every exact pin coordinate (IO banks can be fractional).
   class Grid {
@@ -118,55 +150,32 @@
       const start = a.v, goal = b.v, lead = a.comp === b.comp ? LOOP : STRAIGHT;
       if (start === goal) return [[a.x, a.y], [b.x, b.y]];
       const from = a.dx + nx * a.dy, into = -(b.dx + nx * b.dy);
-      const heap = [];
-      function push(id, g, rank) {
-        let i = heap.length;
-        while (i > 0) {
-          const up = (i - 1) >> 1;
-          if (heap[up].rank <= rank) break;
-          heap[i] = heap[up]; i = up;
-        }
-        heap[i] = { id, g, rank };
-      }
-      function pop() {
-        const head = heap[0], last = heap.pop();
-        if (heap.length) {
-          let i = 0;
-          for (;;) {
-            let child = 2 * i + 1;
-            if (child >= heap.length) break;
-            if (child + 1 < heap.length && heap[child + 1].rank < heap[child].rank) child++;
-            if (heap[child].rank >= last.rank) break;
-            heap[i] = heap[child]; i = child;
-          }
-          heap[i] = last;
-        }
-        return head;
-      }
       best.fill(Infinity);
       const initial = start * 2 + (a.dy ? 1 : 0);
       best[initial] = 0; prev[initial] = -1;
-      push(initial, 0, 0);
+      heap.size = 0;
+      heap.push(initial, 0, 0);
       let end;
-      while (heap.length) {
-        const { id, g } = pop();
+      while (heap.size) {
+        const id = heap.id[0], g = heap.g[0];
+        heap.drop();
         if (g !== best[id]) continue;
         const v = id >> 1, dir = id & 1;
         if (v === goal) { end = id; break; }
-        const i = v % nx, j = (v / nx) | 0, x = xs[i], y = ys[j];
+        const i = v % nx, j = (v / nx) | 0, x = xs[i], y = ys[j], back = prev[id] >> 1;
+        const da = Math.abs(x - a.x) + Math.abs(y - a.y), db = Math.abs(x - b.x) + Math.abs(y - b.y);
         for (let move = 0; move < 4; move++) {
           const vertical = move >> 1, sign = move & 1 ? -1 : 1;
-          const xx = vertical ? x : xs[i + sign], yy = vertical ? ys[j + sign] : y;
-          if (xx == null || yy == null) continue;
+          const at = (vertical ? j : i) + sign;
+          if (at < 0 || at >= (vertical ? ys.length : nx)) continue;
           const step = vertical ? sign * nx : sign, next = v + step;
-          if (next === (prev[id] >> 1) || next === start) continue;
+          if (next === back || next === start) continue;
           const dest = next * 2 + vertical;
-          const length = Math.abs(xx - x) + Math.abs(yy - y);
+          const length = vertical ? Math.abs(ys[at] - y) : Math.abs(xs[at] - x);
           let score = g + length;
           if (score >= best[dest]) continue;
           if ((v === start && step !== from) || (next === goal && into && step !== into)) score += 10000;
           if (vertical !== dir && v !== start) {
-            const da = Math.abs(x - a.x) + Math.abs(y - a.y), db = Math.abs(x - b.x) + Math.abs(y - b.y);
             // Leave room to see and tap a same-part loop. Give equally short doglegs a balanced shape.
             score += TURN + 5 * Math.max(0, lead - Math.min(da, into ? db : Infinity)) + 0.035 * Math.abs(da - db);
             if (owner[id] && owner[id] !== net) score += 1600; // never turn on a foreign trace
@@ -180,9 +189,8 @@
           }
           if (score >= best[dest]) continue;
           best[dest] = score; prev[dest] = id;
-          const dx = Math.abs(xx - b.x), dy = Math.abs(yy - b.y);
-          const bend = (vertical ? dx : dy) ? TURN : 0;
-          push(dest, score, score + dx + dy + bend);
+          const dx = Math.abs((vertical ? x : xs[at]) - b.x), dy = Math.abs((vertical ? ys[at] : y) - b.y);
+          heap.push(dest, score, score + dx + dy + ((vertical ? dx : dy) ? TURN : 0));
         }
       }
       const points = [];
@@ -374,7 +382,9 @@
         }
       };
       layOut();
-      for (let retry = 0; retry < 4 && this.grid.canRefine(); retry++) {
+      // scene.rough: one pass only (a step of a drag); this.rough: the full layout would have gone on
+      this.rough = !!scene.rough && this.grid.canRefine();
+      for (let retry = 0; retry < 4 && !scene.rough && this.grid.canRefine(); retry++) {
         const blocked = this.grid.blocked;
         pairs.sort((a, b) => blocked.has(b.net) - blocked.has(a.net));
         layOut(this.grid);
@@ -406,6 +416,11 @@
       const plan = new WireRouter({ ...this.scene, wires: this.scene.wires.concat({ a, b }) });
       this.proposal = { id, plan };
       return plan;
+    }
+
+    // The plan withWire has made for this pair, or null: the layout of the board once the wire is really there.
+    proposed(a, b) {
+      return this.proposal && this.proposal.id === key(a) + '>' + key(b) ? this.proposal.plan : null;
     }
 
     preview(from, target, x, y) {

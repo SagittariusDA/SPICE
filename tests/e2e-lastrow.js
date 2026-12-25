@@ -6,7 +6,8 @@
 // Chinese only (zh-CN: a translation breaks its rows elsewhere), at 390×844 (phone, 任务 tab) and 1440×900:
 //   - every step of every tutorial, in its bubble (the steps are walked with 「下一步」 / 「跳过这一步」, so a bubble has
 //     the width it has in the game: usual, docked or slim);
-//   - every level's brief in the 任务 panel;
+//   - every level's brief in the 任务 panel, or the goal of a level whose client and brief are not written yet (story
+//     slots may be empty; its panel begins with the goal);
 //   - every level's 历史档案 text on its result card (the reference circuit is put on the board and run);
 //   - the 支线练习 block of every home level's result card in its three states: none of its side levels passed (fresh),
 //     some passed, all passed (once for each state and number of side levels: the words do not depend on the level).
@@ -170,7 +171,7 @@ async function walk(browser, w, h, touch) {
   const { ctx, page, problems } = await open(browser, w, h, touch, 'fast=1&unlockall=1&nostory=1&lang=zh-CN', 'walk ' + size);
   try {
     check((await state(page)).lang === 'zh-CN', size + ': the game runs in zh-CN');
-    const levels = await dbg(page, () => SPICE.LEVELS.map(l => ({ id: l.id, steps: (l.tutorial || []).length, fact: !!l.fact, parent: l.parent || null, sides: SPICE.sideLevelsOf(l.id).length })));
+    const levels = await dbg(page, () => SPICE.LEVELS.map(l => ({ id: l.id, steps: (l.tutorial || []).length, brief: !!(l.client || l.brief), fact: !!l.fact, parent: l.parent || null, sides: SPICE.sideLevelsOf(l.id).length })));
     // The block's words depend on its state and on how many side levels the home has, not on the level: each such
     // pair is measured once, on the first home that shows it (the failure names that home).
     const seen = { fresh: 0, 'some passed': 0, 'all passed': 0 }, shown = new Set();
@@ -202,9 +203,14 @@ async function walk(browser, w, h, touch) {
       }
       check(steps === L.steps, tag + ': every tutorial step measured (' + L.steps + ')', steps);
       if ((await state(page)).tutorial) { await domClick(page, '[data-testid=tutorial-skip]'); await sleep(80); }
-      // ---- the brief (on a phone: the 任务 tab)
+      // ---- the brief (on a phone: the 任务 tab); a level whose client and brief are both still to be written (tiers 5
+      // and 6) has no such block: its panel begins with the goal, and that is measured instead
       if (await domClick(page, '.lv-tabs .tab-info')) await sleep(150);
-      await lastRow(page, 'brief', L.id, size, '.brief p');
+      if (L.brief) await lastRow(page, 'brief', L.id, size, '.brief p');
+      else {
+        check(await dbg(page, () => !document.querySelector('.brief') && !!document.querySelector('.goal .txt')), tag + ': no client and no brief yet, so the 任务 panel begins with the goal');
+        await lastRow(page, 'goal', L.id, size, '.goal .txt');
+      }
       // ---- the result card: 历史档案, 支线练习
       if (await pass(page, L.id, tag)) {
         if (L.fact) await lastRow(page, 'fact', L.id, size, '.res-fact p');

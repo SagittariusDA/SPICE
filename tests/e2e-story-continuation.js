@@ -6,7 +6,7 @@ const { pathToFileURL } = require('node:url');
 const { chromium } = require('playwright');
 const file = process.env.SPICE_DIST || path.resolve(__dirname, '../dist/SPICE-MVP.html');
 const url = pathToFileURL(file).href + '?fast=1&unlockall=1';
-const part = require('../text/story.t5-t12.zh-CN.json');
+const part = require('../text/story.t7-t12.zh-CN.json');
 const full = require('../text/story.full.zh-CN.json');
 
 async function replay(browser, width, height) {

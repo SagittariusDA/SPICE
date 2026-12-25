@@ -364,7 +364,7 @@ async function open(browser, query, ctxOpts) {
   section('the 「已入库」 badge keeps clear of the next level\'s 目标 chip');
   for (const [name, ctxOpts] of [['desktop 1440×900', {}], ['phone 390×844', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }], ['phone 844×390', { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }], ['small phone 360×640', { viewport: { width: 360, height: 640 }, hasTouch: true, isMobile: true }]]) {
     const { ctx, page, problems } = await open(browser, '?unlockall=1&nostory=1', ctxOpts);
-    for (const [from, to, part] of [['gate-3', 'gate-4', 'OR'], ['alu-3', 'alu-4', 'CMP4']]) {
+    for (const [from, to, part] of [['gate-3', 'gate-4', 'OR'], ['alu-3', 'alu-4', 'CMP4'], ['alu-7', 'seq-1', 'ALU4'], ['seq-5', 'seq-6', 'CNT4'], ['seq-6', 'seq-7', 'RAM2'], ['seq-7', 'can-1', 'ACC']]) {
       const okSolve = await solve(page, from);
       await clickNext(page);
       const up = await waitFor(page, s => !!document.querySelector(s), B, 1500);
@@ -393,9 +393,10 @@ async function open(browser, query, ctxOpts) {
   {
     const { ctx, page, problems } = await open(browser, '?unlockall=1&nostory=1');
     const pairs = await page.evaluate(() => SPICE.MAIN_LEVELS.slice(0, -1).map((l, i) => ({ from: l.id, to: SPICE.MAIN_LEVELS[i + 1].id, unlocks: l.unlocks || null, offered: !!l.unlocks && (SPICE.MAIN_LEVELS[i + 1].palette || []).indexOf(l.unlocks) >= 0 })));
-    check(pairs.length === 22, '22 level pairs (the main path: the transition never starts or ends in a side level)', pairs.length);
+    check(pairs.length === 35, '35 level pairs (the main path: the transition never starts or ends in a side level)', pairs.length);
     const lacking = pairs.filter(p => p.unlocks && !p.offered).map(p => p.from + '→' + p.to + ' ' + p.unlocks);
-    check(lacking.join() === 'gate-3→gate-4 OR,alu-3→alu-4 CMP4', 'the pairs whose next 零件栏 lacks the new part are gate-3 → gate-4 and alu-3 → alu-4 (v1.4)', lacking);
+    check(lacking.join() === 'gate-3→gate-4 OR,alu-3→alu-4 CMP4,alu-7→seq-1 ALU4,seq-5→seq-6 CNT4,seq-6→seq-7 RAM2,seq-7→can-1 ACC',
+      'the pairs whose next 零件栏 lacks the new part are gate-3 → gate-4, alu-3 → alu-4 (v1.4), alu-7 → seq-1, seq-5 → seq-6, seq-6 → seq-7 (v1.5) and seq-7 → can-1 (v1.6)', lacking);
     for (const p of pairs) {
       const okSolve = await solve(page, p.from);
       await clickNext(page);

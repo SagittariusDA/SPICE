@@ -10,8 +10,8 @@
 
 | 文件 | 是什么 | 谁来改 |
 | --- | --- | --- |
-| `source.zh-CN.json` | 游戏里要翻译的全部文字，每条带着 “显示在哪、谁说的、最多多宽、给译者的话” | 工具生成，不要手改 |
-| `parts/source.zh-CN.part-1of6.json` … | 同一份内容切成 6 份，一份约 45 KB，给一次吃不下整份的模型用 | 工具生成，不要手改 |
+| `source.zh-CN.json` | 游戏里要翻译的全部文字（约 1600 条，约 4.7 万字），每条带着 “显示在哪、谁说的、最多多宽、给译者的话” | 工具生成，不要手改 |
+| `parts/source.zh-CN.part-1of7.json` … | 同一份内容切成 7 份，一份约 50 KB，给一次吃不下整份的模型用 | 工具生成，不要手改 |
 | `PROMPT-translate.md` | 给翻译模型的提示 | 只改第一屏的 “目标语言” 和最后的 “已定术语” |
 | `ja.json`、`en.json` … | 一门语言的翻译。现在还一个都没有 | 你（用下面的命令写进去） |
 | `todo/` | `export --lang` 写出来的 “还没翻的部分”，临时文件 | 工具生成，可以随时删 |
@@ -19,14 +19,14 @@
 ## 加一门语言（以日语为例）
 
 1. 准备：打开 `PROMPT-translate.md`，把 “目标语言：” 那一行改成 `日本語（ja）`。
-2. 把这份提示发给模型，附上 `parts/source.zh-CN.part-1of6.json`。
+2. 把这份提示发给模型，附上 `parts/source.zh-CN.part-1of7.json`。
    （模型吃得下的话，直接附整份 `source.zh-CN.json`，只要一轮。）
 3. 模型回答一个 JSON。把回答原样存成文件，比如 `ja-1.txt`，放哪都行。回答前后有别的话、带着 ```json 的围栏都不要紧，工具会自己找。
-4. 开一个新对话，还是发这份提示，但先把上一个回答里 `"glossary": { … }` 那一段贴到提示最后 “已定术语” 下面，再附上第 2 份。这样 6 份里同一个词的译名才一致。存成 `ja-2.txt`。依此做完 6 份。
+4. 开一个新对话，还是发这份提示，但先把上一个回答里 `"glossary": { … }` 那一段贴到提示最后 “已定术语” 下面，再附上第 2 份。这样 7 份里同一个词的译名才一致。存成 `ja-2.txt`。依此做完 7 份。
 5. 检查（什么都不会改，只是报告）：
 
    ```
-   node tools/i18n.js check ja-1.txt ja-2.txt ja-3.txt ja-4.txt ja-5.txt
+   node tools/i18n.js check ja-1.txt ja-2.txt ja-3.txt ja-4.txt ja-5.txt ja-6.txt ja-7.txt
    ```
 
    - “错误” 必须改：通常是模型弄丢了 `{n}` 这样的占位符，或者把 A、Y、NAND 这类记号翻译掉了。报告会说是哪一条、缺了什么。可以把那几行报告贴给模型让它重翻那几条，也可以自己在文件里改。
@@ -34,7 +34,7 @@
 6. 写进游戏：
 
    ```
-   node tools/i18n.js merge ja-1.txt ja-2.txt ja-3.txt ja-4.txt ja-5.txt
+   node tools/i18n.js merge ja-1.txt ja-2.txt ja-3.txt ja-4.txt ja-5.txt ja-6.txt ja-7.txt
    ```
 
    这会写出 `text/i18n/ja.json`。有错误时它什么都不写。可以分几次 merge：新的译文盖在旧的上面，别的条目不动。

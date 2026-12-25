@@ -21,7 +21,11 @@
 (function (root) {
   'use strict';
   const SPICE = root.SPICE = root.SPICE || {};
-  if (!SPICE.I18N_ZH && typeof module !== 'undefined' && module.exports && typeof require === 'function') require('./i18n/zh-CN.js');
+  if (!SPICE.I18N_ZH && typeof module !== 'undefined' && module.exports && typeof require === 'function') {
+    require('./i18n/zh-CN.js');
+    const fs = require('fs'), dir = require('path').join(__dirname, 'i18n', 'zh-CN');   // v1.8: the strings of the tiers
+    if (fs.existsSync(dir)) fs.readdirSync(dir).filter(function (f) { return /\.js$/.test(f); }).sort().forEach(function (f) { require(require('path').join(dir, f)); });
+  }
 
   const ZH = 'zh-CN';
   const PSEUDO = 'xx-pseudo';           // a test language made from the Chinese text (?lang=xx-pseudo); never in the picker
@@ -159,6 +163,8 @@
     Object.keys(LIB).forEach(function (type) {
       add('part.' + type + '.name', LIB[type], 'name', { kind: 'part', type: type, field: 'name' });
       add('part.' + type + '.tip', LIB[type], 'desc', { kind: 'part', type: type, field: 'tip' });
+      // v1.6: what the part says in a level in volts, where it says something else (R, NMOS, PMOS)
+      if (LIB[type].analog) add('part.' + type + '.tipAnalog', LIB[type].analog, 'desc', { kind: 'part', type: type, field: 'tipAnalog' });
     });
     const scene = function (name, lines, extra) {
       (Array.isArray(lines) ? lines : []).forEach(function (ln, i) {
@@ -170,7 +176,7 @@
       scene('tier.' + tr.id + '.intro', (st.tierIntro || {})[tr.id], { tier: tr.id });
       (S.LEVELS || []).filter(function (l) { return l.tier === tr.id; }).forEach(function (l) {
         const x = { kind: 'level', level: l.id, tier: tr.id, side: l.side != null };
-        ['title', 'client', 'brief', 'goal'].forEach(function (p) { add('level.' + l.id + '.' + p, l, p, Object.assign({ field: p }, x)); });
+        ['title', 'client', 'brief', 'goal'].concat(l.mode === 'analog' ? ['loadName', 'sweepLabel'] : []).forEach(function (p) { add('level.' + l.id + '.' + p, l, p, Object.assign({ field: p }, x)); });
         (l.tutorial || []).forEach(function (step, i) { add('level.' + l.id + '.tutorial.' + (i + 1), step, 'text', Object.assign({ field: 'tutorial', index: i + 1, of: l.tutorial.length }, x)); });
         (l.hints || []).forEach(function (hint, i) {
           if (typeof hint === 'string') out.push(Object.assign({ key: 'level.' + l.id + '.hints.' + (i + 1), zh: hint, set: function (v) { l.hints[i] = v; }, field: 'hints', index: i + 1, of: l.hints.length }, x));

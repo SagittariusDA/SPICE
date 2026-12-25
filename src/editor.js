@@ -22,6 +22,9 @@
   const BOARD_W = 1000, BOARD_H = 600;
   const ZOOM_MIN = 0.4, ZOOM_MAX = 2.5;            // relative to the "whole board fits" scale
   const PIN_HIT_PX = 18, PIN_HIT_TOUCH_PX = 24;    // pin touch radius, CSS px
+  const PIN_HIT_WIRED_PX = 15;                     // … of a pin that has a wire already, for a finger (v1.5 play test)
+  const PIN_FIRM_PX = 11;                          // this near to its middle a pin wins against a wire and against the edge of a tag
+  const CLOCK_HIT_PX = 20;                         // a finger this close to the middle of a clock button presses it
   const BADGE_HIT_PX = 14, BADGE_HIT_TOUCH_PX = 20; // ✕ badge press radius, CSS px
   const SNAP_PX = 22;                              // rubber band snap radius, CSS px
   const TAP_SLOP_MOUSE = 4, TAP_SLOP_TOUCH = 10;   // CSS px a press may travel and still be a tap
@@ -32,6 +35,9 @@
   const BANK_BELOW_PX = 22;                        // v1.4: a board whose switches (or lamps) stand closer than this in the whole-board view opens in the close-up
   const HL_MARGIN = 44;                            // … and keeps the tutorial's target this far (units) inside the close-up
   const EDGE_PAN_PX = 28, EDGE_PAN_SPEED = 520;    // dragging near the canvas edge pans the view (CSS px, px/s)
+  // Laying out all the wires of a big board takes a phone up to a quarter of a second. With more wires than this …
+  const BIG_BOARD = 20;
+  const SNAP_REST_MS = 120;                        // … a snapped wire is laid out with the others once the pointer rests on its pin
   const TAU = Math.PI * 2;
 
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -156,6 +162,10 @@
     return e && Array.isArray(e.pins) && e.pins.length ? e.pins : (FALLBACK_PINS[type] || []);
   }
   function libShort(type) { const e = libEntry(type); return (e && e.short) || type; }
+  // v1.5 (E2): the clock pin of a clocked part (DFF … ACC), or null. A chip marks it with a small triangle
+  // (CLOCK_MARK units deep, inside the body's edge) and prints its name behind the triangle.
+  function libClock(type) { const e = libEntry(type); return (e && e.clocked && e.clock) || null; }
+  const CLOCK_MARK = 7;
   function pinDir(type, pin) {
     const p = libPins(type).find((q) => q.name === pin);
     return p ? p.dir : 'io';
@@ -175,6 +185,12 @@
       case 'R': return { box: [-13, -26, 13, 26], pins: { 1: [0, -40, 0, -1], 2: [0, 40, 0, 1] } };
       case 'NOT': return { box: [-28, -26, 32, 26], pins: { A: [-60, 0, -1, 0], Y: [60, 0, 1, 0] } };
       case 'MUX': return { box: [-26, -48, 26, 48], pins: { A: [-60, -20, -1, 0], B: [-60, 20, -1, 0], S: [0, 60, 0, 1], Y: [60, 0, 1, 0] } };
+      // v1.6: the parts of the analog levels (docs/DESIGN-v16-analog.md §5.6), the same offsets as SYMBOLS of logic.js
+      case 'C': return { box: [-18, -26, 18, 26], pins: { 1: [0, -40, 0, -1], 2: [0, 40, 0, 1] } };
+      case 'D': return { box: [-26, -16, 26, 16], pins: { A: [-40, 0, -1, 0], K: [40, 0, 1, 0] } };
+      case 'DZ': return { box: [-18, -26, 18, 26], pins: { K: [0, -40, 0, -1], A: [0, 40, 0, 1] } };
+      case 'NPN': return { box: [-26, -28, 28, 28], pins: { C: [20, -40, 0, -1], B: [-40, 0, -1, 0], E: [20, 40, 0, 1] } };
+      case 'INV': return { box: [-40, -30, 40, 30], pins: { A: [-60, 0, -1, 0], Y: [60, 0, 1, 0] } };
       default: break;
     }
     if (GATE2[type]) return { box: [-40, -30, 40, 30], pins: { A: [-60, -20, -1, 0], B: [-60, 20, -1, 0], Y: [60, 0, 1, 0] } };
@@ -222,6 +238,74 @@
   // under VDD or right above GND, where its own pin meets the rail's.
   const RAIL_KEEP = { VDD: [-150, -18, 150, 14], GND: [-24, -8, 64, 18] };
   const rectGap = (a, b) => Math.max(Math.max(a[0] - b[2], b[0] - a[2]), Math.max(a[1] - b[3], b[1] - a[3]));
+
+  // ---------- v1.6: the analog levels (mode 'analog'; docs/DESIGN-v16-analog.md §5.4, §5.6) ----------
+  // There a wire carries volts and amperes. Strokes show the volts (one colour ramp), dots show the amperes (their speed),
+  // a warm glow behind a part shows its share of the watts. An input is a supply, an output a gauge with its load below.
+  // Everything of it stands together near the end of the class; the rest of the class asks `this._an`.
+  const ANALOG_PARTS = { C: 1, D: 1, DZ: 1, NPN: 1, INV: 1 };   // the parts that only these levels have
+  const GAUGE_R = 46, GAUGE_TURN = 125 * Math.PI / 180;         // an output's dial: its radius; the scale runs ±125° from the top
+  const LOAD_X = -53;                                           // the lead from the output's pin down to its load
+  // body, press box and keep-out box of a supply and of a gauge, instead of those of a switch and a lamp. Fixed boxes with
+  // room for the words at the size a phone gives them: where a part may be does not depend on the zoom.
+  const AN_BOX = { IN: [-32, -19, 32, 19], OUT: [-GAUGE_R, -GAUGE_R, GAUGE_R, GAUGE_R] };
+  const AN_HIT = { IN: [-64, -56, 42, 56], OUT: [-56, -52, 66, 62], LOAD: [-56, -52, 66, 162] };
+  const AN_KEEP = { IN: [-62, -58, 60, 58], OUT: [-60, -84, 66, 62], LOAD: [-60, -84, 66, 162], VDD: [-176, -18, 176, 16], GND: [-24, -12, 80, 20] };
+  const FLOW_MIN = 1e-7, FLOW_MAX = 0.1;                        // A: no dots under 0.1 µA, no faster ones over 0.1 A
+  const WATT_MIN = 1e-6;                                        // a board that uses less than this does not glow
+  // the letters of the pins: the pin's place on its lead; 'x' beside a standing lead, 'y' above or below a lying one, 'g' above
+  const PIN_LETTERS = {
+    D: { A: [-34, 0, 'y'], K: [34, 0, 'y'] }, DZ: { K: [0, -34, 'x'], A: [0, 34, 'x'] },
+    NPN: { C: [20, -34, 'x'], B: [-35, 0, 'g'], E: [20, 34, 'x'] },
+    NMOS: { D: [20, -34, 'x'], G: [-35, 0, 'g'], S: [20, 34, 'x'] }, PMOS: { S: [20, -34, 'x'], G: [-35, 0, 'g'], D: [20, 34, 'x'] },
+  };
+  const PIN_UNIT_A = 72;                                        // the smallest pin distance inside an analog part (D–G of a transistor)
+
+  // Volts → colour, one ramp, and the higher the brighter, so that it reads without colour vision too: slate at 0 V (a 「0」
+  // wire of the other levels), the game's cyan at 5 V, white-hot at 9 V; below 0 a magenta a shade darker than the slate.
+  function voltRgb(T, v) {
+    const lerp = (a, b, t) => [0, 1, 2].map((i) => Math.round(a[i] + (b[i] - a[i]) * t));
+    const zero = parseColor(T.wireLow), five = parseColor(T.cyan);
+    if (v >= 0) return v <= 5 ? lerp(zero, five, v / 5) : lerp(five, [255, 255, 255], Math.min(1, (v - 5) / 4));
+    const near = parseColor(mix(T.magenta, T.bg, 0.47)), deep = parseColor(mix(T.magenta, T.bg, 0.6));
+    return v > -0.6 ? lerp(zero, near, v / -0.6) : lerp(near, deep, Math.min(1, (v + 0.6) / -8.4));
+  }
+  // … and the paints of a wire at that voltage: { core, inner, outer } (the wire, the glow close to it, the glow around it)
+  function voltPaint(T, v) {
+    const k = Math.round(clamp(v, -12, 12) * 20), cache = T.volts || (T.volts = new Map());
+    let p = cache.get(k);
+    if (!p) {
+      v = k / 20;
+      const c = voltRgb(T, v), core = 'rgb(' + c.join(',') + ')';
+      const hue = v < 0 ? T.magenta : v > 5 ? mix(T.cyan, '#ffffff', Math.min(1, (v - 5) / 4) * 0.45) : T.cyan;
+      const g = v < 0 ? 0.6 + 0.3 * Math.min(1, -v / 9) : Math.min(1.6, v / 5);   // the strength of the glow, 1 = a 「1」 wire
+      p = { core, inner: rgba(hue, 0.22 * g), outer: rgba(hue, 0.09 * g), glows: g > 0.03 };
+      cache.set(k, p);
+    }
+    return p;
+  }
+  // the colours between two voltages (a resistor from end to end), with the bends of the ramp in their places
+  function voltStops(grad, T, v1, v2) {
+    grad.addColorStop(0, voltPaint(T, v1).core);
+    if (v1 !== v2) for (const k of [-0.6, 0, 5, 9]) { const t = (k - v1) / (v2 - v1); if (t > 0 && t < 1) grad.addColorStop(t, voltPaint(T, k).core); }
+    grad.addColorStop(1, voltPaint(T, v2).core);
+    return grad;
+  }
+  // 5.137 → 「5.14 V」: two digits always, so that a number does not dance while it changes
+  const sayVolts = (v) => { const t = Math.abs(v).toFixed(2); return (v < 0 && +t > 0 ? '\u2212' : '') + t + ' V'; };
+  // how fast the dots go (units/s): the logarithm of the current, 14 at 0.1 µA, 60 at 10 µA, 106 at 1 mA, 152 at 0.1 A
+  const flowSpeed = (a) => 14 + 23 * Math.log10(Math.min(isFinite(a) ? a : FLOW_MAX, FLOW_MAX) / FLOW_MIN);
+  // how much a part conducts, for the eye: 0 at 0.1 µA, 1 from 10 mA on
+  const conducts = (i) => clamp(Math.log10(Math.max(Math.abs(i), 1e-12) / FLOW_MIN) / 5, 0, 1);
+  function segHitsRect(ax, ay, bx, by, r) {
+    if ((ax < r[0] && bx < r[0]) || (ax > r[2] && bx > r[2]) || (ay < r[1] && by < r[1]) || (ay > r[3] && by > r[3])) return false;
+    let t0 = 0, t1 = 1;
+    const dx = bx - ax, dy = by - ay;
+    for (const [p, q] of [[-dx, ax - r[0]], [dx, r[2] - ax], [-dy, ay - r[1]], [dy, r[3] - ay]]) {
+      if (p === 0) { if (q < 0) return false; } else { const t = q / p; if (p < 0) t0 = Math.max(t0, t); else t1 = Math.min(t1, t); if (t0 > t1) return false; }
+    }
+    return true;
+  }
   const _geomCache = new Map();
   function geom(type) {
     const pins = libPins(type);
@@ -249,15 +333,22 @@
     const spread = (n, i) => (n <= 1 ? 300 : 120 + (360 * i) / (n - 1));
     ins.forEach((name, i) => out.push({ id: 'IN:' + name, type: 'IN', name, x: 70, y: spread(ins.length, i) }));
     outs.forEach((name, i) => out.push({ id: 'OUT:' + name, type: 'OUT', name, x: 930, y: spread(outs.length, i) }));
-    if (level.rails) {
-      out.push({ id: 'VDD', type: 'VDD', name: 'VDD', x: 500, y: 40 });
-      out.push({ id: 'GND', type: 'GND', name: 'GND', x: 500, y: 560 });
-    }
+    if (level.rails && level.rails !== 'gnd') out.push({ id: 'VDD', type: 'VDD', name: 'VDD', x: 500, y: 40 });
+    if (level.rails) out.push({ id: 'GND', type: 'GND', name: 'GND', x: 500, y: 560 });
     const lay = level.layout || {};
     out.forEach((c) => { if (lay[c.id]) { c.x = lay[c.id].x; c.y = lay[c.id].y; } });
     return out;
   }
-  function idPrefix(type) { return type === 'NMOS' || type === 'PMOS' ? 'M' : type === 'R' ? 'R' : 'X'; }
+  // (SPICE.nextId names a new part; this is only what stands in when it cannot)
+  const ID_PREFIX = { NMOS: 'M', PMOS: 'M', R: 'R', C: 'C', D: 'D', DZ: 'D', NPN: 'Q' };
+  function idPrefix(type) { return ID_PREFIX[type] || 'X'; }
+  // v1.6: a level in volts (mode 'analog'): the parts have values, the wires volts
+  const isAnalog = (level) => !!(level && level.mode === 'analog');
+  // the value a new part starts with: in an analog level the level's own, or undefined for a part without one
+  function firstValue(level, type) {
+    if (isAnalog(level) && SPICE.analog) return SPICE.analog.initial(level, type);
+    return type === 'R' ? 10000 : undefined;
+  }
 
   function roundRectPath(ctx, x, y, w, h, r) {
     r = Math.max(0, Math.min(r, w / 2, h / 2));
@@ -294,6 +385,13 @@
       this.sim = null;
       this._currentSet = new Set();
       this._shortKeys = [];
+      this._an = false;              // v1.6: an analog level is on the board
+      this._av = null;               // … what setSimResult() said about it (_takeVolts)
+      this._supply = new Map();      // … its supplies and loads: comp id -> SPICE.analog.supplies() / loads()
+      this._load = new Map();
+      this._phase = new Map();       // … how far the dots of a wire have come
+      this._lay = null;              // … where its words stand (_plan), and how wide its values can get (_widest)
+      this._valueW = new Map();
       this.view = { zoom: 1, cx: BOARD_W / 2, cy: BOARD_H / 2 };
       this.W = 0; this.H = 0; this.dpr = 1; this.fitScale = 1; this.scale = 1;
       this.ox = 0; this.oy = 0;      // screen point the view centre maps to: the middle of the canvas area between the insets
@@ -344,7 +442,13 @@
     load(level, playerCircuit) {
       const same = !!(this.level && level && this.level.id === level.id);
       if (!same) this._lockedPos = {};
+      this._releaseClock();
       this.level = level || null;
+      this._an = isAnalog(level);
+      const byId = (what) => new Map(this._an && SPICE.analog ? SPICE.analog[what](level).map((x) => [x.id, x]) : []);
+      this._supply = byId('supplies'); this._load = byId('loads');
+      // v1.5: the clock inputs of a sequence level are push buttons (pressed = 1); every other level has none
+      this._clocks = new Set(level && level.sequence === true && Array.isArray(level.clocks) ? level.clocks : []);
       this.theme = readTheme();
       const had = same ? this._playerCount() : 0;
       this._buildScene(level, playerCircuit);
@@ -355,6 +459,7 @@
         this._updateScale();
         this.selection = null;
         this.sim = null; this._currentSet = new Set(); this._shortKeys = [];
+        this._av = null; this._phase.clear(); this._lay = null; this._valueW = new Map();
         this.sparks.length = 0; this.arcs.length = 0; this.rings.length = 0; this.pops.clear();
       }
       if (this.selection && !(this.selection.kind === 'comp' ? this.compById.has(this.selection.id) : this.wires.some((w) => w.id === this.selection.id))) this.selection = null;
@@ -430,9 +535,12 @@
         if (typeof SPICE.autoPlace === 'function') { try { pos = SPICE.autoPlace(lvl, circ, type, onBoard); } catch (e) { pos = null; } }
         if (!pos || !isFinite(pos.x) || !isFinite(pos.y)) pos = this._autoPlace();
         pos = this._clampPos(type, pos.x, pos.y);
+        // v1.6: logic.js knows lamps, not gauges with a load
+        if (this._an && !this._ioClear(type, pos.x, pos.y)) pos = this._settle(type, pos.x, pos.y, { parts: true }) || pos;
       }
       const comp = { id, type, x: pos.x, y: pos.y };
-      if (type === 'R') comp.value = 10000;
+      const v0 = firstValue(lvl, type);
+      if (v0 !== undefined) comp.value = v0;
       this._addComp(comp, 'player');
       this.pops.set(id, nowMs());
       this._setSelection({ kind: 'comp', id });
@@ -467,6 +575,20 @@
       return true;
     }
 
+    // public (v1.5): mark a wire of the player (one that has just caused an error), and take one away again
+    selectWire(id) {
+      if (this.wireKind.get(id) !== 'player') return false;
+      this._setSelection({ kind: 'wire', id });
+      return true;
+    }
+    removeWire(id) {
+      if (this.wireKind.get(id) !== 'player') return false;
+      this._removeWire(id);
+      this._setSelection(null);
+      this.requestDraw();
+      this._emit('change', { reason: 'undo' });
+      return true;
+    }
     clear() {
       const ids = this.comps.filter((c) => this.kindOf.get(c.id) === 'player').map((c) => c.id);
       ids.forEach((id) => this._removeComp(id));
@@ -477,9 +599,23 @@
       this._emit('change', { reason: 'clear' });
     }
 
+    // v1.6: another value for one of the player's parts on an analog level -> true when it changed. Called many times a
+    // second while a finger moves the value slider: the part keeps its place, the view, the selection and a drag stay.
+    setValue(id, value) {
+      const c = this._an && this.kindOf.get(id) === 'player' ? this.compById.get(id) : null, v = Number(value);
+      if (!c || c.value == null || !(v > 0) || !isFinite(v) || v === c.value) return false;
+      c.value = v;
+      this.requestDraw();
+      this._emit('change', { reason: 'value', id });
+      return true;
+    }
+
     setSimResult(sim) {
       const wasShort = this._shortKeys.length > 0;
       this.sim = sim || null;
+      // v1.5: on the board of a sequence level X means "not known" (power-on) and is drawn as 「?」; a conflict
+      // (two outputs on one net) keeps the red of every other level
+      this._unk = !!(sim && sim.sequence === true && sim.ok !== false);
       this._currentSet = new Set();
       this._shortKeys = [];
       if (sim) {
@@ -490,6 +626,7 @@
         if (sim.status === 'conflict' || sim.status === 'short') nets.forEach((n) => { if (n && normVal(n.value) === 'X' && n.strength !== 'weak') add(n); });
         this._shortKeys = Array.from(new Set(this._shortKeys));
       }
+      if (this._an) this._takeVolts(this.sim);
       if (!wasShort && this._shortKeys.length) {   // first frame of a short: a big crackle
         const t = nowMs();
         for (let i = 0; i < 4; i++) {
@@ -599,7 +736,9 @@
     }
     // the largest close-up scale, or 0 when this canvas does not need a close-up
     _focusScale() {
-      const unit = 40;   // pin pitch of the chips (HA, FA, MAJ) and the transistors' S/D pins
+      // pin pitch of the chips (HA, FA, MAJ) and the transistors' S/D pins. v1.6: no part of an analog level has pins that
+      // close, and its board is read as a whole (supply, gauge): there the whole view stays much longer.
+      const unit = this._an ? PIN_UNIT_A : 40;
       if (this.fitScale * unit >= AUTO_BELOW_PX) return 0;
       // … and not past the scale at which the board is as tall as the canvas, unless that leaves the pins
       // under 20 px (a very short canvas: the view then pans up and down as well)
@@ -620,11 +759,14 @@
     //  3. every part;  4. the part just placed, at the largest scale.
     // The view never leaves the board sideways, and the board keeps its place between the chips.
     _applyFocus() {
-      const sMax = this._focusScale();
+      let sMax = this._focusScale();
       // No close-up needed on this canvas (the phone was turned on its side): the whole board, and the wish is
       // kept, so the close-up comes back when the canvas needs it again (turned upright; v1.1 f5 BR-1).
       if (!sMax) { this._focused = false; this._wish(); this._frameAll(); return; }
       const sMin = Math.min(sMax, Math.max(20 / 40, this.fitScale));
+      // v1.5: … a little less close where the rows of switches would not fit between the chips otherwise (alu-5, 360 × 640)
+      const rows = this._ioRows(false), inner = this.H - this.insets.top - this.insets.bottom;
+      if (rows[1] > rows[0] && (this.insets.top || this.insets.bottom)) sMax = clamp(inner / (rows[1] - rows[0]), sMin, sMax);
       const W = this.W, pad = this._pad;
       let b = null;
       for (const c of this.comps) {
@@ -653,6 +795,18 @@
       const vw = W / s, m = pad / s, lo = vw / 2 - m, hi = BOARD_W - vw / 2 + m;
       this.view.cx = lo > hi ? BOARD_W / 2 : edge < 0 ? lo : edge > 0 ? hi : clamp(cx, lo, hi);
       this.view.cy = BOARD_H / 2;
+      // v1.5: the rows of switches and lamps stand clear of the chips at the top and the bottom when they fit between them,
+      // with the words over their groups when those fit too (at 360 × 640 the clock of seq-7 lay half under the status
+      // line). Rows that need more room than there is go equally far under both.
+      const { top, bottom } = this.insets;
+      if (top || bottom) for (const words of [true, false]) {
+        const [y0, y1] = this._ioRows(words);
+        const least = y1 - (this.H - bottom - this.oy) / s, most = y0 + (this.oy - top) / s;
+        if (!(y1 > y0)) break;
+        if (least > most && words) continue;
+        this.view.cy = least <= most ? clamp(BOARD_H / 2, least, most) : (least + most) / 2;
+        break;
+      }
       // v1.4: the tutorial's target (and the other end of its wire, when both fit) is in this view
       const t = this._hlRect(this.highlight);
       if (t && lo <= hi) {
@@ -673,6 +827,23 @@
       }
     }
     isFocused() { return !!this._focused; }
+    // [y0, y1] on the board: all switches and lamps, with `words` also what stands over their groups
+    _ioRows(words) {
+      let y0 = Infinity, y1 = -Infinity;
+      for (const c of this.comps) {
+        const k = IO_KEEP[c.type];
+        if (k && this.kindOf.get(c.id) === 'fixed' && isFinite(c.y)) { y0 = Math.min(y0, c.y + k[1]); y1 = Math.max(y1, c.y + k[3]); }
+      }
+      if (words) for (const m of this._groupMarks()) { y0 = Math.min(y0, m.rect[1]); y1 = Math.max(y1, m.rect[3]); }
+      return [y0, y1];
+    }
+    // do the switches and lamps fit between chips of this height in the view the level opens with (the close-up of a dense
+    // board, its pins 22 px apart at least)? (ui.js syncInsets: a goal of three rows that would lie on a switch keeps one)
+    ioFits(top, bottom) {
+      if (!this.W || !this.H || !this.comps.length) return true;
+      const [y0, y1] = this._ioRows(false), s = this._dense() ? this._focusScale() : 0;
+      return !(y1 > y0) || (y1 - y0) * (s ? Math.min(s, Math.max(22 / 40, this.fitScale)) : this.fitScale) <= this.H - top - bottom;
+    }
 
     zoomBy(f) {
       if (!(f > 0)) return;
@@ -782,8 +953,10 @@
       c.removeEventListener('pointerup', this._onUp);
       c.removeEventListener('pointercancel', this._onCancel);
       c.removeEventListener('pointerleave', this._onLeave);
+      c.removeEventListener('touchmove', this._onTouchMove);
       c.removeEventListener('wheel', this._onWheel);
       c.removeEventListener('keydown', this._onKey);
+      c.removeEventListener('keyup', this._onKeyUp);
       c.removeEventListener('contextmenu', this._onCtx);
       c.removeEventListener('focus', this._onFocus);
       c.removeEventListener('blur', this._onBlur);
@@ -811,6 +984,8 @@
     getSelection() { return this.selection ? Object.assign({}, this.selection) : null; }
     getView() { return { zoom: this.view.zoom, cx: this.view.cx, cy: this.view.cy, scale: this.scale, fitScale: this.fitScale, focused: !!this._focused, auto: !!this._autoView }; }
     cancelWire() { this.pending = null; this.wireDrag = null; this.requestDraw(); }
+    // v1.6: the guide of an analog level: { kind: 'comp', id } is selected, null: nothing is
+    select(sel) { this._setSelection(sel || null); }
 
     // ------------------------------------------------------------------
     // scene
@@ -853,7 +1028,7 @@
         if (!w || !w.a || !w.b || seen.has(w.id)) return;
         const c = deepClone(w); seen.add(c.id); this.wires.push(c); this.wireKind.set(c.id, 'player');
       });
-      this._ioHit = this._bankHits();
+      this._ioHit = this._an ? this._analogHits() : this._bankHits();
     }
     // v1.4 (E7): the switches of one number stand in a bank at the chip pin pitch (40 units), closer than a
     // switch's press box is tall (44), so two boxes would share a strip and the switch drawn later would win there.
@@ -911,7 +1086,7 @@
     _ioRects() {
       const out = [];
       for (const c of this.comps) {
-        const k = this.kindOf.get(c.id) === 'fixed' ? IO_KEEP[c.type] || RAIL_KEEP[c.type] : null;
+        const k = this.kindOf.get(c.id) === 'fixed' ? this._keepOf(c) : null;
         if (k) out.push([c.x + k[0], c.y + k[1], c.x + k[2], c.y + k[3]]);
       }
       // v1.4 (E7): … and the name and value of a number (level.groups) above or below its switches or lamps
@@ -920,6 +1095,8 @@
       try { for (const m of this._groupMarks()) out.push([m.label[0], m.label[1], m.label[2], m.label[3]]); } finally { this._nominalText = false; }
       return out;
     }
+    _keepOf(c) { return (this._an && AN_KEEP[this._load.has(c.id) ? 'LOAD' : c.type]) || IO_KEEP[c.type] || RAIL_KEEP[c.type]; }
+    _boxOf(c) { return (this._an && AN_BOX[c.type]) || geom(c.type).box; }
     // is a part of this type at (x, y) clear of every input switch, output lamp and power rail (with its name)?
     _ioClear(type, x, y, io) {
       const r = footRect(type), f = [x + r[0], y + r[1], x + r[2], y + r[3]];
@@ -980,7 +1157,10 @@
     }
     _routes() {
       // Geometry changes invalidate the whole board, but pan, animation and live inputs don't.
-      if (this._wirePlan) return this._wirePlan;
+      // While a part is dragged over a big board one pass has to do for each step. The passes that open more tracks
+      // where the wires crowd follow when the part is let go.
+      const rough = this.wires.length > BIG_BOARD && !!this.gesture && this.gesture.mode === 'move';
+      if (this._wirePlan && (rough || !this._wirePlan.rough)) return this._wirePlan;
       const pins = [], boxes = [];
       for (const c of this.comps) {
         if (!Number.isFinite(c.x) || !Number.isFinite(c.y)) continue;
@@ -996,7 +1176,7 @@
         else if (!keep) boxes.push({ label: world([g.box[0], g.box[1] - 25, 14, g.box[1] - 6]) });
       }
       for (const m of this._groupMarks()) boxes.push({ label: m.rect });
-      this._wirePlan = new SPICE.WireRouter({ pins, boxes, wires: this.wires, width: BOARD_W, height: BOARD_H });
+      this._wirePlan = new SPICE.WireRouter({ pins, boxes, wires: this.wires, width: BOARD_W, height: BOARD_H, rough });
       return this._wirePlan;
     }
     _curveFor(a, b) { return this._routes().get(a, b); }
@@ -1077,13 +1257,18 @@
       this._onLeave = (e) => { if (e.pointerType === 'mouse' && !this.gesture) { this.hover = null; this.hoverWorld = null; this._emitHover(null); this.requestDraw(); } };
       this._onWheel = (e) => this._wheel(e);
       this._onKey = (e) => this._key(e);
+      this._onKeyUp = (e) => { if (this._held && this._held.key != null && (e.key === this._held.key || e.code === this._held.code)) { e.preventDefault(); this._releaseClock(); } };
       this._onCtx = (e) => e.preventDefault();
-      this._onFocus = () => this.requestDraw();
-      this._onBlur = () => { this._kbdFocus = false; this.requestDraw(); };
+      // reached with Tab: the frame that says 「the keys go to the board」 shows at once, not after the first key
+      this._onFocus = () => { try { if (c.matches(':focus-visible')) this._kbdFocus = true; } catch (err) { /* an old browser */ } this.requestDraw(); };
+      this._onBlur = () => { this._kbdFocus = false; this._releaseClock(); this.requestDraw(); };
       this._onVis = () => {
-        if (document.hidden) { if (this._raf) cancelAnimationFrame(this._raf); this._raf = 0; } else this.requestDraw();
+        if (document.hidden) { this._releaseClock(); if (this._raf) cancelAnimationFrame(this._raf); this._raf = 0; } else this.requestDraw();
       };
       this._onWinResize = () => this.resize();
+      // v1.6: a finger that leaves the board in motion starts a fling in Chromium, in spite of touch-action: none, and the next
+      // tap is lost while it lasts (half a second): 「运行测试」 right after a wire did nothing. Not after a consumed touchmove.
+      this._onTouchMove = (e) => { if (this._an && e.cancelable) e.preventDefault(); };
       this._onDocPointer = (e) => {
         const t = e.pointerType === 'touch' || e.pointerType === 'pen';
         if (t !== this._touchMode) { this._touchMode = t; this.requestDraw(); }
@@ -1103,8 +1288,10 @@
       c.addEventListener('pointerup', this._onUp);
       c.addEventListener('pointercancel', this._onCancel);
       c.addEventListener('pointerleave', this._onLeave);
+      c.addEventListener('touchmove', this._onTouchMove, { passive: false });
       c.addEventListener('wheel', this._onWheel, { passive: false });
       c.addEventListener('keydown', this._onKey);
+      c.addEventListener('keyup', this._onKeyUp);
       c.addEventListener('contextmenu', this._onCtx);
       c.addEventListener('focus', this._onFocus);
       c.addEventListener('blur', this._onBlur);
@@ -1150,10 +1337,17 @@
         const og = geom(o.type);
         for (const name of og.pinList) { const p = og.pins[name]; pins.push(this.worldToScreen(o.x + p[0], o.y + p[1])); }
       }
+      // v1.6: … and, where there is a choice, off the words and the other wires of an analog board
+      const words = this._an ? this._plan().parts.concat(this._plan().nets) : [], r = 13 / this.scale;
+      const others = this._an ? this.wires.filter((w) => w.id !== s.id).map((w) => this._curveFor(w.a, w.b)).filter(Boolean) : [];
+      let second = null;
       const clear = (wx, wy) => {
         const q = this.worldToScreen(wx, wy);
         if (q[0] < 12 || q[1] < 12 || q[0] > this.W - 12 || q[1] > this.H - 12) return false;
-        return pins.every((p) => Math.hypot(p[0] - q[0], p[1] - q[1]) >= need);
+        if (!pins.every((p) => Math.hypot(p[0] - q[0], p[1] - q[1]) >= need)) return false;
+        const on = words.some((b) => wx > b.x - r && wx < b.x + b.w + r && wy > b.y - r && wy < b.y + b.h + r) || others.some((cv) => cv.dist2(wx, wy) < r * r);
+        if (on && !second) second = { x: wx, y: wy };
+        return !on;
       };
       if (s.kind === 'comp') {
         if (this.kindOf.get(s.id) !== 'player') return null;
@@ -1165,14 +1359,15 @@
         const g = geom(c.type);
         const sc = this.scale;
         const [x0, y0, x1, y1] = g.box, mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
-        // ring by ring around the part, corners and edges in this order
-        for (const offPx of [12, 22, 34]) {
+        // ring by ring around the part, corners and edges in this order (on an analog board the edges first: they are nearer)
+        for (const offPx of this._an ? [12, 22, 34, 40, 48] : [12, 22, 34]) {
           const off = offPx / sc;
           const spots = [[x1 + off, y0 - off], [mx, y0 - off], [x0 - off, y0 - off], [x1 + off, my],
             [x1 + off, y1 + off], [mx, y1 + off], [x0 - off, y1 + off], [x0 - off, my]];
+          if (this._an) spots.sort((p, q) => Math.hypot(p[0] - mx, p[1] - my) - Math.hypot(q[0] - mx, q[1] - my));
           for (const sp of spots) if (clear(c.x + sp[0], c.y + sp[1])) return { x: c.x + sp[0], y: c.y + sp[1] };
         }
-        return null;
+        return second;
       }
       if (this.wireKind.get(s.id) !== 'player') return null;
       const w = this.wires.find((x) => x.id === s.id);
@@ -1183,7 +1378,7 @@
         const m = cv.at(cv.len * t);
         for (const dy of [-20, 20]) if (clear(m[0], m[1] + dy / this.scale)) return { x: m[0], y: m[1] + dy / this.scale };
       }
-      return null;
+      return second;
     }
     _nearestPin(sx, sy, radiusPx, exclude) {
       let best = null, bd = radiusPx;
@@ -1209,7 +1404,7 @@
       return null;
     }
     _insideBox(c, wx, wy) {
-      const b = geom(c.type).box;
+      const b = this._boxOf(c);
       return wx >= c.x + b[0] && wx <= c.x + b[2] && wy >= c.y + b[1] && wy <= c.y + b[3];
     }
     // fixed single-pin parts whose whole body acts as their pin (big touch targets)
@@ -1218,6 +1413,8 @@
       if (c.type === 'OUT' || c.type === 'VDD' || c.type === 'GND') return { comp: c.id, pin: 'P' };
       return null;
     }
+    // v1.6: a supply is no switch. Its body is its pin for a wire that is being drawn; a tap on it alone is still a tap
+    _wireEnd(c) { return this._proxyPin(c) || (this._an && c && c.type === 'IN' && this.kindOf.get(c.id) === 'fixed' ? { comp: c.id, pin: 'P' } : null); }
     _hitTest(sx, sy, ptype) {
       const touch = ptype === 'touch' || ptype === 'pen';
       const s = this.scale;
@@ -1231,7 +1428,15 @@
         // a pin closer to the press than the ✕ badge wins (never delete when aiming at a pin)
         if (db <= (touch ? BADGE_HIT_TOUCH_PX : BADGE_HIT_PX) && !(pin && pin.d < db)) return { kind: 'badge' };
       }
+      // v1.5 play test (phone): the tag of a switch that is out of sight (‹ EN, ‹ CLK) is that switch, so a player who
+      // has zoomed in flips it and presses the clock without leaving the part of the board they are watching
+      // (beside the drawn tag, in the part of its target that only a finger has, the middle of a pin wins)
+      const tag = this._ioTagAt(sx, sy, touch);
+      if (tag && !(tag.off > 0 && pin && pin.d <= PIN_FIRM_PX)) return { kind: 'comp', id: tag.id, tag: true };
+      if (this._an) return this._hitAnalog(sx, sy, w, touch, pin);
       const comp = this._compAt(w[0], w[1], 2 / s);
+      const clock = touch && !this.pending ? this._clockNear(sx, sy) : null;
+      if (clock && (!comp || comp.id === clock.id) && !(pin && pin.d < clock.d)) return { kind: 'comp', id: clock.id };
       // Inside a part's body the body wins unless the press is close to a pin (0.55 R) and nearer to the
       // pin than to the body's centre. At small scales a whole IN switch is within R of its pin, and a tap
       // on the switch must flip it, not start a wire. While a two-tap wire is pending, near pins win.
@@ -1240,9 +1445,14 @@
         const bx = geom(comp.type).box, bc = this.worldToScreen(comp.x + (bx[0] + bx[2]) / 2, comp.y + (bx[1] + bx[3]) / 2);
         pinWins = !!this.pending || pin.d < Math.hypot(bc[0] - sx, bc[1] - sy);
       }
+      // v1.5 play test (phone): on a full board nearly every spot lies within 24 px of some pin, and a drag that was
+      // meant to move the view drew a wire instead (7 of 40 drags on seq-6 and seq-7). A pin that has its wire keeps
+      // a smaller target: from 15 px on the press belongs to the wire under the finger (a tap selects it) or to the
+      // view (a drag moves it). Free pins, and the second tap of a two-tap wire, have the whole 24 px.
+      if (pinWins && touch && !comp && !this.pending && pin.d > PIN_HIT_WIRED_PX && this._hasWire(pin)) pinWins = false;
       // On a phone both 24 px pin targets can cover the entire return loop. Keep the centre
       // of each pin and two-tap wiring reliable, but allow a direct press on the exposed line.
-      if (pinWins && !comp && !this.pending && pin.d > 11) {
+      if (pinWins && !comp && !this.pending && pin.d > PIN_FIRM_PX) {
         const wire = this._wireAt(w, (touch ? 5 : 3) / s);
         if (wire) return wire;
       }
@@ -1252,7 +1462,37 @@
         if (proxy) return { kind: 'pin', pin: proxy, proxy: true };
         return { kind: 'comp', id: comp.id };
       }
-      return this._wireAt(w, (touch ? 14 : 8) / s) || { kind: 'empty' };
+      return this._wireAt(w, (touch ? 14 : 8) / this.scale) || { kind: 'empty' };
+    }
+    _hasWire(pin) {
+      return this.wires.some((w) => (w.a.comp === pin.comp && w.a.pin === pin.pin) || (w.b.comp === pin.comp && w.b.pin === pin.pin));
+    }
+    // the clock button whose middle is within CLOCK_HIT_PX (a square, for a finger) → { id, d } or null. In the
+    // whole-board view of a phone the button is about 25 × 17 px
+    _clockNear(sx, sy) {
+      if (!this._clocks || !this._clocks.size) return null;
+      for (const n of this._clocks) {
+        const c = this.compById.get('IN:' + n);
+        if (!c || this.kindOf.get(c.id) !== 'fixed') continue;
+        const b = geom(c.type).box, q = this.worldToScreen(c.x + (b[0] + b[2]) / 2, c.y + (b[1] + b[3]) / 2);
+        const dx = Math.abs(q[0] - sx), dy = Math.abs(q[1] - sy);
+        if (dx <= CLOCK_HIT_PX && dy <= CLOCK_HIT_PX) return { id: c.id, d: Math.hypot(dx, dy) };
+      }
+      return null;
+    }
+    // the edge tag of a switch at this point (_drawOffscreenIO keeps them; the tag of a lamp is only a name) →
+    // { id, off } or null; off = how far outside the drawn tag the press is, 0 on it.
+    // For a finger a tag is as wide as drawn plus 10 px, and up to 16 px above and below its middle: the nearest wins
+    _ioTagAt(sx, sy, touch) {
+      let best = null, bd = Infinity;
+      for (const t of this._ioTags || []) {
+        if (t.type !== 'IN') continue;
+        const px = touch ? 10 : 0, half = touch ? Math.max(16, t.h / 2) : t.h / 2, my = t.y + t.h / 2;
+        if (sx < t.x - 10 || sx > t.x + t.w + px || Math.abs(sy - my) > half) continue;
+        const d = Math.abs(sy - my);
+        if (d < bd) { bd = d; best = { id: t.id, off: Math.max(0, d - t.h / 2, sx - t.x - t.w) }; }
+      }
+      return best;
     }
     _wireAt(w, tol) {
       let bestW = null, bd = tol * tol;
@@ -1281,7 +1521,7 @@
       }
       const w = this.screenToWorld(sx, sy);
       const c = this._compAt(w[0], w[1], 0);
-      const proxy = this._proxyPin(c);
+      const proxy = this._wireEnd(c);
       if (proxy && !(proxy.comp === from.comp && proxy.pin === from.pin)) return proxy;
       return null;
     }
@@ -1296,11 +1536,27 @@
       try { this.canvas.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
       e.preventDefault();
       const p = this._local(e);
+      // v1.5: while one finger holds a clock button, another finger taps the switches (no pinch): D can be
+      // flipped with CLK held, as the levels' own steps do
+      if (this._held && this._held.pointer != null && e.pointerId !== this._held.pointer) {
+        this._tap2 = { id: e.pointerId, x: p.x, y: p.y, hit: this._hitTest(p.x, p.y, e.pointerType) };
+        return;
+      }
       this.pointers.set(e.pointerId, { x: p.x, y: p.y, type: e.pointerType });
       if (this.pointers.size === 2) { this._startPinch(); return; }
       if (this.pointers.size > 2 || this.pinch) return;
       const hit = e.button === 1 ? { kind: 'empty' } : this._hitTest(p.x, p.y, e.pointerType);
       const g = { id: e.pointerId, hit, sx: p.x, sy: p.y, lx: p.x, ly: p.y, moved: false, mode: null, ptype: e.pointerType };
+      // v1.5: a clock button is 1 from the press to the release, wherever the pointer goes meanwhile
+      const ck = hit.kind === 'comp' ? this._clockOf(hit.id) : null;
+      if (ck) {
+        g.mode = 'press';
+        this.pending = null;
+        this.gesture = g;
+        this._pressClock(ck, { pointer: e.pointerId });
+        this.requestDraw();
+        return;
+      }
       if (hit.kind === 'comp' && this._isMovable(hit.id)) {
         const c = this.compById.get(hit.id);
         const w = this.screenToWorld(p.x, p.y);
@@ -1322,10 +1578,13 @@
         if (e.pointerType === 'mouse' && this.pointers.size === 0) this._hoverAt(p.x, p.y);
         return;
       }
+      if (g.mode === 'press') return;   // a held clock button: no pan, no drag
       if (!g.moved) {
         const slop = g.ptype === 'mouse' ? TAP_SLOP_MOUSE : TAP_SLOP_TOUCH;
         if (Math.hypot(p.x - g.sx, p.y - g.sy) <= slop) return;
         g.moved = true;
+        // v1.6: a drag that starts on a supply draws a wire out of it
+        if (this._an && g.hit.kind === 'comp' && !g.orig) { const end = this._wireEnd(this.compById.get(g.hit.id)); if (end) g.hit = { kind: 'pin', pin: end, proxy: true }; }
         const h = g.hit;
         if (h.kind === 'pin') {
           g.mode = 'wire';
@@ -1354,6 +1613,14 @@
     _pointerUp(e, cancelled) {
       if (this._destroyed) return;
       const p = this._local(e);
+      if (this._tap2 && this._tap2.id === e.pointerId) {   // the second finger's tap while a clock is held
+        const t2 = this._tap2;
+        this._tap2 = null;
+        try { this.canvas.releasePointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+        const c = !cancelled && t2.hit.kind === 'comp' && Math.hypot(p.x - t2.x, p.y - t2.y) <= TAP_SLOP_TOUCH ? this.compById.get(t2.hit.id) : null;
+        if (c && c.type === 'IN' && this.kindOf.get(c.id) === 'fixed' && !this._clockOf(c.id)) { this._emit('toggleInput', { name: c.name || c.id.slice(3) }); this.requestDraw(); }
+        return;
+      }
       this.pointers.delete(e.pointerId);
       try { this.canvas.releasePointerCapture(e.pointerId); } catch (err) { /* ignore */ }
       if (this.pinch) {
@@ -1365,6 +1632,12 @@
       const g = this.gesture;
       if (!g || g.id !== e.pointerId) return;
       this.gesture = null;
+      if (g.mode === 'press') {
+        this._releaseClock();
+        if (e.pointerType === 'mouse') this._hoverAt(p.x, p.y);
+        this.requestDraw();
+        return;
+      }
       if (cancelled) {
         if (g.mode === 'move') this._revertMove(g);
         this.wireDrag = null;
@@ -1462,6 +1735,7 @@
       this.pending = null;
       if (hit.kind === 'comp') {
         const c = this.compById.get(hit.id);
+        if (c && this._clockOf(c.id)) { this.requestDraw(); return; }   // a clock is pressed, not toggled (_pointerDown)
         if (c && c.type === 'IN' && this.kindOf.get(c.id) === 'fixed') {
           this._emit('toggleInput', { name: c.name || c.id.slice(3) });
           this.requestDraw();
@@ -1486,14 +1760,14 @@
         (w.a.comp === b.comp && w.a.pin === b.pin && w.b.comp === a.comp && w.b.pin === a.pin));
       if (dup) { this._emit('invalid', { message: tx('editor.sameWire') }); return false; }
       const wire = { id: this._nextWireId(), a: { comp: a.comp, pin: a.pin }, b: { comp: b.comp, pin: b.pin } };
-      this._wirePlan = null;
+      this._wirePlan = this._wirePlan && this._wirePlan.proposed(a, b);   // the layout that the preview has shown, if it did
       this.wires.push(wire);
       this.wireKind.set(wire.id, 'player');
       if (a.comp === b.comp && this._autoView && this._focused && !this._panned) this._applyFocus();
       const t = nowMs();
       [a, b].forEach((q) => { const p = this._pinWorld(q.comp, q.pin); if (p) this.rings.push({ x: p.x, y: p.y, t0: t }); });
       this.requestDraw();
-      this._emit('change', { reason: 'wire' });
+      this._emit('change', { reason: 'wire', id: wire.id });
       this._emit('wired', { a: pk(a.comp, a.pin), b: pk(b.comp, b.pin) });
       return true;
     }
@@ -1572,9 +1846,57 @@
     // (ui.js calls this when something other than the mouse hid the part tooltip, e.g. a key press)
     resetHover() { this._hoverId = null; }
 
+    // ---------- v1.5: clock buttons (sequence levels) ----------
+    // the clock's input name when the part `id` is a clock button of this level, else null
+    _clockOf(id) {
+      const c = this.compById.get(id);
+      if (!c || c.type !== 'IN' || this.kindOf.get(c.id) !== 'fixed' || !this._clocks || !this._clocks.size) return null;
+      const name = c.name || c.id.slice(3);
+      return this._clocks.has(name) ? name : null;
+    }
+    // the clock the keyboard presses: the first clock of the level that is on the board
+    _keyClock() {
+      if (!this._clocks || !this._clocks.size || !this.level) return null;
+      const n = (this.level.inputs || []).find((x) => this._clocks.has(x) && this.compById.has('IN:' + x));
+      return n || null;
+    }
+    _pressClock(name, by) {
+      if (this._held) { if (this._held.name === name) return; this._releaseClock(); }
+      this._held = Object.assign({ name }, by || {});
+      this._emit('pressInput', { name, down: true, by: by && by.pointer != null ? 'pointer' : 'key' });
+      this.requestDraw();
+    }
+    _releaseClock() {
+      const h = this._held;
+      if (!h) return;
+      this._held = null;
+      if (this.gesture && this.gesture.mode === 'press') this.gesture = null;
+      this._emit('pressInput', { name: h.name, down: false, by: h.pointer != null ? 'pointer' : 'key' });
+      this.requestDraw();
+    }
+    // public: a key press meant for the board while something else has the focus (ui.js: the space bar as the clock). The
+    // board takes the focus, so that the release comes here too. → true when the board can take it
+    pressKey(e) {
+      if (!this.canvas.isConnected || this.canvas.offsetParent === null) return false;
+      try { this.canvas.focus({ preventScroll: true }); } catch (err) { /* ignore */ }
+      this._key(e);
+      return true;
+    }
+    // public: is a clock button being held (pointer or key)? → its name or null
+    heldClock() { return this._held ? this._held.name : null; }
+
     _key(e) {
       const k = e.key;
       this._kbdFocus = true;
+      if ((k === ' ' || k === 'Spacebar' || k === 'Enter') && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        const ck = this._keyClock();
+        if (ck) {
+          e.preventDefault();
+          if (!e.repeat && !this._held) this._pressClock(ck, { key: e.key, code: e.code });
+          this.requestDraw();
+          return;
+        }
+      }
       if (k === 'Delete' || k === 'Backspace') {
         if (this.selection) { e.preventDefault(); this.deleteSelection(); }
       } else if (k === 'Escape') {
@@ -1608,9 +1930,9 @@
     _compRect(id) {
       const c = this.compById.get(id);
       if (!c) return null;
-      const b = geom(c.type).box;
+      const b = this._an ? this._wholeBox(c) : geom(c.type).box;
       const pad = 4;
-      return { x: c.x + b[0] - pad, y: c.y + b[1] - pad, w: b[2] - b[0] + 2 * pad, h: b[3] - b[1] + 2 * pad, round: c.type === 'OUT' };
+      return { x: c.x + b[0] - pad, y: c.y + b[1] - pad, w: b[2] - b[0] + 2 * pad, h: b[3] - b[1] + 2 * pad, round: c.type === 'OUT' && !this._an };
     }
     _targetWorldRect(target) {
       if (!target || typeof target !== 'string') return null;
@@ -1666,6 +1988,7 @@
     _step(t, dt) {
       const sec = dt / 1000;
       this._edgePan(sec);
+      if (this._an) this._stepFlow(sec);
       // short-circuit crackle
       if (this._shortKeys.length && !this.reducedMotion) {
         this._sparkAcc += sec * 22;
@@ -1719,11 +2042,13 @@
     // drawing
     // ------------------------------------------------------------------
     // Zoomed in, a switch or a lamp can be out of sight to the side: a small tag at that edge of the canvas
-    // names it at its height (‹ A1, S0 ›), so the player knows which way to pan or drag a wire.
+    // names it at its height (‹ A1, S0 ›), so the player knows which way to pan or drag a wire. The tag of a
+    // switch works like the switch (_ioTagAt): a tap flips it, a clock is 1 while the finger is down.
     _drawOffscreenIO(ctx) {
       const W = this.W, H = this.H, T = this.theme, dpr = this.dpr;
       let any = false, pins = null;
       const taken = [];
+      this._ioTags = [];
       for (const c of this.comps) {
         if (this.kindOf.get(c.id) !== 'fixed' || (c.type !== 'IN' && c.type !== 'OUT')) continue;
         const p = this.worldToScreen(c.x, c.y);
@@ -1734,7 +2059,8 @@
           pins = [];
           for (const o of this.comps) { const og = geom(o.type); for (const n of og.pinList) pins.push(this.worldToScreen(o.x + og.pins[n][0], o.y + og.pins[n][1])); }
         }
-        const name = c.name || String(c.id).slice(String(c.id).indexOf(':') + 1);
+        const said = this._an ? this._tagVolts(c) : '';   // v1.6: with its voltage
+        const name = (c.name || String(c.id).slice(String(c.id).indexOf(':') + 1)) + (said && ' ' + said);
         const label = left ? '‹ ' + name : name + ' ›';
         const tw = ctx.measureText(label).width, bw = tw + 10, bh = 18;
         const x = left ? 2 : W - 2 - bw;
@@ -1748,10 +2074,11 @@
         }
         if (y == null) continue;
         taken.push([x, y]);
-        const v = this._pinVal(pk(c.id, 'P'));
+        this._ioTags.push({ id: c.id, type: c.type, x, y: y - bh / 2, w: bw, h: bh });
+        const v = this._pinVal(pk(c.id, 'P')), volts = this._an ? this._volt(pk(c.id, 'P')) : null;
         ctx.beginPath(); roundRectPath(ctx, x, y - bh / 2, bw, bh, 5);
         ctx.fillStyle = rgba(T.bg, 0.86); ctx.fill();
-        ctx.strokeStyle = rgba(v && v.v === 1 ? T.cyan : T.muted, 0.7); ctx.lineWidth = 1; ctx.stroke();
+        ctx.strokeStyle = volts != null ? voltPaint(T, volts).core : rgba(v && v.v === 1 ? T.cyan : T.muted, 0.7); ctx.lineWidth = 1; ctx.stroke();
         ctx.fillStyle = v && v.v === 1 ? T.cyan : T.text; ctx.textAlign = 'left';
         ctx.fillText(label, x + 5, y + 0.5);
       }
@@ -1801,13 +2128,15 @@
 
       const drag = this._wirePreview();
       let plan = this.wires.length || drag ? this._routes() : null;
-      if (drag && drag.target) plan = plan.withWire(drag.from, drag.target);
+      if (drag && this._restsOnPin(drag, t)) plan = plan.withWire(drag.from, drag.target);
       this._drawBoard(ctx, t);
+      if (this._an) this._drawWatts(ctx);
       this._drawShortGlow(ctx, t);
-      this._drawWires(ctx, t, plan, drag);
+      if (this._an) this._drawWiresA(ctx, t, plan, drag); else this._drawWires(ctx, t, plan, drag);
       this._drawGroups(ctx);
       for (const comp of this.comps) this._drawComp(ctx, comp, t);
       this._drawPins(ctx, t);
+      if (this._an) this._drawWords(ctx);
       this._drawEffects(ctx, t);
       this._drawInteraction(ctx, t);
       this._drawSelection(ctx, t);
@@ -1931,6 +2260,30 @@
       ctx.lineWidth = width; ctx.strokeStyle = color; ctx.stroke(cv.bridges);
     }
 
+    // v1.5: where the 「?」 (radius r) of each wire stands: on the wire, as near its middle as it can be without covering
+    // a bridge, a branch dot or the 「?」 of another wire. It does not depend on the values, so no mark moves while the
+    // circuit runs. Kept with the plan of the wires: a new plan, or another zoom, places them anew. -> Map(wire id -> [x, y])
+    _markSpots(plan, items, r) {
+      if (plan.marks && plan.marks.r === r) return plan.marks.at;
+      const busy = [], at = new Map();
+      for (const { cv } of items) {
+        for (const j of cv.jumps) busy.push([j.x, j.y, r + j.r + 1]);
+        for (const d of cv.dots) busy.push([d[0], d[1], r + 6]);
+      }
+      const free = (p) => busy.every((b) => Math.hypot(p[0] - b[0], p[1] - b[1]) >= b[2]);
+      for (const { w, cv } of items.slice().sort((a, b) => a.i - b.i)) {
+        if (cv.len < 3 * r) continue;
+        const mid = cv.len / 2;
+        let spot = null;
+        for (let d = 0; d <= mid - r - 2 && !spot; d += r / 2) spot = [mid + d, mid - d].map(cv.at).find(free) || null;
+        if (!spot) spot = cv.at(mid);
+        at.set(w.id, spot);
+        busy.push([spot[0], spot[1], 2 * r + 1]);
+      }
+      plan.marks = { r, at };
+      return at;
+    }
+
     _drawWires(ctx, t, plan, drag) {
       const T = this.theme;
       const items = [];
@@ -1940,7 +2293,7 @@
         if (!cv) return;
         const pv = this._pinVal(pk(w.a.comp, w.a.pin)) || this._pinVal(pk(w.b.comp, w.b.pin));
         const v = pv ? pv.v : null;
-        if (v === '1' || v === 'X') anim = true;
+        if (v === '1' || (v === 'X' && !this._unk)) anim = true;
         items.push({ w, i, cv, v, weak: !!(pv && pv.weak) });
       });
       this._animWires = anim;
@@ -1967,6 +2320,8 @@
           ctx.setLineDash([7, 6]);
           ctx.strokeStyle = rgba(T.muted, 0.77); ctx.lineWidth = this._lw(2, 1.25); this._strokeCurve(ctx, cv);
           ctx.setLineDash([]);
+        } else if (v === 'X' && this._unk) {
+          ctx.strokeStyle = rgba(T.warn, 0.62); ctx.lineWidth = this._lw(2.3, 1.2); this._strokeCurve(ctx, cv);
         } else if (v === 'X') {
           const fl = this.reducedMotion ? 0.8 : 0.35 + 0.65 * hash2(it.i, Math.floor(t / 70));
           ctx.strokeStyle = rgba(T.bad, 0.16 * fl); ctx.lineWidth = this._lw(12); this._strokeCurve(ctx, cv);
@@ -2004,11 +2359,25 @@
       for (const it of items) {
         this._drawBridges(ctx, it.cv, it.color, it.width);
         for (const [x, y] of it.cv.dots) {
-          ctx.fillStyle = it.v === '1' ? T.cyan : it.v === 'X' ? T.bad : T.wireIdle;
+          ctx.fillStyle = it.v === '1' ? T.cyan : it.v === 'X' ? (this._unk ? T.warn : T.bad) : T.wireIdle;
           ctx.beginPath(); ctx.arc(x, y, this._lw(4.3, 2.6), 0, TAU); ctx.fill();
         }
       }
       paint(over);
+      // v1.5: 「?」 on a wire whose value is not known, near its middle and clear of its bridges and dots
+      if (this._unk && items.length) {
+        const rq = Math.max(7.5, 8 / this.scale), spots = this._markSpots(plan, items, rq);
+        for (const it of items) {
+          const pt = it.v === 'X' ? spots.get(it.w.id) : null;
+          if (!pt) continue;
+          ctx.beginPath(); ctx.arc(pt[0], pt[1], rq, 0, TAU);
+          ctx.fillStyle = T.bg; ctx.fill();
+          ctx.strokeStyle = rgba(T.warn, 0.8); ctx.lineWidth = this._lw(1.2, 1); ctx.stroke();
+          ctx.save(); ctx.translate(pt[0], pt[1]);
+          this._text(ctx, '?', 0, 0.5, rq * 1.45, T.warn, 'center', '800');
+          ctx.restore();
+        }
+      }
     }
 
     _drawComp(ctx, c, t) {
@@ -2026,7 +2395,8 @@
         ctx.fillStyle = rgba(this.theme.text, 0.04);
         ctx.beginPath(); roundRectPath(ctx, b[0] - 6, b[1] - 6, b[2] - b[0] + 12, b[3] - b[1] + 12, 8); ctx.fill();
       }
-      switch (g.drawAs) {
+      if (this._an || ANALOG_PARTS[g.drawAs]) this._drawCompA(ctx, c, g, t);
+      else switch (g.drawAs) {
         case 'IN': this._drawIn(ctx, c); break;
         case 'OUT': this._drawOut(ctx, c, t); break;
         case 'VDD': this._drawVdd(ctx, c); break;
@@ -2127,27 +2497,37 @@
       ctx.beginPath(); ctx.arc(0, y0, 6, 0, Math.PI); ctx.stroke();
       ctx.strokeStyle = rgba(T.cyan, 0.16); ctx.lineWidth = this._lw(1, 0.7);
       ctx.beginPath(); roundRectPath(ctx, x0 + 4, y0 + 4, x1 - x0 - 8, y1 - y0 - 8, 3); ctx.stroke();
+      const clock = libClock(c.type);
       for (const name of g.pinList) {
-        const p = g.pins[name];
-        this._text(ctx, name, p[0] < 0 ? x0 + 6 : x1 - 6, p[1], 8.5, T.label, p[0] < 0 ? 'left' : 'right', '600');
+        const p = g.pins[name], mark = name === clock && p[0] < 0 ? CLOCK_MARK : 0;
+        this._text(ctx, name, p[0] < 0 ? x0 + 6 + mark : x1 - 6, p[1], 8.5, T.label, p[0] < 0 ? 'left' : 'right', '600');
+        if (mark) { // the edge-triggered mark of a schematic: a triangle pointing into the body
+          ctx.beginPath(); ctx.moveTo(x0, p[1] - 5); ctx.lineTo(x0 + CLOCK_MARK, p[1]); ctx.lineTo(x0, p[1] + 5);
+          ctx.strokeStyle = T.ink; ctx.lineWidth = this._lw(1.6, 1); ctx.stroke();
+        }
       }
       const label = libShort(c.type);
-      const at = this._chipLabelAt(g, label);
-      this._text(ctx, label, at[0], at[1] + 0.5, label.length > 3 ? 10 : 12, T.text, 'center', '700');
+      const at = this._chipLabelAt(g, label, clock);
+      if (at[2]) { // v1.5: a name that only fits in smaller letters (_chipLabelAt)
+        ctx.font = '700 ' + (this._fontPx(label.length > 3 ? 10 : 12) * at[2]).toFixed(2) + 'px ' + T.fontMono;
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = T.text;
+        ctx.fillText(label, at[0], at[1] + 0.5);
+      } else this._text(ctx, label, at[0], at[1] + 0.5, label.length > 3 ? 10 : 12, T.text, 'center', '700');
       this._idLabel(ctx, c, x0, y0 - 16);
     }
 
     // v1.4 (E7): where a chip's type name stands. In the middle when that is clear of the pin names; a tall chip
     // with a pin on its middle row (ADD4: B3 and S2, CMP4: EQ) moves the name sideways off that pin's name, or
-    // half a row down or up between the pin rows. -> [x, y] relative to the chip's centre
-    _chipLabelAt(g, label) {
+    // half a row down or up between the pin rows. `clock`: the pin whose name stands behind the clock mark (v1.5).
+    // -> [x, y] relative to the chip's centre
+    _chipLabelAt(g, label, clock) {
       const size = label.length > 3 ? 10 : 12, px = this._fontPx(size), ppx = this._fontPx(8.5);
       const key = px.toFixed(1) + '|' + label;
       if (g._labelAt && g._labelKey === key) return g._labelAt;
       const [x0, , x1] = g.box;
       const w = this._textW(label, size, '700'), pad = 3;
       const names = g.pinList.map((n) => {
-        const p = g.pins[n], pw = this._textW(n, 8.5, '600');
+        const p = g.pins[n], pw = this._textW(n, 8.5, '600') + (n === clock && p[0] < 0 ? CLOCK_MARK : 0);
         return p[0] < 0 ? [x0 + 6, p[1] - ppx / 2, x0 + 6 + pw, p[1] + ppx / 2] : [x1 - 6 - pw, p[1] - ppx / 2, x1 - 6, p[1] + ppx / 2];
       });
       const clear = (x, y) => x - w / 2 >= x0 + 4 && x + w / 2 <= x1 - 4 &&
@@ -2156,8 +2536,33 @@
       const leftEnd = Math.max.apply(null, [x0 + 4 - pad].concat(mid.filter((r) => r[0] < 0).map((r) => r[2])));
       const rightEnd = Math.min.apply(null, [x1 - 4 + pad].concat(mid.filter((r) => r[2] > 0).map((r) => r[0])));
       const spots = [[0, 0], [(leftEnd + rightEnd) / 2, 0], [rightEnd - pad - w / 2, 0], [leftEnd + pad + w / 2, 0], [0, 20], [0, -20]];
-      let at = spots[0];
+      let at = null;
       for (const sp of spots) if (clear(sp[0], sp[1])) { at = sp; break; }
+      if (!at) {
+        // v1.5: none of those is clear (a long name on a small chip, DLATCH; RAM2 on a phone, where the text is
+        // large against the body). Every row and half row of the body, nearest the middle first: the name goes into
+        // the free stretch between the pin names its box meets there; first with the usual margin at the body's edge,
+        // then a tight one. To a pin name it always keeps `pad`: with less DLATCH and its Q read as one word, 「DLATCHQ」.
+        const [, y0, , y1] = g.box;
+        // If even that is too narrow, the widest such stretch takes the name in smaller letters (at[2] = the
+        // factor, never under 0.8: DLATCH on a phone is drawn at 0.9).
+        const ys = [0];
+        for (let d = 20; d <= y1 - 10; d += 20) ys.push(d, -d);
+        let widest = null;
+        search:
+        for (const inset of [4, 2]) {
+          for (const y of ys) {
+            if (y - px / 2 < y0 + 2 || y + px / 2 > y1 - 2) continue;
+            const meets = names.filter((r) => r[1] < y + px / 2 && r[3] > y - px / 2);
+            const lo = Math.max.apply(null, [x0 + inset].concat(meets.filter((r) => r[0] < 0).map((r) => r[2] + pad)));
+            const hi = Math.min.apply(null, [x1 - inset].concat(meets.filter((r) => r[2] > 0).map((r) => r[0] - pad)));
+            if (hi - lo >= w) { at = [Math.min(Math.max(0, lo + w / 2), hi - w / 2), y]; break search; }
+            if (inset === 2 && (!widest || hi - lo > widest[1] - widest[0])) widest = [lo, hi, y];
+          }
+        }
+        if (!at && widest && (widest[1] - widest[0]) / w >= 0.8) at = [(widest[0] + widest[1]) / 2, widest[2], Math.floor(100 * (widest[1] - widest[0]) / w) / 100];
+      }
+      if (!at) at = spots[0];
       g._labelAt = at; g._labelKey = key;
       return at;
     }
@@ -2339,7 +2744,47 @@
       ctx.restore();
     }
 
+    // v1.5: a clock input is a push button with a rising-edge arrow; down (and lit) while it is 1
+    _drawClockIn(ctx, c) {
+      const T = this.theme;
+      const pv = this._pinVal(pk(c.id, 'P'));
+      const name = c.name || c.id.slice(3);
+      const on = !!(pv && pv.v === '1') || !!(this._held && this._held.name === name);
+      const hov = this.hover && this.hover.kind === 'comp' && this.hover.id === c.id && !this.gesture;
+      ctx.strokeStyle = on ? rgba(T.cyan, 0.8) : T.lead; ctx.lineWidth = this._lw(2);
+      ctx.beginPath(); ctx.moveTo(26, 0); ctx.lineTo(60, 0); ctx.stroke();
+      // the socket, then the cap: raised (a shadow edge below it) when up, sunk into the socket when down
+      ctx.beginPath(); roundRectPath(ctx, -28, -17, 56, 34, 9);
+      ctx.fillStyle = on ? rgba(T.cyan, 0.14) : T.fillDeep; ctx.fill();
+      ctx.strokeStyle = rgba(T.text, 0.28); ctx.lineWidth = this._lw(1.2, 1); ctx.stroke();
+      const dy = on ? 1.5 : -1.5;
+      if (!on) {
+        ctx.beginPath(); roundRectPath(ctx, -24, -13 + 1.5, 48, 26, 6);
+        ctx.fillStyle = mix(T.muted, T.bg, 0.55); ctx.fill();
+      }
+      ctx.beginPath(); roundRectPath(ctx, -24, -13 + dy, 48, 26, 6);
+      ctx.fillStyle = on ? mix(T.bg, T.cyan, 0.42) : mix(T.muted, T.bg, 0.72); ctx.fill();
+      ctx.strokeStyle = on ? T.cyan : rgba(T.text, hov ? 0.9 : 0.6); ctx.lineWidth = this._lw(2, 1.2); ctx.stroke();
+      // ↑ : the part acts on the way up
+      const col = on ? T.cyanCore : T.text;
+      ctx.strokeStyle = col; ctx.lineWidth = this._lw(2.2, 1.3); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-9, 7 + dy); ctx.lineTo(-9, -7 + dy);
+      ctx.moveTo(-14, -2 + dy); ctx.lineTo(-9, -7.5 + dy); ctx.lineTo(-4, -2 + dy);
+      ctx.stroke();
+      this._text(ctx, on ? '1' : '0', 10, 0.5 + dy, 13, on ? T.cyanCore : T.muted, 'center', '800');
+      this._text(ctx, name, -36, 0.5, 17, T.text, 'right', '700');
+      // the keyboard's button: a ring while the canvas has the keyboard focus
+      if (this._kbdFocus && HAS_DOM && document.activeElement === this.canvas && this._keyClock() === name) {
+        ctx.strokeStyle = rgba(T.cyan, 0.85); ctx.lineWidth = this._lw(1.6, 1.2);
+        ctx.setLineDash([5, 4]);
+        ctx.beginPath(); roundRectPath(ctx, -32, -21, 64, 42, 12); ctx.stroke();
+        ctx.setLineDash([]);
+      }
+    }
+
     _drawIn(ctx, c) {
+      if (this._clocks && this._clocks.size && this._clockOf(c.id)) { this._drawClockIn(ctx, c); return; }
       const T = this.theme;
       const pv = this._pinVal(pk(c.id, 'P'));
       const on = !!(pv && pv.v === '1');
@@ -2377,6 +2822,13 @@
         g2.addColorStop(0, '#fffbe8'); g2.addColorStop(0.45, mix(T.amber, '#ffffff', 0.35)); g2.addColorStop(1, T.amber);
         ctx.fillStyle = g2; ctx.beginPath(); ctx.arc(0, 0, R, 0, TAU); ctx.fill();
         ctx.strokeStyle = mix(T.amber, '#ffffff', 0.3); ctx.lineWidth = this._lw(2, 1.2); ctx.stroke();
+      } else if (v === 'X' && this._unk) {
+        // v1.5: not known (after power-on): a quiet lamp with 「?」 in it
+        ctx.fillStyle = mix(T.bg, T.warn, 0.14); ctx.beginPath(); ctx.arc(0, 0, R, 0, TAU); ctx.fill();
+        ctx.strokeStyle = rgba(T.warn, 0.85); ctx.lineWidth = this._lw(2, 1.2); ctx.stroke();
+        this._text(ctx, '?', 0, 1, 22, T.warn, 'center', '800');
+        this._text(ctx, name, 27, 0.5, 17, T.text, 'left', '700');
+        return;
       } else if (v === 'X') {
         const fl = this.reducedMotion ? 0.8 : 0.4 + 0.6 * hash2(c.x, Math.floor(t / 80));
         const g = ctx.createRadialGradient(0, 0, R * 0.5, 0, 0, R * 2.4);
@@ -2455,7 +2907,7 @@
           const v = pv ? pv.v : null;
           ctx.beginPath(); ctx.arc(x, y, r, 0, TAU);
           if (connected) {
-            ctx.fillStyle = v === '1' ? T.cyan : v === 'X' ? T.bad : v === '0' ? mix(T.wire0, T.text, 0.35) : T.wireIdle;
+            ctx.fillStyle = this._an ? this._pinPaint(key) : v === '1' ? T.cyan : v === 'X' ? (this._unk ? T.warn : T.bad) : v === '0' ? mix(T.wire0, T.text, 0.35) : T.wireIdle;
             ctx.fill();
           } else {
             ctx.fillStyle = T.fillDeep; ctx.fill();
@@ -2525,6 +2977,17 @@
       return { from: this.pending, target, wx: x, wy: y };
     }
 
+    // true when the board is to be drawn with the dragged wire in place: its end is on a pin, and, on a big board, has
+    // been there for a moment (until then only the wire itself is drawn: a drag across a full board passes many pins)
+    _restsOnPin({ target }, t) {
+      const id = target ? pk(target.comp, target.pin) : null;
+      if (id !== this._restPin) { this._restPin = id; this._restSince = t; }
+      if (!id) return false;
+      if (this.wires.length <= BIG_BOARD || t - this._restSince >= SNAP_REST_MS) return true;
+      clearTimeout(this._restTimer);
+      this._restTimer = setTimeout(() => this.requestDraw(), SNAP_REST_MS);
+      return false;
+    }
     _drawPreviewWire(ctx, t, wd, plan) {
       const T = this.theme;
       const cv = wd.target ? plan.get(wd.from, wd.target) : plan.preview(wd.from, null, wd.wx, wd.wy);
@@ -2637,9 +3100,669 @@
       }
       ctx.restore();
     }
+
+    // ------------------------------------------------------------------
+    // v1.6: the analog levels (docs/CONTRACT.md §7, docs/DESIGN-v16-analog.md §5.4 and §5.6)
+    // ------------------------------------------------------------------
+    // the box of a part with its words, relative to it: what the tutorial rings, and what the UI keeps its cards off
+    _wholeBox(c) {
+      const b = this._boxOf(c), f = this._anPx(17, 10.5), join = (a, q) => [Math.min(a[0], q[0]), Math.min(a[1], q[1]), Math.max(a[2], q[2]), Math.max(a[3], q[3])];
+      if (this.kindOf.get(c.id) !== 'fixed') {
+        const p = this._plan().parts.find((q) => q.id === c.id);
+        return p ? join(b, [p.x - c.x, p.y - c.y, p.x + p.w - c.x, p.y + p.h - c.y]) : b;
+      }
+      if (c.type === 'IN') { const w = this._anWidth('0.00 V', f) / 2; return join(b, [-w, -25 - f, w, 25 + f]); }
+      if (c.type !== 'OUT') {
+        const r = this._anPx(13, 9.5), w = (text) => this._anWidth(text, r);
+        return join(b, c.type === 'GND' ? [-20, 4 - r / 2, 26 + w('GND'), 4 + r / 2] : [-120 - w('VDD'), -r / 2, 120 + w('5 V'), r / 2]);
+      }
+      const all = join(b, [-GAUGE_R, -GAUGE_R - 7 - f, this._numberX(c, '0.00 V', f) + this._anWidth('0.00 V', f) / 2, this._numberY(f) + f / 2]);
+      if (!this._load.has(c.id)) return all;
+      const l = this._loadBox(c);
+      return join(all, [l.x - l.w / 2, 0, l.x + l.w / 2, l.y + l.h / 2 + 15]);
+    }
+    // the press boxes of the supplies and the gauges, as _bankHits()
+    _analogHits() {
+      const m = new Map();
+      for (const c of this.comps) if (this.kindOf.get(c.id) === 'fixed' && AN_HIT[c.type]) m.set(c.id, AN_HIT[this._load.has(c.id) ? 'LOAD' : c.type]);
+      return m;
+    }
+    // The part under a press, the one whose middle is nearest when two are: on a phone a resistor is 9 px wide, so a body
+    // counts as at least 16 px to every side for a finger.
+    _partAt(wx, wy, touch) {
+      const least = (touch ? 16 : 2) / this.scale;
+      let best = null, bd = Infinity;
+      for (const c of this.comps) {
+        const fixed = this._ioHit.get(c.id), b = fixed || geom(c.type).hit, mx = (b[0] + b[2]) / 2, my = (b[1] + b[3]) / 2;
+        const hx = (b[2] - b[0]) / 2, hy = (b[3] - b[1]) / 2, grow = (h) => (touch ? Math.max(h, fixed ? h : least) : h + least);
+        if (Math.abs(wx - c.x - mx) > grow(hx) || Math.abs(wy - c.y - my) > grow(hy)) continue;
+        const d = Math.hypot(wx - c.x - mx, wy - c.y - my);
+        if (d <= bd) { bd = d; best = c; }
+      }
+      return best;
+    }
+    // _hitTest() on an analog level. The words beside a part are the part (a finger goes for the value), the voltage of a net
+    // is its wire. A press belongs to a part when it is nearer to its middle than to a pin (on a phone its pins stand 14 px
+    // from the middle), and to its words unless it is right at a pin; while a two-tap wire waits for its other end, a pin
+    // in reach always wins.
+    _hitAnalog(sx, sy, w, touch, pin) {
+      const m = (touch ? 3 : 0) / this.scale, on = (q) => w[0] >= q.x - m && w[0] <= q.x + q.w + m && w[1] >= q.y - m && w[1] <= q.y + q.h + m;
+      const lay = this._plan(), near = this._partAt(w[0], w[1], touch), inside = !!near && this._insideBox(near, w[0], w[1]);
+      const word = inside ? null : lay.parts.find(on), c = word ? this.compById.get(word.id) : near;
+      if (pin) {
+        let wins = !c || !!this.pending;
+        if (!wins && word) wins = pin.d <= (touch ? 10 : 7);
+        else if (!wins) { const b = this._boxOf(c), q = this.worldToScreen(c.x + (b[0] + b[2]) / 2, c.y + (b[1] + b[3]) / 2); wins = pin.d < Math.hypot(q[0] - sx, q[1] - sy) && (touch || pin.d <= PIN_HIT_PX * 0.55 || !inside); }
+        if (wins) return { kind: 'pin', pin: { comp: pin.comp, pin: pin.pin } };
+      }
+      if (c) {
+        const end = this.pending ? this._wireEnd(c) : this._proxyPin(c);
+        return end ? { kind: 'pin', pin: end, proxy: true } : { kind: 'comp', id: c.id };
+      }
+      const n = this._av && this._av.live ? lay.nets.find(on) : null, hit = n ? { kind: 'wire', id: n.on } : this._wireAt(w, (touch ? 14 : 8) / this.scale) || { kind: 'empty' };
+      if (hit.kind !== 'empty') return hit;
+      // nothing there: a press between a part and its words is that part
+      let best = null, bd = Infinity;
+      for (const p of lay.parts) {
+        const q = this.compById.get(p.id), b = this._wholeBox(q), x = w[0] - q.x, y = w[1] - q.y, d = Math.hypot(x - (b[0] + b[2]) / 2, y - (b[1] + b[3]) / 2);
+        if (x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3] && d < bd) { bd = d; best = q; }
+      }
+      return best ? { kind: 'comp', id: best.id } : hit;
+    }
+
+    // ---------- what setSimResult() was given, ready to draw ----------
+    // this._av = { live, volts, parts, flow, share, short }
+    //   live   the board has volts. Without them (nothing could be computed) it is drawn dead
+    //   flow   Map(wire id | output id -> units/s of its dots, + from end a to end b): an output id is the lead of its load
+    //   share  Map(part id | output id -> 0 … 1 of the board's watts): an output id is its load
+    //   short  Set of the pins of a net that two supplies share
+    _takeVolts(sim) {
+      const live = !!(sim && sim.ok !== false && sim.volts);
+      const av = this._av = { live, volts: live ? sim.volts : {}, parts: (live && sim.parts) || {}, flow: new Map(), share: new Map(), short: new Set() };
+      // where it sparks. A load is no part of the board: when it burns, it sparks at its output
+      this._shortKeys = ((sim && sim.short) || []).filter((k) => this._pinPosByKey(k));
+      if (sim && sim.burnt && !this._shortKeys.length) this._shortKeys = this.comps.filter((c) => c.type === 'OUT').map((c) => pk(c.id, 'P'));
+      if (!live) { this._shortKeys.forEach((k) => av.short.add(k)); return; }
+      const amps = sim.wires || {}, into = new Map(), watts = new Map();
+      for (const w of this.wires) {
+        const i = amps[w.id];
+        if (!i) continue;
+        if (Math.abs(i) >= FLOW_MIN) av.flow.set(w.id, Math.sign(i) * flowSpeed(Math.abs(i)));
+        for (const [end, sign] of [[w.a, -1], [w.b, 1]]) if (this._load.has(end.comp)) into.set(end.comp, (into.get(end.comp) || 0) + sign * i);
+      }
+      for (const id in av.parts) if (this.compById.has(id)) watts.set(id, av.parts[id].p);
+      into.forEach((i, id) => {
+        watts.set(id, i * av.volts[pk(id, 'P')]);
+        if (Math.abs(i) >= FLOW_MIN) av.flow.set(id, Math.sign(i) * flowSpeed(Math.abs(i)));
+      });
+      let all = 0;
+      watts.forEach((p) => { if (p > 0) all += p; });
+      all = Math.max(all, sim.power || 0, WATT_MIN);
+      watts.forEach((p, id) => { if (p / all > 0.004) av.share.set(id, Math.min(1, p / all)); });
+    }
+    // the voltage of a pin: a number, null (it floats), undefined (the board has no volts)
+    _volt(key) { const av = this._av; return av && av.live ? av.volts[key] : undefined; }
+    _pinPaint(key) {
+      const v = this._volt(key);
+      if (this._av && this._av.short.has(key)) return this.theme.bad;
+      return typeof v === 'number' ? voltPaint(this.theme, v).core : this.theme.wireIdle;
+    }
+    // the dots go on by the speed of their wire; when the speed changes they go on from where they are
+    _stepFlow(sec) {
+      if (!this._av || this.reducedMotion) return;
+      const gap = this._flowGap();
+      this._av.flow.forEach((speed, id) => {
+        const d = ((this._phase.get(id) || 0) + speed * sec) % gap;
+        this._phase.set(id, d < 0 ? d + gap : d);
+      });
+    }
+    _flowGap() { return Math.max(26, 15 / this.scale); }     // units from dot to dot: as on the other levels, on a phone 15 px
+
+    // ---------- where the words stand ----------
+    // world-unit size of a text: `size`, but at least `minPx` CSS px on the screen, and never over 30 units
+    _anPx(size, minPx) { return Math.min(30, Math.max(size, minPx / this.scale)); }
+    _anFont(px, weight, ui) { return (weight || '700') + ' ' + px.toFixed(2) + 'px ' + (ui ? this.theme.fontUi : this.theme.fontMono); }
+    _anText(ctx, str, x, y, px, color, align, weight, ui) {
+      ctx.font = this._anFont(px, weight, ui); ctx.textAlign = align || 'left'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = color; ctx.fillText(str, x, y);
+    }
+    _anWidth(str, px, weight, ui) { this.ctx.font = this._anFont(px, weight, ui); return this.ctx.measureText(str).width; }
+    _planKey() {
+      let h = 17;
+      const num = (n) => { h = Math.imul(h ^ (n | 0), 16777619); };
+      const str = (s) => { for (let i = 0; i < s.length; i++) num(s.charCodeAt(i)); num(1); };
+      num(this.scale * 1e4);
+      for (const c of this.comps) { str(c.id); str(c.type); num(c.x); num(c.y); }
+      for (const w of this.wires) { str(w.id); str(w.a.comp); str(w.a.pin); str(w.b.comp); str(w.b.pin); }
+      return h;
+    }
+    // The places of all words that are not part of a symbol: the id and the value of every part, and the voltage of every
+    // net that has no supply, gauge or rail (they show theirs). Worked out again when a part, a wire or the zoom changed,
+    // not while only the volts or a value change: the words keep still under a scan bar.
+    // -> { key, curves: [the curve of this.wires[i]], parts: [{ id, x, y, w, h, side, over, letters: [{ n, x, y, r, al }] }], nets: [{ wire, on, pins, x, y, w, h }] }
+    //    (x, y, w, h: the box; side 'r' | 'l' | 'a' | 'b' of the part; over: a wire runs behind it; letters: those of its pins, r: the box)
+    _plan() {
+      const key = this._planKey(), old = this._lay;
+      if (old && old.key === key) return old;
+      const lay = this._lay = { key, curves: this.wires.map((w) => this._curveFor(w.a, w.b)), parts: [], nets: [] };
+      const at = (c, b, m) => [c.x + b[0] - m, c.y + b[1] - m, c.x + b[2] + m, c.y + b[3] + m];
+      const meet = (a, b) => Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]));
+      const solid = [], pins = [], words = [];
+      for (const c of this.comps) {
+        const fixed = this.kindOf.get(c.id) === 'fixed', g = geom(c.type);
+        solid.push([at(c, fixed ? this._keepOf(c) : g.box, 2), c]);
+        for (const n of g.pinList) { const p = g.pins[n]; pins.push([c.x + p[0] - 9, c.y + p[1] - 9, c.x + p[0] + 9, c.y + p[1] + 9]); }
+      }
+      const wires = lay.curves.map((cv) => {
+        if (!cv) return null;
+        const b = [Infinity, Infinity, -Infinity, -Infinity];
+        for (let i = 0; i < cv.pts.length; i += 2) { b[0] = Math.min(b[0], cv.pts[i]); b[1] = Math.min(b[1], cv.pts[i + 1]); b[2] = Math.max(b[2], cv.pts[i]); b[3] = Math.max(b[3], cv.pts[i + 1]); }
+        return b;
+      });
+      const crossed = (r, k) => {
+        const b = wires[k], p = lay.curves[k] && lay.curves[k].pts;
+        if (!b || rectGap(r, b) > 0) return 0;
+        let n = 0;
+        for (let i = 2; i < p.length && n < 3; i += 2) if (segHitsRect(p[i - 2], p[i - 1], p[i], p[i + 1], r)) n++;
+        return n;
+      };
+      // how bad a place is: on a part, a pin, another word or the edge of the board, across a wire
+      const badness = (r, own, wire) => {
+        let bad = r[0] < 4 || r[1] < 4 || r[2] > BOARD_W - 4 || r[3] > BOARD_H - 4 ? 150 : 0;
+        for (const [q, c] of solid) if (c !== own) { const m = meet(r, q); if (m) bad += 120 + m * 0.05; }
+        for (const q of pins) if (meet(r, q)) bad += 60;
+        for (const q of words) { const m = meet(r, q); if (m) bad += 140 + m * 0.05; }
+        for (let k = 0; k < wires.length; k++) if (k !== wire) bad += 14 * crossed(r, k);
+        return bad;
+      };
+      const best = (spots, w, h, own, was) => {
+        let pick = null, low = Infinity;
+        spots.forEach((s, k) => {
+          const r = [s[0], s[1], s[0] + w, s[1] + h], b = badness(r, own, s[3]) + s[2] - (k === was ? 6 : 0);
+          if (b < low) { low = b; pick = { k, x: s[0], y: s[1], w, h, side: s[4], wire: s[3] }; }
+        });
+        words.push([pick.x - 3, pick.y - 3, pick.x + w + 3, pick.y + h + 3]);
+        return pick;
+      };
+      // --- the id over the value, beside a standing part, above or below a lying one
+      const fId = this._anPx(14, 9), fVal = this._anPx(16, 10.5), fPin = this._anPx(9.5, 8), gap = 10, was = new Map(old ? old.parts.map((p) => [p.id, p.k]) : []);
+      for (const c of this.comps) {
+        if (this.kindOf.get(c.id) === 'fixed') continue;
+        const g = geom(c.type), b = g.box, has = c.value != null;
+        const w = Math.max(this._anWidth(c.id, fId, '600'), has ? this._widest(c, fVal) : 0), h = fId * 1.08 + (has ? fVal * 1.1 : 0);
+        const X = (x) => c.x + x, Y = (y) => c.y + y, r = X(b[2] + gap), l = X(b[0] - gap) - w, up = Y(b[1] - gap + 3) - h, dn = Y(b[3] + gap - 3), mid = Y(-h / 2);
+        const lies = g.pinList.every((n) => !g.pins[n][3]);         // every pin points sideways
+        const gate = g.pinList.some((n) => g.pins[n][2] < 0);       // … or one of them: nothing in front of a gate
+        const spots = lies ? [[X(-w / 2), up, 0, -1, 'a'], [X(-w / 2), dn, 3, -1, 'b'], [X(b[0]), up, 5, -1, 'a'], [X(b[2]) - w, up, 6, -1, 'a'], [X(b[0]), dn, 8, -1, 'b'], [X(b[2]) - w, dn, 9, -1, 'b']]
+          : [[r, mid, 0, -1, 'r'], [l, gate ? Y(-10 - fPin) - h : mid, 4, -1, 'l'], [r, mid - 22, 6, -1, 'r'], [r, mid + 22, 7, -1, 'r'], [l, gate ? Y(13) : mid - 22, 9, -1, 'l'], [l, gate ? Y(20) : mid + 22, 10, -1, 'l']];
+        const p = best(spots, w, h, c, was.get(c.id));
+        p.id = c.id;
+        p.over = lay.curves.some((cv, k) => crossed([p.x, p.y, p.x + w, p.y + h], k) > 0);
+        lay.parts.push(p);
+      }
+      // --- the letters of its pins, beside the leads: on the side away from the words, or on the other one when a wire runs there
+      const rPin = this._lw(3.6, 2.6), names = [];
+      for (const p of lay.parts) {
+        const c = this.compById.get(p.id), L = PIN_LETTERS[c.type] || {};
+        p.letters = Object.keys(L).map((n) => {
+          const [px, py, way] = L[n], first = way === 'x' ? (p.side === 'l' ? 1 : -1) : way === 'g' || p.side === 'b' ? -1 : 1, w = this._anWidth(n, fPin, '600');
+          let pick = null, low = Infinity;
+          for (const s of [first, -first]) {
+            const x = c.x + px + (way === 'x' ? s * Math.max(7, rPin + 3) : 0), y = c.y + py + (way === 'x' ? 0 : s * (Math.max(5, rPin) + fPin / 2));
+            const x0 = way !== 'x' ? x - w / 2 : s > 0 ? x : x - w, r = [x0 - 2, y - fPin / 2 - 1, x0 + w + 2, y + fPin / 2 + 1], b = badness(r, c, -1);
+            if (b < low) { low = b; pick = { n, x, y, r, al: way !== 'x' ? 'center' : s > 0 ? 'left' : 'right' }; }
+          }
+          names.push(pick.r);
+          return pick;
+        });
+      }
+      words.push(...names);
+      // --- one voltage for every net without a supply, a gauge or a rail, on its longest wire
+      const up = new Map(), top = (k) => { while (up.get(k) !== k) k = up.get(k); return k; }, nets = new Map();
+      this.wires.forEach((w, i) => {
+        if (!lay.curves[i]) return;
+        const a = pk(w.a.comp, w.a.pin), b = pk(w.b.comp, w.b.pin);
+        if (!up.has(a)) up.set(a, a);
+        if (!up.has(b)) up.set(b, b);
+        up.set(top(a), top(b));
+      });
+      up.forEach((_, k) => { const n = top(k); if (!nets.has(n)) nets.set(n, { pins: [], wires: [], named: false }); nets.get(n).pins.push(k); if (this.kindOf.get(splitKey(k)[0]) === 'fixed') nets.get(n).named = true; });
+      this.wires.forEach((w, i) => { if (lay.curves[i]) nets.get(top(pk(w.a.comp, w.a.pin))).wires.push(i); });
+      const fNet = this._anPx(15, 10), nw = this._anWidth('0.00 V', fNet) + fNet * 0.9, nh = fNet * 1.42, wasNet = new Map(old ? old.nets.map((n) => [n.wire, n.k]) : []);
+      const list = Array.from(nets.values()).filter((n) => !n.named), len = (i) => lay.curves[i].len;
+      list.forEach((n) => n.wires.sort((a, b) => len(b) - len(a)));
+      list.sort((a, b) => len(a.wires[0]) - len(b.wires[0]));          // a short wire has fewer places: it chooses first
+      for (const n of list) {
+        const spots = [];
+        n.wires.slice(0, 3).forEach((i, k) => {
+          const cv = lay.curves[i], more = k * 45;
+          for (const t of [0.5, 0.42, 0.58, 0.34, 0.66, 0.26, 0.74, 0.18, 0.82]) { const p = cv.at(cv.len * t); spots.push([p[0] - nw / 2, p[1] - nh / 2, more + Math.abs(t - 0.5) * 24, i]); }
+          for (const t of [0.5, 0.3, 0.7]) {                           // beside it, close or a little farther away
+            const p = cv.at(cv.len * t), q0 = cv.at(cv.len * t - 2), q1 = cv.at(cv.len * t + 2), dx = q1[0] - q0[0], dy = q1[1] - q0[1], d = Math.hypot(dx, dy) || 1;
+            const nx = -dy / d, ny = dx / d, near = Math.abs(nx) * nw / 2 + Math.abs(ny) * nh / 2 + 9;
+            for (const off of [near, -near, near + 16, -near - 16]) spots.push([p[0] + nx * off - nw / 2, p[1] + ny * off - nh / 2, more + 30 + Math.abs(off) - near + Math.abs(t - 0.5) * 24, i]);
+          }
+        });
+        const p = best(spots, nw, nh, null, wasNet.get(this.wires[n.wires[0]].id));
+        p.pins = n.pins; p.on = this.wires[p.wire].id; p.wire = this.wires[n.wires[0]].id;
+        lay.nets.push(p);
+      }
+      return lay;
+    }
+    // the width of the widest value this kind of part can have here: its words keep their place while a slider moves
+    _widest(c, px) {
+      const A = SPICE.analog, list = A && this.level ? A.steps(this.level, c.type) : null;
+      const key = c.type + px.toFixed(2);
+      let w = this._valueW.get(key);
+      if (w === undefined) { w = Math.max.apply(null, (list || []).map((v) => this._anWidth(A.card(v), px)).concat(0)); this._valueW.set(key, w); }
+      return Math.max(w, this._anWidth(this._cardOf(c.value), px));
+    }
+    _cardOf(v) {
+      const all = (this._cards = this._cards || new Map());
+      if (!all.has(v)) all.set(v, SPICE.analog ? SPICE.analog.card(v) : String(v));
+      return all.get(v);
+    }
+
+    // ---------- drawing ----------
+    // watts: a warm glow behind a part, by its share of what the whole board uses (a load: behind its box)
+    _drawWatts(ctx) {
+      if (!this._av || !this._av.share.size) return;
+      const T = this.theme;
+      this._av.share.forEach((share, id) => {
+        const c = this.compById.get(id);
+        if (!c) return;
+        const load = c.type === 'OUT', k = Math.sqrt(share), R = 34 + 34 * k, x = c.x + (load ? 6 : 0), y = c.y + (load ? this._loadBox(c).y : 0);
+        const g = ctx.createRadialGradient(x, y, 0, x, y, R), hue = mix(T.amber, T.bad, 0.38 * k);
+        g.addColorStop(0, rgba(hue, 0.62 * k)); g.addColorStop(0.42, rgba(hue, 0.32 * k)); g.addColorStop(1, rgba(hue, 0));
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, R, 0, TAU); ctx.fill();
+      });
+    }
+    // the dots of a current: a dark ring keeps them apart from a wire as bright as they are
+    _beads(ctx, each) {
+      const T = this.theme, ring = new Path2D(), halo = new Path2D(), core = new Path2D();
+      const rh = this._lw(4.6, 2.8), rr = this._lw(3.2, 2.1), rc = this._lw(2, 1.35);
+      each((p) => {
+        halo.moveTo(p[0] + rh, p[1]); halo.arc(p[0], p[1], rh, 0, TAU);
+        ring.moveTo(p[0] + rr, p[1]); ring.arc(p[0], p[1], rr, 0, TAU);
+        core.moveTo(p[0] + rc, p[1]); core.arc(p[0], p[1], rc, 0, TAU);
+      });
+      ctx.fillStyle = rgba(T.cyan, 0.3); ctx.fill(halo);
+      ctx.fillStyle = rgba(T.bg, 0.85); ctx.fill(ring);
+      ctx.fillStyle = mix(T.cyan, '#ffffff', 0.8); ctx.fill(core);
+    }
+    _drawWiresA(ctx, t, plan, drag) {
+      const T = this.theme, av = this._av, lay = this._plan();
+      const sel = this.selection && this.selection.kind === 'wire' ? this.selection.id : null;
+      const hov = this.hover && this.hover.kind === 'wire' && !this.gesture ? this.hover.id : null;
+      const items = [];
+      this.wires.forEach((w, i) => {
+        const cv = lay.curves[i];
+        if (!cv) return;
+        const a = pk(w.a.comp, w.a.pin), b = pk(w.b.comp, w.b.pin), va = this._volt(a), v = va === undefined ? this._volt(b) : va;
+        const short = !!av && av.short.has(a) && av.short.has(b);
+        items.push({ w, i, cv, v, short, z: short ? 99 : v == null ? -99 : v });
+      });
+      items.sort((a, b) => a.z - b.z);            // the higher voltage lies on top
+      const stroke = (style, w, min, cv) => { ctx.strokeStyle = style; ctx.lineWidth = this._lw(w, min); this._strokeCurve(ctx, cv); };
+      for (const it of items) {
+        const { w, i, cv, v, short } = it;
+        if (w.id === sel) stroke(rgba(T.magenta, 0.4), 11, 1, cv);
+        else if (w.id === hov) stroke(rgba(T.text, 0.12), 10, 1, cv);
+        if (short) {
+          const fl = this.reducedMotion ? 0.8 : 0.35 + 0.65 * hash2(i, Math.floor(t / 70));
+          stroke(rgba(T.bad, 0.16 * fl), 12, 1, cv); stroke(rgba(T.bad, 0.55 + 0.45 * fl), 2.5, 1.2, cv);
+        } else if (v === null) {
+          ctx.setLineDash([this._lw(7, 4), this._lw(6, 4.5)]); stroke(rgba(T.muted, 0.6), 2, 1.1, cv); ctx.setLineDash([]);
+        } else if (v === undefined) stroke(rgba(T.wireIdle, this._av ? 0.55 : 1), 2.3, 1.2, cv);
+        else {
+          const p = voltPaint(T, v);
+          if (p.glows) { stroke(p.outer, 12, 1, cv); stroke(p.inner, 5.5, 1, cv); }
+          stroke(p.core, 2.4, 1.3, cv);
+        }
+        it.color = ctx.strokeStyle; it.width = ctx.lineWidth;
+      }
+      this._animWires = !!av && av.flow.size > 0;
+      if (this._animWires && !this.reducedMotion) {
+        const gap = this._flowGap();
+        this._beads(ctx, (dot) => {
+          for (const { w, cv } of items) if (av.flow.has(w.id) && cv.len > 4) for (let d = this._phase.get(w.id) || 0; d < cv.len; d += gap) dot(cv.at(d));
+        });
+      }
+      if (drag && plan) this._drawPreviewWire(ctx, t, drag, plan);
+      // the bridges and the joints of the routed wires, in the colour of their net
+      for (const it of items) {
+        if (it.cv.jumps.length) this._drawBridges(ctx, it.cv, it.color, it.width);
+        for (const [x, y] of it.cv.dots) { ctx.fillStyle = it.color; ctx.beginPath(); ctx.arc(x, y, this._lw(3.6, 2.2), 0, TAU); ctx.fill(); }
+      }
+    }
+
+    _drawCompA(ctx, c, g, t) {
+      const T = this.theme, type = g.drawAs;
+      if (type === 'IN') return this._drawSupply(ctx, c);
+      if (type === 'OUT') return this._drawGauge(ctx, c, t);
+      if (type === 'VDD' || type === 'GND') return this._drawRail(ctx, c);
+      const live = this._av && this._av.parts[c.id], on = live ? conducts(live.i) : 0;
+      const volt = (pin) => this._volt(pk(c.id, pin)), net = (pin) => { const v = volt(pin); return typeof v === 'number' ? voltPaint(T, v).core : T.lead; };
+      // a line through the points x, y, x, y, …
+      const line = (style, w, min, ...p) => {
+        ctx.strokeStyle = style; ctx.lineWidth = this._lw(w, min); ctx.beginPath(); ctx.moveTo(p[0], p[1]);
+        for (let i = 2; i < p.length; i += 2) ctx.lineTo(p[i], p[i + 1]);
+        ctx.stroke();
+      };
+      const body = (...p) => {
+        ctx.beginPath(); ctx.moveTo(p[0], p[1]);
+        for (let i = 2; i < p.length; i += 2) ctx.lineTo(p[i], p[i + 1]);
+        ctx.closePath(); ctx.fillStyle = T.fill; ctx.fill();
+        if (on) { ctx.fillStyle = rgba(T.cyan, 0.5 * on); ctx.fill(); }
+        ctx.strokeStyle = T.ink; ctx.lineWidth = this._lw(2.2, 1.3); ctx.stroke();
+      };
+      switch (type) {
+        case 'R': {
+          const v1 = volt('1'), v2 = volt('2'), z = [];
+          line(net('1'), 2.2, 1.3, 0, -40, 0, -22); line(net('2'), 2.2, 1.3, 0, 22, 0, 40);
+          for (let i = 0; i <= 8; i++) z.push(i === 0 || i === 8 ? 0 : i % 2 ? 9 : -9, -22 + i * 5.5);
+          line(typeof v1 === 'number' && typeof v2 === 'number' ? voltStops(ctx.createLinearGradient(0, -22, 0, 22), T, v1, v2) : T.ink, 2.4, 1.4, ...z);
+          break;
+        }
+        case 'C': {
+          const v = live ? Math.min(1, Math.abs(live.v) / 5) : 0;
+          if (v) { ctx.fillStyle = rgba(T.cyan, 0.3 * v); ctx.fillRect(-13, -5, 26, 10); }     // what it holds
+          line(net('1'), 2.2, 1.3, 0, -40, 0, -6); line(net('2'), 2.2, 1.3, 0, 6, 0, 40);
+          line(typeof volt('1') === 'number' ? net('1') : T.ink, 3.4, 1.8, -15, -6, 15, -6); line(typeof volt('2') === 'number' ? net('2') : T.ink, 3.4, 1.8, -15, 6, 15, 6);
+          break;
+        }
+        case 'D': case 'DZ':
+          ctx.save();
+          if (type === 'DZ') ctx.rotate(-Math.PI / 2);                        // it stands: A below, K above
+          line(net('A'), 2.2, 1.3, -40, 0, -12, 0); line(net('K'), 2.2, 1.3, 12, 0, 40, 0);
+          body(-12, -13, 12, 0, -12, 13);
+          if (type === 'DZ') line(T.ink, 2.8, 1.5, 6, -18, 12, -13, 12, 13, 18, 18); else line(T.ink, 2.8, 1.5, 12, -14, 12, 14);
+          ctx.restore();
+          break;
+        case 'NPN':
+          ctx.beginPath(); ctx.arc(4, 0, 26, 0, TAU); ctx.fillStyle = T.fill; ctx.fill();
+          ctx.strokeStyle = rgba(T.text, 0.3); ctx.lineWidth = this._lw(1.4, 0.9); ctx.stroke();
+          line(net('B'), 2.2, 1.3, -40, 0, -8, 0);
+          line(net('C'), 2.2, 1.3, 20, -40, 20, -19, -8, -7); line(net('E'), 2.2, 1.3, -8, 7, 20, 19, 20, 40);
+          ctx.fillStyle = typeof volt('E') === 'number' ? mix(net('E'), T.text, 0.55) : T.ink;      // the arrow points the way of the current
+          ctx.beginPath(); ctx.moveTo(17.5, 18); ctx.lineTo(6, 18.2); ctx.lineTo(9.8, 9.6); ctx.closePath(); ctx.fill();
+          this._channel(ctx, -8, 16, on, 4);
+          break;
+        case 'INV':
+          line(net('A'), 2.2, 1.3, -60, 0, -26, 0); line(net('Y'), 2.2, 1.3, 30, 0, 60, 0);
+          body(-26, -24, 20, 0, -26, 24);
+          ctx.beginPath(); ctx.arc(25, 0, 5, 0, TAU); ctx.fillStyle = T.fill; ctx.fill(); ctx.stroke();
+          if (12 * this.scale >= 8) this._anText(ctx, 'INV', -12.5, 0.5, 12, T.text, 'center', '700');   // smaller it is only a blur
+          break;
+        case 'NMOS': case 'PMOS': {
+          const p = type === 'PMOS', up = p ? 'S' : 'D', down = p ? 'D' : 'S', src = p ? -16 : 16;
+          line(net('G'), 2.2, 1.3, -40, 0, p ? -25 : -14, 0);
+          line(net(up), 2.2, 1.3, -6, -16, 20, -16, 20, -40); line(net(down), 2.2, 1.3, -6, 16, 20, 16, 20, 40);
+          line(net('S'), 1.8, 1.1, -6, 0, 20, 0, 20, src);
+          ctx.fillStyle = T.ink; ctx.beginPath();
+          if (p) { ctx.moveTo(12, 0); ctx.lineTo(3, -4.5); ctx.lineTo(3, 4.5); } else { ctx.moveTo(-4, 0); ctx.lineTo(5, -4.5); ctx.lineTo(5, 4.5); }
+          ctx.closePath(); ctx.fill();
+          line(typeof volt('G') === 'number' ? net('G') : T.ink, 2.8, 1.5, -14, -18, -14, 18);
+          if (p) { ctx.beginPath(); ctx.arc(-20, 0, 5, 0, TAU); ctx.fillStyle = T.fill; ctx.fill(); ctx.strokeStyle = T.ink; ctx.lineWidth = this._lw(2, 1.2); ctx.stroke(); }
+          this._channel(ctx, -6, 22, on, 3.2, true);
+          break;
+        }
+        default: this._drawGate(ctx, c); break;        // no such part on an analog level
+      }
+    }
+    // the bar a transistor's current goes through: lit as far as it conducts; the channel of a MOS has gaps when it does not
+    _channel(ctx, x, h, on, w, gaps) {
+      const T = this.theme;
+      const bar = (style, width, min) => { ctx.strokeStyle = style; ctx.lineWidth = this._lw(width, min); ctx.beginPath(); ctx.moveTo(x, -h); ctx.lineTo(x, h); ctx.stroke(); };
+      if (gaps) {
+        ctx.strokeStyle = rgba(T.text, 0.55); ctx.lineWidth = this._lw(w, 1.5); ctx.beginPath();
+        for (const [a, b] of [[-h, -h / 2], [-h / 4.4, h / 4.4], [h / 2, h]]) { ctx.moveTo(x, a); ctx.lineTo(x, b); }
+        ctx.stroke();
+      } else bar(T.ink, w, 1.8);
+      if (on > 0) { bar(rgba(T.cyan, 0.3 * on), 10, 1); bar(rgba(T.cyan, 0.25 + 0.75 * on), w, 1.8); }
+    }
+
+    // ---------- supplies, rails, gauges ----------
+    // what a supply gives now (V), also while the board is dead: the scan bar still says it
+    _supplyNow(c) {
+      const name = c.name || c.id.slice(3), p = this.sim && this.sim.place && this.sim.place.inputs, v = this._volt(pk(c.id, 'P'));
+      if (p && isFinite(p[name])) return p[name];
+      if (typeof v === 'number') return v;
+      const s = this.level && this.level.sources && this.level.sources[name];
+      return s && isFinite(s.dc) ? s.dc : null;
+    }
+    // … in words: as at the scan bar for the one it moves
+    _supplySays(c) {
+      const s = this._supply.get(c.id), v = this._supplyNow(c), A = SPICE.analog;
+      if (v == null) return '';
+      if (s && s.swept && A && this.sim && this.sim.place) return A.place(this.level, this.sim.place.x).value;
+      return s && s.kind === 'battery' && A ? A.show(v, 'V') : sayVolts(v);
+    }
+    // the largest voltage it gives on this level
+    _supplyTop(c) {
+      const L = this.level || {}, s = (L.sources || {})[c.name || c.id.slice(3)] || {}, a = L.analysis || {}, sup = this._supply.get(c.id);
+      if (sup && sup.swept) return Math.max(Math.abs(a.from), Math.abs(a.to)) || 1;
+      return Math.max.apply(null, (s.pulse ? s.pulse.slice(0, 2) : s.sin ? [Math.abs(s.sin[0]) + Math.abs(s.sin[1])] : [s.dc || 1]).map(Math.abs)) || 1;
+    }
+    // an amber arrow through a symbol, as a schematic marks a part that can be turned: its value is the one the scan bar moves
+    _sweptArrow(ctx, x0, y0, x1, y1, dim) {
+      const T = this.theme, col = dim ? mix(T.amber, T.bg, 0.55) : T.amber, d = Math.hypot(x1 - x0, y1 - y0), ux = (x1 - x0) / d, uy = (y1 - y0) / d, h = this._lw(9.5, 5.5);
+      const shaft = () => { ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1 - ux * h * 0.7, y1 - uy * h * 0.7); ctx.stroke(); };
+      ctx.strokeStyle = T.bg; ctx.lineWidth = this._lw(6.5, 3.6); shaft();
+      ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = this._lw(2.4, 1.5); shaft();
+      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x1 - ux * h - uy * h * 0.45, y1 - uy * h + ux * h * 0.45); ctx.lineTo(x1 - ux * h + uy * h * 0.45, y1 - uy * h - ux * h * 0.45); ctx.closePath(); ctx.fill();
+    }
+    _drawSupply(ctx, c) {
+      const T = this.theme, s = this._supply.get(c.id) || { kind: 'battery' }, v = this._volt(pk(c.id, 'P')), live = typeof v === 'number';
+      const hov = this.hover && this.hover.kind === 'comp' && this.hover.id === c.id && !this.gesture;
+      const p = live ? voltPaint(T, v) : null, short = this._av && this._av.short.has(pk(c.id, 'P')), col = short ? T.bad : live ? p.core : T.lead;
+      ctx.strokeStyle = col; ctx.lineWidth = this._lw(2.4, 1.3);
+      ctx.beginPath(); ctx.moveTo(28, 0); ctx.lineTo(60, 0); ctx.stroke();
+      const shape = (m) => {
+        ctx.beginPath();
+        if (s.kind === 'battery') { roundRectPath(ctx, -30 - m, -16 - m, 54 + 2 * m, 32 + 2 * m, 6 + m); if (!m) roundRectPath(ctx, 24, -7, 6, 14, 2); }
+        else roundRectPath(ctx, -30 - m, -16 - m, 60 + 2 * m, 32 + 2 * m, 16 + m);
+      };
+      if (live && p.glows) { shape(5); ctx.fillStyle = p.outer; ctx.fill(); }
+      shape(0); ctx.fillStyle = T.fillDeep; ctx.fill();
+      const edge = hov ? T.ink : live && v > 0.5 ? col : rgba(T.text, 0.5);
+      if (s.kind === 'battery') {
+        const now = this._supplyNow(c), k = now == null ? 0 : clamp(Math.abs(now) / this._supplyTop(c), 0, 1);
+        if (k > 0) {                                             // how much of its voltage it still has
+          const g = ctx.createLinearGradient(0, -12, 0, 12), hue = live ? col : T.muted;
+          g.addColorStop(0, mix(T.bg, hue, live ? 1 : 0.4)); g.addColorStop(0.5, mix(T.bg, hue, live ? 0.74 : 0.3)); g.addColorStop(1, mix(T.bg, hue, live ? 0.5 : 0.2));
+          ctx.fillStyle = g; ctx.beginPath(); roundRectPath(ctx, -26, -12, 46 * k, 24, 3); ctx.fill();
+        }
+        // + and −
+        const sign = (x, on, plus) => {
+          ctx.strokeStyle = on ? T.bg : T.ink; ctx.lineWidth = this._lw(2.4, 1.4); ctx.beginPath();
+          ctx.moveTo(x - 5, 0); ctx.lineTo(x + 5, 0); if (plus) { ctx.moveTo(x, -5); ctx.lineTo(x, 5); }
+          ctx.stroke();
+        };
+        if (!s.swept) { sign(11, k > 0.92 && v > 2, true); sign(-17, k > 0.35 && v > 2, false); }
+      } else {
+        ctx.strokeStyle = live ? mix(col, T.text, 0.4) : T.ink; ctx.lineWidth = this._lw(2.4, 1.4); ctx.beginPath();
+        if (s.kind === 'step') { ctx.moveTo(-17, 7); ctx.lineTo(-3, 7); ctx.lineTo(-3, -7); ctx.lineTo(17, -7); }
+        else { ctx.moveTo(-18, 0); ctx.bezierCurveTo(-12, -14, -6, -14, 0, 0); ctx.bezierCurveTo(6, 14, 12, 14, 18, 0); }
+        ctx.stroke();
+      }
+      shape(0); ctx.strokeStyle = short ? T.bad : edge; ctx.lineWidth = this._lw(2, 1.2); ctx.stroke();
+      if (s.swept) this._sweptArrow(ctx, -23, 23, 25, -25);
+      const f = this._anPx(17, 10.5), y = 16 + 9 + f / 2, says = this._supplySays(c);
+      this._anText(ctx, c.name || c.id, 0, -y, f, T.text, 'center');
+      if (says) this._anText(ctx, says, 0, y, f, !this._av || !this._av.live ? T.muted : s.swept ? T.amber : T.text, 'center');
+    }
+    _drawRail(ctx, c) {
+      const T = this.theme, key = pk(c.id, 'P'), v = this._volt(key), short = this._av && this._av.short.has(key), live = typeof v === 'number';
+      const col = short ? T.bad : live ? voltPaint(T, v).core : T.lead, f = this._anPx(13, 9.5);
+      ctx.strokeStyle = col; ctx.lineWidth = this._lw(2.4, 1.3); ctx.beginPath();
+      if (c.type === 'GND') {
+        ctx.moveTo(0, -24); ctx.lineTo(0, -3); ctx.stroke();
+        ctx.strokeStyle = short ? T.bad : T.ink;
+        for (const [x, y, w] of [[18, -3, 3], [11.5, 4, 2.6], [5.5, 11, 2.2]]) { ctx.lineWidth = this._lw(w, 1.3); ctx.beginPath(); ctx.moveTo(-x, y); ctx.lineTo(x, y); ctx.stroke(); }
+        this._anText(ctx, 'GND', 26, 4, f, T.label, 'left');
+        return;
+      }
+      ctx.moveTo(0, 6); ctx.lineTo(0, 24); ctx.stroke();
+      const hue = short ? T.bad : T.cyan;
+      if (live || short) { ctx.fillStyle = rgba(hue, 0.1); ctx.beginPath(); roundRectPath(ctx, -118, -12, 236, 24, 10); ctx.fill(); }
+      ctx.beginPath(); roundRectPath(ctx, -110, -6, 220, 12, 4);
+      const g = ctx.createLinearGradient(0, -6, 0, 6);
+      g.addColorStop(0, mix(T.bg, hue, live ? 0.6 : 0.3)); g.addColorStop(1, mix(T.bg, hue, live ? 0.3 : 0.12));
+      ctx.fillStyle = g; ctx.fill();
+      ctx.strokeStyle = rgba(hue, live || short ? 0.9 : 0.4); ctx.lineWidth = this._lw(1.6, 1); ctx.stroke();
+      this._anText(ctx, 'VDD', -120, 0.5, f, T.text, 'right');
+      this._anText(ctx, '5 V', 120, 0.5, f, T.label, 'left');
+    }
+
+    // the numbers of a gauge: { v: V | null (it floats) | undefined (dead board), lo, hi: its scale, band: [lo, hi] | null, inside, text }
+    _gaugeOf(c) {
+      const name = c.name || c.id.slice(4), plot = (this.level && this.level.plot) || {}, sim = this.sim;
+      let v = this._volt(pk(c.id, 'P'));
+      if (this._av && this._av.live && sim.outputs && name in sim.outputs) v = sim.outputs[name];
+      const band = (sim && sim.expected && sim.expected[name]) || null, num = typeof v === 'number';
+      return { name, v, lo: isFinite(plot.min) ? plot.min : 0, hi: isFinite(plot.max) ? plot.max : 5, band, inside: !!band && num && v >= band[0] && v <= band[1],
+        text: num ? sayVolts(v) : v === null ? tx('editor.floating') : '\u2013' };
+    }
+    // the box of its load, relative to the output: { x, y: its middle, w, h, f: the size of its words }
+    _loadBox(c) {
+      const l = this._load.get(c.id), f = this._anPx(14, 9.5), h = (l.swept ? 2.35 : 1.25) * f + 9, y0 = Math.max(56, 31 + this._anPx(17, 10.5)) + (l.swept ? 15 : 6);
+      const w = Math.max(this._anWidth(l.name, f, '700', true), l.swept ? this._anWidth('27.5 mA', f) : 0) + 14;
+      return { x: 6, y: y0 + h / 2, w: Math.max(56, w), h, f };
+    }
+    // An output is a gauge: its scale is the axis of the sheet, the green arc the band of the line the board stands at, the
+    // needle its voltage. What hangs on it (level.loads) stands below, between it and the ground, with its name.
+    _drawGauge(ctx, c) {
+      const T = this.theme, G = this._gaugeOf(c), R = GAUGE_R, key = pk(c.id, 'P'), short = this._av && this._av.short.has(key);
+      const num = typeof G.v === 'number', col = short ? T.bad : num ? voltPaint(T, G.v).core : T.lead;
+      const turn = (v) => clamp((v - G.lo) / (G.hi - G.lo), -0.035, 1.035) * 2 * GAUGE_TURN - GAUGE_TURN;     // 0 = straight up
+      const arc = (r, a, b) => { ctx.beginPath(); ctx.arc(0, 0, r, a - Math.PI / 2, b - Math.PI / 2); };
+      if (this._load.has(c.id)) this._drawLoad(ctx, c, G, col);
+      ctx.strokeStyle = col; ctx.lineWidth = this._lw(2.4, 1.3);
+      ctx.beginPath(); ctx.moveTo(-60, 0); ctx.lineTo(-R, 0); ctx.stroke();
+      if (G.inside) {
+        const g = ctx.createRadialGradient(0, 0, R * 0.7, 0, 0, R * 1.5);
+        g.addColorStop(0, rgba(T.good, 0.3)); g.addColorStop(1, rgba(T.good, 0));
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, R * 1.5, 0, TAU); ctx.fill();
+      }
+      ctx.beginPath(); ctx.arc(0, 0, R, 0, TAU); ctx.fillStyle = T.fillDeep; ctx.fill();
+      // the rim, open below where the number stands
+      if (G.v === null) ctx.setLineDash([this._lw(6, 3.5), this._lw(5.5, 4)]);
+      ctx.strokeStyle = G.inside ? rgba(T.good, 0.85) : rgba(T.text, num ? 0.55 : 0.32); ctx.lineWidth = this._lw(2, 1.2);
+      arc(R, -GAUGE_TURN - 0.12, GAUGE_TURN + 0.12); ctx.stroke(); ctx.setLineDash([]);
+      // the scale
+      const span = G.hi - G.lo, step = [0.5, 1, 2, 5, 10].find((q) => span / q <= 6) || span / 5;
+      ctx.lineCap = 'butt';
+      if (G.band && !short) {
+        const a = turn(Math.max(G.band[0], G.lo)), b = turn(Math.min(G.band[1], G.hi)), m = (a + b) / 2, h = Math.max((b - a) / 2, 0.05);
+        const a1 = clamp(m - h, -GAUGE_TURN, GAUGE_TURN), b1 = clamp(m + h, -GAUGE_TURN, GAUGE_TURN);
+        if (G.inside) { ctx.strokeStyle = rgba(T.good, 0.28); ctx.lineWidth = 15; arc(R - 8, a1, b1); ctx.stroke(); }
+        ctx.strokeStyle = rgba(T.good, G.inside ? 1 : num ? 0.62 : 0.32); ctx.lineWidth = 8; arc(R - 8, a1, b1); ctx.stroke();
+      }
+      ctx.strokeStyle = rgba(T.text, num ? 0.55 : 0.3); ctx.lineWidth = this._lw(1.4, 0.9); ctx.beginPath();
+      for (let v = Math.ceil(G.lo / step) * step; v <= G.hi + 1e-9; v += step) { const a = turn(v), x = Math.sin(a), y = -Math.cos(a); ctx.moveTo(x * (R - 12), y * (R - 12)); ctx.lineTo(x * (R - 4), y * (R - 4)); }
+      ctx.stroke(); ctx.lineCap = 'round';
+      const fName = this._anPx(17, 10.5), fNum = this._numberF(c, G.text);
+      this._anText(ctx, G.name, 0, -R - 7 - fName / 2, fName, T.text, 'center');
+      if (num) {
+        const a = turn(G.v), x = Math.sin(a), y = -Math.cos(a), n = R - 7;
+        ctx.fillStyle = G.inside ? mix(T.good, '#ffffff', 0.55) : T.text;
+        ctx.beginPath(); ctx.moveTo(x * n, y * n); ctx.lineTo(-y * 2.6 - x * 7, x * 2.6 - y * 7); ctx.lineTo(y * 2.6 - x * 7, -x * 2.6 - y * 7); ctx.closePath(); ctx.fill();
+        ctx.beginPath(); ctx.arc(0, 0, 4.5, 0, TAU); ctx.fill();
+      }
+      const floating = G.v === null, y = floating ? 0 : this._numberY(fNum), x = num ? this._numberX(c, G.text, fNum) : 0;
+      if (num) { ctx.font = this._anFont(fNum); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.strokeStyle = rgba(T.bg, 0.92); ctx.lineWidth = this._lw(6, 3.4); ctx.strokeText(G.text, x, y); }
+      this._anText(ctx, G.text, x, y, fNum, G.inside ? T.good : num ? T.text : T.muted, 'center', '700', floating);
+    }
+    // where the number of a gauge stands: at the open end of its rim, clear of the lead of a load, and on the board (a
+    // negative one is a letter longer: on a phone it is a little smaller)
+    _numberF(c, text) { const f = this._anPx(17, 10.5); return f * Math.min(1, (this._load.has(c.id) ? 58 - LOAD_X : 132) / this._anWidth(text, f)); }
+    _numberX(c, text, f) { return this._load.has(c.id) ? Math.max(0, LOAD_X + 8 + this._anWidth(text, f) / 2) : 0; }
+    _numberY(f) { return Math.max(34, 28 + f / 2); }
+    _drawLoad(ctx, c, G, col) {
+      const T = this.theme, l = this._load.get(c.id), b = this._loadBox(c), x0 = b.x - b.w / 2, y0 = b.y - b.h / 2, yg = b.y + b.h / 2, num = typeof G.v === 'number';
+      const a = this.level.analysis || {}, now = this.sim && this.sim.place && l.swept ? this.sim.place : null, part = now && num ? clamp((now.x - Math.min(a.from, 0)) / ((a.to - Math.min(a.from, 0)) || 1), 0, 1) : 0;
+      ctx.strokeStyle = col; ctx.lineWidth = this._lw(2.2, 1.3);
+      ctx.beginPath(); ctx.moveTo(LOAD_X, 0);
+      if (x0 <= LOAD_X - 2) ctx.lineTo(LOAD_X, y0); else { ctx.lineTo(LOAD_X, b.y); ctx.lineTo(x0, b.y); }
+      ctx.stroke();
+      if (this._av && this._av.flow.has(c.id) && !this.reducedMotion) {
+        const len = x0 <= LOAD_X - 2 ? y0 : b.y;
+        this._beads(ctx, (dot) => { for (let d = this._phase.get(c.id) || 0; d < len; d += this._flowGap()) dot([LOAD_X, d]); });
+      }
+      // to ground
+      ctx.strokeStyle = num ? voltPaint(T, 0).core : T.lead; ctx.lineWidth = this._lw(2, 1.2); ctx.beginPath(); ctx.moveTo(b.x, yg); ctx.lineTo(b.x, yg + 7); ctx.stroke();
+      ctx.strokeStyle = rgba(T.text, num ? 0.8 : 0.45);
+      for (const [x, y] of [[9, 7], [5.5, 11], [2, 15]]) { ctx.beginPath(); ctx.moveTo(b.x - x, yg + y); ctx.lineTo(b.x + x, yg + y); ctx.stroke(); }
+      if (l.swept && this.scale >= 0.55) this._sweptArrow(ctx, x0 + b.w * 0.1, yg + 13, x0 + b.w * 0.9, y0 - 13, !num);   // on a phone the amber box says it
+      ctx.beginPath(); roundRectPath(ctx, x0, y0, b.w, b.h, 6);
+      ctx.fillStyle = T.fillDeep; ctx.fill();
+      if (part) { ctx.fillStyle = rgba(T.amber, 0.34 * part); ctx.fill(); }
+      ctx.strokeStyle = l.swept ? rgba(T.amber, num ? 0.8 : 0.4) : rgba(T.text, num ? 0.6 : 0.35); ctx.lineWidth = this._lw(1.8, 1.1); ctx.stroke();
+      this._anText(ctx, l.name, b.x, l.swept ? b.y - b.f * 0.58 : b.y + 0.5, b.f, num ? T.text : T.muted, 'center', '700', true);
+      if (l.swept && now) this._anText(ctx, SPICE.analog.place(this.level, now.x).value, b.x, b.y + b.f * 0.62, b.f, num ? T.amber : T.muted, 'center');
+    }
+    // what the tag of a supply or a gauge out of sight says beside its name
+    _tagVolts(c) { return !this._av || !this._av.live ? '' : c.type === 'IN' ? this._supplySays(c) : this._gaugeOf(c).text; }
+
+    // ---------- words ----------
+    _drawWords(ctx) {
+      const T = this.theme, lay = this._plan(), fId = this._anPx(14, 9), fVal = this._anPx(16, 10.5), fPin = this._anPx(9.5, 8), fNet = this._anPx(15, 10);
+      for (const p of lay.parts) {
+        const c = this.compById.get(p.id), left = p.side === 'l', x = left ? p.x + p.w : p.side === 'r' ? p.x : p.x + p.w / 2, al = left ? 'right' : p.side === 'r' ? 'left' : 'center';
+        if (p.over) { ctx.fillStyle = rgba(T.board1, 0.82); ctx.beginPath(); roundRectPath(ctx, p.x - 4, p.y - 2, p.w + 8, p.h + 4, 5); ctx.fill(); }
+        this._anText(ctx, c.id, x, p.y + fId * 0.56, fId, rgba(T.text, 0.78), al, '600');
+        if (c.value != null) this._anText(ctx, this._cardOf(c.value), x, p.y + fId * 1.08 + fVal * 0.55, fVal, T.text, al);
+        for (const q of p.letters) this._anText(ctx, q.n, q.x, q.y, fPin, T.label, q.al, '600');
+      }
+      if (!this._av || !this._av.live) return;
+      for (const n of lay.nets) {
+        const v = this._volt(n.pins[0]);
+        if (v === undefined) continue;
+        const text = v === null ? tx('editor.floating') : sayVolts(v), p = v === null ? null : voltPaint(T, v);
+        const w = v === null ? n.w * 0.8 : n.w, x = n.x + n.w / 2, y = n.y + n.h / 2;
+        ctx.beginPath(); roundRectPath(ctx, x - w / 2, n.y, w, n.h, n.h * 0.34);
+        ctx.fillStyle = rgba(T.bg, 0.94); ctx.fill();
+        if (!p) ctx.setLineDash([this._lw(5, 3), this._lw(4, 3)]);
+        ctx.strokeStyle = p ? p.core : rgba(T.muted, 0.7); ctx.lineWidth = this._lw(1.5, 1); ctx.stroke(); ctx.setLineDash([]);
+        this._anText(ctx, text, x, y + 0.5, fNet, p ? T.text : T.muted, 'center', '700', !p);
+      }
+    }
+
+    // ---------- read only, for the tests and the UI ----------
+    _client(r) {
+      const cr = this.canvas.getBoundingClientRect(), a = this.worldToScreen(r[0], r[1]), b = this.worldToScreen(r[2], r[3]);
+      return { x: cr.left + a[0], y: cr.top + a[1], w: b[0] - a[0], h: b[1] - a[1] };
+    }
+    // the voltages on the wires: [{ wire: the longest of the net, pins, volts, text, world: [x0, y0, x1, y1], rect: client px }]
+    getNetLabels() {
+      if (!this._an || !this._av || !this._av.live) return [];
+      return this._plan().nets.map((n) => {
+        const v = this._volt(n.pins[0]), world = [n.x, n.y, n.x + n.w, n.y + n.h];
+        return { wire: n.wire, on: n.on, pins: n.pins.slice(), volts: v, text: v === null ? tx('editor.floating') : v === undefined ? '' : sayVolts(v), world, rect: this._client(world) };
+      });
+    }
+    // the words beside the parts: [{ id, value: as it is written or null, world, rect, px: the size of its largest line }]
+    getPartLabels() {
+      if (!this._an) return [];
+      return this._plan().parts.map((p) => {
+        const c = this.compById.get(p.id), world = [p.x, p.y, p.x + p.w, p.y + p.h], has = c.value != null;
+        return { id: p.id, value: has ? this._cardOf(c.value) : null, world, rect: this._client(world), px: (has ? this._anPx(16, 10.5) : this._anPx(14, 9)) * this.scale };
+      });
+    }
+    // the gauge of an output: { volts, text, inside, band, scale: [lo, hi], load: { name, swept } | null }, and how fast the dots of a wire go
+    getGauge(name) {
+      const c = this._an ? this.compById.get('OUT:' + name) : null;
+      if (!c) return null;
+      const G = this._gaugeOf(c), l = this._load.get(c.id);
+      return { volts: G.v, text: G.text, inside: G.inside, band: G.band, scale: [G.lo, G.hi], load: l ? { name: l.name, swept: l.swept } : null };
+    }
+    getFlow() { return this._an && this._av ? Object.fromEntries(this._av.flow) : {}; }
   }
 
   SPICE.Editor = Editor;
+  let paints = null;
+  Editor.voltColor = (v) => voltPaint(paints || (paints = readTheme()), v).core;   // v1.6: the colour of a wire at v volts
   // exposed for the UI (e.g. palette icons) and tests; read-only by convention
   Editor.geom = geom;
   Editor.GRID = GRID;

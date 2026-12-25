@@ -14,16 +14,26 @@ require(LEVELS_PATH);
 const SPICE = globalThis.SPICE;
 const NEED_LOGIC = HAVE_LOGIC ? {} : { skip: 'src/logic.js not present yet' };
 
+// v1.5: tier 5 (时序与存储器, seq-1 … seq-7). Its story slots are in the text from the start; its level files come
+// with the sequential engine. The checks below hold in both states: no seq level file yet (HAVE_SEQ false), or all
+// seven (a tier that is half there is an error).
+const SEQ_ORDER = ['seq-1', 'seq-2', 'seq-3', 'seq-4', 'seq-5', 'seq-6', 'seq-7'];
+const HAVE_SEQ = SPICE.LEVELS.some(l => l.tier === 'seq');
 const ORDER = ['mos-1', 'mos-2', 'mos-3', 'mos-4', 'mos-5',
   'gate-1', 'gate-2', 'gate-3', 'gate-4', 'gate-5', 'gate-6', 'gate-7', 'gate-8',
   'add-1', 'add-2', 'add-3',
-  'alu-1', 'alu-2', 'alu-3', 'alu-4', 'alu-5', 'alu-6', 'alu-7'];
-const TIER_OF = { mos: 'mos', gate: 'gate', add: 'adder', alu: 'alu' };
-const MODE_OF_TIER = { mos: 'switch', gate: 'gate', adder: 'gate', alu: 'gate' };
+  'alu-1', 'alu-2', 'alu-3', 'alu-4', 'alu-5', 'alu-6', 'alu-7'].concat(HAVE_SEQ ? SEQ_ORDER : [],
+  ['can-1', 'can-2', 'can-3', 'can-4', 'can-5', 'can-6']);
+const TIER_OF = { mos: 'mos', gate: 'gate', add: 'adder', alu: 'alu', seq: 'seq', can: 'can' };
+const MODE_OF_TIER = { mos: 'switch', gate: 'gate', adder: 'gate', alu: 'gate', seq: 'gate', can: 'analog' };
+// v1.6: a level in volts (mode 'analog', docs/CONTRACT.md §4c, §6): its tests are the lines of the 打印纸, not rows of 0 and 1
+const isAnalog = lv => lv.mode === 'analog';
+// the tiers whose 零件栏 are chosen per level and whose boards hold big chips (the footprint rule, not the 90-unit one)
+const CHIP_TIERS = ['alu', 'seq'];
 // v1.4: the guided tutorial levels (CONTRACT §6): the tutorial places every part of the reference and asks for every wire
-const GUIDED_IDS = ['mos-1', 'mos-2', 'gate-1', 'add-1', 'alu-1'];
+const GUIDED_IDS = ['mos-1', 'mos-2', 'gate-1', 'add-1', 'alu-1', 'seq-1', 'can-1'];
 // v1.4 (docs/DESIGN-v14-alu.md §3, E5): gate-mode levels with the power rails (VDD = 常量 1, GND = 常量 0 on the board)
-const GATE_RAILS = ['alu-2', 'alu-2s1', 'alu-3s2', 'alu-6s2', 'alu-7s1', 'alu-7s2'];
+const GATE_RAILS = ['alu-2', 'alu-2s1', 'alu-3s2', 'alu-6s2', 'alu-7s1', 'alu-7s2', 'seq-5'];   // (v1.5: seq-5 takes a constant 1 from VDD)
 // numbers of the 运算器 tier: the value of a row's switches named MSB first, and a number written into output names
 const val = (v, names) => names.reduce((s, n) => s * 2 + v[n], 0);
 const outBits = (names, x) => Object.fromEntries(names.map((n, i) => [n, Math.floor(x / 2 ** (names.length - 1 - i)) % 2]));
@@ -72,6 +82,20 @@ const SPEC = {
   }]
 };
 
+// v1.6: the same for the levels in volts (docs/DESIGN-v16-analog.md §2, not read from the level files): the lines of the
+// sheet (from, to, step of the sweep) and the band OUT has to stay in at x; null: that line is not checked.
+// v1.7 (§3): the lines run in time ('time'); a fourth word is the band of the period, measured below the lines.
+const mA = 1e-3, us = 1e-6;
+const charge = (t, half) => 5 * (1 - 2 ** (-t / half));     // what a capacitor has at t when it is half full after `half`
+const ANALOG_SPEC = {
+  'can-1': [['BAT'], ['OUT'], 'BAT', [0, 9, 0.5], x => [x / 3 - (0.05 + x / 90), x / 3 + (0.05 + x / 90)]],   // a third, ± 50 mV ± 1.1 % of the battery
+  'can-2': [['BAT'], ['OUT'], 'LOAD', [0, 1.2 * mA, 0.1 * mA], () => [2.6, 3.4]],
+  'can-3': [['GRID', 'BAT'], ['OUT'], 'GRID', [0, 9, 0.5], x => [Math.max(x, 6) - 0.9, Math.max(x, 6) - 0.5]],
+  'can-4': [['BAT'], ['OUT'], 'BAT', [6, 9, 0.25], () => [4.95, 5.25]],
+  'can-5': [['BAT'], ['OUT'], 'LOAD', [5 * mA, 50 * mA, 2.5 * mA], () => [4.2, 4.7]],
+  'can-6': [['IN'], ['OUT'], 'IN', [0, 5, 0.25], x => (x <= 2.25 ? [4, 5.05] : x >= 2.75 ? [-0.05, 1] : null)]
+};
+
 // Par each reference solution is designed to set (see docs/NOTES-levels.md).
 const PAR = {
   'mos-1': { parts: 0, transistors: 0, staticRows: 0 },
@@ -97,11 +121,41 @@ const PAR = {
   'alu-4': { parts: 6, cost: 17, delay: 8 },   // 4 AND, HA, XOR (proved minimal in its palette)
   'alu-5': { parts: 12, cost: 44, delay: 20 }, // 8 AND, HA, FA, FA, HA
   'alu-6': { parts: 5, cost: 25, delay: 12 },  // XOR, FA, MAJ, MUX, AND
-  'alu-7': { parts: 7, cost: 110, delay: 49 }  // 4 ALU1, OR, OR, NOR
+  'alu-7': { parts: 7, cost: 110, delay: 49 }, // 4 ALU1, OR, OR, NOR
+  // v1.5 (docs/DESIGN-v15-seq.md §0, §4; tools/design-v15/check.js): delay is the sequential delay of §3.5
+  'seq-1': { parts: 2, cost: 8, delay: 6 },    // two NOR, cross-coupled
+  'seq-2': { parts: 4, cost: 9, delay: 6 },    // SR, two AND, NOT: S = D 且 E, R = 非D 且 E
+  'seq-3': { parts: 3, cost: 9, delay: 9 },    // two DLATCH and a NOT on the master
+  'seq-4': { parts: 8, cost: 48, delay: 9 },   // four DFF, four MUX
+  'seq-5': { parts: 9, cost: 76, delay: 18 },  // REG4, NOT, HA, HA, XOR, MUX per bit; ADD4 (97) or a third HA (77) → ★
+  'seq-6': { parts: 9, cost: 111, delay: 9 },  // two REG4, write decode, MUX per bit
+  'seq-7': { parts: 10, cost: 178, delay: 31 } // ALU4, MUX per bit, REG4, OR on its LD, zero detector of OR, OR, NOR
+};
+// v1.6 (docs/DESIGN-v16-analog.md §2, §8): the par of a level in volts is written in its file, { parts, power in W }: a value
+// list has steps, so the par stands a little above what the reference takes. watts: the reference's average power.
+const ANALOG_PAR = {
+  'can-1': { parts: 2, power: 1e-3, watts: 925e-6 },      // 20k over 10k
+  'can-2': { parts: 2, power: 125e-3, watts: 82.0e-3 },   // 680 over 330 (470 over 220: 121 mW)
+  'can-3': { parts: 2, power: 40e-3, watts: 39.2e-3 },    // two D: what the load takes
+  'can-4': { parts: 2, power: 130e-3, watts: 125e-3 },    // 150 and DZ
+  'can-5': { parts: 3, power: 265e-3, watts: 253e-3 },    // 4.7k, DZ, NPN
+  'can-6': { parts: 2, power: 170e-6, watts: 101e-6 }     // PMOS 25u, NMOS 10u
+};
+// what each mistake of a level in volts is told (docs/DESIGN-v16-analog.md §2), in the order of its level file
+const BURNT_D1 = 'D1 里的电流超过 10 A，等于短路：这条路上没有电阻挡着';
+const ANALOG_WRONG = {
+  'can-1': ['9', '6', '4.5', '2.57', '0'].map(v => 'BAT = 9 V 时 OUT 应在 2.85–3.15 V，实际 ' + v + ' V'),
+  'can-2': [['1.2', '−0.6'], ['1.2', '2.49'], ['0', '9'], ['0', '6.06']].map(([i, v]) => '负载电流 = ' + i + ' mA 时 OUT 应在 2.6–3.4 V，实际 ' + v + ' V'),
+  'can-3': ['GRID 和 BAT 直接接在一起：两个电源顶着，短路', 'GRID = 0 V 时 OUT 应在 5.1–5.5 V，实际 2.58 V', BURNT_D1, 'GRID = 0 V 时 OUT 应在 5.1–5.5 V，实际 0 V', BURNT_D1],
+  'can-4': [BURNT_D1].concat(['0.75', '4.08', '3.4', '0.94'].map(v => 'BAT = 6 V 时 OUT 应在 4.95–5.25 V，实际 ' + v + ' V')),
+  'can-5': [['5', '5.15'], ['5', '8.3'], ['42.5', '−0.75'], ['50', '3.29'], ['42.5', '−0.73']].map(([i, v]) => '负载电流 = ' + i + ' mA 时 OUT 应在 4.2–4.7 V，实际 ' + v + ' V'),
+  'can-6': ['IN = 2.25 V 时 OUT 应高于 4 V，实际 0.77 V', 'IN = 2.25 V 时 OUT 应高于 4 V，实际 0.26 V', 'IN = 2.75 V 时 OUT 应低于 1 V，实际 4.57 V', 'IN = 2.25 V 时 OUT 应高于 4 V，实际 2.06 V']
 };
 
 const UNTIL_WORDS = ['next', 'wired', 'toggled', 'ran', 'passed', 'netlist'];
 const TARGET_WORDS = ['run', 'netlist', 'truth', 'hint', 'delete'];
+// v1.6: only on a level in volts: the scan bar, and that it was moved (with `value:R1`: that part's value was changed)
+const ANALOG_WORDS = { target: ['scan'], until: ['scanned'] };
 
 // v1.2: SPICE.LEVELS holds the main path (the 16 levels of ORDER, SPEC and PAR) and the side levels (支线练习关,
 // CONTRACT §13), each right after its home. The rules below apply to every level; what is said about the main
@@ -110,11 +164,17 @@ const L = () => SPICE.LEVELS;
 const M = () => SPICE.MAIN_LEVELS;
 const isSide = lv => lv.side != null || lv.parent != null;
 const byId = id => SPICE.LEVELS.find(l => l.id === id);
+// other circuits that solve the levels in volts, with the stars each earns
+const ANALOG_EXTRAS = () => Object.assign({}, require('./fixtures/v16-can.js')(SPICE), require('./fixtures/v17-spi.js')(SPICE));
 const chars = s => Array.from(s).length;
+// the story slots the built-in text leaves empty (v1.5, 待补): the paths TextPack.validate lists as todo
+let todoPaths = null;
+const TODO_PATHS = () => todoPaths || (todoPaths = new Set(require('../src/textpack.js').TextPack.validate(
+  SPICE.STORY_TEXT || require('../src/textpack.js').TextPack.loadBuiltin()).todo.map(t => t.path)));
 
 function fixedIds(lv) {
   const ids = lv.inputs.map(n => 'IN:' + n).concat(lv.outputs.map(n => 'OUT:' + n));
-  if (lv.rails) ids.push('VDD', 'GND');
+  if (lv.rails) ids.push(...(lv.rails === 'gnd' ? ['GND'] : ['VDD', 'GND']));   // (v1.6: a board with batteries has GND only)
   return ids;
 }
 function fixedType(id) {
@@ -145,7 +205,10 @@ function pinKeyValid(lv, key, comps) {
   const p = splitPinKey(key);
   return !!p && comps[p.comp] !== undefined && libPins(comps[p.comp]).includes(p.pin);
 }
+// v1.6: the letter of a SPICE card names the part of a level in volts (CONTRACT §4c)
+const ANALOG_LETTER = { R: 'R', C: 'C', D: 'D', DZ: 'D', NPN: 'Q', NMOS: 'M', PMOS: 'M', INV: 'X' };
 function idRuleOk(mode, c) {
+  if (mode === 'analog') return new RegExp('^' + ANALOG_LETTER[c.type] + '[1-9]\\d*$').test(c.id);
   if (mode === 'switch') {
     if (c.type === 'NMOS' || c.type === 'PMOS') return /^M[1-9]\d*$/.test(c.id);
     if (c.type === 'R') return /^R[1-9]\d*$/.test(c.id);
@@ -168,6 +231,8 @@ function checkCircuitShape(lv, circ, label) {
     assert.ok(idRuleOk(lv.mode, c), `${label}: id ${c.id} (${c.type}) breaks the ${lv.mode}-mode prefix rule`);
     assert.ok(Number.isFinite(c.x) && Number.isFinite(c.y), `${label}: ${c.id} has coordinates`);
     assert.ok(c.x >= 0 && c.x <= 1000 && c.y >= 0 && c.y <= 600, `${label}: ${c.id} inside the 1000x600 board`);
+    // v1.6: on a level in volts a part has a value of the level's list, or none at all (a diode)
+    if (isAnalog(lv)) assert.ok(lv.values[c.type] ? lv.values[c.type].includes(c.value) : !('value' in c), `${label}: ${c.id} (${c.type}) has the value ${c.value}, which the value strip cannot set`);
     comps[c.id] = c.type;
   }
   const wireIds = new Set();
@@ -232,12 +297,15 @@ test('story text lives only in text/story.zh-CN.json: level files and story.js c
   const file = JSON.parse(fs.readFileSync(STORY_TEXT_FILE, 'utf8'));
   assert.equal(file.format, 'spice-story-text');
   assert.equal(file.version, 1);
-  assert.deepEqual(Object.keys(file.levels).filter(id => !/s\d+$/.test(id)), ORDER, 'the text file lists every main level, in play order');
+  // (v1.5: the text holds the story slots of seq-1 … seq-7 whether their level files are there yet or not)
+  const reserved = id => !HAVE_SEQ && SEQ_ORDER.includes(id);
+  assert.deepEqual(Object.keys(file.levels).filter(id => !/s\d+$/.test(id)), ORDER.concat(HAVE_SEQ ? [] : SEQ_ORDER), 'the text file lists every main level, in play order');
   // the built-in text (the file plus text/side-*.json): every level, main and side, in play order
   const pack = BUILTIN_TEXT();
-  assert.deepEqual(Object.keys(pack.levels), L().map(l => l.id), 'the built-in text lists every level, in play order');
+  assert.deepEqual(Object.keys(pack.levels).filter(id => !reserved(id)), L().map(l => l.id), 'the built-in text lists every level, in play order');
   for (const lv of L()) assert.ok(SPICE.LEVEL_STORY[lv.id], lv.id + ' has a LEVEL_STORY entry');
-  assert.deepEqual(Object.keys(SPICE.LEVEL_STORY).sort(), L().map(l => l.id).sort(), 'no LEVEL_STORY entry for an unknown level');
+  assert.deepEqual(Object.keys(SPICE.LEVEL_STORY).filter(id => !reserved(id)).sort(), L().map(l => l.id).sort(), 'no LEVEL_STORY entry for an unknown level');
+  if (!HAVE_SEQ) for (const id of SEQ_ORDER) assert.deepEqual([pack.levels[id].client, pack.levels[id].brief, pack.levels[id].before, pack.levels[id].after], ['', '', [], []], id + ': a level with no level file yet holds empty story slots only');
   // words that level files (tutorials, wrong examples, hints) quote from the story: each level's keep list
   for (const id of Object.keys(pack.levels)) {
     const e = pack.levels[id];
@@ -247,8 +315,14 @@ test('story text lives only in text/story.zh-CN.json: level files and story.js c
   }
 });
 
-test('tiers: mos / gate / adder / alu with modes and blurbs', () => {
-  assert.deepEqual(SPICE.TIERS.map(t => t.id), ['mos', 'gate', 'adder', 'alu']);
+test('tiers: mos / gate / adder / alu / seq / can with modes and blurbs', () => {
+  assert.deepEqual(SPICE.TIERS.map(t => t.id), ['mos', 'gate', 'adder', 'alu', 'seq', 'can']);
+  // v1.6 (docs/DESIGN-v16-analog.md §1, §10): tier 6 is called what the program was called
+  const can = SPICE.TIERS[5];
+  assert.deepEqual([can.name, can.era, can.mode], ['CANCER', '1969 — 1971 年', 'analog']);
+  // v1.5 (DESIGN-v15 Q1): tier 5 keeps the name the v1.4 ending promised
+  const seq = SPICE.TIERS[4];
+  assert.deepEqual([seq.name, seq.era, seq.mode], ['时序与存储器', '1940 — 1970 年代', 'gate']);
   // v1.4 (DESIGN Q1): the display name of tier 4 is 运算器 (the full 「加/乘法器与运算器」 stays in the v1.3 teaser)
   const alu = SPICE.TIERS[3];
   assert.deepEqual([alu.name, alu.era, alu.mode], ['运算器', '1945 — 1975 年', 'gate']);
@@ -272,6 +346,7 @@ test('level ids are unique and in the documented order; tier/num/mode consistent
     assert.equal(lv.num, Number(lv.id.split('-')[1]), lv.id + ' num matches id');
     assert.equal(lv.mode, MODE_OF_TIER[tier], lv.id + ' mode');
     if (lv.mode === 'gate') assert.equal(lv.rails, GATE_RAILS.includes(lv.id), lv.id + ' gate levels have no rails (v1.4: but those of GATE_RAILS)');
+    if (isAnalog(lv)) assert.equal(lv.rails, lv.id === 'can-6' ? true : 'gnd', lv.id + ' rails: a battery level has GND only, the inverter has the 5 V rail too');
   }
   assert.equal(byId('mos-1').rails, false);
   for (const id of ['mos-2', 'mos-3', 'mos-4', 'mos-5']) assert.equal(byId(id).rails, true, id + ' rails');
@@ -305,10 +380,14 @@ test('side levels (v1.2, CONTRACT §13): id, parent, side, num, tier, mode, unlo
 test('every level has the required fields with sensible types', () => {
   for (const lv of L()) {
     // (a side level's fact may be empty: its result card then has no 历史档案 block)
+    // (v1.5: a main level's client and brief are story slots and may still be empty, 待补: the game then shows no
+    // client line and the goal in the brief's place, so the goal must be there)
     for (const f of ['title', 'client', 'brief', 'goal', 'fact']) {
-      assert.ok(typeof lv[f] === 'string' && (lv[f].trim().length > 0 || (f === 'fact' && isSide(lv))), `${lv.id}.${f}`);
+      const slot = !isSide(lv) && (f === 'client' || f === 'brief') && TODO_PATHS().has('levels.' + lv.id + '.' + f);
+      assert.ok(typeof lv[f] === 'string' && (lv[f].trim().length > 0 || (f === 'fact' && isSide(lv)) || slot), `${lv.id}.${f}`);
     }
-    assert.ok(Array.isArray(lv.inputs) && lv.inputs.length > 0 && new Set(lv.inputs).size === lv.inputs.length, lv.id + ' inputs');
+    // (v1.7: a level that runs from the 5 V rail alone has no input: a reset pulse, a ring, a clock)
+    assert.ok(Array.isArray(lv.inputs) && (lv.inputs.length > 0 || (isAnalog(lv) && lv.rails === true)) && new Set(lv.inputs).size === lv.inputs.length, lv.id + ' inputs');
     assert.ok(Array.isArray(lv.outputs) && lv.outputs.length > 0 && new Set(lv.outputs).size === lv.outputs.length, lv.id + ' outputs');
     assert.ok(Array.isArray(lv.palette), lv.id + ' palette');
     assert.equal(new Set(lv.palette).size, lv.palette.length, lv.id + ' palette has no duplicates');
@@ -350,8 +429,11 @@ test('layout overrides only name fixed comps and stay on the board', () => {
 });
 
 test('tests cover all 2^n input rows exactly once, in binary order, and match the spec', () => {
-  for (const lv of M()) assert.ok(SPEC[lv.id], lv.id + ' has a SPEC');
-  for (const lv of L()) {
+  // (a sequence level, v1.5, has steps instead of a truth table: the sequence rule below; a level in volts, v1.6, the
+  // lines of the 打印纸: the rule after that)
+  const table = l => !l.sequence && !isAnalog(l);
+  for (const lv of M().filter(table)) assert.ok(SPEC[lv.id], lv.id + ' has a SPEC');
+  for (const lv of L().filter(table)) {
     // a side level has no independent spec here (its own test file may carry one): rows, order and 0/1 values only
     const [ins, outs, fn] = SPEC[lv.id] || [lv.inputs, lv.outputs, row => lv.tests[lv.inputs.reduce((acc, n) => acc * 2 + row[n], 0)].expected];
     assert.deepEqual(lv.inputs, ins, lv.id + ' input names');
@@ -371,6 +453,235 @@ test('tests cover all 2^n input rows exactly once, in binary order, and match th
       }
     });
     assert.equal(seen.size, 1 << ins.length, lv.id + ' all rows distinct');
+  }
+});
+
+// v1.5 (docs/DESIGN-v15-seq.md §3.3): a sequence level (level.sequence) has steps in order instead of a truth table,
+// so the 2^n rule above gives way to this one. → the list of what is wrong with the level's steps ([] when fine):
+//   at most 32 steps; every step names every input (0/1) and every output (0, 1 or null = not checked);
+//   every clock (level.clocks, inputs drawn as push buttons) is 0 at power-on (step 0);
+//   every later step changes at least one input; a step that changes a clock changes nothing else.
+const MAX_STEPS = 32;
+function sequenceProblems(lv) {
+  const bad = [];
+  const ins = lv.inputs || [], outs = lv.outputs || [], clocks = lv.clocks, steps = lv.tests;
+  if (lv.sequence !== true) bad.push('sequence must be true');
+  if (!Array.isArray(clocks)) return bad.concat('clocks must be an array (empty when the level has no clock)');
+  if (new Set(clocks).size !== clocks.length) bad.push('a clock is named twice');
+  clocks.forEach(c => { if (!ins.includes(c)) bad.push('clock ' + c + ' is not an input'); });
+  if (!Array.isArray(steps) || steps.length < 2) return bad.concat('a sequence needs at least two steps');
+  if (steps.length > MAX_STEPS) bad.push(steps.length + ' steps (at most ' + MAX_STEPS + ')');
+  let shape = true;
+  steps.forEach((st, k) => {
+    const i = (st && st.inputs) || {}, e = (st && st.expected) || {};
+    if (Object.keys(i).sort().join() !== [...ins].sort().join() || !ins.every(n => i[n] === 0 || i[n] === 1)) { bad.push('step ' + k + ': inputs must give 0 or 1 for every input'); shape = false; }
+    if (Object.keys(e).sort().join() !== [...outs].sort().join() || !outs.every(n => e[n] === 0 || e[n] === 1 || e[n] === null)) { bad.push('step ' + k + ': expected must give 0, 1 or null for every output'); shape = false; }
+  });
+  if (!shape) return bad;
+  clocks.forEach(c => { if (ins.includes(c) && steps[0].inputs[c] !== 0) bad.push('clock ' + c + ' is not 0 at power-on (step 0)'); });
+  for (let k = 1; k < steps.length; k++) {
+    const changed = ins.filter(n => steps[k].inputs[n] !== steps[k - 1].inputs[n]);
+    if (!changed.length) bad.push('step ' + k + ' changes no input');
+    const ck = changed.filter(n => clocks.includes(n));
+    if (ck.length && changed.length > 1) bad.push('step ' + k + ' changes clock ' + ck.join(', ') + ' together with ' + changed.filter(n => !ck.includes(n) || n !== ck[0]).join(', '));
+  }
+  if (!steps.some(st => outs.some(n => st.expected[n] !== null))) bad.push('no step checks any output');
+  return bad;
+}
+
+test('sequence levels (v1.5): at most 32 steps, clocks 0 at power-on, a clock step changes nothing else, every step changes an input', () => {
+  for (const lv of L()) {
+    if (!lv.sequence) {
+      assert.ok(lv.clocks === undefined || (Array.isArray(lv.clocks) && !lv.clocks.length), lv.id + ': only a sequence level has clocks');
+      continue;
+    }
+    assert.deepEqual(sequenceProblems(lv), [], lv.id + ' steps');
+  }
+  if (HAVE_SEQ) assert.ok(M().filter(l => l.tier === 'seq').every(l => l.sequence === true), 'every level of the 时序与存储器 tier is a sequence level');
+});
+
+test('the sequence rule itself: the designed steps of seq-1 … seq-7 pass it, and each way of breaking it is caught', () => {
+  // the design's level data (tools/design-v15/levels-v15.js), read against a copy of the LIB so that this process's
+  // SPICE is not changed; the rule is checked on it whether the level files are there yet or not
+  const design = path.join(__dirname, '..', 'tools', 'design-v15');
+  let levels;
+  if (fs.existsSync(path.join(design, 'levels-v15.js')) && SPICE.LIB && SPICE._lv) {
+    const LIB = Object.assign({}, SPICE.LIB);
+    Object.keys(require(path.join(design, 'parts.js')).PARTS).forEach(k => { delete LIB[k]; });
+    levels = require(path.join(design, 'levels-v15.js'))({ LIB, _lv: SPICE._lv }).MAIN;
+    assert.deepEqual(levels.map(l => l.id), SEQ_ORDER);
+    for (const lv of levels) assert.deepEqual(sequenceProblems(lv), [], lv.id + ' (design data)');
+    assert.deepEqual(levels.map(l => l.tests.length), [13, 16, 16, 25, 32, 30, 32], 'the step counts of DESIGN-v15 §0');
+    assert.deepEqual(levels.map(l => l.clocks), [[], [], ['CLK'], ['CLK'], ['CLK'], ['CLK'], ['CLK']]);
+  }
+  // a small level of its own: D CLK → Q, the D flip-flop's steps
+  const step = (D, CLK, Q) => ({ inputs: { D, CLK }, expected: { Q } });
+  const good = () => ({ id: 'x', sequence: true, clocks: ['CLK'], inputs: ['D', 'CLK'], outputs: ['Q'],
+    tests: [step(0, 0, null), step(1, 0, null), step(1, 1, 1), step(1, 0, 1), step(0, 0, 1), step(0, 1, 0), step(0, 0, 0)] });
+  assert.deepEqual(sequenceProblems(good()), []);
+  const broken = (change, re) => { const lv = good(); change(lv); const bad = sequenceProblems(lv); assert.ok(bad.some(m => re.test(m)), re + ' in ' + JSON.stringify(bad)); };
+  broken(lv => { lv.tests[0] = step(0, 1, null); }, /clock CLK is not 0 at power-on/);
+  broken(lv => { lv.tests[2] = step(0, 1, 0); }, /step 2 changes clock CLK together with D/);
+  broken(lv => { lv.tests.splice(2, 0, step(1, 0, null)); }, /step 2 changes no input/);
+  broken(lv => { while (lv.tests.length <= 32) { const k = lv.tests.length; lv.tests.push(step(k % 2, 0, 0)); } }, /33 steps \(at most 32\)/);
+  broken(lv => { lv.tests[3] = { inputs: { D: 1 }, expected: { Q: 1 } }; }, /step 3: inputs must give 0 or 1 for every input/);
+  broken(lv => { lv.tests[3].expected.Q = 'X'; }, /step 3: expected must give 0, 1 or null for every output/);
+  broken(lv => { lv.clocks = ['CK']; }, /clock CK is not an input/);
+  broken(lv => { delete lv.clocks; }, /clocks must be an array/);
+  broken(lv => { lv.tests.forEach(t => { t.expected.Q = null; }); }, /no step checks any output/);
+  broken(lv => { lv.tests = lv.tests.slice(0, 1); }, /at least two steps/);
+  // a level with no clock (seq-1, seq-2): every step still has to change something
+  const latch = { id: 'y', sequence: true, clocks: [], inputs: ['S', 'R'], outputs: ['Q'],
+    tests: [{ inputs: { S: 0, R: 0 }, expected: { Q: null } }, { inputs: { S: 1, R: 0 }, expected: { Q: 1 } }, { inputs: { S: 0, R: 0 }, expected: { Q: 1 } }] };
+  assert.deepEqual(sequenceProblems(latch), []);
+  latch.tests.push({ inputs: { S: 0, R: 0 }, expected: { Q: 1 } });
+  assert.deepEqual(sequenceProblems(latch), ['step 3 changes no input']);
+});
+
+// v1.6 (docs/CONTRACT.md §4c, §6; docs/DESIGN-v16-analog.md §4.3): a level in volts (mode 'analog') has the lines of a sheet
+// instead of a truth table, so the 2^n rule gives way to this one. → the list of what is wrong with the level ([] when fine).
+const MAX_LINES = 41;
+function analogProblems(lv) {
+  const bad = [];
+  const num = v => typeof v === 'number' && Number.isFinite(v);
+  const src = lv.sources || {}, an = lv.analysis || {}, ins = lv.inputs || [], outs = lv.outputs || [], tests = lv.tests || [], vals = lv.values || {}, defs = lv.defaults || {};
+  // rails: GND, or GND and the 5 V rail. PMOS and INV stand on that rail
+  if (lv.rails !== 'gnd' && lv.rails !== true) bad.push('rails must be \'gnd\' (GND) or true (GND and VDD)');
+  for (const t of lv.palette || []) if (/^(PMOS|INV)$/.test(t) && lv.rails !== true) bad.push(t + ' needs the 5 V rail (rails: true)');
+  // sources: one supply per input, and currents that the level draws from an output
+  for (const n of ins) if (!src[n]) bad.push('input ' + n + ' has no source'); else if (src[n].i) bad.push('input ' + n + ' is a supply, not a current');
+  for (const [n, s] of Object.entries(src)) {
+    if (['dc', 'pulse', 'sin'].filter(k => k in s).length !== 1) bad.push('source ' + n + ' must be one of dc, pulse, sin');
+    else if (![].concat(s.dc != null ? s.dc : s.pulse || s.sin).every(num) || (s.pulse && s.pulse.length !== 4) || (s.sin && s.sin.length !== 3)) bad.push('source ' + n + ': its numbers');
+    if (!ins.includes(n) && !outs.includes(s.i)) bad.push('source ' + n + ' is neither an input nor a current from an output');
+  }
+  // the analysis card and the lines of the sheet say the same
+  const dc = an.type === 'dc', rows = tests.filter(t => !t.measure), meas = tests.filter(t => t.measure);
+  let xs = [];
+  if (dc) {
+    if (!src[an.sweep]) bad.push('the sweep ' + an.sweep + ' has no source');
+    if (![an.from, an.to, an.step].every(num) || !(an.step > 0) || !(an.to > an.from)) return bad.concat('analysis: from, to and step');
+    for (let k = 0; k <= Math.round((an.to - an.from) / an.step); k++) xs.push(an.from + k * an.step);
+    if (meas.length) bad.push('a curve has nothing to measure');
+  } else if (an.type === 'tran') {
+    if (![an.step, an.stop].every(num) || !(an.step > 0) || !(an.stop > an.step) || (an.hmax != null && !(an.hmax > 0))) return bad.concat('analysis: step, stop and hmax');
+    for (let k = 0; k <= Math.round(an.stop / an.step); k++) xs.push(k * an.step);
+  } else return bad.concat('analysis: type must be dc or tran');
+  if (rows.length !== xs.length) bad.push(rows.length + ' lines where the analysis has ' + xs.length);
+  if (rows.length > MAX_LINES) bad.push(rows.length + ' lines (at most ' + MAX_LINES + ')');
+  rows.forEach((t, k) => {
+    const x = dc ? (t.inputs || {})[an.sweep] : t.t, e = t.expected || {};
+    if (!num(x) || Math.abs(x - xs[k]) > 1e-9 * Math.max(Math.abs(an.to || an.stop), 1e-12)) bad.push('line ' + k + ' stands at ' + x + ', not at ' + xs[k]);
+    if (dc && Object.keys(t.inputs || {}).join() !== an.sweep) bad.push('line ' + k + ' may set the sweep only');
+    if (Object.keys(e).sort().join() !== [...outs].sort().join()) return bad.push('line ' + k + ': expected must name every output');
+    for (const o of outs) if (e[o] !== null && !(Array.isArray(e[o]) && e[o].length === 2 && e[o].every(num) && e[o][0] < e[o][1])) bad.push('line ' + k + ': the band of ' + o + ' must be [low, high] or null');
+  });
+  for (const t of meas) if (!['period', 'high', 'low'].includes(t.measure) || !outs.includes(t.of) || !Array.isArray(t.expected) || !(t.expected[0] < t.expected[1])) bad.push('a measured line: measure, of, expected');
+  if (!tests.some(t => t.measure || outs.some(o => (t.expected || {})[o]))) bad.push('no line checks any output');
+  // the axis of the sheet holds every band and every supply that is drawn too
+  const P = lv.plot || {};
+  if (!num(P.min) || !num(P.max) || !(P.min < P.max)) bad.push('plot: min and max');
+  else for (const t of rows) for (const o of outs) { const b = (t.expected || {})[o]; if (b && (b[1] < P.min || b[0] > P.max)) bad.push('a band of ' + o + ' lies off the sheet'); }
+  for (const n of P.also || []) if (!ins.includes(n)) bad.push('plot.also: ' + n + ' is not an input');
+  // values: ascending lists for the parts that have one, and a value on the list for a new part
+  for (const t of lv.palette || []) {
+    const unit = SPICE._analog ? SPICE._analog.PARTS[t].unit : /^(R|C|NMOS|PMOS)$/.test(t);
+    if (!unit) { if (t in vals || t in defs) bad.push(t + ' has no value to choose'); continue; }
+    const l = vals[t];
+    if (!Array.isArray(l) || l.length < 2 || l.length > 19 || !l.every((v, i) => num(v) && v > 0 && (!i || v > l[i - 1]))) bad.push('values of ' + t + ': 2 to 19 steps, upwards');
+    else if (!l.includes(defs[t])) bad.push('a new ' + t + ' starts with ' + defs[t] + ', which is not on its list');
+  }
+  for (const t of Object.keys(vals).concat(Object.keys(defs))) if (!(lv.palette || []).includes(t)) bad.push('values for ' + t + ', which the 零件栏 does not have');
+  // what the level hangs on an output, and the words for it
+  const node = n => n === '0' || (n === 'vdd' && lv.rails === true) || outs.includes(n), ids = new Set();
+  for (const l of lv.loads || []) {
+    if (!['R', 'C', 'D', 'I'].includes(l.type) || !node(l.a) || !node(l.b) || ids.has(l.id) || (l.type === 'I' ? !(src[l.src] && src[l.src].i === l.a) : l.type !== 'D' && !(l.value > 0))) bad.push('load ' + l.id);
+    if (/^([RCDQMX]|DZ)[1-9]\d*$/.test(l.id)) bad.push('load ' + l.id + ' looks like a part of the player');
+    ids.add(l.id);
+  }
+  for (const [n, s] of Object.entries(src)) if (s.i && !(lv.loads || []).some(l => l.type === 'I' && l.src === n)) bad.push('nothing draws the current ' + n);
+  // (CPROBE, the 10 pF of a scope probe, is not something a player sees)
+  if (!!lv.loadName !== (lv.loads || []).some(l => l.id !== 'CPROBE')) bad.push('loadName: a word for what hangs on the output, and only then');
+  if (!!lv.sweepLabel !== (dc && !ins.includes(an.sweep))) bad.push('sweepLabel: a word for the sweep when no pin has its name, and only then');
+  if (!lv.par || !Number.isInteger(lv.par.parts) || !(lv.par.power > 0) || Object.keys(lv.par).sort().join() !== 'parts,power') bad.push('par: { parts, power }');
+  if (lv.maxParts !== 24) bad.push('maxParts must be 24: it bounds what a run can cost');
+  for (const k of ['sequence', 'clocks', 'groups']) if (lv[k]) bad.push('a level in volts has no ' + k);
+  return bad;
+}
+
+test('analog levels (v1.6): sources, analysis, lines, values, loads, axis and par are well-formed; the bands are the ones designed', () => {
+  assert.deepEqual(M().filter(isAnalog).map(l => l.id), Object.keys(ANALOG_SPEC));
+  for (const lv of L()) {
+    if (!isAnalog(lv)) {
+      for (const k of ['sources', 'analysis', 'plot', 'values', 'defaults', 'loads', 'loadName', 'sweepLabel']) assert.ok(!(k in lv), lv.id + ': only a level in volts has ' + k);
+      continue;
+    }
+    assert.deepEqual(analogProblems(lv), [], lv.id);
+    const [ins, outs, sweep, [from, to, by], band, period] = ANALOG_SPEC[lv.id], inTime = sweep === 'time';
+    assert.deepEqual([lv.inputs, lv.outputs, lv.analysis.type, lv.analysis.sweep], [ins, outs, inTime ? 'tran' : 'dc', inTime ? undefined : sweep], lv.id + ' pins and sweep');
+    const lines = lv.tests.filter(t => !t.measure);
+    assert.equal(lines.length, Math.round((to - from) / by) + 1, lv.id + ' lines');
+    // a clock is judged by its period and by how high and how low it goes, not line by line
+    assert.deepEqual(lv.tests.filter(t => t.measure), period ? [['period', period], ['high', [4.5, 5.2]], ['low', [-0.2, 0.5]]].map(([measure, expected]) => ({ measure, of: outs[0], expected })) : [], lv.id + ' measured lines');
+    lines.forEach((t, k) => {
+      const x = inTime ? t.t : t.inputs[sweep], want = band(from + k * by);
+      assert.ok(Math.abs(x - (from + k * by)) < 1e-9 * to, `${lv.id} line ${k} stands at ${x}`);
+      const got = t.expected[outs[0]];
+      if (want === null) return assert.equal(got, null, `${lv.id} line ${k} is not checked`);
+      assert.ok(got && Math.abs(got[0] - want[0]) < 1e-9 && Math.abs(got[1] - want[1]) < 1e-9, `${lv.id} line ${k}: band ${got}, designed ${want}`);
+    });
+  }
+});
+
+test('the analog rule itself: the eleven designed levels pass it, and each way of breaking it is caught', () => {
+  // (tools/design-v16/levels-v16.js: tier 6 as shipped and the five waveform levels of tier 7)
+  const design = require('../tools/design-v16/levels-v16.js')(SPICE).MAIN;
+  assert.equal(design.length, 11);
+  for (const lv of design) assert.deepEqual(analogProblems(lv), [], lv.id + ' (design data)');
+  // a small level of its own: a divider
+  const good = () => ({ id: 'x', mode: 'analog', rails: 'gnd', inputs: ['BAT'], outputs: ['OUT'], palette: ['R', 'D'], maxParts: 24,
+    sources: { BAT: { dc: 9 }, LOAD: { i: 'OUT', dc: 0 } }, loads: [{ type: 'I', id: 'IL', a: 'OUT', b: '0', src: 'LOAD' }], loadName: '灯',
+    analysis: { type: 'dc', sweep: 'BAT', from: 0, to: 9, step: 3 }, plot: { min: 0, max: 5 }, values: { R: [1e3, 2e3] }, defaults: { R: 1e3 },
+    tests: [0, 3, 6, 9].map(x => ({ inputs: { BAT: x }, expected: { OUT: [x / 3 - 0.1, x / 3 + 0.1] } })), par: { parts: 2, power: 1e-3 } });
+  assert.deepEqual(analogProblems(good()), []);
+  const broken = (change, re) => { const lv = good(); change(lv); const bad = analogProblems(lv); assert.ok(bad.some(m => re.test(m)), re + ' in ' + JSON.stringify(bad)); };
+  broken(lv => { lv.rails = false; }, /rails must be/);
+  broken(lv => { lv.palette.push('INV'); }, /INV needs the 5 V rail/);
+  broken(lv => { delete lv.sources.BAT; }, /input BAT has no source/);
+  broken(lv => { lv.sources.BAT = { dc: 9, sin: [0, 1, 50] }; }, /source BAT must be one of/);
+  broken(lv => { lv.sources.BAT = { pulse: [0, 5] }; }, /source BAT: its numbers/);
+  broken(lv => { lv.sources.LOAD.i = 'IN'; }, /source LOAD is neither/);
+  broken(lv => { lv.analysis.sweep = 'V'; }, /the sweep V has no source/);
+  broken(lv => { lv.analysis.step = 1; }, /4 lines where the analysis has 10/);
+  broken(lv => { lv.tests[2].inputs.BAT = 5; }, /line 2 stands at 5, not at 6/);
+  broken(lv => { lv.tests[1].inputs.LOAD = 1; }, /line 1 may set the sweep only/);
+  broken(lv => { lv.tests[1].expected = {}; }, /line 1: expected must name every output/);
+  broken(lv => { lv.tests[1].expected.OUT = [2, 1]; }, /line 1: the band of OUT must be/);
+  broken(lv => { lv.tests.forEach(t => { t.expected.OUT = null; }); }, /no line checks any output/);
+  broken(lv => { lv.plot.max = 2; }, /a band of OUT lies off the sheet/);
+  broken(lv => { lv.plot.also = ['GRID']; }, /plot\.also: GRID is not an input/);
+  broken(lv => { lv.values.R = [2e3, 1e3]; }, /values of R: 2 to 19 steps, upwards/);
+  broken(lv => { lv.defaults.R = 10e3; }, /a new R starts with 10000/);
+  broken(lv => { lv.values.D = [1, 2]; }, /D has no value to choose/);
+  broken(lv => { lv.values.C = [1e-9, 2e-9]; }, /values for C, which the 零件栏 does not have/);
+  broken(lv => { lv.loads[0].id = 'R1'; }, /load R1 looks like a part of the player/);
+  broken(lv => { lv.loads = []; }, /nothing draws the current LOAD/);
+  broken(lv => { delete lv.loadName; }, /loadName/);
+  broken(lv => { lv.sweepLabel = '电压'; }, /sweepLabel/);
+  broken(lv => { lv.par.cost = 3; }, /par: /);
+  broken(lv => { lv.maxParts = null; }, /maxParts must be 24/);
+});
+
+test('the CANCER levels of the game are the design\'s, field by field (tools/design-v16/levels-v16.js)', () => {
+  const design = require('../tools/design-v16/levels-v16.js')(SPICE).MAIN.filter(l => l.tier === 'can');
+  assert.deepEqual(design.map(l => l.id), Object.keys(ANALOG_SPEC));
+  const FIELDS = ['title', 'goal', 'mode', 'rails', 'inputs', 'outputs', 'palette', 'maxParts', 'sources', 'loads', 'loadName', 'analysis', 'sweepLabel', 'layout', 'values', 'defaults', 'plot', 'tests', 'solution', 'par', 'wrong', 'unlocks', 'hints', 'tutorial', 'fact'];
+  const extras = require('./fixtures/v16-can.js')(SPICE);
+  for (const d of design) {
+    const lv = byId(d.id);
+    // the script of tier 6 brings its own 历史档案 for two of the levels
+    for (const f of FIELDS) if (f !== 'fact' || !['can-1', 'can-3', 'can-5', 'can-6'].includes(d.id)) assert.deepEqual(lv[f], d[f], d.id + '.' + f);
+    assert.deepEqual(extras[d.id] || [], d.extras, d.id + ': its other builds (tests/fixtures/v16-can.js)');
   }
 });
 
@@ -412,7 +723,7 @@ test('reference solutions: every comp type is in the palette; parts not crowded'
     for (let i = 0; i < pts.length; i++) {
       for (let j = i + 1; j < pts.length; j++) {
         const d = Math.hypot(pts[i][1] - pts[j][1], pts[i][2] - pts[j][2]);
-        if (lv.tier !== 'alu') { assert.ok(d >= 90, `${lv.id}: ${pts[i][0]} and ${pts[j][0]} are only ${d.toFixed(0)} apart`); continue; }
+        if (!CHIP_TIERS.includes(lv.tier)) { assert.ok(d >= 90, `${lv.id}: ${pts[i][0]} and ${pts[j][0]} are only ${d.toFixed(0)} apart`); continue; }
         const ta = typeOfPoint(lv, pts[i][0]), tb = typeOfPoint(lv, pts[j][0]);
         if (ta === tb && (ta === 'IN' || ta === 'OUT')) {
           assert.ok(d >= (ta === 'IN' ? 40 : 60), `${lv.id}: ${pts[i][0]} and ${pts[j][0]} are only ${d.toFixed(0)} apart (a bank keeps the 40-unit pitch, lamps 60)`);
@@ -450,6 +761,31 @@ const HELD_BACK = { OR: 'gate-4' };
 // Unlocked types no later main level offers: the part is the player's (its side levels practise it), and the
 // transition to the next level lands it on an 「已入库」 badge (v1.4, docs/DESIGN-v14-alu.md Q14).
 const NOT_OFFERED_AGAIN = { CMP4: 'alu-4' };
+// v1.5 (docs/DESIGN-v15-seq.md §0, §2): unlocked types the level right after does not offer, with no side level to
+// practise them yet: ALU4 (the 运算器 tier's last part) is not in seq-1's 零件栏 and comes back in seq-7; CNT4 and RAM2
+// are parts for the tiers to come (program counter, memory) and no level of tier 5 needs them.
+// v1.6: neither does ACC: tier 6 leaves the logic for batteries and resistors.
+const FOR_LATER = { ALU4: 'seq-1', CNT4: 'seq-6', RAM2: 'seq-7', ACC: 'can-1' };
+// the 零件栏 and the unlocks of tier 6 as designed (docs/DESIGN-v16-analog.md §2): only what the level needs or is tempted by
+const CANCER_PALETTES = {
+  'can-1': ['R'], 'can-2': ['R'], 'can-3': ['R', 'D'], 'can-4': ['R', 'D', 'DZ'],
+  'can-5': ['R', 'D', 'DZ', 'NPN'], 'can-6': ['NMOS', 'PMOS', 'R']
+};
+const CANCER_UNLOCKS = [null, 'D', 'DZ', 'NPN', null, 'INV'];
+// tier 7 (§3). C comes with spi-1 itself (`fresh`): no level before it could unlock it
+const SPICE_PALETTES = { 'spi-1': ['R', 'C'], 'spi-2': ['R', 'D', 'C'], 'spi-4': ['R', 'C', 'INV'], 'spi-3': ['INV'], 'spi-5': ['INV', 'R', 'C'] };
+const SPICE_UNLOCKS = [null, null, 'POR', null, 'CLKGEN'];
+// the 零件栏 and the unlocks of tier 5 as designed (DESIGN-v15 §0)
+const SEQ_PALETTES = {
+  'seq-1': ['NOR', 'OR', 'NOT'],
+  'seq-2': ['SR', 'AND', 'OR', 'NOT', 'NOR'],
+  'seq-3': ['DLATCH', 'SR', 'NOT', 'AND', 'OR', 'NOR'],
+  'seq-4': ['DFF', 'MUX', 'AND', 'OR', 'NOT'],
+  'seq-5': ['REG4', 'ADD4', 'HA', 'XOR', 'NOT', 'AND', 'OR', 'MUX'],
+  'seq-6': ['REG4', 'MUX', 'AND', 'OR', 'NOT', 'NOR'],
+  'seq-7': ['ALU4', 'REG4', 'MUX', 'OR', 'NOR', 'NOT']
+};
+const SEQ_UNLOCKS = ['SR', 'DLATCH', 'DFF', 'REG4', 'CNT4', 'RAM2', 'ACC'];
 // v1.4: the 运算器 tier chooses each 零件栏 (docs/DESIGN-v14-alu.md §2, Q3): narrow on purpose where a wider one
 // would build the level more cheaply than its idea (alu-3: a ripple comparator of gates; alu-4: NAND tricks; alu-7:
 // ADD4 + XOR + MAJ + MUX), and without the chips a level does not need.
@@ -468,6 +804,7 @@ test('unlock chain: a type appears in palettes only after the level that unlocks
   // (the chain is the main path's: a side level unlocks nothing)
   const unlockAt = {};
   M().forEach((lv, i) => {
+    if (lv.fresh) { assert.ok(!(lv.fresh in unlockAt), `${lv.fresh} is new twice`); unlockAt[lv.fresh] = i - 1; }   // (v1.7: it is there when the level opens)
     if (!lv.unlocks) return;
     assert.ok(!(lv.unlocks in unlockAt), `${lv.unlocks} unlocked twice`);
     unlockAt[lv.unlocks] = i;
@@ -492,6 +829,8 @@ test('unlock chain: a type appears in palettes only after the level that unlocks
       if (NOT_OFFERED_AGAIN[lv.unlocks] === next.id) {
         assert.ok(M().slice(i + 1).every(l => !l.palette.includes(lv.unlocks)), `${lv.unlocks} is offered by no main level after ${lv.id}`);
         assert.ok(SPICE.sideLevelsOf(lv.id).every(s => s.palette.includes(lv.unlocks)), `the side levels of ${lv.id} practise ${lv.unlocks}`);
+      } else if (FOR_LATER[lv.unlocks] === next.id) {
+        assert.ok(!next.palette.includes(lv.unlocks), `${next.id} does not offer ${lv.unlocks} (kept for later)`);
       } else if (HELD_BACK[lv.unlocks] === next.id) {
         assert.ok(!next.palette.includes(lv.unlocks), `${next.id} withholds ${lv.unlocks} on purpose`);
         assert.ok(i + 2 < M().length && M()[i + 2].palette.includes(lv.unlocks), `${lv.unlocks} is back right after ${next.id}`);
@@ -502,12 +841,20 @@ test('unlock chain: a type appears in palettes only after the level that unlocks
   });
   assert.deepEqual(byId('gate-4').palette, ['NAND', 'NOT', 'AND']);
   // gate-mode palettes only grow, up to the 运算器 tier, whose 零件栏 are chosen per level
-  const gates = M().filter(l => l.mode === 'gate' && l.tier !== 'alu');
+  const gates = M().filter(l => l.mode === 'gate' && !CHIP_TIERS.includes(l.tier));
   for (let i = 1; i < gates.length; i++) {
     for (const t of gates[i - 1].palette) assert.ok(gates[i].palette.includes(t), `${gates[i].id} keeps ${t}`);
   }
   assert.deepEqual(Object.fromEntries(M().filter(l => l.tier === 'alu').map(l => [l.id, l.palette])), ALU_PALETTES);
   assert.deepEqual(M().filter(l => l.tier === 'alu').map(l => l.unlocks), ['ADD4', 'SUB4', 'CMP4', 'MUL2', null, 'ALU1', 'ALU4']);
+  if (HAVE_SEQ) {
+    const seq = M().filter(l => l.tier === 'seq');
+    assert.deepEqual(Object.fromEntries(seq.map(l => [l.id, l.palette.slice().sort()])), Object.fromEntries(Object.entries(SEQ_PALETTES).map(([id, p]) => [id, p.slice().sort()])), 'the 零件栏 of tier 5 (in any order)');
+    assert.deepEqual(seq.map(l => l.unlocks), SEQ_UNLOCKS);
+  }
+  const can = M().filter(l => l.tier === 'can');
+  assert.deepEqual(Object.fromEntries(can.map(l => [l.id, l.palette])), CANCER_PALETTES, 'the 零件栏 of tier 6');
+  assert.deepEqual(can.map(l => l.unlocks), CANCER_UNLOCKS);
 });
 
 test('tutorial targets and untils use only the contract vocabulary', () => {
@@ -519,7 +866,7 @@ test('tutorial targets and untils use only the contract vocabulary', () => {
       const t = step.target;
       if (t !== null) {
         assert.equal(typeof t, 'string', where + ' target type');
-        let ok = TARGET_WORDS.includes(t);
+        let ok = TARGET_WORDS.includes(t) || (isAnalog(lv) && ANALOG_WORDS.target.includes(t));
         let m;
         if ((m = /^palette:(.+)$/.exec(t))) ok = lv.palette.includes(m[1]);
         else if ((m = /^input:(.+)$/.exec(t))) ok = lv.inputs.includes(m[1]);
@@ -530,9 +877,10 @@ test('tutorial targets and untils use only the contract vocabulary', () => {
       }
       const u = step.until;
       assert.equal(typeof u, 'string', where + ' until type');
-      let ok = UNTIL_WORDS.includes(u);
+      let ok = (UNTIL_WORDS.includes(u) && !(isAnalog(lv) && u === 'toggled')) || (isAnalog(lv) && ANALOG_WORDS.until.includes(u));   // (a supply has no switch)
       let m;
       if ((m = /^placed:(.+)$/.exec(u))) ok = lv.palette.includes(m[1]);
+      else if ((m = /^value:(.+)$/.exec(u))) ok = isAnalog(lv) && m[1] in comps && !!lv.values[comps[m[1]]];
       else if ((m = /^wire:([^-]+)-([^-]+)$/.exec(u))) ok = pinKeyValid(lv, m[1], comps) && pinKeyValid(lv, m[2], comps);
       assert.ok(ok, `${where}: bad until ${u}`);
     });
@@ -560,8 +908,9 @@ test('dialogue and story lines: known speakers, short lines', () => {
     assert.ok(typeof c.title === 'string' && c.title.length > 0);
     assert.match(c.color, /^#[0-9a-f]{6}$/i);
   }
-  const checkLines = (lines, where) => {
-    assert.ok(Array.isArray(lines) && lines.length > 0, where + ' non-empty');
+  // (v1.5: a scene whose story slot is still empty, 待补, is an empty array: the game skips it)
+  const checkLines = (lines, where, slot) => {
+    assert.ok(Array.isArray(lines) && (lines.length > 0 || (slot && TODO_PATHS().has(slot))), where + ' non-empty');
     lines.forEach((ln, i) => {
       assert.ok(who.has(ln.who), `${where}[${i}] unknown speaker ${ln.who}`);
       assert.ok(typeof ln.text === 'string' && ln.text.trim().length > 0, `${where}[${i}] text`);
@@ -569,23 +918,29 @@ test('dialogue and story lines: known speakers, short lines', () => {
     });
   };
   for (const lv of M()) {
-    checkLines(lv.dialogueBefore, lv.id + ' before');
-    checkLines(lv.dialogueAfter, lv.id + ' after');
+    checkLines(lv.dialogueBefore, lv.id + ' before', 'levels.' + lv.id + '.before');
+    checkLines(lv.dialogueAfter, lv.id + ' after', 'levels.' + lv.id + '.after');
   }
   for (const lv of L().filter(isSide)) assert.ok(!lv.dialogueBefore.length && !lv.dialogueAfter.length, lv.id + ': a side level plays no dialogue');
   const S = SPICE.STORY;
   assert.equal(S.title, 'SPICE');
   assert.equal(S.subtitle, undefined);
   checkLines(S.prologue, 'prologue');
-  for (const t of ['mos', 'gate', 'adder']) {
-    checkLines(S.tierIntro[t], 'tierIntro.' + t);
-    checkLines(S.tierOutro[t], 'tierOutro.' + t);
+  for (const t of SPICE.TIERS.map(x => x.id)) {
+    checkLines(S.tierIntro[t], 'tierIntro.' + t, 'tiers.' + t + '.intro');
+    checkLines(S.tierOutro[t], 'tierOutro.' + t, 'tiers.' + t + '.outro');
   }
   checkLines(S.epilogue, 'epilogue');
-  // the next tier's agreed name (docs/LEVELS.md tier list): 时序与存储器 (v1.4; v1.3 ended on 加/乘法器与运算器)
-  assert.equal(S.epilogue[S.epilogue.length - 1].text, '未完待续 · 下一层级：时序与存储器');
-  assert.ok(S.epilogue.some(l => l.who === 'rewop'), 'epilogue has a Rewop broadcast');
-  assert.ok(S.epilogue.some(l => l.text.includes('CANCER')), 'epilogue teases CANCER');
+  // the next tier's agreed name (docs/LEVELS.md tier list): 微处理器 (v1.7; v1.6 ended on SPICE, v1.5 on CANCER, v1.4 on
+  // 时序与存储器, v1.3 on 加/乘法器与运算器)
+  assert.deepEqual(S.epilogue.map(l => [l.who, l.text]), [['narrator', '未完待续 · 下一层级：微处理器']], 'the ending is the one line that names the next tier');
+  // v1.5 (DESIGN-v15 Q3): the v1.4 ending, without its 未完待续 line, closes the 运算器 tier, after the four lines
+  // that scene had: the radio's ticking, Rewop's broadcast, and the two lines that lead into the 时序与存储器 tier
+  const alu = S.tierOutro.alu;
+  assert.equal(alu.length, 9, 'the 运算器 closing scene: its four lines and the five of the v1.4 ending');
+  assert.deepEqual(alu.slice(4).map(l => l.who), ['narrator', 'rewop', 'xiaofu', 'delta', 'latot']);
+  assert.ok(alu[5].text.includes('广播') && alu[7].text.includes('CANCER') && alu[8].text.includes('两扇门，交叉接'), 'Rewop\'s broadcast, CANCER\'s clock and Latot\'s note are there');
+  assert.ok(!alu.some(l => /未完待续/.test(l.text)), 'without its 未完待续 line');
   // v1.4 (DESIGN Q2): the v1.3 ending, without its 未完待续 line, closes the 半加器 tier: Rewop's broadcast to his
   // 老朋友 and the CANCER find play after add-3 as before, and a v1.3 save that saw them does not play them again
   const adder = S.tierOutro.adder.map(l => l.text);
@@ -599,7 +954,9 @@ test('every palette / locked / unlock type exists in SPICE.LIB with the right mo
   for (const lv of L()) {
     for (const t of lv.palette) {
       assert.ok(SPICE.LIB[t], `${lv.id}: ${t} missing from SPICE.LIB`);
-      assert.equal(SPICE.LIB[t].mode, lv.mode, `${lv.id}: ${t} mode`);
+      // v1.6: a level in volts also takes the parts of tier 1 (R, NMOS, PMOS), which have a second text for it
+      if (isAnalog(lv)) assert.ok(SPICE._analog.PARTS[t] && (SPICE.LIB[t].mode === 'analog' || SPICE.LIB[t].analog), `${lv.id}: ${t} has no model or no text for a level in volts`);
+      else assert.equal(SPICE.LIB[t].mode, lv.mode, `${lv.id}: ${t} mode`);
     }
     for (const c of lv.locked) assert.ok(SPICE.LIB[c.type], `${lv.id}: locked ${c.type} in LIB`);
     if (lv.unlocks) assert.ok(SPICE.LIB[lv.unlocks], `${lv.id}: unlocks ${lv.unlocks} in LIB`);
@@ -614,6 +971,15 @@ test('every reference solution passes SPICE.runLevel with 3 stars and the design
     assert.equal(r.passed, true, `${lv.id} reference fails: row ${r.firstFail} ${fail}`);
     assert.equal(r.rows.length, lv.tests.length, lv.id + ' rows');
     assert.equal(r.stars, 3, lv.id + ' stars');
+    if (isAnalog(lv)) {
+      // v1.6: the par is written in the level file; the reference is inside it and not far below
+      const p = ANALOG_PAR[lv.id];
+      assert.deepEqual(r.par, { parts: p.parts, power: p.power }, lv.id + ' par');
+      assert.equal(r.metrics.parts, p.parts, lv.id + ' metrics.parts');
+      assert.ok(Math.abs(r.metrics.power / p.watts - 1) < 0.006, `${lv.id}: the reference takes ${r.metrics.power} W, designed ${p.watts}`);
+      for (const k of ['cost', 'delay', 'transistors', 'staticRows']) assert.equal(r.metrics[k], null, lv.id + ' metrics.' + k + ' is of the other modes');
+      continue;
+    }
     if (!isSide(lv)) assert.ok(PAR[lv.id], lv.id + ' has a designed par');
     for (const [k, v] of Object.entries(PAR[lv.id] || {})) {
       assert.equal(r.metrics[k], v, `${lv.id} metrics.${k}`);
@@ -630,6 +996,30 @@ test('every wrong solution fails SPICE.runLevel', NEED_LOGIC, () => {
       assert.equal(r.stars, 0, `${lv.id} wrong ${i} stars`);
     });
   }
+});
+
+test('analog levels (v1.6): every mistake is told what the design says; every other build earns its stars', NEED_LOGIC, () => {
+  const extras = require('./fixtures/v16-can.js')(SPICE);
+  let n = 0;
+  for (const lv of L().filter(isAnalog)) {
+    assert.deepEqual(lv.wrong.map(w => SPICE.runLevel(lv, w.circuit).message), ANALOG_WRONG[lv.id], lv.id + ' messages');
+    for (const x of extras[lv.id] || []) {
+      checkCircuitShape(lv, x.circuit, lv.id + ' ' + x.name);
+      const r = SPICE.runLevel(lv, x.circuit);
+      assert.equal(r.passed, true, `${lv.id} ${x.name}: ${r.message}`);
+      assert.equal(r.stars, x.stars, `${lv.id} ${x.name}: ${r.metrics.parts} parts, ${r.metrics.power} W`);
+      n++;
+    }
+  }
+  assert.equal(n, 20, 'the other builds of the design');
+  // the stars of a level in volts: ★ every line in the band, ★★ the parts, ★★★ the power as well
+  const c2 = byId('can-2'), by = c => { const r = SPICE.runLevel(c2, c); return [r.stars, r.metrics.parts <= c2.par.parts, r.metrics.power <= c2.par.power]; };
+  assert.deepEqual(by(c2.solution), [3, true, true]);
+  assert.deepEqual(by(extras['can-2'][1].circuit), [2, true, false], 'stiff, but too hot');
+  // a third part that does nothing: inside the power, over the parts → ★
+  const more = SPICE.cloneCircuit(c2.solution);
+  more.comps.push({ id: 'R3', type: 'R', x: 700, y: 200, value: 10e3 });
+  assert.deepEqual(by(more), [1, false, true], 'the power counts only once the parts do');
 });
 
 test('design intent: star thresholds reward the intended optimisations', NEED_LOGIC, () => {
@@ -803,7 +1193,9 @@ test('quotes in hints, goals and tutorial bubbles: 「」 for UI words and scree
   // The tutorial bubbles follow the same rule: mos-1's bubbles wrote “引脚”, “期望” and “实际” until r4-hints.
   // 悬空 is a word of the run messages and the 说明 (「输出 Y 悬空」), so it takes 「」 too (f6, final-f5 G14).
   const UI = ['零件', '零件栏', '引脚', '导线', '节点', '画布', '运行测试', '真值表', '网表', '提示', '目标', '任务', '电路',
-    '期望', '实际', '撤销', '清空', '删除', '设置', '说明', '关卡', '下一步', '跳过这一步', '剧情回顾', '回看', '悬空'];
+    '期望', '实际', '撤销', '清空', '删除', '设置', '说明', '关卡', '下一步', '跳过这一步', '剧情回顾', '回看', '悬空',
+    // v1.5: the 步骤表 and its two signs (unknown, not checked), the 重新上电 button
+    '步骤表', '重新上电', '?', '–'];
   for (const lv of L()) {
     const texts = [['goal', lv.goal]].concat(lv.hints.map((h, i) => ['hint ' + (i + 1), h]), (lv.tutorial || []).map((t, i) => ['tutorial ' + (i + 1), t.text]));
     for (const [where, s] of texts) {

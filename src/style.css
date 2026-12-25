@@ -18,11 +18,13 @@
 }
 
 *, *::before, *::after { box-sizing:border-box; }
-/* Prose: do not strand one or two characters ("1。") on the last line. Browsers without text-wrap:pretty
-   simply keep the normal wrapping. The story text (.dlg-text, .log-line) sets it in styles/dialogue.css:
-   .dlg-text holds the whole line from the first character, so typing does not move the rows, and
-   ui.js fitLastRow narrows the text where the browser's wrapping still leaves a short last row. */
-p, li, .goal .txt, .fail-msg .d, .fail-msg .t, .tut-bubble .txt, .part .ds, .pal-empty, .toast span { text-wrap:pretty; }
+/* Prose: do not strand one or two characters ("1。") on the last line. balance makes the rows of a short text about
+   equally long (pretty still left 「未知。」 or 「用到。」 alone on a phone); a browser that does not balance a text of
+   many rows, or knows none of the two, keeps the normal wrapping. The number of rows stays the same. The story text
+   (.dlg-text, .log-line) has pretty, in styles/dialogue.css: .dlg-text holds the whole line from the first character,
+   so typing does not move the rows, and ui.js fitLastRow narrows the text where the browser's wrapping still leaves a
+   short last row. */
+p, li, .goal .txt, .goal-chip, .fail-msg .d, .fail-msg .t, .tut-bubble .txt, .part .ds, .pal-empty, .toast span, .res-block .h, .live-chip .warn { text-wrap:balance; }
 html, body { margin:0; height:100%; }
 body {
   background:
@@ -328,6 +330,7 @@ button { cursor:pointer; }
 }
 .goal-chip { left:10px; top:10px; max-width:calc(100% - 20px); color:var(--text); display:none; }
 .goal-chip b { color:var(--amber); margin-right:6px; }
+.goal-chip.one { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } /* (ui.js syncInsets: three rows on a low canvas) */
 /* the bottom row: the status line (it wraps; nothing is cut off) and, during a run, the badge beside it */
 .chip-row { position:absolute; z-index:5; left:10px; right:10px; bottom:10px; display:flex; align-items:flex-end; justify-content:space-between; gap:8px; pointer-events:none; }
 .chip-row .chip { position:static; }
@@ -381,7 +384,9 @@ button { cursor:pointer; }
 .fail-msg.compact .t { text-wrap:nowrap; }
 .fail-msg.compact .act { display:none; }
 .fail-msg.compact .x, .fail-msg.compact .tg { height:36px; }
-.fail-msg.compact.at-top { bottom:auto; top:var(--fail-top, 10px); }
+/* --fail-in: how far the strip moves in from its edge so that its buttons pass between two rows of a full board (ui.js) */
+.fail-msg.compact { bottom:calc(var(--chip-h, 34px) + 18px + var(--fail-in, 0px)); }
+.fail-msg.compact.at-top { bottom:auto; top:calc(var(--fail-top, 10px) + var(--fail-in, 0px)); }
 .fail-msg.compact.btn-left { padding:3px 10px 3px 4px; }
 .fail-msg.btn-left .btns { order:-1; }
 .fail-msg.compact.btn-left .btns { flex-direction:row; }
@@ -419,6 +424,18 @@ button { cursor:pointer; }
   .toolbar .grow { display:none; }
   .toolbar .run { min-width:0; flex:1 1 auto; }
   .toolbar .run .lbl { display:inline; }
+}
+/* v1.5: a panel of 480 to 620 px has room for the words of one more button, and 重新上电 is the one nobody knows yet */
+@container main (min-width:480px) and (max-width:620px) {
+  .toolbar .btn.repower .lbl { display:inline; }
+}
+/* v1.5 (E5): six buttons on a sequence level (重新上电): on a narrow phone the hint count and the run button's
+   triangle go, so that the words 运行测试 stay inside their button */
+@container main (max-width:390px) {
+  .toolbar.has-repower .run svg { display:none; }
+}
+@container main (max-width:370px) {
+  .toolbar.has-repower .btn .cnt { display:none; }
 }
 @container main (max-width:340px) {
   .toolbar { gap:4px; padding:6px 4px; }
@@ -570,6 +587,7 @@ button { cursor:pointer; }
 .res-block { margin-top:14px; padding:12px 14px; border-radius:8px; border:1px solid var(--line-2); background:rgba(255,255,255,.02); }
 .res-block .h { font-size:12.5px; font-weight:700; display:flex; align-items:center; gap:8px; margin-bottom:4px; }
 .res-block p { margin:0; font-size:14.5px; line-height:1.75; }
+.res-block p.later { color:var(--muted); font-size:13px; }
 .res-unlock { border-color:rgba(255,182,39,.55); background:var(--amber-dim); display:flex; gap:14px; align-items:center; }
 .res-unlock .h { color:var(--amber); }
 .res-unlock .icon { flex:none; width:72px; height:52px; display:grid; place-items:center; border:1px solid rgba(255,182,39,.5); border-radius:8px; background:rgba(7,11,24,.6); }
@@ -599,10 +617,11 @@ button { cursor:pointer; }
 .man-tabs .tab { flex:0 0 auto; padding:0 16px; }
 .man-body { flex:1; overflow:auto; padding:18px 22px 28px; font-size:15px; line-height:1.8; }
 .man-body h3 { margin:22px 0 8px; font-size:16px; display:flex; align-items:center; gap:10px; }
-.man-body h3:first-child { margin-top:0; }
+.man-body > h3:first-child { margin-top:0; }
 .man-body p { margin:6px 0; max-width:44em; }
 .man-body ul { margin:6px 0; padding-left:22px; max-width:46em; }
 .man-body li { margin:3px 0; }
+.man-body p, .man-body li { text-wrap:balance; } /* no paragraph ends on a row of one or two characters */
 .man-body pre { font:13px/20px var(--font-mono); background:rgba(0,0,0,.3); border:1px solid var(--line); border-radius:6px; padding:10px 12px; overflow-x:auto; color:#cfe9ff; }
 .man-body pre .c { color:#5c6a95; }
 .ctl-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:12px; margin-top:8px; }
@@ -803,6 +822,11 @@ button { cursor:pointer; }
   .toolbar .hint { flex-direction:column; gap:0; min-height:48px; }
   .toolbar .run { flex:0 0 auto; flex-direction:column; gap:2px; min-width:0; min-height:62px; padding:4px 2px; }
   .toolbar .run .lbl { display:block; font-size:12px; line-height:1.2; white-space:normal; }
+  /* v1.5 (E5): a sequence level has one button more (重新上电): the rail closes its gaps so all six fit a 375 px screen */
+  .toolbar.has-repower { gap:4px; justify-content:space-between; }
+  .toolbar.has-repower .grow { display:none; }
+  .toolbar.has-repower .repower { min-height:44px; }
+  .toolbar.has-repower .run { min-height:56px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

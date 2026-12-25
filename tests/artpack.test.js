@@ -270,7 +270,7 @@ function artDir(files) {
 }
 test('build: artpack.js loads after portraits.js and the art data, before ui.js', () => {
   const src = fs.readFileSync(path.join(ROOT, 'build.js'), 'utf8');
-  assert.match(src, /'portraits\.js', '@art', 'artpack\.js', 'transition\.js', 'ui\.js'\]/);
+  assert.match(src, /'portraits\.js', '@art', 'artpack\.js', 'transition\.js',(?: '[\w-]+\.js',)* 'ui\.js'\]/);
 });
 test('build: no art folder, or an empty one → no art, nothing mirrored, no note', () => {
   for (const dir of [path.join(os.tmpdir(), 'spice-no-such-folder-' + process.pid), artDir({})]) {
@@ -424,12 +424,16 @@ test('f6 G4: art/README.md and the slot lists agree with the levels\' clients an
   const SPICE = globalThis.SPICE;
   const C = SPICE.CHARACTERS;
   // the face ui.js shows for a client (clientFace): the character of that name, or whose first name starts it, else the work order
+  // (v1.5: a level whose client is not written yet, an empty story slot, shows the work order too)
   const faceOf = (client) => {
+    if (!client) return 'order';
     for (const k in C) if (k === client || (C[k] && C[k].name === client)) return k;
     for (const k in C) if (client && C[k] && C[k].name && k !== 'narrator' && String(client).indexOf(C[k].name.split(' ')[0] + ' ') === 0) return k;
     return 'order';
   };
-  assert.equal(SPICE.MAIN_LEVELS.length, 23);
+  assert.equal(SPICE.MAIN_LEVELS.length, 41, '41 main levels in seven tiers (v1.7)');
+  // the clients of tiers 5 to 7 are empty story slots until the owner writes them (text/README.md 「待补的空位」)
+  assert.deepEqual(Array.from(new Set(SPICE.LEVELS.filter(lv => !lv.client).map(lv => lv.tier))), ['seq', 'can', 'spi']);
   // every level, side levels too (v1.2): a side level whose client is another character changes this list, and
   // with it TASK_SLOTS and the two READMEs
   const task = Array.from(new Set(SPICE.LEVELS.map(lv => faceOf(lv.client)))).sort();
@@ -456,6 +460,7 @@ test('f6 G4: art/README.md and the slot lists agree with the levels\' clients an
     assert.equal(/标题画面/.test(s), slot === 'title', `art/README.md, ${slot}: 标题画面 only for title: ${s}`);
     assert.ok(!/左边|右边|上面|下面|顶部|底部|旁边/.test(s), `art/README.md, ${slot}: no screen-position word: ${s}`);
   }
+  assert.ok(tableCell.order.includes('还没写委托人的关卡（时序与存储器、CANCER、SPICE）'), 'art/README.md, order: a level without a client shows it too');
   assert.ok(SPICE.LEVELS.some(lv => lv.client === 'Latot 档案') && SPICE.LEVELS.some(lv => lv.client === '小伏'), 'those clients exist');
 });
 

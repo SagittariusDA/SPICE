@@ -161,7 +161,7 @@
   defGate('XNOR', '同或门', ['A', 'B'], ['Y'], (a, b) => [a === b], 5, 4,
     '两个输入一样时输出 1，不一样时输出 0。');
   defGate('MUX', '二选一选择器', ['A', 'B', 'S'], ['Y'], (a, b, s) => [s ? b : a], 4, 3,
-    '选择端 S 为 0 时输出 A，为 1 时输出 B。');
+    '选择端 S 为 0 时输出 0 脚的信号，为 1 时输出 1 脚的信号。');
   defGate('MAJ', '三人表决器', ['A', 'B', 'C'], ['Y'], (a, b, c) => [a + b + c >= 2], 6, 4,
     '三个输入里至少两个为 1 时输出 1（少数服从多数）。');
   defGate('HA', '半加器', ['A', 'B'], ['S', 'C'], (a, b) => [a !== b, a && b], 5, 3,
@@ -204,7 +204,117 @@
     }, 104, 22,
     '四位运算器：F1F0 = 00 与，01 或，10 加，11 减（A − B）。C 是进位（减法时 C=1 表示够减），Z=1 表示结果是 0。');
 
+  // Tier 5 (时序与存储器, v1.5): parts with memory. Two kinds, both state machines (CONTRACT §1 'Parts with memory';
+  // the sequential engine of section 4b runs them, the combinational one never does):
+  //  - level: true (SR, DLATCH): next(s, v) = the state for the inputs v, taken whenever an input changes;
+  //    out(s) = the outputs.
+  //  - clocked: true (DFF … ACC): next(s, v) = the state after a rising edge on the pin `clock`; out(s, v) = the
+  //    outputs, which may read only the pins of comb.pins (RAM2's A), comb.delay after such a pin changes.
+  // s = `state` bits, v = { pin: 0 | 1 }. next / out answer 0 / 1, or null for "not known" (SR with S = R = 1);
+  // the engine extends them to X inputs and X state by trying both values. cost / delay = the cheapest flat NAND
+  // build we know that passes the part's home level (tools/design-v15/nand.js); a clocked part's delay is clock →
+  // output. `eval` is what the combinational engine sees (a level that is not a sequence level): every output 0.
+  function defSeq(type, name, kind, inNames, outNames, o) {
+    LIB[type] = {
+      type, name, short: type, mode: 'gate',
+      pins: inNames.map((n) => pin(n, 'in')).concat(outNames.map((n) => pin(n, 'out'))),
+      desc: o.desc,
+      eval: () => outNames.map(() => 0),
+      cost: o.cost, delay: o.delay,
+      state: o.state, next: o.next, out: o.out, comb: o.comb || null,
+    };
+    if (kind === 'level') LIB[type].level = true;
+    else { LIB[type].clocked = true; LIB[type].clock = o.clock || 'CLK'; }
+  }
+  const D4 = ['D3', 'D2', 'D1', 'D0'], Q4 = ['Q3', 'Q2', 'Q1', 'Q0'], B4 = ['B3', 'B2', 'B1', 'B0'], DI4 = ['DI3', 'DI2', 'DI1', 'DI0'];
+  defSeq('SR', '置位复位锁存器', 'level', ['S', 'R'], ['Q', 'QN'], {
+    state: 1, cost: 4, delay: 3,
+    // S = R = 1 is not allowed: the state is not known (a NAND build shows Q = QN = 1, the two-NOR build 0 and 0)
+    next: (s, v) => (v.S && v.R ? [null] : v.S ? [1] : v.R ? [0] : s.slice()),
+    out: (s) => [s[0], s[0] == null ? null : 1 - s[0]],
+    desc: 'S=1 时 Q 变 1（置位），R=1 时 Q 变 0（复位），都是 0 时 Q 不变。QN 总是和 Q 相反。S、R 不能同时为 1，否则 Q 变成未知。',
+  });
+  defSeq('DLATCH', 'D 锁存器', 'level', ['D', 'E'], ['Q'], {
+    state: 1, cost: 4, delay: 4,
+    next: (s, v) => (v.E ? [v.D] : s.slice()),
+    out: (s) => [s[0]],
+    desc: 'E=1 时 Q 跟着 D 走（透明）；E=0 时 Q 锁住，留着 E 变 0 那一刻的值。',
+  });
+  defSeq('DFF', 'D 触发器', 'clocked', ['D', 'CLK'], ['Q'], {
+    state: 1, cost: 8, delay: 6,
+    next: (s, v) => [v.D],
+    out: (s) => [s[0]],
+    desc: '只在 CLK 从 0 变 1 的那一下（上升沿）把 D 存进来，其余时候 Q 不变。刚上电时 Q 未知。',
+  });
+  defSeq('REG4', '四位寄存器', 'clocked', D4.concat(['LD', 'CLK']), Q4, {
+    state: 4, cost: 45, delay: 6,
+    next: (s, v) => (v.LD ? D4.map((n) => v[n]) : s.slice()),
+    out: (s) => s.slice(),
+    desc: 'CLK 上升沿时：LD=1 就把 D3D2D1D0 存进来，LD=0 就保持原来的数。Q3Q2Q1Q0 是存着的数。刚上电时未知。',
+  });
+  defSeq('CNT4', '四位计数器', 'clocked', D4.concat(['LD', 'CLK']), Q4, {
+    state: 4, cost: 60, delay: 6,
+    next: (s, v) => (v.LD ? D4.map((n) => v[n]) : vBits((vNum(s) + 1) & 15, 4)),
+    out: (s) => s.slice(),
+    desc: 'CLK 上升沿时：LD=1 就装入 D3D2D1D0，LD=0 就加 1（15 再加 1 回到 0）。刚上电时未知，先装入一个数。',
+  });
+  defSeq('RAM2', '两格存储器', 'clocked', ['A'].concat(DI4, ['WE', 'CLK']), ['DO3', 'DO2', 'DO1', 'DO0'], {
+    state: 8, cost: 105, delay: 8, comb: { pins: ['A'], delay: 3 },
+    next: (s, v) => {
+      const t = s.slice();
+      if (v.WE) { const o = v.A ? 4 : 0; DI4.forEach((n, i) => { t[o + i] = v[n]; }); }
+      return t;
+    },
+    out: (s, v) => (v.A ? s.slice(4, 8) : s.slice(0, 4)),
+    desc: '两格，每格存一个四位数。DO 总是显示第 A 格（A=0 或 1）。CLK 上升沿时，WE=1 就把 DI 写进第 A 格。刚上电时两格都未知。',
+  });
+  defSeq('ACC', '累加器', 'clocked', ['F1', 'F0'].concat(B4, ['LD', 'EN', 'CLK']), Q4.concat(['Z']), {
+    state: 4, cost: 159, delay: 11,
+    next: (s, v) => {
+      const b = vNum(B4.map((n) => v[n]));
+      if (v.LD) return vBits(b, 4);
+      if (!v.EN) return s.slice();
+      const a = vNum(s); // ALU4's Y
+      return vBits(!v.F1 ? (v.F0 ? (a | b) : (a & b)) : v.F0 ? (a - b + 16) & 15 : (a + b) & 15, 4);
+    },
+    out: (s) => s.concat([vNum(s) === 0 ? 1 : 0]),
+    desc: 'CLK 上升沿时：LD=1 装入 B；否则 EN=1 时按 F1F0 算 ACC = ACC 与/或/加/减 B（00 与，01 或，10 加，11 减）；都为 0 时保持。Z=1 表示存着的数是 0。',
+  });
+
+  // Tier 6 and 7 (CANCER v1.6, SPICE v1.7): parts of the board mode 'analog', where a wire carries volts. They have no
+  // cost and no delay; what they do is in analog.js (models, equations). `spice`: the letter of their netlist line.
+  // R, NMOS and PMOS live in both worlds: `analog.desc` is what the 零件栏 and the part card say in volts.
+  function defAnalog(type, name, letter, pins, desc) {
+    LIB[type] = { type, name, short: type, mode: 'analog', spice: letter, pins, desc };
+  }
+  defAnalog('C', '电容', 'C', [pin('1', 'io'), pin('2', 'io')],
+    '存电的小桶：灌进电流，两端的电压慢慢升；放出电流，慢慢降。容量越大越慢。不动的电压过不去。');
+  defAnalog('D', '二极管', 'D', [pin('A', 'io'), pin('K', 'io')],
+    '单行道：A 比 K 高出约 0.7 V 才导通，反过来就堵死。');
+  defAnalog('DZ', '稳压管', 'D', [pin('A', 'io'), pin('K', 'io')],
+    '正着用和普通二极管一样。反着用，K 比 A 高出 5.1 V 才导通，把多出来的电压压住。');
+  defAnalog('NPN', '三极管', 'Q', [pin('C', 'io'), pin('B', 'io'), pin('E', 'io')],
+    '基极 B 进一份电流，集电极 C 就放过一百份，都从发射极 E 流出去。导通时 B 比 E 高约 0.7 V。');
+  defAnalog('INV', '反相器', 'X', [pin('A', 'in'), pin('Y', 'out')],
+    '「翻转点」那一关造出来的：输入过了 2.5 V，输出就翻过去。每经过一只，大约耽误 50 ns。');
+  // What the SPICE tier hands over (v1.7): a reset and a clock for the boards of the processor tier. No 零件栏 offers them
+  // yet and no engine runs them: the result card and 说明 → 零件 show them.
+  LIB.POR = { type: 'POR', name: '上电复位', short: 'POR', mode: 'gate', pins: [pin('RST', 'out')],
+    desc: '「上电复位」那一关造出来的：一通电，RST 先是 1，过一小会儿变成 0，以后不再变。' };
+  LIB.CLKGEN = { type: 'CLKGEN', name: '时钟', short: 'CLKGEN', mode: 'gate', pins: [pin('CLK', 'out')],
+    desc: '「自己的时钟」那一关造出来的：CLK 自己在 0 和 1 之间翻，一拍 12 µs，够信号走过 240 级门。' };
+  LIB.R.analog = { desc: '电流 = 两端的电压 ÷ 阻值。阻值越大，电流越小，费的电也越少。' };
+  LIB.NMOS.analog = { desc: '栅极 G 比源极 S 高出 0.7 V 才开始导通。高得越多、沟道越宽，拉得越狠。' };
+  LIB.PMOS.analog = { desc: '反过来：栅极 G 比源极 S 低 0.7 V 以上才导通。同样宽度，力气只有 NMOS 的五分之二。' };
+
   SPICE.LIB = LIB;
+
+  /** The text of a part on a board of this mode: R, NMOS and PMOS have a second one for the analog levels. */
+  SPICE.partDesc = function partDesc(type, mode) {
+    const lib = LIB[type];
+    if (!lib) return '';
+    return (mode === 'analog' && lib.analog && lib.analog.desc) || lib.desc || '';
+  };
 
   /**
    * v1.4: what a group of level.groups shows for its number (CONTRACT §6 'Groups'). `n` is the group's bits read
@@ -225,6 +335,8 @@
   };
 
   const isGateType = (t) => !!LIB[t] && LIB[t].mode === 'gate';
+  const isAnalogType = (t) => !!LIB[t] && LIB[t].mode === 'analog';
+  const isAnalog = (level) => !!level && level.mode === 'analog'; // v1.6: real voltages (analog.js)
   const isFet = (t) => t === 'NMOS' || t === 'PMOS';
   const FIXED_TYPES = { IN: 1, OUT: 1, VDD: 1, GND: 1 };
 
@@ -276,10 +388,9 @@
     const res = [];
     ins.forEach((n, i) => res.push(place({ id: 'IN:' + n, type: 'IN', name: n, x: 70, y: spread(i, ins.length, 120, 480), fixed: true })));
     outs.forEach((n, i) => res.push(place({ id: 'OUT:' + n, type: 'OUT', name: n, x: 930, y: spread(i, outs.length, 120, 480), fixed: true })));
-    if (level.rails === true) {
-      res.push(place({ id: 'VDD', type: 'VDD', name: 'VDD', x: 500, y: 40, fixed: true }));
-      res.push(place({ id: 'GND', type: 'GND', name: 'GND', x: 500, y: 560, fixed: true }));
-    }
+    // rails: true = VDD and GND; v1.6 'gnd' = GND alone (analog levels whose only supplies are their inputs)
+    if (level.rails === true) res.push(place({ id: 'VDD', type: 'VDD', name: 'VDD', x: 500, y: 40, fixed: true }));
+    if (level.rails === true || level.rails === 'gnd') res.push(place({ id: 'GND', type: 'GND', name: 'GND', x: 500, y: 560, fixed: true }));
     return res;
   }
 
@@ -312,6 +423,7 @@
     if (isFet(type)) return 'M';
     if (type === 'R') return 'R';
     if (isGateType(type)) return 'X';
+    if (isAnalogType(type)) return LIB[type].spice; // v1.6: C1, D1 (D and DZ), Q1, X1
     return up(type);
   }
 
@@ -344,6 +456,12 @@
     R: { box: [-13, -26, 13, 26], pins: { 1: [0, -40], 2: [0, 40] } },
     NOT: { box: [-28, -26, 32, 26], pins: { A: [-60, 0], Y: [60, 0] } },
     MUX: { box: [-26, -48, 26, 48], pins: { A: [-60, -20], B: [-60, 20], S: [0, 60], Y: [60, 0] } },
+    // v1.6: the parts of the analog levels (docs/DESIGN-v16-analog.md §5.6)
+    C: { box: [-18, -26, 18, 26], pins: { 1: [0, -40], 2: [0, 40] } },
+    D: { box: [-26, -16, 26, 16], pins: { A: [-40, 0], K: [40, 0] } },
+    DZ: { box: [-18, -26, 18, 26], pins: { A: [0, 40], K: [0, -40] } },
+    NPN: { box: [-26, -28, 28, 28], pins: { C: [20, -40], B: [-40, 0], E: [20, 40] } },
+    INV: { box: [-40, -30, 40, 30], pins: { A: [-60, 0], Y: [60, 0] } },
   };
   for (const t of ['NAND', 'AND', 'OR', 'NOR', 'XOR', 'XNOR']) {
     SYMBOLS[t] = { box: [-40, -30, 40, 30], pins: { A: [-60, -20], B: [-60, 20], Y: [60, 0] } };
@@ -535,7 +653,7 @@
    * Nets are ordered by first appearance (comps sorted by id, pins in LIB order).
    */
   function analyse(level, full) {
-    const mode = level.mode === 'switch' ? 'switch' : 'gate';
+    const mode = level.mode === 'switch' || level.mode === 'analog' ? level.mode : 'gate';
     const comps = full.comps.filter((c) => c && LIB[c.type]).sort((a, b) => natCompare(a.id, b.id));
     const pinInfo = {};
     const pinKeys = [];
@@ -597,7 +715,7 @@
       }
       net.io.sort((a, b) => rank(a) - rank(b));
       if (net.io.length) net.name = ioNameOf(pinInfo[net.io[0]].comp);
-      else if (mode === 'switch' && net.pins.length === 1) net.name = fresh('NC');
+      else if (mode !== 'gate' && net.pins.length === 1) net.name = fresh('NC');
       else if (mode === 'gate' && net.drivers.length === 0 && net.pins.every((k) => pinInfo[k].dir === 'in')) net.name = level.rails === true ? fresh('NC') : '0'; // v1.4 E5: with rails, 0 is GND
       else net.name = fresh('N');
     }
@@ -608,7 +726,7 @@
    * 3. SPICE netlist
    * ==================================================================== */
 
-  const TIER_NAMES = { mos: '晶体管', gate: '门电路', adder: '半加器', alu: '运算器' };
+  const TIER_NAMES = { mos: '晶体管', gate: '门电路', adder: '半加器', alu: '运算器', seq: '时序与存储器', can: 'CANCER', spi: 'SPICE', cpu: '微处理器', vhdl: 'VHDL', fpga: 'FPGA', mc: '多核与存储层次', mod: '现代计算机' };
 
   function tierName(level) {
     const t = (SPICE.TIERS || []).find((x) => x && x.id === level.tier);
@@ -652,6 +770,8 @@
   const CHIP_NOTE_INPUTS = 3;
 
   function toNetlist(level, playerCircuit) {
+    if (level.mode === 'stage') return SPICE.Stage.toText(level, playerCircuit);
+    if (isAnalog(level)) return SPICE.analog.deck(level, playerCircuit); // v1.6: a deck that a real SPICE runs
     const full = fullCircuit(level, playerCircuit);
     const an = analyse(level, full);
     const netName = (k) => an.nets[an.netOfPin[k]].name;
@@ -673,9 +793,13 @@
         if (!isGateType(c.type) || shown.has(c.type)) continue;
         shown.add(c.type);
         const ins = LIB[c.type].pins.filter((p) => p.dir === 'in'), outs = LIB[c.type].pins.filter((p) => p.dir !== 'in');
-        if (ins.length <= CHIP_NOTE_INPUTS) continue;
-        header.push('* ' + T('netlist.chip', { type: c.type, ins: ins.map((p) => p.name).join(' '), outs: outs.map((p) => p.name).join(' ') }));
+        const note = { type: c.type, ins: ins.map((p) => p.name).join(' '), outs: outs.map((p) => p.name).join(' '), clock: LIB[c.type].clock };
+        // v1.5 E4: every clocked part says which pin is its clock, whatever its size
+        if (LIB[c.type].clocked) header.push('* ' + T('netlist.chipClocked', note));
+        else if (ins.length > CHIP_NOTE_INPUTS) header.push('* ' + T('netlist.chip', note));
       }
+      // v1.5 E4: the level's clock inputs (push buttons on the board)
+      for (const n of level.clocks || []) if (inputs.includes(n)) header.push('* ' + T('netlist.clock', { name: n }));
       header.push(['.SUBCKT', subcktName(level)].concat(inputs, outputs).join(' '));
     }
 
@@ -733,7 +857,23 @@
     return String(s).replace(/[\uFF01-\uFF5E]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0)).replace(/\u3000/g, ' ');
   }
 
+  /** A V line of the body: a zero-volt source, which is a wire -> { a, b }, its two nodes, or { error: message }. */
+  function readWire(name, args) {
+    const usage = T('net.usage.wire', { name: name });
+    let valueTok = '0';
+    if (args.length === 3 && up(args[2]) === 'DC') return { error: T('net.err.wireNoValue', { name: name, usage: usage }) };
+    if (args.length === 3) valueTok = args[2];
+    else if (args.length === 4 && up(args[2]) === 'DC') valueTok = args[3];
+    else if (args.length !== 2) return { error: T('net.err.wireForm', { name: name, usage: usage }) };
+    const v = parseSpiceNumber(valueTok);
+    if (isNaN(v)) return { error: T('net.err.wireValue', { name: name, word: valueTok, usage: usage }) };
+    if (v !== 0) return { error: T('net.err.wireZero', { name: name }) };
+    return { a: args[0], b: args[1] };
+  }
+
   function parseNetlist(level, bodyText, prevPlayerCircuit) {
+    if (level.mode === 'stage') return SPICE.Stage.parse(level, bodyText);
+    if (isAnalog(level)) return SPICE.analog.parse(level, bodyText, prevPlayerCircuit); // v1.6: C, D and Q lines, values, W and L
     const mode = level.mode === 'switch' ? 'switch' : 'gate';
     const errors = [];
     const warnings = [];
@@ -852,21 +992,8 @@
         }
         elements.push({ kind: 'X', name, type, line: ln, nodes: pins.map((p, j) => [p.name, nodes[j]]) });
       } else { // V: zero-volt wire
-        const usage = T('net.usage.wire', { name: name });
-        let valueTok = '0';
-        if (args.length === 3 && up(args[2]) === 'DC') { err(ln, T('net.err.wireNoValue', { name: name, usage: usage })); return; }
-        if (args.length === 3) valueTok = args[2];
-        else if (args.length === 4 && up(args[2]) === 'DC') valueTok = args[3];
-        else if (args.length !== 2) {
-          err(ln, T('net.err.wireForm', { name: name, usage: usage }));
-          return;
-        }
-        const v = parseSpiceNumber(valueTok);
-        if (isNaN(v)) { err(ln, T('net.err.wireValue', { name: name, word: valueTok, usage: usage })); return; }
-        if (v !== 0) {
-          err(ln, T('net.err.wireZero', { name: name }));
-          return;
-        }
+        const wire = readWire(name, args);
+        if (wire.error) { err(ln, wire.error); return; }
         if (canonNode(args[0]) === canonNode(args[1])) { warn(ln, T('net.warn.wireSame', { name: name })); return; }
         // Gate levels: node 0 means "not connected", so a wire to it joins nothing. Merging the other
         // node into "not connected" would silently cut every pin on it (input switch included).
@@ -877,6 +1004,26 @@
         vLines.push({ name, line: ln, a: args[0], b: args[1] });
       }
     });
+
+    return circuitFrom(level, prev, { elements, vLines, partCount, errors, warnings });
+  }
+
+  /**
+   * The second half of reading a netlist, for every mode (v1.6: analog.js reads its own lines and ends here too): the
+   * element lines and the zero-volt wires that were read become the player's circuit. A part that was there keeps its
+   * place, a wire that still fits stays, and every other net gets a star of wires.
+   * read: { elements: [{ name, type, value (or none), line, nodes: [[pin name, node]] }], vLines: [{ name, line, a, b }],
+   *         partCount, errors, warnings }  ->  { circuit | null, errors, warnings }
+   */
+  function circuitFrom(level, prev, read) {
+    const { elements, vLines, partCount, errors, warnings } = read;
+    const mode = level.mode === 'switch' || level.mode === 'analog' ? level.mode : 'gate';
+    const err = (line, message) => errors.push({ line, message });
+    const warn = (line, message) => warnings.push({ line, message });
+    const rails = level.rails === true;
+    const zeroOpen = mode === 'gate' && !rails;
+    const inputs = level.inputs || [];
+    const outputs = level.outputs || [];
 
     if (level.maxParts != null && partCount > level.maxParts) {
       err(null, T('net.err.tooMany', { max: level.maxParts, n: partCount }));
@@ -919,7 +1066,7 @@
       else { comp = { id: el.name, type: el.type }; toPlace.push(comp); }
       delete comp.locked;
       delete comp.fixed;
-      if (el.type === 'R') comp.value = el.value; else delete comp.value;
+      if (el.value != null) comp.value = el.value; else delete comp.value;
       comps.push(comp);
     }
     const work = { comps: comps.filter((c) => !toPlace.includes(c)), wires: [] };
@@ -943,7 +1090,8 @@
     const pinLine = new Map();
     const order = [];
     const assign = (k, node, line) => { if (!pinNode.has(k)) order.push(k); pinNode.set(k, node); if (line != null) pinLine.set(k, line); };
-    if (rails) { assign(pinKey('GND', 'P'), '0'); assign(pinKey('VDD', 'P'), 'VDD'); }
+    if (rails || level.rails === 'gnd') assign(pinKey('GND', 'P'), '0');
+    if (rails) assign(pinKey('VDD', 'P'), 'VDD');
     for (const n of inputs) assign(pinKey('IN:' + n, 'P'), canonNode(n));
     for (const n of outputs) assign(pinKey('OUT:' + n, 'P'), canonNode(n));
     for (const c of level.locked || []) {
@@ -1465,8 +1613,669 @@
   }
 
   function simulate(level, playerCircuit, inputs) {
+    // v1.5: a sequence level has no answer for inputs alone; this is the circuit just after power-on with these
+    // switches (the live board keeps its own state with SPICE.seq, CONTRACT §4b)
+    if (level && level.sequence === true) { const M = seqCompile(level, playerCircuit); return seqView(M, seqPowerOn(M, inputs)); }
+    if (isAnalog(level)) return SPICE.analog.picture(level, playerCircuit, inputs); // v1.6: volts and amperes, at rest
     return simulateOn(level, prepare(level, playerCircuit), inputs);
   }
+
+  /* ======================================================================
+   * 4b. Sequential engine (v1.5, docs/DESIGN-v15-seq.md §3.2; CONTRACT §4b). Used only for levels with
+   *     `sequence: true`; the 65 combinational levels never reach this code.
+   *
+   *   values    0, 1, 'X' (not known), 'Z' (no driver; a part input reads Z as 0)
+   *   time      integer; a gate's output changes exactly its LIB delay after an input (transport delay: a pulse
+   *             shorter than the delay still comes out). Gates are evaluated with exact ternary extension.
+   *   instant   at time t: (1) every net change due at t is applied; (2) the parts with memory whose wait ends at t
+   *             take their new state (their outputs change at t, in a second instant at the same t); (3) every part
+   *             that reads a changed net is evaluated on the same values (each net has one driver, so the order of
+   *             the parts does not matter); (4) new outputs are due at t + delay.
+   *   hold      a part with memory takes a new state only after its inputs have held for its delay; a second,
+   *             different target before that makes it wait again for the join of both (X where they differ).
+   *   level     a level part (SR, DLATCH) whose inputs change at t: target = next(state, inputs); several inputs
+   *             changing at the same t are applied one at a time in every order and the results joined.
+   *   clocked   clock 0 -> 1 at t is a rising edge, 0 -> X or X -> 1 an uncertain one; data pins are sampled as
+   *             (value before t) join (value after t). Rising: target = next(s, sample); uncertain: s join next.
+   *             The clock leaving 1 before the wait ends: join with the old state (the pulse was too narrow).
+   *   power-on  every driven net X, every state X; at t = 0 the switches and rails take their values and every
+   *             part is evaluated once.
+   *   step      from the settled state before, the switches that change change at t = 0; run until nothing is due.
+   *   limit     still changing after TLIMIT = 8 × (sum of the part delays) + 64: every net that changed in the last
+   *             half of that time becomes X, waiting states join in, and X spreads by ternary sweeps.
+   *
+   * tools/design-v15/engine.js is the reference this code must agree with (tests/engine-v15.test.js compares them
+   * on every level, wrong circuit and extra build of the design).
+   * ==================================================================== */
+
+  const XV = 'X';
+  const rdv = (x) => (x === 'Z' ? 0 : x);
+  const lub = (a, b) => (a === b ? a : XV);
+  const sameBits = (a, b) => { for (let j = 0; j < a.length; j++) if (a[j] !== b[j]) return false; return true; };
+  const joinBits = (a, b) => a.map((x, j) => (x === b[j] ? x : XV));
+  const hasX = (a) => { for (let j = 0; j < a.length; j++) if (a[j] === XV) return true; return false; };
+  const SEQ_X_MAX = 14;         // more unknown inputs than this on one part with memory: every answer is X
+  const SEQ_CACHE_MAX = 60000;  // entries per part type in the ternary caches below
+
+  /** Exact ternary extension of fn over vals (0 / 1 / 'X'): every completion of the X entries; null answers = X. */
+  function ternExt(fn, vals, nOut) {
+    const xs = [];
+    for (let i = 0; i < vals.length; i++) if (vals[i] === XV) xs.push(i);
+    const fx = (o) => o.map((b) => (b == null ? XV : b));
+    if (!xs.length) return fx(fn(vals));
+    if (xs.length > SEQ_X_MAX) return new Array(nOut).fill(XV);
+    let res = null;
+    const t = vals.slice();
+    for (let m = 0; m < (1 << xs.length); m++) {
+      for (let j = 0; j < xs.length; j++) t[xs[j]] = (m >> j) & 1;
+      const o = fx(fn(t));
+      if (!res) res = o.slice(); else for (let j = 0; j < o.length; j++) if (res[j] !== o[j]) res[j] = XV;
+    }
+    return res;
+  }
+
+  // The parts are pure functions, so their ternary answers are kept per part type: key = the values as a base-3
+  // number. The arrays that come out of these caches are shared: nothing may write to them.
+  const seqCache = new WeakMap(); // lib -> { ev, next, out }: Map(key -> answer)
+  function cacheOf(lib) {
+    let c = seqCache.get(lib);
+    if (!c) { c = { ev: new Map(), next: new Map(), out: new Map() }; seqCache.set(lib, c); }
+    return c;
+  }
+  const tri = (x) => (x === XV ? 2 : x);
+
+  function seqGateEval(el, v) {
+    const ins = el.ins, n = ins.length, buf = el.buf;
+    let key = 0;
+    for (let j = 0; j < n; j++) { const x = rdv(v[ins[j]]); buf[j] = x; key = key * 3 + tri(x); }
+    let o = el.cache.get(key);
+    if (o === undefined) {
+      o = evalTernary(el.lib, buf.slice());
+      if (el.cache.size >= SEQ_CACHE_MAX) el.cache.clear();
+      el.cache.set(key, o);
+    }
+    return o;
+  }
+  /** Outputs of a part with memory in state s (comb pins read from the net values v). */
+  function seqChipOut(el, s, v) {
+    const ns = s.length, vals = new Array(ns + el.combIdx.length);
+    let key = 0;
+    for (let j = 0; j < ns; j++) { vals[j] = s[j]; key = key * 3 + tri(s[j]); }
+    for (let j = 0; j < el.combIdx.length; j++) { const x = rdv(v[el.ins[el.combIdx[j]]]); vals[ns + j] = x; key = key * 3 + tri(x); }
+    let o = el.cacheOut.get(key);
+    if (o === undefined) {
+      o = ternExt(el.fnOut, vals, el.outs.length);
+      if (el.cacheOut.size >= SEQ_CACHE_MAX) el.cacheOut.clear();
+      el.cacheOut.set(key, o);
+    }
+    return o;
+  }
+  /** Next state of a part with memory: s, then one value per data pin (el.dataIdx order). */
+  function seqChipNext(el, s, sample) {
+    const ns = s.length, vals = new Array(ns + sample.length);
+    let key = 0;
+    for (let j = 0; j < ns; j++) { vals[j] = s[j]; key = key * 3 + tri(s[j]); }
+    for (let j = 0; j < sample.length; j++) { vals[ns + j] = sample[j]; key = key * 3 + tri(sample[j]); }
+    let o = el.cacheNext.get(key);
+    if (o === undefined) {
+      o = ternExt(el.fnNext, vals, ns);
+      if (el.cacheNext.size >= SEQ_CACHE_MAX) el.cacheNext.clear();
+      el.cacheNext.set(key, o);
+    }
+    return o;
+  }
+  const permsOf = (a) => (a.length <= 1 ? [a] : a.flatMap((x, i) => permsOf(a.slice(0, i).concat(a.slice(i + 1))).map((r) => [x].concat(r))));
+
+  /**
+   * SPICE.seq.compile(level, circuit) -> M: the circuit as nets and parts, ready to run. M is not changed by a run
+   * (apart from scratch buffers), so one M serves every step of a board until the circuit is edited.
+   * opts.order ('reverse' | a number as a shuffle seed): the order the parts are stored in, for the tests that show
+   * the result does not depend on it.
+   */
+  function seqCompile(level, playerCircuit, opts) {
+    opts = opts || {};
+    const an = analyse(level, fullCircuit(level, playerCircuit || emptyCircuit()));
+    const N = an.nets.length;
+    const net = (comp, p) => an.netOfPin[pinKey(comp, p)];
+    const pinned = new Array(N).fill(null); // net -> { kind: 'in', name } | { kind: 'const', v }
+    const conflicts = [];
+    for (let i = 0; i < N; i++) {
+      const d = an.nets[i].drivers;
+      if (d.length > 1) { conflicts.push(i); pinned[i] = { kind: 'const', v: XV }; continue; }
+      if (d.length !== 1) continue;
+      const c = an.pinInfo[d[0]].comp;
+      if (c.type === 'IN') pinned[i] = { kind: 'in', name: ioNameOf(c) };
+      else if (c.type === 'VDD') pinned[i] = { kind: 'const', v: 1 };
+      else if (c.type === 'GND') pinned[i] = { kind: 'const', v: 0 };
+    }
+    const sources = [];
+    for (let i = 0; i < N; i++) if (pinned[i]) sources.push(i);
+    const undriven = an.nets.map((n) => n.drivers.length === 0);
+    let els = [];
+    const mem = [];
+    let sumDelay = 0, maxDelay = 1;
+    for (const c of an.comps) {
+      const lib = LIB[c.type];
+      if (!lib || lib.mode !== 'gate') continue;
+      const inPins = lib.pins.filter((p) => p.dir === 'in').map((p) => p.name);
+      const outPins = lib.pins.filter((p) => p.dir === 'out').map((p) => p.name);
+      const el = { id: c.id, type: c.type, lib, mem: false, d: lib.delay, ins: inPins.map((p) => net(c.id, p)), outs: outPins.map((p) => net(c.id, p)), idx: 0 };
+      const cache = cacheOf(lib);
+      if (lib.clocked || lib.level) {
+        const ns = lib.state;
+        const combPins = (lib.comb && lib.comb.pins) || [];
+        const dataPins = inPins.filter((p) => p !== lib.clock);
+        Object.assign(el, {
+          mem: true, level: !!lib.level, k: mem.length, ns,
+          clkIdx: lib.clocked ? inPins.indexOf(lib.clock) : -1,
+          clkNet: lib.clocked ? net(c.id, lib.clock) : -1,
+          dataIdx: dataPins.map((p) => inPins.indexOf(p)),
+          combIdx: combPins.map((p) => inPins.indexOf(p)),
+          combDelay: lib.comb ? lib.comb.delay : 0,
+          cacheNext: cache.next, cacheOut: cache.out,
+          fnNext: (b) => { const pv = {}; for (let j = 0; j < dataPins.length; j++) pv[dataPins[j]] = b[ns + j]; return lib.next(b.slice(0, ns), pv); },
+          fnOut: (b) => { const pv = {}; for (let j = 0; j < combPins.length; j++) pv[combPins[j]] = b[ns + j]; return lib.out(b.slice(0, ns), pv); },
+        });
+        mem.push(el);
+        sumDelay += lib.delay + el.combDelay;
+        maxDelay = Math.max(maxDelay, lib.delay, el.combDelay);
+      } else {
+        el.cache = cache.ev;
+        el.buf = new Array(el.ins.length);
+        sumDelay += lib.delay;
+        maxDelay = Math.max(maxDelay, lib.delay);
+      }
+      els.push(el);
+    }
+    if (opts.order === 'reverse') els.reverse();
+    else if (typeof opts.order === 'number') {
+      let seed = opts.order >>> 0;
+      const rnd = () => { seed = (seed * 1103515245 + 12345) >>> 0; return seed / 4294967296; };
+      for (let i = els.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); const x = els[i]; els[i] = els[j]; els[j] = x; }
+    }
+    els.forEach((el, i) => { el.idx = i; });
+    const readers = Array.from({ length: N }, () => []);
+    for (const el of els) for (const n of el.ins) if (!readers[n].includes(el)) readers[n].push(el);
+    const outNet = {};
+    for (const o of level.outputs || []) outNet[o] = net('OUT:' + o, 'P');
+    const TLIMIT = 8 * sumDelay + 64;
+    let conflict = null;
+    if (conflicts.length) {
+      const ds = an.nets[conflicts[0]].drivers;
+      conflict = T('sim.conflict', { what: counted(ds.length, driverNoun(an, ds)), list: ds.map((k) => describeDriver(an, k)).join(SEP()), node: an.nets[conflicts[0]].name });
+    }
+    return {
+      level, an, N, pinned, sources, undriven, els, mem, readers, outNet, TLIMIT, conflict, conflicts, pre: null,
+      parts: mem.map((el) => ({ id: el.id, type: el.type })),
+      // scratch of the event loop (a run is not re-entrant)
+      _b: Array.from({ length: TLIMIT + maxDelay + 2 }, () => []),
+      _stamp: new Int32Array(N), _old: new Array(N), _lastT: new Int32Array(N), _lastV: new Array(N), _chg: new Int32Array(N),
+      _touch: new Int32Array(els.length), _pendT: new Int32Array(mem.length), _pendS: new Array(mem.length), _tick: 0,
+    };
+  }
+
+  // The event loop of one step. st = { v, s, clk }, changed in place. changes = [net, value, net, value, …] applied
+  // at t = 0. mode: 0 a step; 1 power-on (every part evaluated at t = 0); 2 power-on with the parts with memory
+  // frozen (they show their state and take nothing; seqPowerOn with kept states); 3 after 2: every level part looks
+  // at its inputs at t = 0. -> { tEnd, oscillated, notes }
+  function seqRun(M, st, changes, mode) {
+    const v = st.v, s = st.s, clk = st.clk;
+    const B = M._b, stamp = M._stamp, old = M._old, lastT = M._lastT, lastV = M._lastV, chg = M._chg, touch = M._touch;
+    const pendT = M._pendT, pendS = M._pendS, pinned = M.pinned, readers = M.readers, TLIMIT = M.TLIMIT;
+    lastT.fill(-1); chg.fill(-1); pendT.fill(-1);
+    const all = mode === 1 || mode === 2, frozen = mode === 2;
+    let dueN = 0, pendN = 0, t = 0, tick = 0, oscillated = false;
+    // [kind, el, …]: what may have gone wrong at a part with memory; reported when the part ends the step with an
+    // unknown bit. While the board powers on, only a part that had a known bit to lose can complain (kept states).
+    const cand = [];
+    const suspect = (kind, el) => { if (mode === 0 || !s[el.k].every((b) => b === XV)) cand.push(kind, el); };
+    const schedule = (at, n, val) => {
+      if (pinned[n]) return;
+      if ((lastT[n] >= 0 ? lastV[n] : v[n]) === val) return;
+      const b = B[at];
+      for (let i = 0; i < b.length; i += 2) if (b[i] === n) { b[i + 1] = val; lastT[n] = at; lastV[n] = val; return; }
+      if (!b.length) dueN++;
+      b.push(n, val); lastT[n] = at; lastV[n] = val;
+    };
+    const aim = (el, target, now) => {
+      const k = el.k;
+      if (pendT[k] >= 0) {
+        const p = pendS[k];
+        if (!sameBits(p, target)) {
+          pendT[k] = now + el.d; pendS[k] = joinBits(p, target);
+          suspect('unstable', el);
+        }
+        return;
+      }
+      if (!sameBits(target, s[k])) { pendT[k] = now + el.d; pendS[k] = target; pendN++; }
+    };
+    const levelTarget = (el) => {
+      const ins = el.ins, n = ins.length;
+      const changed = [];
+      for (let j = 0; j < n; j++) if (stamp[ins[j]] === tick) changed.push(j);
+      if (changed.length <= 1) return seqChipNext(el, s[el.k], ins.map((ni) => rdv(v[ni])));
+      let s2 = null;
+      for (const perm of permsOf(changed)) {
+        let cur = s[el.k];
+        const now = new Set();
+        for (const j of perm) {
+          now.add(j);
+          cur = seqChipNext(el, cur, ins.map((ni, i) => (now.has(i) || stamp[ni] !== tick ? rdv(v[ni]) : rdv(old[ni]))));
+        }
+        s2 = s2 ? joinBits(s2, cur) : cur;
+      }
+      return s2;
+    };
+    if (changes.length) { const b = B[0]; for (let i = 0; i < changes.length; i++) b.push(changes[i]); dueN++; }
+    let first = true, scan = 0;
+    const touched = [];
+    const touchEl = (el) => { if (touch[el.idx] !== tick) { touch[el.idx] = tick; touched.push(el); } };
+    while (first || dueN || pendN) {
+      // the next time anything is due
+      let next = Infinity;
+      if (first) next = 0;
+      else {
+        if (dueN) { while (!B[scan].length) scan++; next = scan; }
+        if (pendN) for (let k = 0; k < pendT.length; k++) if (pendT[k] >= 0 && pendT[k] < next) next = pendT[k];
+      }
+      first = false;
+      t = next; scan = t;
+      let batch = B[t];
+      if (batch.length) { B[t] = []; dueN--; } else batch = null;
+      if (t > TLIMIT) { oscillated = true; break; }
+      tick = ++M._tick;
+      touched.length = 0;
+      if (batch) {
+        for (let i = 0; i < batch.length; i += 2) {
+          const n = batch[i], val = batch[i + 1];
+          if (lastT[n] === t) lastT[n] = -1;
+          if (v[n] !== val) {
+            stamp[n] = tick; old[n] = v[n]; v[n] = val; chg[n] = t;
+            const rs = readers[n];
+            for (let r = 0; r < rs.length; r++) touchEl(rs[r]);
+          }
+        }
+      }
+      const allNow = all && t === 0;
+      if (allNow) for (const el of M.els) touchEl(el);
+      else if (mode === 3 && t === 0) for (const el of M.mem) if (el.level) touchEl(el);
+      // the waits that end now: the state is taken and shows on the outputs at once (the delay has passed)
+      if (pendN) {
+        for (let k = 0; k < pendT.length; k++) {
+          if (pendT[k] !== t) continue;
+          const el = M.mem[k], p = pendS[k];
+          pendT[k] = -1; pendN--;
+          if (!sameBits(p, s[k])) {
+            s[k] = p;
+            const o = seqChipOut(el, p, v);
+            for (let j = 0; j < el.outs.length; j++) schedule(t, el.outs[j], o[j]);
+          }
+          if (el.level) touchEl(el); // a transparent latch looks at its inputs again
+        }
+      }
+      for (let q = 0; q < touched.length; q++) {
+        const el = touched[q];
+        if (!el.mem) {
+          const o = seqGateEval(el, v);
+          for (let j = 0; j < o.length; j++) schedule(t + el.d, el.outs[j], o[j]);
+          continue;
+        }
+        const k = el.k;
+        if (allNow) { // power-on: the outputs show the state
+          const o = seqChipOut(el, s[k], v);
+          for (let j = 0; j < o.length; j++) schedule(t + el.d, el.outs[j], o[j]);
+        }
+        if (!frozen) {
+          if (el.level) { aim(el, levelTarget(el), t); continue; }
+          if (stamp[el.clkNet] === tick || allNow) {
+            const now = rdv(v[el.clkNet]), seen = clk[k];
+            clk[k] = now;
+            const rise = seen === 0 && now === 1;
+            const maybe = !rise && (seen === 0 || seen === XV) && (now === 1 || now === XV) && !allNow;
+            if (pendT[k] >= 0 && !rise && !sameBits(pendS[k], s[k])) {
+              // the clock left 1 before the part took the new state: maybe taken, maybe not
+              pendS[k] = joinBits(pendS[k], s[k]);
+              suspect('narrow', el);
+            }
+            if (rise || maybe) {
+              const sample = el.dataIdx.map((j) => { const ni = el.ins[j]; return lub(rdv(stamp[ni] === tick ? old[ni] : v[ni]), rdv(v[ni])); });
+              const nx = seqChipNext(el, s[k], sample);
+              if (maybe) suspect('uncertain', el);
+              aim(el, rise ? nx : joinBits(s[k], nx), t);
+            }
+          }
+        }
+        if (el.combIdx.length) {
+          let hit = false;
+          for (let j = 0; j < el.combIdx.length; j++) if (stamp[el.ins[el.combIdx[j]]] === tick) hit = true;
+          if (hit) {
+            const o = seqChipOut(el, s[k], v);
+            for (let j = 0; j < o.length; j++) schedule(t + el.combDelay, el.outs[j], o[j]);
+          }
+        }
+      }
+    }
+    const notes = [];
+    if (oscillated) {
+      // everything that was still changing in the last stretch becomes X; X then spreads by ternary sweeps
+      const win = TLIMIT / 2, osc = new Set();
+      for (let n = 0; n < M.N; n++) if (chg[n] >= win && !pinned[n]) { v[n] = XV; osc.add(n); }
+      for (let i = 0; i < B.length; i++) {
+        const b = B[i];
+        if (!b.length) continue;
+        for (let j = 0; j < b.length; j += 2) if (!pinned[b[j]]) { v[b[j]] = XV; osc.add(b[j]); }
+        B[i] = [];
+      }
+      const ids = [];
+      for (let k = 0; k < pendT.length; k++) if (pendT[k] >= 0) { s[k] = joinBits(s[k], pendS[k]); ids.push(M.mem[k].id); }
+      for (let sweep = 0; sweep < 4 * M.N + 8; sweep++) {
+        let changed = false;
+        for (const el of M.els) {
+          const o = el.mem ? seqChipOut(el, s[el.k], v) : seqGateEval(el, v);
+          for (let j = 0; j < o.length; j++) { const n = el.outs[j]; if (!pinned[n] && v[n] !== XV && o[j] !== v[n]) { v[n] = XV; changed = true; } }
+          if (!el.mem) continue;
+          if (el.level) {
+            const nx = seqChipNext(el, s[el.k], el.ins.map((ni) => rdv(v[ni])));
+            const s2 = joinBits(s[el.k], nx);
+            if (!sameBits(s2, s[el.k])) { s[el.k] = s2; changed = true; }
+          } else if (rdv(v[el.clkNet]) === XV && clk[el.k] !== XV) {
+            clk[el.k] = XV;
+            const nx = seqChipNext(el, s[el.k], el.dataIdx.map((j) => rdv(v[el.ins[j]])));
+            s[el.k] = joinBits(s[el.k], nx);
+            changed = true;
+          }
+        }
+        if (!changed) break;
+      }
+      const names = [...osc].map((n) => M.an.nets[n].name).sort(natCompare);
+      notes.push({ kind: 'osc', nets: names, ids: ids.sort(natCompare) });
+    }
+    // a part with memory that ends the step with an unknown bit says why (once per part and reason)
+    const said = new Set();
+    for (let i = 0; i < cand.length; i += 2) {
+      const kind = cand[i], el = cand[i + 1];
+      if (!hasX(s[el.k]) || said.has(kind + ' ' + el.id)) continue;
+      said.add(kind + ' ' + el.id);
+      notes.push({ kind, id: el.id });
+    }
+    return { tEnd: t, oscillated, notes };
+  }
+
+  const SEQ_OSC_NAMES = 6; // the oscillation warning names at most this many nets
+  function seqWarning(note) {
+    if (note.kind === 'osc') {
+      const names = note.nets.length ? note.nets : note.ids;
+      const list = names.slice(0, SEQ_OSC_NAMES).join(SEP()) + (names.length > SEQ_OSC_NAMES ? ' …' : '');
+      return T('sim.warn.seqOsc', { list });
+    }
+    if (note.kind === 'narrow') return T('sim.warn.seqNarrow', { id: note.id });
+    if (note.kind === 'uncertain') return T('sim.warn.seqUncertain', { id: note.id });
+    return T('sim.warn.seqUnstable', { id: note.id });
+  }
+  function seqFinish(st, inputs, runs) {
+    const notes = [];
+    for (const r of runs) for (const n of r.notes) if (!notes.some((m) => m.kind === n.kind && m.id === n.id && n.kind !== 'osc')) notes.push(n);
+    st.inputs = inputs;
+    st.tEnd = runs.reduce((a, r) => a + r.tEnd, 0);
+    st.oscillated = runs.some((r) => r.oscillated);
+    st.notes = notes;
+    st.warnings = notes.map(seqWarning);
+    return st;
+  }
+  function seqInputs(M, inputs) {
+    const o = {};
+    for (const n of M.level.inputs || []) o[n] = inputs && inputs[n] ? 1 : 0;
+    return o;
+  }
+  function seqSourceChanges(M, inv, v) {
+    const ch = [];
+    for (const n of M.sources) {
+      const p = M.pinned[n], val = p.kind === 'const' ? p.v : inv[p.name] ? 1 : 0;
+      if (v[n] !== val) ch.push(n, val);
+    }
+    return ch;
+  }
+
+  /**
+   * SPICE.seq.powerOn(M, inputs, keep) -> state. Every driven net and every part state X, then the switches take
+   * `inputs` and the circuit settles (design §3.2).
+   * `keep` (optional) = SPICE.seq.keep(M0, state0) of the board before an edit: the circuit goes on from there
+   * instead of from X. A part with memory that has the same id and type starts with the bits it had; a net starts
+   * with the value its driving pin had; what is new (a new part, a new part's outputs) starts X. Then every part is
+   * evaluated once on those values and the circuit settles like a step: an edit that changes nothing changes
+   * nothing, a moved wire acts as if it had been moved on the live board. A clock that is 1 after the edit is not an
+   * edge. With keep.parts alone (no keep.nets) the nets start X and the parts with memory hold still until the
+   * gates have settled around them.
+   */
+  function seqPowerOn(M, inputs, keep) {
+    const inv = seqInputs(M, inputs);
+    const v = new Array(M.N).fill(XV);
+    for (let i = 0; i < M.N; i++) if (M.undriven[i]) v[i] = 'Z';
+    const keptParts = keep && keep.parts, keptNets = keep && keep.nets;
+    let seeded = false;
+    const s = M.mem.map((el) => {
+      const kept = keptParts && hasOwn(keptParts, el.id) ? keptParts[el.id] : null;
+      if (kept && kept.type === el.type && Array.isArray(kept.bits) && kept.bits.length === el.ns) {
+        seeded = true;
+        return kept.bits.map((b) => (b === 0 || b === 1 ? b : XV));
+      }
+      return new Array(el.ns).fill(XV);
+    });
+    const st = { v, s, clk: M.mem.map(() => XV) };
+    if (keptNets) {
+      for (let i = 0; i < M.N; i++) {
+        const d = M.an.nets[i].drivers;
+        if (d.length !== 1 || !hasOwn(keptNets, d[0])) continue;
+        const x = keptNets[d[0]];
+        if (x === 0 || x === 1) v[i] = x;
+      }
+      for (const el of M.mem) if (!el.level) st.clk[el.k] = rdv(v[el.clkNet]);
+      return seqFinish(st, inv, [seqRun(M, st, seqSourceChanges(M, inv, v), 1)]);
+    }
+    if (!seeded) return seqFinish(st, inv, [seqRun(M, st, seqSourceChanges(M, inv, v), 1)]);
+    const a = seqRun(M, st, seqSourceChanges(M, inv, v), 2);
+    for (const el of M.mem) if (!el.level) st.clk[el.k] = rdv(v[el.clkNet]);
+    return seqFinish(st, inv, [a, seqRun(M, st, [], 3)]);
+  }
+
+  /**
+   * SPICE.seq.keep(M, state) -> { parts: { partId: { type, bits } }, nets: { drivingPinKey: 0 | 1 | 'X' } }: what
+   * powerOn needs to carry a board's state over an edit (plain data; ids and pin keys, no net numbers).
+   */
+  function seqKeep(M, st) {
+    const nets = {};
+    for (let i = 0; i < M.N; i++) { const d = M.an.nets[i].drivers; if (d.length === 1) nets[d[0]] = st.v[i]; }
+    return { parts: seqPartStates(M, st), nets };
+  }
+
+  /** SPICE.seq.step(M, state, inputs) -> the next state (`state` is not changed): the switches that differ change at t = 0. */
+  function seqStep(M, prev, inputs) {
+    if (!prev || !prev.v || prev.v.length !== M.N || prev.s.length !== M.mem.length) throw new Error('SPICE.seq.step: this state belongs to another circuit');
+    const inv = seqInputs(M, inputs);
+    const st = { v: prev.v.slice(), s: prev.s.slice(), clk: prev.clk.slice() }; // the bit arrays of s are never written to
+    return seqFinish(st, inv, [seqRun(M, st, seqSourceChanges(M, inv, st.v), 0)]);
+  }
+
+  /** SPICE.seq.outputs(M, state) -> { lamp: 0 | 1 | 'X' | 'Z' } */
+  function seqOutputs(M, st) {
+    const o = {};
+    for (const name of M.level.outputs || []) { const n = M.outNet[name]; o[name] = n === undefined ? 'Z' : st.v[n]; }
+    return o;
+  }
+
+  /** SPICE.seq.partStates(M, state) -> { partId: { type, bits: [0 | 1 | 'X'] } } for every part with memory. */
+  function seqPartStates(M, st) {
+    const o = {};
+    for (const el of M.mem) o[el.id] = { type: el.type, bits: st.s[el.k].slice() };
+    return o;
+  }
+
+  /**
+   * SPICE.seq.view(M, state) -> the state in the shape SPICE.simulate returns (CONTRACT §4), for
+   * editor.setSimResult and the status line: outputs, pinValues, nets, netOfPin, current, warnings (the static ones
+   * of the circuit, then the state's), ok / status / message ('conflict' when two outputs drive one net).
+   */
+  function seqView(M, st) {
+    const an = M.an, v = st.v;
+    const pre = M.pre || (M.pre = prepGate(an));
+    const res = baseResult(M.level, an, v, v.map((x) => (x === 'Z' ? null : 'strong')));
+    res.warnings = pre.warnings.concat(st.warnings || []);
+    res.current = pre.flow.slice();
+    res.sequence = true;
+    res.oscillated = !!st.oscillated;
+    if (M.conflict) { res.ok = false; res.status = 'conflict'; res.message = M.conflict; }
+    return res;
+  }
+
+  /**
+   * SPICE.seq.replay(M, steps, upTo) -> the state after step `upTo` (0 = power-on with steps[0]); steps = the
+   * level's tests or plain input objects. upTo defaults to the last step.
+   */
+  function seqReplay(M, steps, upTo) {
+    const inOf = (x) => (x && x.inputs ? x.inputs : x) || {};
+    const last = Math.min(upTo == null ? steps.length - 1 : upTo, steps.length - 1);
+    let st = seqPowerOn(M, inOf(steps[0]));
+    for (let k = 1; k <= last; k++) st = seqStep(M, st, inOf(steps[k]));
+    return st;
+  }
+
+  /** What a lamp shows, as the step message prints it. */
+  const seqShown = (a) => (a === XV ? T('run.step.x') : a === undefined ? T('run.step.none') : String(a));
+  const seqSaid = (pin, exp, a) => (a === 'Z' ? T('run.stepOpen', { pin, exp }) : T('run.stepPin', { pin, exp, act: seqShown(a) }));
+
+  /** The rows of runLevel for a sequence level (CONTRACT §5). */
+  function seqRows(level, M) {
+    const rows = [];
+    const tests = level.tests || [];
+    let st = null;
+    for (let k = 0; k < tests.length; k++) {
+      const test = tests[k];
+      st = k === 0 ? seqPowerOn(M, test.inputs) : seqStep(M, st, test.inputs);
+      const actual = seqOutputs(M, st);
+      const expected = Object.assign({}, test.expected);
+      const bad = [];
+      for (const o of Object.keys(expected)) if (expected[o] != null && actual[o] !== expected[o]) bad.push(o);
+      let message = '';
+      if (M.conflict) message = M.conflict;
+      else if (bad.length) message = T('run.step', { k, list: bad.map((o) => seqSaid(o, expected[o], actual[o])).join(T('list.semi')) });
+      const row = { step: k, inputs: Object.assign({}, test.inputs), expected, actual, passed: !M.conflict && bad.length === 0, message, state: st };
+      seqLazySim(row, M, st);
+      rows.push(row);
+    }
+    return rows;
+  }
+  // row.sim (the SPICE.simulate shape of the step, CONTRACT §5) is built when it is first read: a run makes up to
+  // 32 rows and the game looks at one or two of them
+  function seqLazySim(row, M, st) {
+    let sim = null;
+    Object.defineProperty(row, 'sim', {
+      enumerable: true, configurable: true,
+      get() { return sim || (sim = seqView(M, st)); },
+      set(x) { sim = x; },
+    });
+  }
+
+  /**
+   * The delay of a sequence level's circuit (design §3.5): the longest path from a switch that ends at a lamp or at
+   * a data pin of a clocked part that reaches a lamp. Parts are nodes; a path enters a part through an input pin and
+   * adds the part's delay (a clocked part: `delay` through its clock pin, comb.delay through a comb pin, and any
+   * other pin ends the path: the next edge takes it). Each part at most once on a path, except that a path may end
+   * at a data pin of a part it already passed (a register feeding itself through logic: the clock period).
+   * opts.from: only these switches; opts.outsOnly: a data pin counts nothing (a build's own clock -> output delay).
+   * -> { delay: number | null, capped }
+   */
+  const SEQ_DELAY_WORK = 2e6;
+  function seqDelay(level, an, opts) {
+    opts = opts || {};
+    const parts = an.comps.filter((c) => c.type === 'IN' || c.type === 'OUT' || isGateType(c.type));
+    const index = new Map(parts.map((c, i) => [c.id, i]));
+    const P = parts.length;
+    const arcs = parts.map(() => []); // part -> [{ to, kind }] over all its outputs; kind: 0 end, 1 data, 2 clk, 3 comb, 4 gate
+    const kindOf = (c, p) => {
+      if (c.type === 'OUT') return 0;
+      const L = LIB[c.type];
+      if (L.clocked) return p === L.clock ? 2 : L.comb && L.comb.pins.includes(p) ? 3 : 1;
+      return 4;
+    };
+    for (const n of an.nets) {
+      const srcs = [], sinks = [];
+      for (const k of n.pins) {
+        const info = an.pinInfo[k], i = index.get(info.comp.id);
+        if (i === undefined) continue;
+        if (info.dir === 'out') srcs.push(i); else if (info.dir === 'in') sinks.push({ to: i, kind: kindOf(info.comp, info.pin) });
+      }
+      for (const a of srcs) for (const b of sinks) arcs[a].push(b);
+    }
+    const weight = (i, kind) => { const L = LIB[parts[i].type]; return kind === 3 ? L.comb.delay : L.delay; };
+    // which parts reach a lamp (through arcs that go on)
+    const reach = new Array(P).fill(false);
+    {
+      const back = parts.map(() => []);
+      const stack = [];
+      for (let i = 0; i < P; i++) {
+        if (parts[i].type === 'OUT') { reach[i] = true; stack.push(i); }
+        for (const e of arcs[i]) if (e.kind !== 1) back[e.to].push(i);
+      }
+      while (stack.length) for (const j of back[stack.pop()]) if (!reach[j]) { reach[j] = true; stack.push(j); }
+    }
+    // strongly connected components over the arcs that go on (Tarjan): results are kept outside the loops
+    const idx = new Array(P).fill(-1), low = new Array(P).fill(0), onSt = new Array(P).fill(false), inLoop = new Array(P).fill(false);
+    const stack = [];
+    let counter = 0;
+    const strong = (u) => {
+      idx[u] = low[u] = counter++; stack.push(u); onSt[u] = true;
+      let self = false;
+      for (const e of arcs[u]) {
+        if (e.kind < 2) continue;
+        if (e.to === u) self = true;
+        if (idx[e.to] < 0) { strong(e.to); low[u] = Math.min(low[u], low[e.to]); }
+        else if (onSt[e.to]) low[u] = Math.min(low[u], idx[e.to]);
+      }
+      if (low[u] === idx[u]) {
+        const members = [];
+        let w;
+        do { w = stack.pop(); onSt[w] = false; members.push(w); } while (w !== u);
+        if (members.length > 1 || self) for (const m of members) inLoop[m] = true;
+      }
+    };
+    for (let i = 0; i < P; i++) if (idx[i] < 0) strong(i);
+    const memo = new Map();
+    const onPath = new Array(P).fill(false);
+    let work = 0, capped = false;
+    const walk = (i, kind) => {
+      if (++work > SEQ_DELAY_WORK) { capped = true; return -Infinity; }
+      if (kind === 0) return 0;
+      if (kind === 1) return !opts.outsOnly && reach[i] ? 0 : -Infinity;
+      const key = i * 8 + kind, keep = !inLoop[i];
+      if (keep && memo.has(key)) return memo.get(key);
+      let best = -Infinity;
+      onPath[i] = true;
+      for (const e of arcs[i]) {
+        if (onPath[e.to] && e.kind !== 1) continue; // a data pin ends the path: a register may feed itself
+        const r = walk(e.to, e.kind);
+        if (r > best) best = r;
+      }
+      onPath[i] = false;
+      const res = best === -Infinity ? -Infinity : weight(i, kind) + best;
+      if (keep) memo.set(key, res);
+      return res;
+    };
+    let delay = -Infinity;
+    for (let i = 0; i < P; i++) {
+      const c = parts[i];
+      if (c.type !== 'IN') continue;
+      if (opts.from && !opts.from.includes(ioNameOf(c))) continue;
+      onPath[i] = true;
+      for (const e of arcs[i]) { const r = walk(e.to, e.kind); if (r > delay) delay = r; }
+      onPath[i] = false;
+    }
+    return { delay: capped || delay === -Infinity ? null : delay, capped };
+  }
+
+  SPICE.seq = {
+    compile: seqCompile, powerOn: seqPowerOn, step: seqStep, outputs: seqOutputs,
+    keep: seqKeep, partStates: seqPartStates, view: seqView, replay: seqReplay,
+  };
 
   /* ======================================================================
    * 5. Level runner, metrics, stars
@@ -1528,7 +2337,7 @@
     const an = prepared ? prepared.an : analyse(level, fullCircuit(level, pc));
     if (an.mode === 'gate') {
       m.cost = own.reduce((s, c) => s + ((LIB[c.type] && LIB[c.type].cost) || 0), 0);
-      m.delay = gateDelay(an);
+      m.delay = level.sequence === true ? seqDelay(level, an).delay : gateDelay(an); // v1.5 E3: loops are allowed
     } else {
       m.transistors = own.filter((c) => isFet(c.type)).length;
       const rs = an.comps.filter((c) => c.type === 'R');
@@ -1597,11 +2406,14 @@
   const parCache = new Map();
 
   function parOf(level) {
+    if (level && level.mode === 'stage') return SPICE.Stage.parOf(level);
+    // v1.6: an analog level writes its par in its file, a little above the reference (parts, average power in W)
+    if (isAnalog(level)) return level.par ? Object.assign({}, level.par) : null;
     if (!level || !level.solution) return null;
     const hit = parCache.get(level.id);
     if (hit && hit.level === level && hit.solution === level.solution) return Object.assign({}, hit.par);
     const prepared = prepare(level, level.solution);
-    const rows = (level.tests || []).map((t) => runRow(level, level.solution, t, prepared));
+    const rows = level.sequence === true ? [] : (level.tests || []).map((t) => runRow(level, level.solution, t, prepared));
     const par = computeMetrics(level, level.solution, rows, prepared);
     parCache.set(level.id, { level, solution: level.solution, par });
     return Object.assign({}, par);
@@ -1611,6 +2423,7 @@
     if (!passed) return 0;
     if (!par) return 3;
     const le = (a, b) => b == null || (a != null && a <= b);
+    if (isAnalog(level)) return !le(m.parts, par.parts) ? 1 : !le(m.power, par.power * (1 + 1e-9)) ? 2 : 3;
     const gate = level.mode !== 'switch';
     if (!(gate ? le(m.cost, par.cost) : le(m.parts, par.parts))) return 1;
     if (!(gate ? le(m.delay, par.delay) : le(m.staticRows, par.staticRows))) return 2;
@@ -1618,13 +2431,27 @@
   }
 
   function runLevel(level, playerCircuit) {
+    if (level.mode === 'stage') return SPICE.Stage.run(level, playerCircuit); // v1.8: not a board of parts (stage.js)
     const pc = playerCircuit || emptyCircuit();
     const errors = structuralErrors(level, pc);
+    if (level.sequence === true) return runSequence(level, pc, errors);
+    if (isAnalog(level)) return SPICE.analog.run(level, pc, errors);
     const prepared = prepare(level, pc); // v1.4 E4: one analysis for every row and for the metrics
     const rows = (level.tests || []).map((t) => runRow(level, pc, t, prepared));
     const firstFail = rows.findIndex((r) => !r.passed);
     const passed = errors.length === 0 && firstFail === -1;
     const metrics = computeMetrics(level, pc, rows, prepared);
+    const par = parOf(level);
+    return { passed, errors, rows, firstFail, metrics, par, stars: starsFor(level, passed, metrics, par) };
+  }
+
+  /** v1.5: runLevel for a sequence level: the tests are steps in order, from power-on (CONTRACT §5). */
+  function runSequence(level, pc, errors) {
+    const M = seqCompile(level, pc);
+    const rows = seqRows(level, M);
+    const firstFail = rows.findIndex((r) => !r.passed);
+    const passed = errors.length === 0 && firstFail === -1;
+    const metrics = computeMetrics(level, pc, rows, { an: M.an });
     const par = parOf(level);
     return { passed, errors, rows, firstFail, metrics, par, stars: starsFor(level, passed, metrics, par) };
   }
@@ -1666,7 +2493,17 @@
     truthTable,
   });
   // Internals, exposed for unit tests and debugging only (not part of the contract).
-  SPICE._logic = { analyse, natCompare, formatOhms, parseSpiceNumber, gateDelay, computeMetrics, evalTernary, runRow, structuralErrors };
+  SPICE._logic = {
+    analyse, natCompare, formatOhms, parseSpiceNumber, gateDelay, computeMetrics, evalTernary, runRow, structuralErrors,
+    seqDelay: (level, circuit, opts) => seqDelay(level, analyse(level, fullCircuit(level, circuit || emptyCircuit())), opts),
+    seqCompile, ternExt,
+    // v1.6: what analog.js shares with this file
+    starsFor, tierName, levelNum, ioNameOf, canonNode, halfWidth, readWire, circuitFrom,
+  };
 
-  if (typeof module !== 'undefined' && module.exports) module.exports = SPICE;
+  // Under Node (tests, tools) one require gives the whole game logic; the page loads the files one by one (build.js).
+  if (typeof module !== 'undefined' && module.exports) {
+    if (typeof require === 'function') { require('./solver.js'); require('./analog.js'); require('./stage.js'); }
+    module.exports = SPICE;
+  }
 })(typeof globalThis !== 'undefined' ? globalThis : this);

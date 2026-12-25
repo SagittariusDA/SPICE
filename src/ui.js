@@ -144,8 +144,14 @@
     // after add-3; those lines are now the end of the 半加器 tier's closing scene, whose key that save also holds, so
     // they do not play twice. The new ending has not been seen until the last main level is passed. (A save that
     // has seen the last tier's opening scene is a v1.4 save: no v1.3 save holds that key, so it is left alone.)
+    // v1.5: the same holds for a v1.4 save (its ending, seen after the 运算器 tier, is now that tier's closing scene).
+    // The last tier's opening scene may be empty (a story slot not written yet): an empty scene is never marked
+    // seen, so its key says nothing, and the rule is then only "the ending is not seen before the last main level is
+    // passed". The check is by value and idempotent: it finds nothing to drop on the next load.
     const M = mainLevels(), last = M[M.length - 1];
-    if (out.seen.epilogue && last && !out.done[last.id] && !out.seen['tier:' + last.tier + ':intro']) delete out.seen.epilogue;
+    const lastIntro = last ? obj(story().tierIntro)[last.tier] : null;
+    const introSeen = !!last && Array.isArray(lastIntro) && lastIntro.length > 0 && !!out.seen['tier:' + last.tier + ':intro'];
+    if (out.seen.epilogue && last && !out.done[last.id] && !introSeen) delete out.seen.epilogue;
     return out;
   }
   function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S.save)); } catch (e) { /* storage full / private */ } }
@@ -170,9 +176,14 @@
     for (let i = 0; i < L.length; i++) if (isOpen(L[i]) && !S.save.done[L[i].id]) return L[i];
     return null;
   }
+  // the parts the player has met: what the open levels offer, and what a passed level has handed over (the last parts
+  // of a tier stand in no 零件栏 yet)
   function unlockedTypes() {
     const set = new Set();
-    levels().forEach(l => { if (isOpen(l)) (l.palette || []).forEach(t => set.add(t)); });
+    levels().forEach(l => {
+      if (isOpen(l)) (l.palette || []).forEach(t => set.add(t));
+      if (l.unlocks && S.save.done[l.id]) set.add(l.unlocks);
+    });
     return set;
   }
 
@@ -253,6 +264,8 @@
     play: '<path d="M7 4.5v15l12-7.5z" fill="currentColor" stroke="none"/>',
     textSpeed: '<path d="M3 7V5h14v2m-7-2v14m-4 0h8m2-8 4 3-4 3"/>',
     trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/>',
+    undo: '<path d="M8 5 3.500 9.500 8 14M4 9.500h10a5.500 5.500 0 0 1 0 11h-3"/>',
+    redo: '<path d="M16 5l4.500 4.500L16 14M20 9.500H10a5.500 5.500 0 0 0 0 11h3"/>',
     eraser: '<path d="M4 20h9M9.6 16.4 4.6 11.4a1.6 1.6 0 0 1 0-2.2l5.8-5.8a1.6 1.6 0 0 1 2.2 0l6.8 6.8a1.6 1.6 0 0 1 0 2.2L14 17.8M8 8l7 7"/>',
     fit: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
     bulb: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/>',
@@ -268,6 +281,8 @@
     gear: '<circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.5 5.5l1.85 1.85M16.65 16.65l1.85 1.85M18.5 5.5l-1.85 1.85M7.35 16.65 5.5 18.5"/><circle cx="12" cy="12" r="6.6"/>',
     scroll: '<path d="M7 4h11a1 1 0 0 1 1 1v15l-3-1.6-3 1.6-3-1.6L7 20V4zM7 4a2 2 0 0 0-2 2v2h2M10.5 9h5.5M10.5 13h5.5"/>',
     tap: '<path d="M9 11.5V5.2a1.7 1.7 0 0 1 3.4 0v5.3l4.3.9a2 2 0 0 1 1.6 2.2l-.6 4.4a2.5 2.5 0 0 1-2.5 2.2h-3.6a3 3 0 0 1-2.3-1.1L5.6 14.8a1.5 1.5 0 0 1 2.2-2z"/><path d="M5.6 6.4a5.2 5.2 0 0 1 1.6-3.6M15.8 6.4a5.2 5.2 0 0 0-1.6-3.6"/>',
+    copy: '<rect x="9" y="9" width="11" height="12" rx="1.5"/><path d="M15 9V4.500A1.500 1.500 0 0 0 13.500 3h-9A1.500 1.500 0 0 0 3 4.500v10A1.500 1.500 0 0 0 4.500 16H9"/>',
+    power: '<path d="M12 3v8"/><path d="M6.6 6.8a8 8 0 1 0 10.8 0"/>',
     help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5v.7M12 17v.5"/>',
   };
   function icon(name) {
@@ -311,19 +326,37 @@
         break;
       }
       case 'R': body = '<path d="M2 13H8L11 7L15 19L19 7L23 19L27 7L30 13H38"/>'; break;
+      case 'C': body = '<path d="M2 13H17M17 5V21M23 5V21M23 13H38"/>'; break;
+      case 'D': body = '<path d="M2 13H13M13 5.5V20.5L27 13ZM27 5V21M27 13H38"/>'; break;
+      case 'DZ': body = '<path d="M2 13H13M13 5.5V20.5L27 13ZM23.5 4L27 6V20L30.5 22M27 13H38"/>'; break;
+      case 'NPN': body = '<path d="M3 13H15"/><path d="M15 5V21" stroke-width="2.4"/><path d="M15 10L27 4.5V1.5M15 16L27 21.5V24.5"/><path d="M25.5 20.9l-4.3.3 2-4z" fill="currentColor"/>'; break;
+      case 'INV': body = '<path d="M2 13H10"/><path d="M10 3.5L26 13L10 22.5Z"/>' + bubble(28.6) + '<path d="M31.2 13H38"/><text x="15.3" y="15" text-anchor="middle" font-size="5.5" font-family="monospace" fill="currentColor" stroke="none" font-weight="700">INV</text>'; break;
+      // v1.7: the two blocks of the SPICE tier, drawn as what comes out of them
+      case 'POR': body = '<rect x="5" y="4" width="25" height="18" rx="2"/><path d="M9 9.5H16.5V16.5H26M30 13H38"/>'; break;
+      case 'CLKGEN': body = '<rect x="5" y="4" width="25" height="18" rx="2"/><path d="M8.5 16.5V9.5H13V16.5H17.5V9.5H22V16.5H26.5V9.5M30 13H38"/>'; break;
       case 'IN': body = '<rect x="3" y="7" width="22" height="12" rx="6"/><circle cx="19" cy="13" r="3.6" fill="currentColor"/><path d="M25 13H38"/>'; break;
       case 'OUT': body = '<path d="M2 13H15"/><circle cx="24" cy="13" r="8"/><path d="M20 13h8M24 9v8" opacity=".5"/>'; break;
       case 'VDD': body = '<path d="M8 6H32M20 6V23"/>'; break;
       case 'GND': body = '<path d="M20 2V12M9 12H31M13.5 17H26.5M17.5 22H22.5"/>'; break;
       default: {
-        const ins = (L.pins || []).filter(p => p.dir === 'in').length || 2;
+        const inPins = (L.pins || []).filter(p => p.dir === 'in');
+        const ins = inPins.length || 2;
         const outs = (L.pins || []).filter(p => p.dir === 'out').length || 1;
+        const label = String(L.short || type).replace(/[<&>"]/g, '');
+        // v1.5 (E5): a name of five letters or more (DLATCH) gets a wider body and is fitted into it
+        const wide = label.length > 4, x0 = wide ? 6 : 10, x1 = wide ? 34 : 30;
+        const inY = i => (ins === 1 ? 13 : 6 + i * (14 / (ins - 1)));
         let pins = '';
-        for (let i = 0; i < ins; i++) { const y = ins === 1 ? 13 : 6 + i * (14 / (ins - 1)); pins += '<path d="M2 ' + y + 'H10"/>'; }
-        for (let i = 0; i < outs; i++) { const y = outs === 1 ? 13 : 8 + i * 10; pins += '<path d="M30 ' + y + 'H38"/>'; }
-        body = pins + '<rect x="10" y="2.5" width="20" height="21" rx="2"/>' +
-          '<text x="20" y="16" text-anchor="middle" font-size="' + (String(L.short || type).length > 2 ? 7 : 8.5) +
-          '" font-family="monospace" fill="currentColor" stroke="none" font-weight="700">' + String(L.short || type).replace(/[<&>"]/g, '') + '</text>';
+        for (let i = 0; i < ins; i++) pins += '<path d="M2 ' + inY(i) + 'H' + x0 + '"/>';
+        // more than two outputs share the body's height like the inputs (8 + 10 i left the picture from the third on)
+        for (let i = 0; i < outs; i++) { const y = outs === 1 ? 13 : outs === 2 ? 8 + i * 10 : 6 + i * (14 / (outs - 1)); pins += '<path d="M' + x1 + ' ' + y + 'H38"/>'; }
+        // the clock pin of a part that stores on the rising edge: the small triangle the chip on the board has
+        const ck = L.clock ? inPins.findIndex(p => p.name === L.clock) : -1;
+        if (ck >= 0) { const y = inY(ck); pins += '<path d="M' + x0 + ' ' + (y - 2.2) + 'L' + (x0 + 3) + ' ' + y + 'L' + x0 + ' ' + (y + 2.2) + '" stroke-width="1.1"/>'; }
+        body = pins + '<rect x="' + x0 + '" y="2.5" width="' + (x1 - x0) + '" height="21" rx="2"/>' +
+          '<text x="20" y="16" text-anchor="middle" font-size="' + (wide ? 6.6 : label.length > 2 ? 7 : 8.5) + '"' +
+          (wide ? ' textLength="' + Math.min(24, label.length * 4) + '" lengthAdjust="spacingAndGlyphs"' : '') +
+          ' font-family="monospace" fill="currentColor" stroke="none" font-weight="700">' + label + '</text>';
       }
     }
     return S0 + body + '</svg>';
@@ -528,6 +561,7 @@
         if (S.screen === 'title') showTitle();
       } });
     });
+    const played = tiers().filter(t => mainLevels().some(l => l.tier === t.id));
     const el = h('section', { class: 'title-screen', testid: 'title-screen' },
       h('div', { class: 'title-left' },
         h('div', { html: logoSvg() }),
@@ -539,7 +573,8 @@
           h('button', { class: 'btn btn-lg', testid: 'title-settings', 'aria-haspopup': 'dialog', onclick: e => { Sound.play('click'); openSettings(e.currentTarget); } }, iconEl('gear'), tx('ui.settings.title')),
           canClear ? h('div', { class: 'reset-row' }, resetBtn) : null)),
       h('div', { class: 'title-art', 'aria-hidden': 'true', html: deltaArt() }),
-      h('div', { class: 'title-foot', testid: 'title-foot', text: tx(sideLevels().length ? 'ui.title.footSide' : 'ui.title.foot', { ver: VERSION_LABEL, main: mainLevels().length, side: sideLevels().length }) }));
+      h('div', { class: 'title-foot', testid: 'title-foot', text: tx(sideLevels().length ? 'ui.title.footSide' : 'ui.title.foot', { ver: VERSION_LABEL, first: played[0].name, last: played[played.length - 1].name, main: mainLevels().length, side: sideLevels().length })
+        .replace(/(\s)·/g, '$1\u2060·') }));   // (a row of the footer never begins with the dot between two parts)
     mount(el);
     fx('setMood', 'calm');
     SPICE.Display.attach(el);
@@ -554,6 +589,7 @@
 
   // ------------------------------------------------------------------ level select
   function showSelect() {
+    const left = S.level;   // the level the player comes from, if any
     teardownLevel(); closeAllOverlays(); clearTitleTimers();
     S.screen = 'select';
     const L = mainLevels(), SL = sideLevels();
@@ -621,14 +657,17 @@
       // the last sentence follows the stars; it names the next tier, as the ending's last line does
       const allDone = L.every(l => S.save.done[l.id]);
       el.appendChild(h('div', { class: 'ending-note', testid: 'ending-note' },
-        h('span', { text: tx('ui.select.ending') + (got >= total ? tx('ui.select.endingAll', { total: total }) : tx('ui.select.endingLeft', { n: total - got })) }),
+        h('span', { text: (story().nextTier ? tx('ui.select.toCome', { tier: tierById(story().nextTier).name }) : tx('ui.select.ending')) + (got >= total ? tx('ui.select.endingAll', { total: total }) : tx('ui.select.endingLeft', { n: total - got })) }),
         allDone ? h('button', { class: 'btn btn-sm btn-ghost', testid: 'open-end-card', text: tx('ui.select.summary'), onclick: e => { Sound.play('click'); showEndCard(e.currentTarget); } }) : null));
     }
     mount(el);
     markRowEnds();
     fx('setMood', 'calm');
-    const nb = el.querySelector('.lvl-btn.next');
-    if (nb && nb.scrollIntoView) { try { nb.scrollIntoView({ block: 'nearest' }); } catch (e) { /* ignore */ } }
+    // the list opens where the player is: at the level just left, else at the one that comes next, in the middle of the
+    // window (v1.5 play tests: the next card used to stand on the lower edge with its tier's text cut off, and with
+    // every level passed the list opened at the very top, 1000 px above the level one had come from)
+    const nb = (left && el.querySelector('[data-testid="level-' + left.id + '"]')) || el.querySelector('.lvl-btn.next');
+    if (nb && nb.scrollIntoView) { try { nb.scrollIntoView({ block: 'center' }); } catch (e) { /* ignore */ } }
     selectScrolled();
   }
   // v1.3 U5: on a phone the level list scrolls under the three fixed buttons of the corner. Once the list has moved, a
@@ -662,9 +701,32 @@
     clearTimeout(S.nl.timer);
     if (S.ed) { try { if (typeof S.ed.destroy === 'function') S.ed.destroy(); } catch (e) { warn('Editor.destroy failed', e); } }
     PartTip.hide();
+    UA.close();
     S.ed = null; S.level = null; S.circuit = null; S.sim = null; S.ref = { mute: S.ref.mute };
     S.levelToken++;
   }
+
+  // ------------------------------------------------------------------ v1.6: the analog levels (CONTRACT §8 'The analog board')
+  // A level with mode 'analog' has volts on its wires: a print-out in the place of the 真值表, a value strip and a scan bar
+  // under the board. All of it is ui-analog.js (UA); this file asks isAnalog(level) where its own way would not fit.
+  const UA = SPICE.UIAnalog.create({
+    S, h, tx, esc, icon, starSvg, Sound, sleep, FAST, REDUCED, edCall, tutEvent, redraw: () => simulateLive(), tutPlace: () => placeTutorial(), card: () => PartTip.refresh(),
+    insets: () => { edCall('resize'); syncInsets(); },   // the strip, the bar and the sheet have taken their room: the board fits what is left before it is drawn
+    reload: (circuit) => { edCall('load', S.level, circuit); onCircuitChanged({ edit: true }); },
+    // a press on the strip or the bar while the 网表 is being typed in: what stands there is read first, then the field lets go
+    leaveNet: () => {
+      const ta = S.ref.nlInput;
+      if (!ta || document.activeElement !== ta) return;
+      if (S.ref.nlStatus.classList.contains('busy')) { clearTimeout(S.nl.timer); parseNetlistNow(); }
+      ta.blur();
+    },
+  });
+  const isAnalog = (lvl) => UA.is(lvl);
+  // v1.8 (CONTRACT §15): a level that is not a board of parts. S.ed is then the stage of ui-stage.js, S.circuit.work what the player made
+  const UST = SPICE.UIStage.create({ h, tx, starSvg, esc, Sound, touchOnly: () => touchOnly(), changed: (opts) => onCircuitChanged(opts) });
+  const isStage = (lvl) => UST.is(lvl);
+  // the words of a stage: src/i18n/zh-CN/<tier>.js may bring its own '<tier>.tab.main', '.tab.net', '.title.net', '.manual.1' …
+  const stageKey = (lvl, k) => (SPICE.I18N_ZH[lvl.tier + '.' + k] != null ? lvl.tier + '.' : 'stage.') + k;
 
   async function enterLevel(id, opts) {
     opts = opts || {};
@@ -676,10 +738,12 @@
     S.inputs = {}; (level.inputs || []).forEach(n => { S.inputs[n] = 0; });
     S.hintsShown = savedHints(level); S.runMarks = {}; S.selection = null; S.lastResult = null;
     S.nl = { dirty: false, focused: false, timer: 0, okText: null, errLines: [], errors: [] };
+    S.hist = { past: [], next: [], key: null, at: 0 };
     S.tab = 'main'; S.side = 'info';
     try {
       S.par = SPICE.runLevel(level, emptyCircuit()).par || null;
     } catch (e) { S.par = null; warn('runLevel(par) failed', e); }
+    UA.open(level);
 
     mountLevel(level, S.save.circuits[level.id], token);
 
@@ -723,14 +787,16 @@
     // editor
     const host = S.ref.canvasHost;
     try {
-      S.ed = new SPICE.Editor(host, { onEvent: onEditorEvent });
+      S.ed = isStage(level) ? UST.editor(host, level, S.ref.truth) : new SPICE.Editor(host, { onEvent: onEditorEvent });
     } catch (e) {
       warn('Editor construction failed', e);
       S.ed = null;
       host.appendChild(h('div', { class: 'chip', style: { left: '50%', top: '50%', transform: 'translate(-50%,-50%)' }, text: tx('ui.level.editorFailed') }));
     }
     if (!validCircuit(circuit)) circuit = emptyCircuit();
+    circuit = UA.tidy(level, circuit);   // v1.6: a saved value that is no longer on the level's list
     S.circuit = clone(circuit);
+    UA.placed(); UA.mounted();
     if (S.ed) {
       try { S.ed.load(level, clone(circuit)); } catch (e) {
         warn('Editor.load failed on saved circuit, using empty', e);
@@ -819,7 +885,8 @@
     if (FAST || !T || typeof T.play !== 'function' || !tr || !tr.snap) return Promise.resolve();
     try {
       const type = (tr.from && tr.from.unlocks) || null;
-      const built = !!(type && SPICE.LIB && SPICE.LIB[type] && SPICE.LIB[type].mode === 'gate'); // the player has just built this part
+      const lib1 = type && SPICE.LIB ? SPICE.LIB[type] : null;
+      const built = !!lib1 && (lib1.mode === 'gate' || (lib1.mode === 'analog' && lib1.pins.some(p => p.dir === 'out'))); // the player has just built this part (v1.6: INV; a diode is only handed over)
       const btn = (type && S.ref.pal && S.ref.pal[type]) || null;
       // O-5: the next level does not offer the new part (gate-3 unlocks OR, gate-4 forbids it): it lands on
       // a 「已入库」 badge, not in a 零件栏 that will not show it
@@ -837,6 +904,7 @@
     } catch (e) { warn('Transition.play failed', e); return Promise.resolve(); }
   }
 
+  const tabName = (lvl, t) => tx(t !== 'info' && isStage(lvl) ? stageKey(lvl, 'tab.' + t) : 'ui.tab.' + t);
   function buildLevelScreen(level) {
     const tier = tierById(level.tier);
     const R = S.ref = { mute: S.ref.mute };
@@ -856,14 +924,14 @@
     // tabs (tablet / phone)
     const tabs = h('div', { class: 'lv-tabs', role: 'tablist' });
     R.tabs = {};
-    [['info', tx('ui.tab.info')], ['main', tx('ui.tab.main')], ['net', tx('ui.tab.net')]].forEach(([t, label]) => {
+    [['info', tx('ui.tab.info')], ['main', tabName(level, 'main')], ['net', tabName(level, 'net')]].forEach(([t, label]) => {
       const b = h('button', { class: 'tab tab-' + t, role: 'tab', 'data-tab': t, 'aria-selected': 'false', onclick: () => { Sound.play('click'); setTab(t); } },
         label, h('span', { class: 'dot' }));
       R.tabs[t] = b; tabs.appendChild(b);
     });
 
     const body = h('div', { class: 'lv-body' }, buildInfoPanel(level), buildMainPanel(level), buildNetPanel(level));
-    const el = h('section', { class: 'lv', testid: 'level-screen', 'data-tab': S.tab, 'data-side': S.side }, head, tabs, body);
+    const el = h('section', { class: 'lv' + (isAnalog(level) ? ' analog' : isStage(level) ? ' stage' : ''), testid: 'level-screen', 'data-tab': S.tab, 'data-side': S.side }, head, tabs, body);
     R.root = el;
     updateTabs();
     return el;
@@ -942,6 +1010,7 @@
   // A group with every lamp open: 「输出 D 悬空：…」 once. 按位, levels without groups, signals in no group, and a group
   // with some bit that is not 0 or 1 (open, X): the sentences of logic.js, one per bit. Messages about the whole circuit (a short, a loop) are not touched.
   function failDetail(lvl, row) {
+    if (isSeq(lvl)) return stepFailDetail(lvl, row);   // v1.5: a step of the 步骤表
     const base = (row && (row.message || (row.sim && row.sim.message))) || tx('ui.run.mismatch');
     const C = truthCols(lvl);
     if (!C.grouped || TRUTH_BITS || !row || !row.message || !row.expected || (row.sim && row.sim.ok === false)) return base;
@@ -995,13 +1064,14 @@
       });
       return b;
     };
-    R.ttMode = h('span', { class: 'tt-mode', role: 'group', 'aria-label': tx('ui.truth.modeAria') }, btn(false, 'ui.truth.byNum'), btn(true, 'ui.truth.byBits'));
+    R.ttMode = h('span', { class: 'tt-mode', role: 'group', 'aria-label': tx(isSeq(S.level) ? 'ui.steps.modeAria' : 'ui.truth.modeAria') }, btn(false, 'ui.truth.byNum'), btn(true, 'ui.truth.byBits'));
     return R.ttMode;
   }
   // the table of the 真值表 for the level: the shown rows, a row added by a run (R.ttExtra: a failing row that the
   // table did not show) and, on a long table, the summary row. Sets R.rows (the rows in the page, each with its
   // index i in level.tests), R.rowAt (by that index) and R.rest (the summary row).
   function buildTruthTable(level) {
+    if (isSeq(level)) return stepsBuildTable(level);   // v1.5: the 步骤表
     const R = S.ref;
     const C = truthCols(level), ins = C.ins, outs = C.outs;
     const tests = level.tests || [];
@@ -1061,25 +1131,249 @@
     renderTruth();
   }
 
+  // ------------------------------------------------------------------ 步骤表 (v1.5, CONTRACT §8 'The 步骤表')
+  // A level with sequence: true has steps, not combinations: its table is the 步骤表. One row a step, time downward;
+  // the columns are those of the 真值表 (truthCols: a group is one column), but an output is ONE column with two
+  // halves, 期望 on the left and 实际 on the right, so seq-7's 14 signals are 7 columns. A 1-bit value is drawn as
+  // a strip down its column (filled = 1), a clock shows ↑ / ↓ on the step it changes, 「?」 is X, 「–」 not checked.
+  // Everything of the 步骤表 is in this section: stepsBuildTable (for buildTruthTable), stepsRender (for
+  // renderTruth), stepsHead (for buildInfoPanel), stepFailDetail (for failDetail) and stepsMark (for a run). A click
+  // on a row is seqShowStep of the live board (below). The other 65 levels never come here.
+  const STEP_X = '?', STEP_NONE = '–', STEP_RISE = '↑', STEP_FALL = '↓';
+  // '↑' / '↓' when step k changes the clock input `name`, else ''. Step 0 is the power-on: nothing changes there.
+  function stepEdge(level, k, name) {
+    if (k < 1 || !(level.clocks || []).includes(name)) return '';
+    const T = level.tests || [], a = ((T[k - 1] || {}).inputs || {})[name] ? 1 : 0, b = ((T[k] || {}).inputs || {})[name] ? 1 : 0;
+    return a === b ? '' : b ? STEP_RISE : STEP_FALL;
+  }
+  // what a cell of the 步骤表 shows for a column and a row of values → { text, cls }.
+  // kind 'in' (missing = 0; k = the step, for the clock's arrow), 'exp' (null = not checked) or 'act'.
+  function stepShow(level, col, vals, kind, k) {
+    vals = vals || {};
+    if (kind === 'exp' && col.bits.some(b => vals[b] == null)) {
+      if (col.bits.every(b => vals[b] == null)) return { text: STEP_NONE, cls: 'sn' };
+      return { text: col.bits.map(b => (vals[b] == null ? STEP_NONE : fmtVal(vals[b]))).join(''), cls: 'bits' };   // some lamps of a group: by bit
+    }
+    if (!col.group) {
+      const v = kind === 'in' ? (vals[col.name] ? 1 : 0) : vals[col.name];
+      if (v === 1 || v === 0) return { text: (kind === 'in' && stepEdge(level, k, col.name)) || String(v), cls: 'w w' + v };
+      return v === 'Z' ? { text: 'Z', cls: 'sz' } : { text: STEP_X, cls: 'sx' };
+    }
+    if (TRUTH_BITS) {   // 按位: the bits as one string; a lamp that is not known reads ?, not X
+      const vs = col.bits.map(b => (kind === 'in' ? (vals[b] ? 1 : 0) : vals[b]));
+      const known = vs.every(v => v === 0 || v === 1);
+      return { text: vs.map(v => (v === 0 || v === 1 ? String(v) : v === 'Z' ? 'Z' : STEP_X)).join(''), cls: 'bits' + (known ? '' : vs.every(v => v === 'Z') ? ' sz' : ' sx') };
+    }
+    const s = colShow(col, vals, kind === 'in');
+    return /\bv[xz]\b/.test(s.cls) ? { text: s.text === 'Z' ? 'Z' : STEP_X, cls: 'num ' + (s.text === 'Z' ? 'sz' : 'sx') } : s;
+  }
+  // 「D=5，LD=1，CLK=↑」: the switches of step k, for the fail message
+  function stepInsText(level, k) {
+    const t = (level.tests || [])[k] || {};
+    return truthCols(level).ins.map(c => c.name + '=' + stepShow(level, c, t.inputs, 'in', k).text);
+  }
+  // The message of a failing step. Levels without groups, 按位, and a circuit that cannot run (two outputs on one
+  // net): the engine's message as it is (「第 3 步：Q 应为 1，实际是 0」). 按数 on a level with groups: the same
+  // sentence, one a wrong column, with the group's name and its values as the table shows them:
+  // 「第 3 步：Q 应为 5，实际是 ?（未知）」 (a group with an unknown lamp is unknown; all lamps open: 悬空).
+  function stepFailDetail(lvl, row) { return stepWrong(lvl, row) + stepWhy(lvl, row); }
+  // Why a step that fails ends unknown, in words the player knows: 「。E 变成 0 的那一瞬间，圈里的信号乱了，停不下来，值没
+  // 存住。」 A selector of AND, OR and NOT whose output goes back to its input is what one tries first in seq-2: right by
+  // every truth table, and yet the value is lost as E changes. The card said only 「实际是 ?（未知）」, the status line
+  // 「电路在振荡」 while nothing moved (desktop play test). Without a note of the engine for this step: nothing.
+  function stepWhy(lvl, row) {
+    const st = row && row.state, notes = (st && st.notes) || [];
+    const lost = row && row.expected && Object.keys(row.expected).some(o => row.expected[o] != null && (row.actual || {})[o] === 'X');
+    if (!lost || !notes.length) return '';
+    const at = notes.findIndex(n => n.kind === 'osc');
+    if (at < 0) return tx('run.why', { why: (st.warnings || [])[0] || '' });
+    const k = row.step || 0, now = ((lvl.tests || [])[k] || {}).inputs || {}, was = k ? ((lvl.tests || [])[k - 1] || {}).inputs || {} : null;
+    const ch = was ? (lvl.inputs || []).filter(n => (now[n] ? 1 : 0) !== (was[n] ? 1 : 0)) : [];
+    const when = !ch.length ? tx('run.why.on') : ch.length === 1 ? tx('run.why.one', { name: ch[0], v: now[ch[0]] ? 1 : 0 }) : tx('run.why.many', { list: txList(ch) });
+    return tx('run.why', { why: tx('run.why.osc', { when }) });
+  }
+  function stepWrong(lvl, row) {
+    const base = (row && (row.message || (row.sim && row.sim.message))) || tx('ui.run.mismatch');
+    const C = truthCols(lvl);
+    if (!C.grouped || TRUTH_BITS || !row || !row.message || !row.expected || (row.sim && row.sim.ok === false)) return base;
+    const exp = row.expected, act = row.actual || {}, list = [];
+    const one = v => (v === 0 || v === 1 ? String(v) : v === undefined ? tx('run.step.none') : tx('run.step.x'));
+    const said = (pin, want, got) => list.push(got === 'Z' ? tx('run.stepOpen', { pin: pin, exp: want }) : tx('run.stepPin', { pin: pin, exp: want, act: got }));
+    C.outs.forEach(c => {
+      const bad = c.bits.filter(b => exp[b] != null && act[b] !== exp[b]);
+      if (!bad.length) return;
+      const open = c.group ? c.bits.filter(b => act[b] === 'Z') : [];
+      if (open.length && open.length < c.bits.length) {
+        // a lamp of the group has no wire: that lamp is named (「Q0 应为 1，实际悬空」). 「Q 应为 5，实际是 ?」 read as if
+        // the register had not stored
+        open.forEach(o => said(o, exp[o], 'Z'));
+      } else if (c.group && colNum(c, exp) != null) {
+        said(c.name, colShow(c, exp).text, colNum(c, act) != null ? colShow(c, act).text : open.length ? 'Z' : tx('run.step.x'));
+      } else bad.forEach(o => said(o, exp[o], act[o] === 'Z' ? 'Z' : one(act[o])));
+    });
+    return list.length ? tx('run.step', { k: row.step != null ? row.step : 0, list: list.join(tx('list.semi')) }) : base;
+  }
+  // the heading note, the legend and the tip of the 步骤表 (buildInfoPanel)
+  function stepsHead(level) {
+    const item = (sym, key) => h('span', { class: 'st-key' }, h('b', { text: sym }), ' ' + tx(key));
+    return {
+      title: tx('ui.steps.title'),
+      note: tx('ui.steps.count', { n: (level.tests || []).length }),
+      tip: tx('ui.steps.tip'),
+      legend: h('p', { class: 'st-legend', testid: 'steps-legend' }, item(STEP_X, 'ui.steps.legend.x'), item(STEP_NONE, 'ui.steps.legend.none'),
+        (level.clocks || []).length ? item(STEP_RISE, 'ui.steps.legend.rise') : null),
+    };
+  }
+  // the table (buildTruthTable on a sequence level). R.rows / R.rowAt as there; a row has cells = [{ col, e, a }]
+  function stepsBuildTable(level) {
+    const R = S.ref;
+    const C = truthCols(level), ins = C.ins, outs = C.outs;
+    const tests = level.tests || [];
+    const tbl = h('table', { class: 'tt tt-steps' + (C.grouped ? ' tt-num' + (TRUTH_BITS ? ' tt-bits' : '') : '') });
+    tbl.appendChild(h('colgroup', null, h('col', { class: 'c-sn' }), ins.map(() => h('col')), outs.map(() => h('col', { class: ins.length + outs.length > 5 ? 'c-out' : '' })), h('col', { class: 'c-mk' })));
+    const name = c => (c.group && TRUTH_BITS && c.bits.length > 1 ? c.bits[0] + '…' + c.bits[c.bits.length - 1] : c.name);
+    const head = (c, cls) => h('th', Object.assign({ class: cls, text: name(c) }, c.group ? { title: c.bits.join(' ') } : null));
+    const thead = h('thead');
+    thead.appendChild(h('tr', null,
+      h('th', { class: 'st-n', rowspan: 2, text: tx('ui.steps.col') }),
+      h('th', { class: 'grp', colspan: ins.length, text: tx('ui.truth.in') }),
+      outs.map((c, j) => head(c, 'grp out ' + (j === 0 ? 'sep' : 'pair'))),
+      h('th', { class: 'grp', rowspan: 2 })));
+    // under the name of every output its two halves: one 「期望 实际」 over all the outputs read as if Q were the expected
+    // and QN the actual value (v1.5 play test)
+    thead.appendChild(h('tr', null,
+      ins.map(c => head(c, 'in' + ((level.clocks || []).includes(c.name) ? ' clk' : ''))),
+      outs.map((c, j) => h('th', { class: 'st-ea ' + (j === 0 ? 'sep' : 'pair') }, h('span', { class: 'e', text: tx('ui.truth.want') }), h('span', { class: 'a', text: tx('ui.truth.got') })))));
+    tbl.appendChild(thead);
+    const tb = h('tbody');
+    R.rows = []; R.rowAt = {}; R.rest = null;
+    tests.forEach((t, i) => {
+      const cells = [];
+      const tr = h('tr', { testid: 'truth-row-' + i, tabindex: i ? '-1' : '0', title: tx('ui.steps.tip') },
+        h('td', { class: 'st-n', text: String(i) }),
+        ins.map(c => { const s = stepShow(level, c, t.inputs, 'in', i); return h('td', { class: 'st-in ' + s.cls, text: s.text }); }),
+        outs.map((c, j) => {
+          const s = stepShow(level, c, t.expected, 'exp', i);
+          const e = h('span', { class: 'e ' + s.cls, text: s.text }), a = h('span', { class: 'a', text: '·' });
+          cells.push({ col: c, e, a });
+          return h('td', { class: 'st-out ' + (j === 0 ? 'sep' : 'pair') }, h('div', { class: 'st-ea' }, e, a));
+        }),
+        h('td', { class: 'mark', text: '' }));
+      tr.addEventListener('click', () => setInputsFromRow(i));
+      // the table is one stop of the Tab key (a table of 32 rows used to be 32); ↑ ↓ Home End go from row to row
+      tr.addEventListener('focus', () => R.rows.forEach(r => r.tr.setAttribute('tabindex', r.i === i ? '0' : '-1')));
+      tr.addEventListener('keydown', e => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setInputsFromRow(i); return; }
+        const to = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: tests.length - 1 }[e.key];
+        if (to == null || e.ctrlKey || e.metaKey || e.altKey) return;
+        e.preventDefault();
+        if (R.rowAt[to]) R.rowAt[to].tr.focus();
+      });
+      const row = { i, tr, cells, mark: tr.lastChild };
+      R.rows.push(row); R.rowAt[i] = row;
+      tb.appendChild(tr);
+    });
+    tbl.appendChild(tb);
+    return tbl;
+  }
+  // the step the board shows, or null: set by seqShowStep and by a run (stepsMark). It holds only while the live board
+  // (S.seq) is still in the state of that step: a switch, a clock button, an edit or 重新上电 gives the board another
+  // state, and no row is current.
+  function stepsCurrent() {
+    const c = S.stepAt, q = S.seq;
+    return c && c.lvl === S.level && q && q.level === S.level && q.token === S.levelToken && c.state && c.state === q.st ? c : null;
+  }
+  // step k is on the board, in `state`; actual = the outputs of the steps 0 … k (a click), or null (a run: its marks have them)
+  function stepsMark(k, state, actual) { S.stepAt = { lvl: S.level, k: k, state: state, actual: actual || null }; }
+  // renderTruth on a sequence level: the marks of a run, the current row, and the 实际 halves. After a click on row
+  // k the rows 0 … k show what the replay gave (not judged: no red, no marks); the rows of a run show the run's.
+  function stepsRender() {
+    const R = S.ref, lvl = S.level;
+    if (!R.rows || !lvl) return;
+    const cur = stepsCurrent();
+    R.rows.forEach(row => {
+      const i = row.i, mk = S.runMarks[i], live = !!cur && cur.k === i;
+      row.tr.classList.toggle('live', live);
+      row.tr.classList.toggle('pass', !!(mk && mk.passed && !mk.running));
+      row.tr.classList.toggle('fail', !!(mk && mk.passed === false));
+      row.tr.classList.toggle('running', !!(mk && mk.running));
+      let vals = null;
+      if (mk && mk.actual) vals = mk.actual;
+      else if (cur && cur.actual && i <= cur.k) vals = cur.actual[i];
+      else if (live && S.sim) vals = S.sim.outputs || {};
+      row.tr.classList.toggle('seen', !!vals);
+      const exp = (lvl.tests[i] || {}).expected || {};
+      row.cells.forEach(cell => {
+        const s = vals ? stepShow(lvl, cell.col, vals, 'act', i) : { text: '·', cls: '' };
+        cell.a.textContent = s.text;
+        cell.a.className = 'a ' + s.cls + (vals && mk && mk.actual && cell.col.bits.some(b => exp[b] != null && vals[b] !== exp[b]) ? ' bad' : '');
+      });
+      row.mark.textContent = mk ? (mk.running ? '▸' : mk.passed ? '✓' : '✗') : '';
+    });
+    renderStepChip();
+  }
+  // ‹ 第 25 步 › at the lower right of the board (v1.5 play test): while the board stands on a step of the 步骤表 (a run
+  // stopped there, or a row was clicked), ‹ and › replay the step before and after it, so two steps can be compared
+  // without leaving the board (on a phone the table is on another tab), and the number brings the row into view.
+  // A switch, the clock, an edit or 重新上电 gives the board another state: the chip goes (stepsCurrent).
+  function buildStepChip() {
+    const go = d => () => { const cur = stepsCurrent(); if (cur && seqShowStep(cur.k + d)) stepRowIntoView(cur.k + d, false); };
+    const b = (d, id, key, ch) => h('button', { class: 'st-go', testid: 'step-' + id, 'aria-label': tx(key), title: tx(key), text: ch, onclick: go(d) });
+    const R = S.ref;
+    R.stepAt = h('button', { class: 'st-at', testid: 'step-at', title: tx('ui.steps.goRow'), onclick: () => { const cur = stepsCurrent(); if (cur) { Sound.play('click'); stepRowIntoView(cur.k, true); } } });
+    R.stepPrev = b(-1, 'prev', 'ui.steps.prev', '‹'); R.stepNext = b(1, 'next', 'ui.steps.next', '›');
+    R.stepChip = h('div', { class: 'chip step-chip', testid: 'step-chip', role: 'group', hidden: true }, R.stepPrev, R.stepAt, R.stepNext);
+    return R.stepChip;
+  }
+  function renderStepChip() {
+    const R = S.ref, c = R.stepChip; if (!c) return;
+    const cur = S.running || (R.runChip && !R.runChip.hidden) ? null : stepsCurrent();
+    c.hidden = !cur;
+    if (!cur) return;
+    const mk = S.runMarks[cur.k], n = ((S.level && S.level.tests) || []).length;
+    c.classList.toggle('bad', !!(mk && mk.passed === false));
+    R.stepAt.textContent = tx('ui.steps.at', { k: cur.k });
+    R.stepPrev.disabled = cur.k <= 0;
+    R.stepNext.disabled = cur.k >= n - 1;
+  }
+  // row k of the 步骤表 in the middle of its panel. open: bring the 任务 tab up for it (a phone, the split layout)
+  function stepRowIntoView(k, open) {
+    if (open) showTabFor('truth');
+    const R = S.ref, tr = R.rowAt && R.rowAt[k] && R.rowAt[k].tr;
+    if (!tr || !tr.offsetParent || !tr.scrollIntoView) return;
+    try { if (open || rowOutOfView(tr)) tr.scrollIntoView({ block: open ? 'center' : 'nearest' }); } catch (e) { /* ignore */ }
+  }
   function buildInfoPanel(level) {
     const R = S.ref;
     const who = charByClient(level);
-    const brief = h('div', { class: 'brief' },
+    // v1.5 story slots: while neither the client nor the brief of a level is written, the panel begins with the goal.
+    // With one of the two written the block is there: no client line without a client (not the default label), the
+    // goal in the place of a missing brief
+    const brief = !level.client && !level.brief ? null : h('div', { class: 'brief' },
       h('div', { class: 'face', html: clientFace(level) }),
       h('div', null,
-        h('div', { class: 'who' }, h('b', { text: level.client || tx('ui.info.client') }), who && who.c.title ? who.c.title : ''),
-        h('p', { text: level.brief || '' })));
-    const goal = h('div', { class: 'goal' }, h('div', { class: 'lbl', text: tx('ui.info.goal') }), h('div', { class: 'txt', text: level.goal || '' }));
+        level.client ? h('div', { class: 'who' }, h('b', { text: level.client }), who && who.c.title ? who.c.title : '') : null,
+        h('p', { text: level.brief || level.goal || '' })));
+    const goal = h('div', { class: 'goal' }, h('div', { class: 'lbl', text: tx('ui.info.goal') }), h('div', { class: 'txt', text: isAnalog(level) ? UA.nb(level.goal) : level.goal || '' }));
+    // v1.6: an analog level: the goal, two short star lines, the 打印纸 (the client and the brief once they are written)
+    const infoPanel = (cls, ...kids) => (R.info = h('section', { class: 'panel p-info', 'aria-label': tx('ui.tab.info') },
+      h('div', { class: 'panel-h' }, h('span', { class: 'pad amber' }), tx('ui.tab.info'), h('span', { class: 'grow' }), h('span', { class: 'sub', text: tierById(level.tier).era || '' })),
+      h('div', { class: 'scroll' + cls }, kids)));
+    if (isAnalog(level)) return infoPanel(' analog', level.client || level.brief ? brief : null, goal, UA.goalLines(), R.truth = UA.sheet());
+
+    if (isStage(level)) return infoPanel(' stage', brief, goal, UST.starGoals(level), R.truth = h('div', { class: 'truth stage-sheet' }));
 
     // truth table (its rows and cells: buildTruthTable)
     R.ttExtra = null;
     const tbl = buildTruthTable(level);
     const modeSw = truthCols(level).grouped ? truthModeSwitch() : null;
-    const truth = h('div', { class: 'truth', testid: 'truth' },
-      h('div', { class: 'sec-h' }, h('span', { class: 'pad' }), tx('ui.truth.title'), h('span', { class: 'grow' }), modeSw, h('span', { class: 'note', text: tx('ui.truth.rows', { n: (level.tests || []).length }) })),
+    const seq = isSeq(level) ? stepsHead(level) : null;   // v1.5: the 步骤表 has its own words and a legend
+    const truth = h('div', { class: 'truth' + (seq ? ' steps' : ''), testid: 'truth' },
+      h('div', { class: 'sec-h' }, h('span', { class: 'pad' }), seq ? seq.title : tx('ui.truth.title'), h('span', { class: 'grow' }), modeSw, h('span', { class: 'note', text: seq ? seq.note : tx('ui.truth.rows', { n: (level.tests || []).length }) })),
+      seq ? seq.legend : null,
       R.ttWrap = h('div', { class: 'tt-wrap' }, tbl),
       // visible on touch screens too (a title tooltip never shows there)
-      h('p', { class: 'tt-tip', testid: 'truth-tip', html: icon('tap') + '<span>' + esc(tx('ui.truth.tip')) + '</span>' }));
+      h('p', { class: 'tt-tip', testid: 'truth-tip', html: icon('tap') + '<span>' + esc(seq ? seq.tip : tx('ui.truth.tip')) + '</span>' }));
     R.truth = truth;
 
     // star goals
@@ -1095,11 +1389,7 @@
         h('div', { class: 'row', html: starSvg(true) + starSvg(true) + '<span>' + esc(g2) + '</span>' }),
         h('div', { class: 'row', html: starSvg(true) + starSvg(true) + starSvg(true) + '<span>' + esc(g3) + '</span>' })));
 
-    const panel = h('section', { class: 'panel p-info', 'aria-label': tx('ui.tab.info') },
-      h('div', { class: 'panel-h' }, h('span', { class: 'pad amber' }), tx('ui.tab.info'), h('span', { class: 'grow' }), h('span', { class: 'sub', text: tierById(level.tier).era || '' })),
-      h('div', { class: 'scroll' }, brief, goal, truth, starGoals));
-    R.info = panel;
-    return panel;
+    return infoPanel('', brief, goal, truth, starGoals);
   }
   // What the chips cover at the top and the bottom of the canvas → the editor fits the board between them
   // (Editor.setInsets). The bottom figure does not follow the status line as it wraps and unwraps (the
@@ -1110,14 +1400,23 @@
     if (!S.ed || !wrap || !wrap.isConnected || !wrap.clientHeight) return;
     let top = 0, bottom = 0;
     const rail = !!(window.matchMedia && window.matchMedia('(max-height:500px) and (orientation:landscape)').matches);
-    if (!rail) {
+    if (isAnalog(S.level)) ({ top, bottom } = UA.insets());   // v1.6: the goal has a place of its own above that board
+    else if (!rail) {
       const g = R.goalChip, c = R.liveChip;
-      if (g && g.offsetParent) top = g.offsetTop + g.offsetHeight + 6;
+      const chip = () => { top = g.offsetTop + g.offsetHeight + 6; };
+      if (g && g.offsetParent) { g.classList.remove('one'); chip(); }
       if (c && R.chipRow && R.chipRow.offsetParent) {
         const cs = getComputedStyle(c);
         const line = parseFloat(cs.lineHeight) || 20;
         const box = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0) + (parseFloat(cs.borderTopWidth) || 0) + (parseFloat(cs.borderBottomWidth) || 0);
         bottom = (wrap.clientHeight - R.chipRow.offsetTop - R.chipRow.offsetHeight) + (wrap.clientWidth < 520 ? 2 : 1) * line + box + 6;
+      }
+      // v1.5: at 360 × 640 the goal of seq-7 (three rows) lay on its first switches. Where the switches and lamps do not fit
+      // between the chips, the goal keeps one row, with an ellipsis; the whole goal is on the 任务 tab
+      // (alu-5 there: three rows of parts, and even that is not enough. Then room is kept for one row of the status line)
+      if (top && layoutMode() === 'tabs' && edCall('ioFits', top, bottom) === false) {
+        g.classList.add('one'); chip();
+        if (edCall('ioFits', top, bottom) === false && wrap.clientWidth < 520) bottom -= parseFloat(getComputedStyle(c).lineHeight) || 20;
       }
     }
     // side: other panels stand beside the board (the split and the wide layout), so a short canvas there is short
@@ -1142,7 +1441,8 @@
     const pal = h('div', { class: 'palette', role: 'toolbar', 'aria-label': tx('ui.palette.aria') });
     // the part that is new here: what the main level before this one unlocked (in a side level: what its home did)
     const prev = isSide(level) ? homeOf(level) : prevMain(level);
-    const fresh = prev && prev.unlocks;
+    // (v1.7: or what the level itself brings along, `fresh`: spi-1's capacitor, which no level has unlocked)
+    const fresh = level.fresh || (prev && prev.unlocks);
     const palette = level.palette || [];
     if (!palette.length) pal.appendChild(h('div', { class: 'pal-empty', text: tx('ui.palette.empty') }));
     R.pal = {};
@@ -1162,13 +1462,13 @@
 
     const host = h('div', { class: 'canvas-host', testid: 'canvas' });
     R.canvasHost = host;
-    R.goalChip = h('div', { class: 'chip goal-chip' }, h('b', { text: tx('ui.info.goal') }), level.goal || '');
+    R.goalChip = isAnalog(level) ? UA.goalChip() : h('div', { class: 'chip goal-chip' }, h('b', { text: tx('ui.info.goal') }), level.goal || '');
     R.liveChip = h('div', { class: 'chip live-chip', 'aria-live': 'polite' });
     R.runChip = h('div', { class: 'chip run-chip', hidden: true });
     R.fail = h('div', { class: 'fail-msg', testid: 'fail-message', role: 'alert', hidden: true });
     R.hintCard = h('div', { class: 'hint-card', testid: 'hint-card', hidden: true, role: 'note' });
     // the status line and the run badge share one row at the bottom: they can never cover each other
-    R.chipRow = h('div', { class: 'chip-row' }, R.liveChip, R.runChip);
+    R.chipRow = h('div', { class: 'chip-row' }, R.liveChip, R.runChip, isSeq(level) ? buildStepChip() : null);
     const wrap = h('div', { class: 'canvas-wrap' }, host, R.goalChip, R.chipRow, R.hintCard, R.fail);
     R.canvasWrap = wrap;
     // the board is fitted between the 目标 chip and the status line: measured again whenever the canvas
@@ -1194,9 +1494,17 @@
     R.hint = h('button', { class: 'btn btn-amber hint', testid: 'hint', 'aria-label': tx('ui.tool.hint'), title: tx('ui.tool.hintTitle'), 'aria-expanded': 'false', onclick: onHint });
     R.run = h('button', { class: 'btn btn-primary run', testid: 'run', 'aria-label': tx('ui.tool.run'), title: tx(touchOnly() ? 'ui.tool.run' : 'ui.tool.runTitleKey'), html: icon('play') + '<span class="lbl">' + esc(tx('ui.tool.run')) + '</span>', onclick: () => { doRun(); } });
     updateHintBtn();
-    const tb = h('div', { class: 'toolbar' }, R.del, R.clear, R.fit, h('span', { class: 'grow' }), R.hint, R.run);
+    // v1.5 (E5): 「重新上电」 stands next to 运行测试, on sequence levels only
+    R.repower = isSeq(level) ? h('button', { class: 'btn repower', testid: 'repower', 'aria-label': tx('ui.tool.repower'), title: tx('ui.tool.repowerTitle'), html: icon('power') + '<span class="lbl">' + esc(tx('ui.tool.repower')) + '</span>', onclick: onRepower }) : null;
+    if (isStage(level)) {   // no part to delete, no view to fit: 撤销 and 重做 stand there
+      R.del = h('button', { class: 'btn', testid: 'undo', 'aria-label': tx('ui.undo'), title: tx('ui.undo'), html: icon('undo') + '<span class="lbl">' + esc(tx('ui.undo')) + '</span>', onclick: () => histGo(true) });
+      R.fit = h('button', { class: 'btn', testid: 'redo', 'aria-label': tx('ui.tool.redo'), title: tx('ui.tool.redo'), html: icon('redo') + '<span class="lbl">' + esc(tx('ui.tool.redo')) + '</span>', onclick: () => histGo(false) });
+    }
+    const tb = h('div', { class: 'toolbar' + (R.repower ? ' has-repower' : '') }, R.del, isStage(level) ? R.fit : R.clear, isStage(level) ? R.clear : R.fit, h('span', { class: 'grow' }), R.hint, R.repower, R.run);
 
-    const panel = h('section', { class: 'panel p-main', 'aria-label': tx('ui.tab.main') }, pal, wrap, tb);
+    // v1.6: on an analog level the value strip and the scan bar stand under the board, all in one column
+    const mid = isAnalog(level) ? h('div', { class: 'an-mid' }, wrap, UA.tools()) : wrap;
+    const panel = h('section', { class: 'panel p-main', 'aria-label': tx('ui.tab.main') }, pal, mid, tb);
     R.main = panel;
     return panel;
   }
@@ -1223,9 +1531,12 @@
     // space does the same job as a tab character)
     R.nlStatus = h('div', { class: 'nl-status', testid: 'netlist-status', role: 'status', 'aria-live': 'polite' });
     const panel = h('section', { class: 'panel p-net', testid: 'netlist', 'aria-label': tx('ui.net.title') },
-      h('div', { class: 'panel-h' }, h('span', { class: 'pad magenta' }), tx('ui.net.title'), h('span', { class: 'sub', text: tx(level.mode === 'switch' ? 'ui.net.switch' : 'ui.net.gate') }),
-        h('button', { class: 'btn btn-ghost btn-sm nl-help', html: icon('help') + '<span>' + esc(tx('ui.net.syntax')) + '</span>', 'aria-label': tx('ui.net.syntaxAria'), onclick: () => { Sound.play('click'); openManual('spice'); } })),
-      h('div', { class: 'nl' }, R.nlHead, h('div', { class: 'nl-code' }, gutter, ta), R.nlFoot, R.nlStatus));
+      h('div', { class: 'panel-h' }, h('span', { class: 'pad magenta' }), isStage(level) ? tx(stageKey(level, 'title.net')) : tx('ui.net.title'), h('span', { class: 'sub', text: tx(isStage(level) ? 'stage.live' : isAnalog(level) ? 'ui.net.analog' : level.mode === 'switch' ? 'ui.net.switch' : 'ui.net.gate') }),
+        isStage(level) ? null : h('button', { class: 'btn btn-ghost btn-sm nl-help', html: icon('help') + '<span>' + esc(tx('ui.net.syntax')) + '</span>', 'aria-label': tx('ui.net.syntaxAria'), onclick: () => { Sound.play('click'); openManual('spice'); } })),
+      h('div', { class: 'nl' }, R.nlHead, h('div', { class: 'nl-code' }, gutter, ta), R.nlFoot,
+        // v1.7: the deck of a level in volts is a real one, from the title to .END: it can be taken along
+        isAnalog(level) ? h('div', { class: 'nl-copy' }, h('button', { class: 'btn btn-ghost btn-sm', testid: 'copy-deck', html: icon('copy') + '<span>' + esc(tx('ui.net.copyAll')) + '</span>', onclick: copyDeck })) : null,
+        R.nlStatus));
     R.net = panel;
     return panel;
   }
@@ -1250,7 +1561,15 @@
     if (t === 'info' || t === 'net') S.side = t;
     S.tab = t;
     updateTabs();
-    if (S.ref.tabs && S.ref.tabs[t]) S.ref.tabs[t].classList.remove('alert');
+    const dot = S.ref.tabs && S.ref.tabs[t];
+    // the red dot on 任务 (a run failed while another tab was up) leads to the row that failed, not to the top of the
+    // table: on a phone row 25 of seq-7 lay 320 px below the screen (v1.5 play test)
+    if (dot && dot.classList.contains('alert')) {
+      dot.classList.remove('alert');
+      const k = t === 'info' ? Object.keys(S.runMarks || {}).find(i => S.runMarks[i] && S.runMarks[i].passed === false) : null;
+      const row = k != null && S.ref.rowAt && S.ref.rowAt[k];
+      if (row && rowOutOfView(row.tr)) { try { row.tr.scrollIntoView({ block: 'center' }); } catch (e) { /* ignore */ } }
+    }
     requestAnimationFrame(() => edCall('resize'));
   }
   function updateTabs() {
@@ -1262,7 +1581,8 @@
     for (const t in R.tabs) R.tabs[t].setAttribute('aria-selected', String(phone ? t === S.tab : t === S.side));
   }
   // the panel (tab) a tutorial target lives in
-  function tabForTarget(target) { return target === 'netlist' ? 'net' : target === 'truth' ? 'info' : 'main'; }
+  // (v1.6: an analog level has its sheet a second time under the board on a phone)
+  function tabForTarget(target) { return target === 'netlist' ? 'net' : target === 'truth' && !(isAnalog(S.level) && UA.sheetInMain()) ? 'info' : 'main'; }
   // is that panel on screen in the current layout?
   function tabShown(want) {
     const mode = layoutMode();
@@ -1287,12 +1607,15 @@
       case 'change': {
         PartTip.hide();
         const before = S.circuit; // the player circuit before this edit
-        onCircuitChanged({ edit: true });
+        const wasOk = !(S.sim && S.sim.ok === false);
+        onCircuitChanged({ edit: true, merge: p.reason === 'move' ? 'move' : null });
         if (p.reason === 'delete' && before) offerDeleteUndo(before);
+        else if (p.reason === 'wire' && p.id && wasOk && S.sim && S.sim.ok === false) offerWireUndo(p.id);
         break;
       }
       case 'toggleInput': toggleInput(p.name); break;
-      case 'select': S.selection = p && p.id ? p : null; updateDeleteBtn(); PartTip.onSelect(S.selection); break;
+      case 'pressInput': pressInput(p.name, !!p.down, p.by); break;
+      case 'select': S.selection = p && p.id ? p : null; updateDeleteBtn(); PartTip.onSelect(S.selection); if (isAnalog(S.level)) UA.render(); break;
       case 'hover': PartTip.onHover(p && p.id ? p : null); break;
       case 'placed': handlePlaced(p); break;
       case 'wired': Sound.play('wire'); PartTip.quiet(); tutEvent('wired', p); break;
@@ -1356,15 +1679,58 @@
     edCall('load', lvl, cur);
     onCircuitChanged({ force: true });
   }
-  function offerUndo(msg, before) {
+  // stay (清空, v1.5: a board has up to 41 wires by now): the offer has no time limit until the player changes the
+  // board again; from that change on it has the usual 5 s (undoGuard)
+  function offerUndo(msg, before, stay) {
     const lvl = S.level;
     const gone = circuitDiff(before, S.circuit || emptyCircuit());
     if (!gone.comps.length && !gone.wires.length) return;
     const el = toast(msg, {
-      action: tx('ui.undo'), ms: 5000,
+      action: tx('ui.undo'), ms: stay ? Infinity : UNDO_MS,
       fn: () => { S.undo = null; if (S.level !== lvl || !S.ed || modalOpen()) return; restoreGone(lvl, gone); },
     });
-    S.undo = el ? { el, lvl, gone } : null;
+    S.undo = el ? { el, lvl, gone, stay: !!stay } : null;
+  }
+  const UNDO_MS = 5000;
+  // v1.5 play test (phone): the wire that turned a sound board into a broken one (two outputs on one net: half the
+  // board goes red) is selected, so it can be seen among thirty others and 删除 takes it away; 撤销 does it at once
+  function offerWireUndo(id) {
+    const lvl = S.level;
+    if (!edCall('selectWire', id)) return;
+    const el = toast(tx('ui.toast.badWire'), {
+      action: tx('ui.undo'), ms: 8000,
+      fn: () => { S.undo = null; if (S.level !== lvl || !S.ed || modalOpen()) return; if (edCall('removeWire', id)) Sound.play('delete'); },
+    });
+    S.undo = el ? { el, lvl, gone: { comps: [], wires: [] }, wire: id } : null;
+  }
+  // ---- v1.5: Ctrl+Z, Ctrl+Y (Ctrl+Shift+Z)
+  // The boards the player had in this level since it was opened: 「撤销」 of a toast is gone after some seconds, and one
+  // wrong Delete on a board of tier 5 takes 18 of its 41 wires with it (desktop play test). S.hist = { past, next }
+  // holds circuits, the latest last. Steps of the arrow keys and letters typed into the 网表 that follow each other
+  // closely count as one change (`key`). The memory of a sequence level goes on as after any other edit.
+  const HIST_MAX = 120, HIST_MERGE_MS = 1000;
+  function histNote(was, key) {
+    const H = S.hist; if (!H || !was) return;
+    if (JSON.stringify(was) === JSON.stringify(S.circuit)) return;
+    const now = Date.now(), same = !!key && key === H.key && now - H.at < HIST_MERGE_MS && H.past.length > 0;
+    H.key = key || null; H.at = now;
+    H.next.length = 0;
+    if (same) return;
+    H.past.push(clone(was));
+    if (H.past.length > HIST_MAX) H.past.shift();
+  }
+  function histGo(back) {
+    const H = S.hist;
+    if (!H || !S.level || !S.ed) return;
+    const from = back ? H.past : H.next, to = back ? H.next : H.past;
+    if (!from.length) { toast(tx(back ? 'ui.toast.noUndo' : 'ui.toast.noRedo')); return; }
+    if (S.running) abortRun();
+    withdrawUndo();
+    to.push(clone(S.circuit || emptyCircuit()));
+    H.key = null;
+    edCall('load', S.level, clone(from.pop()));
+    onCircuitChanged({ force: true, hist: true });
+    Sound.play('click');
   }
   function withdrawUndo() {
     const u = S.undo; S.undo = null;
@@ -1375,7 +1741,9 @@
     const u = S.undo; if (!u) return;
     if (u.el !== toastEl) { S.undo = null; return; }       // the toast timed out or was replaced
     const max = u.lvl.maxParts, n = ((S.circuit && S.circuit.comps) || []).length;
-    if (!opts.edit || u.lvl !== S.level || (max != null && n + u.gone.comps.length > max)) withdrawUndo();
+    if (!opts.edit || u.lvl !== S.level || (max != null && n + u.gone.comps.length > max)) { withdrawUndo(); return; }
+    if (u.wire && !((S.circuit && S.circuit.wires) || []).some(w => w.id === u.wire)) { withdrawUndo(); return; }   // it is gone already
+    if (u.stay) { u.stay = false; toastFor(UNDO_MS); }   // the first change after 清空: from now on the usual time
   }
   function offerDeleteUndo(before) {
     Sound.play('delete');
@@ -1395,6 +1763,7 @@
     if (!S.level || !S.ed) return;
     if (S.running) abortRun();
     const inv = S.invalidCount;
+    at = at || tutSpot(type);
     const id = at ? edCall('addComponent', type, at) : edCall('addComponent', type);
     if (id) {
       handlePlaced({ type: type, id: id });
@@ -1417,13 +1786,22 @@
   function onClear() {
     if (!S.ed) return;
     const before = getCircuit();
+    if (isStage(S.level)) {
+      edCall('clear');
+      if (JSON.stringify(getCircuit()) === JSON.stringify(before)) { toast(tx('ui.toast.nothingToClear')); return; }
+      onCircuitChanged({ edit: true });
+      Sound.play('delete');
+      toast(tx('ui.toast.cleared'), { action: tx('ui.undo'), fn: () => histGo(true) });
+      return;
+    }
     if (!before.comps.length && !before.wires.length) { toast(tx('ui.toast.nothingToClear')); return; }
     edCall('clear');
     onCircuitChanged({ edit: true });
-    offerUndo(tx('ui.toast.cleared'), before);
+    edCall('fit');   // an empty board: back to the view that shows its switches and lamps
+    offerUndo(tx('ui.toast.cleared'), before, true);
   }
   function updateDeleteBtn() {
-    const b = S.ref.del; if (!b) return;
+    const b = S.ref.del; if (!b || isStage(S.level)) return;
     b.style.opacity = S.selection ? '' : '.6';
   }
 
@@ -1433,7 +1811,9 @@
     if (S.running) abortRun();
     S.runMarks = {};
     hideFail();
+    const was = S.circuit;
     S.circuit = getCircuit();
+    if (!opts.hist) histNote(was, opts.merge || (opts.fromNetlist ? 'net' : null));
     simulateLive();
     if (!opts.fromNetlist) refreshNetlist(!!opts.force);
     scheduleCircuitSave();
@@ -1442,8 +1822,9 @@
   }
   function simulateLive() {
     if (!S.level) return;
+    if (isStage(S.level)) { S.sim = { ok: true, status: 'ok', outputs: {} }; return; }
     let sim = null;
-    try { sim = SPICE.simulate(S.level, S.circuit || emptyCircuit(), S.inputs); } catch (e) { warn('simulate failed', e); }
+    try { sim = isSeq(S.level) ? seqLive() : isAnalog(S.level) ? UA.live() : SPICE.simulate(S.level, S.circuit || emptyCircuit(), S.inputs); } catch (e) { warn('simulate failed', e); }
     S.sim = sim;
     edCall('setSimResult', sim);
     renderTruth();
@@ -1451,13 +1832,117 @@
     fx('setMood', sim && sim.status === 'short' ? 'tense' : 'calm');
   }
   function toggleInput(name) {
+    if (isAnalog(S.level)) { UA.onSupply(name); return; }   // v1.6: a supply has no switch
     if (!S.level || S.running || !(name in S.inputs)) return;
     S.inputs[name] = S.inputs[name] ? 0 : 1;
     Sound.play('toggle');
     simulateLive();
     tutEvent('toggled', { name: name });
   }
+  // ------------------------------------------------------------------ v1.5 (E5): the live board of a sequence level
+  // CONTRACT §8 'The live board of a sequence level'. On a level with `sequence: true` the board has a memory:
+  // S.seq = { level, token, sig, M, st } is the compiled circuit (SPICE.seq.compile) and its state now. Every
+  // switch change and every press or release of a clock button is one SPICE.seq.step from that state; an edit
+  // compiles again and goes on from the kept state (SPICE.seq.keep: part bits and net values); 「重新上电」 and
+  // entering the level start from power-on (everything 「?」). Every other level never comes here.
+  function isSeq(lvl) { return !!(lvl && lvl.sequence === true && SPICE.seq); }
+  // what the engine's circuit is made of: parts (id, type) and wires (their two pins). Positions do not count.
+  function seqSig(c) {
+    c = c || {};
+    return (c.comps || []).map(x => x.id + ':' + x.type).sort().join(',') + '|' +
+      (c.wires || []).map(w => { const a = w.a.comp + '.' + w.a.pin, b = w.b.comp + '.' + w.b.pin; return a < b ? a + '>' + b : b + '>' + a; }).sort().join(',');
+  }
+  // the board's state brought up to S.circuit and S.inputs → the SimResult to draw (called by simulateLive only)
+  function seqLive() {
+    const lvl = S.level, circuit = S.circuit || emptyCircuit(), E = SPICE.seq;
+    const sig = seqSig(circuit);
+    let q = S.seq;
+    if (!q || q.level !== lvl || q.token !== S.levelToken) {
+      const M = E.compile(lvl, circuit);                       // the level opens: power-on
+      q = S.seq = { level: lvl, token: S.levelToken, sig: sig, M: M, st: E.powerOn(M, S.inputs) };
+    } else if (q.sig !== sig) {
+      const keep = E.keep(q.M, q.st);                          // an edit: on from what the board held
+      const M = E.compile(lvl, circuit);
+      q.st = E.powerOn(M, S.inputs, keep); q.M = M; q.sig = sig;
+    } else if ((lvl.inputs || []).some(n => (q.st.inputs[n] ? 1 : 0) !== (S.inputs[n] ? 1 : 0))) {
+      q.st = E.step(q.M, q.st, S.inputs);                      // a switch or a clock button
+    }
+    return E.view(q.M, q.st);
+  }
+  // { M, state } of the live board (null on any other level): for the 步骤表 and the tests. Read only.
+  function seqBoard() {
+    if (!isSeq(S.level)) return null;
+    if (!S.seq || S.seq.level !== S.level || S.seq.token !== S.levelToken || S.seq.sig !== seqSig(S.circuit)) { try { seqLive(); } catch (e) { warn('seq failed', e); return null; } }
+    return { M: S.seq.M, state: S.seq.st };
+  }
+  // The board takes over `state` (a SPICE.seq state of the circuit that is on the board: LevelResult.rows[k].state
+  // of a run on it, or SPICE.seq.replay): the switches go to state.inputs, lamps and wires show it, and the next
+  // click steps on from it. quiet = only take it over, the caller draws (a run that shows row.sim itself).
+  // → false when this is no sequence level or the state belongs to another circuit (nothing changes then).
+  function seqShowState(state, quiet) {
+    const q = seqBoard();
+    if (!q || !state || !state.inputs) return false;
+    try { SPICE.seq.step(q.M, state, state.inputs); } catch (e) { return false; }   // throws when it does not fit
+    (S.level.inputs || []).forEach(n => { S.inputs[n] = state.inputs[n] ? 1 : 0; });
+    S.seq.st = state;
+    if (!quiet) simulateLive();
+    return true;
+  }
+  // A click on row k of the 步骤表: the board replays the level's steps from power-on through step k on the circuit as
+  // it is now, and shows that; the switches go to that row, the rows 0 … k show what the replay gave (stepsMark), and
+  // the next click on the board steps on from there. Not during a run.
+  function seqShowStep(k) {
+    const q = seqBoard(), tests = S.level && S.level.tests || [], E = SPICE.seq;
+    if (!q || S.running || !(k >= 0 && k < tests.length)) return false;
+    const actual = [];
+    let st = null;
+    try {
+      st = E.powerOn(q.M, tests[0].inputs || {});
+      actual.push(E.outputs(q.M, st));
+      for (let i = 1; i <= k; i++) { st = E.step(q.M, st, tests[i].inputs || {}); actual.push(E.outputs(q.M, st)); }
+    } catch (e) { warn('seq replay failed', e); return false; }
+    const changed = (S.level.inputs || []).some(n => (S.inputs[n] ? 1 : 0) !== (st.inputs[n] ? 1 : 0));
+    if (!seqShowState(st, true)) return false;
+    stepsMark(k, st, actual);
+    Sound.play('toggle');
+    simulateLive();
+    if (changed) tutEvent('toggled', {});
+    return true;
+  }
+  // 「重新上电」: back to power-on with the switches as they stand
+  function onRepower() {
+    if (!isSeq(S.level) || S.running) return;
+    const q = seqBoard(); if (!q) return;
+    try { S.seq.st = SPICE.seq.powerOn(q.M, S.inputs); } catch (e) { warn('power-on failed', e); return; }
+    S.runMarks = {};
+    hideFail();
+    Sound.play('toggle');
+    simulateLive();
+    toast(tx('ui.toast.repowered'));
+  }
+  // a clock button of the board went down (1) or came up (0): one step each
+  function pressInput(name, down, by) {
+    if (!S.level || !(name in S.inputs)) return;
+    if (down && by === 'pointer') PartTip.pressed = 'IN:' + name;
+    // during a run the buttons do nothing; the release after it must still bring the clock back to 0
+    if (S.running) return;
+    const v = down ? 1 : 0;
+    if ((S.inputs[name] ? 1 : 0) === v) {
+      if (!down) return;
+      // the board stands on a step with the clock at 1 (a run that stopped there, a row of the 步骤表): the button goes
+      // up first, so that every press is a rising edge. It used to do nothing, and only the second press stored
+      S.inputs[name] = 0;
+      simulateLive();
+    }
+    S.inputs[name] = v;
+    Sound.play('toggle');
+    simulateLive();
+    if (down) tutEvent('toggled', { name: name });
+  }
+  function isClockInput(name) { const l = S.level; return isSeq(l) && Array.isArray(l.clocks) && l.clocks.indexOf(name) >= 0; }
+
   function setInputsFromRow(i) {
+    if (isSeq(S.level)) return seqShowStep(i);   // v1.5: a step is replayed, not just set
     if (!S.level || S.running) return;
     const t = (S.level.tests || [])[i]; if (!t) return;
     let changed = false;
@@ -1472,6 +1957,9 @@
   }
   function renderTruth() {
     const R = S.ref, lvl = S.level;
+    if (isStage(lvl)) return;
+    if (isSeq(lvl)) return stepsRender();   // v1.5: the 步骤表
+    if (isAnalog(lvl)) return UA.render();   // v1.6: the 打印纸, the value strip, the scan bar
     if (!R.rows || !lvl) return;
     const live = liveRowIndex(), outs = truthCols(lvl).outs;
     // only the rows in the page (a long table shows a few of its rows: buildTruthTable)
@@ -1506,14 +1994,26 @@
     const c = S.ref.liveChip, lvl = S.level;
     if (!c || !lvl) return;
     const sim = S.sim;
+    if (isAnalog(lvl)) {   // v1.6: the numbers stand at the scan bar; here only what is wrong with the board, in words
+      const st = UA.status();
+      c.hidden = !st; c.title = '';
+      c.replaceChildren(st ? h('span', { class: st.bad ? 'bad' : 'warn', text: st.text }) : '');
+      return;
+    }
     // a group (level.groups) is one value: A=9 B=7 → S=16; other signals as before
     const C = truthCols(lvl);
-    const piece = (col, vals, zero) => { const s = colShow(col, vals, zero); return '<span class="' + (s.cls.split(' ').includes('v1') ? 'v1' : '') + '">' + esc(col.name) + '=' + esc(s.text) + '</span>'; };
+    const seqLvl = isSeq(lvl);   // v1.5 (E5): not known reads 「?」 here as on the lamps
+    const word = t => (!seqLvl ? t : t === 'X' ? '?' : t === 'Z' ? tx('run.step.z') : t);   // (a lamp of seq-7 is called Z)
+    const piece = (col, vals, zero) => { const s = colShow(col, vals, zero); return '<span class="' + (s.cls.split(' ').includes('v1') ? 'v1' : '') + '">' + esc(col.name) + '=' + esc(word(s.text)) + '</span>'; };
     const ins = C.ins.map(col => piece(col, S.inputs, true)).join(' ');
     const outs = C.outs.map(col => piece(col, sim && sim.outputs ? sim.outputs : {}, false)).join(' ');
     let extra = '';
     if (sim && !sim.ok && sim.message) extra = '  <span class="bad">' + esc(sim.message) + '</span>';
     else if (sim && sim.warnings && sim.warnings.length) extra = '  <span class="warn">' + esc(sim.warnings[0]) + '</span>';
+    else if (seqLvl && sim && sim.outputs) {   // some lamps of a number have a wire and others none: the number reads 「?」, so say why
+      const open = [].concat.apply([], C.outs.map(c => { const z = c.bits.filter(b => sim.outputs[b] === 'Z'); return c.group && z.length < c.bits.length ? z : []; }));
+      if (open.length) extra = '  <span class="warn">' + esc(tx('ui.live.open', { list: txList(open) })) + '</span>';
+    }
     // every value is one unbreakable piece; the line may wrap between them (narrow screens: two lines)
     c.innerHTML = '<span class="io">' + ins + '</span> <span class="io">→ ' + outs + '</span>' + extra;
     c.title = sim && sim.warnings ? sim.warnings.join('\n') : '';
@@ -1550,7 +2050,27 @@
     clearTimeout(S.nl.timer);
     renderGutter();
     if (S.nl.okText) { setNlStatus('ok', S.nl.okText); S.nl.okText = null; }
-    else setNlStatus('', tx('ui.net.inSync'));
+    else setNlStatus('', tx(isStage(lvl) ? 'stage.inSync' : 'ui.net.inSync'));
+  }
+  // 「复制整份网表」: header, body and footer as one text, which a real SPICE runs without a change (.cir)
+  async function copyDeck() {
+    let nl = null;
+    try { nl = SPICE.toNetlist(S.level, S.circuit || emptyCircuit()); } catch (e) { warn('toNetlist failed', e); }
+    const ok = !!nl && await copyText([nl.header, nl.body, nl.footer].map(s => String(s || '').replace(/\n+$/, '')).filter(Boolean).join('\n') + '\n');
+    Sound.play(ok ? 'click' : 'error');
+    // said in the status line right under the button (a toast would lie on the button on a phone); the next edit clears it
+    setNlStatus(ok ? 'ok' : 'err', tx(ok ? 'ui.net.copied' : 'ui.net.copyFailed'));
+  }
+  async function copyText(text) {
+    try { await navigator.clipboard.writeText(text); return true; } catch (e) { /* a page opened from a file, or an embedded one: the old way */ }
+    const ta = h('textarea', { readonly: '', 'aria-hidden': 'true', tabindex: '-1', style: { position: 'fixed', left: '0', top: '0', opacity: '0' } }), back = document.activeElement;
+    ta.value = text;
+    document.body.appendChild(ta);
+    let ok = false;
+    try { ta.select(); ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    ta.remove();
+    if (back && back.focus) { try { back.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
+    return ok;
   }
   // The read-only header and footer: one block per line, so a long line (a comment) wraps inside the panel
   // with its continuation indented (style.css .nl-pre .ln). textContent stays the netlist text, line by line.
@@ -1746,7 +2266,11 @@
     HOVER_MS: 250, PRESS_MS: 450, TOUCH_MS: 3000, FIXED: { IN: 1, OUT: 1, VDD: 1, GND: 1 },
     el: null, timer: 0, hideTimer: 0, press: null, eat: null, key: null, quietUntil: 0,
     // the text lines for a type; null = no tip (the level's own switches, lamps and rails)
-    info(type) {
+    // key: 'pal:R' | 'comp:R1' | 'sel:R1' (v1.6: a part on an analog board shows its own numbers and what flows now)
+    info(type, key) {
+      if (isAnalog(S.level) && !this.FIXED[type]) return UA.partInfo(type, /^(comp|sel):/.test(key || '') ? key.slice(key.indexOf(':') + 1) : null);
+      // v1.5 (E5): a clock button of a sequence level (type 'CLOCK:<input name>')
+      if (typeof type === 'string' && type.indexOf('CLOCK:') === 0) return { name: type.slice(6), type: '', stat: '', desc: tx('ui.clock.tip') };
       const L = SPICE.LIB && SPICE.LIB[type];
       if (!L || this.FIXED[type]) return null;
       return {
@@ -1796,7 +2320,7 @@
     },
     show(key, type, anchor, side, ttl) {
       this.cancel(); clearTimeout(this.hideTimer); this.hideTimer = 0;
-      const I = this.info(type), a = anchor();
+      const I = this.info(type, key), a = anchor();
       if (!I || !a || a.width < 1 || a.height < 1 || S.running) { this.hide(); return; }
       if (S.dlg || S.resultEl || S.manEl) { this.hide(); return; }
       const el = this.ensure();
@@ -1805,8 +2329,9 @@
         h('div', { class: 'pt-h' }, h('b', { text: I.name }), h('span', { class: 'mono', text: I.type })),
         I.stat ? h('div', { class: 'pt-stat', text: I.stat }) : null,
         I.desc ? h('div', { class: 'pt-desc', text: I.desc }) : null]);
+      el.classList.toggle('analog', isAnalog(S.level));
       el.hidden = false;
-      el.style.left = '0px'; el.style.top = '0px';
+      el.style.left = '0px'; el.style.top = '0px'; el.style.minWidth = '';
       const vw = window.innerWidth, vh = window.innerHeight, M = 6, GAP = 8;
       const w = el.offsetWidth, hh = el.offsetHeight;
       const roomB = vh - (a.top + a.height) - GAP - M, roomA = a.top - GAP - M;
@@ -1915,13 +2440,14 @@
       let down = null;
       host.addEventListener('pointerdown', e => { down = e.pointerType === 'mouse' ? null : { id: e.pointerId, x: e.clientX, y: e.clientY }; }, true);
       host.addEventListener('pointercancel', () => { down = null; }, true);
+      this.bindHold(host);
       host.addEventListener('pointerup', e => {
         const d = down; down = null;
         if (!d || d.id !== e.pointerId || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 12) return;
         const x = e.clientX, y = e.clientY;
         setTimeout(() => {
           const sel = S.selection;
-          if (!sel || sel.kind !== 'comp' || S.running) return;
+          if (!sel || sel.kind !== 'comp' || S.running || isAnalog(S.level)) return;   // v1.6: there the value strip says it all
           const anchor = this.partAnchor(sel.id), a = anchor();
           if (!a || x < a.left || x > a.left + a.width || y < a.top || y > a.top + a.height) return;
           const type = partType(sel.id);
@@ -1929,7 +2455,52 @@
         }, 0);
       }, true);
     },
+    // v1.6: on an analog board a tap selects a part, and the value strip says what it is. Its card comes with a long press,
+    // as in the 零件栏: up while the finger is down, TOUCH_MS more after it. The part is selected then, whatever the finger
+    // was nearest to: a long press never begins a wire.
+    bindHold(host) {
+      let h = null;                                        // { p: the pointer, id, x, y, t: the timer, on: is the card up? }
+      const drop = () => { if (h) { clearTimeout(h.t); if (h.on) this.hide(); h = null; } };
+      const pick = id => { edCall('cancelWire'); edCall('select', { kind: 'comp', id: id }); };
+      host.addEventListener('pointerdown', e => {
+        const two = !!h;
+        drop();
+        if (two || !e.isPrimary || e.pointerType === 'mouse' || !isAnalog(S.level) || S.running) return;   // a second finger: a pinch
+        const at = id => { const r = edCall('getScreenRect', 'comp:' + id); return r && e.clientX >= r.x && e.clientX <= r.x + r.w && e.clientY >= r.y && e.clientY <= r.y + r.h ? Math.hypot(e.clientX - r.x - r.w / 2, e.clientY - r.y - r.h / 2) : Infinity; };
+        const near = ((S.circuit && S.circuit.comps) || []).map(c => ({ id: c.id, type: c.type, d: at(c.id) })).sort((a, b) => a.d - b.d)[0];
+        if (!near || near.d === Infinity) return;
+        const me = h = { p: e.pointerId, id: near.id, x: e.clientX, y: e.clientY, on: false, t: 0 };
+        me.t = setTimeout(() => { if (h !== me || S.running) return; me.on = true; pick(me.id); this.show('sel:' + me.id, near.type, this.partAnchor(me.id), 'above'); }, this.PRESS_MS);
+      }, true);
+      host.addEventListener('pointermove', e => { if (h && h.p === e.pointerId && Math.hypot(e.clientX - h.x, e.clientY - h.y) > 10) drop(); }, true);   // it drags the part, or a wire
+      host.addEventListener('pointercancel', drop, true);
+      host.addEventListener('pointerup', e => {
+        if (!h || h.p !== e.pointerId) return;
+        const me = h; h = null;
+        clearTimeout(me.t);
+        if (!me.on) return;
+        this.hideTimer = setTimeout(() => this.hide(), this.TOUCH_MS);
+        setTimeout(() => pick(me.id), 0);                  // after the board has heard of the release
+      }, true);
+    },
+    /** v1.6: the numbers on the card of a part on an analog board go with the board (▶ runs, a key moves the scan bar). */
+    refresh() {
+      const el = this.el, id = /^(comp|sel):/.test(this.key || '') ? this.key.slice(this.key.indexOf(':') + 1) : '';
+      if (!id || !el || el.hidden) return;
+      const type = partType(id), I = type ? this.info(type, this.key) : null, st = el.querySelector('.pt-stat');
+      if (!I || !st) { this.hide(); return; }
+      if (st.textContent === I.stat) return;
+      el.style.minWidth = el.offsetWidth + 'px';           // it does not breathe with the length of the numbers
+      st.textContent = I.stat;
+    },
     onHover(p) {   // editor 'hover' event (mouse only)
+      // v1.5 (E5): a clock button says how it works; not again right after a press of it (the mouse must leave first)
+      const pressed = this.pressed; this.pressed = null;
+      if (p && p.kind === 'comp' && p.type === 'IN' && isClockInput(String(p.id).slice(3))) {
+        if (pressed === p.id) { this.pressed = pressed; this.hide(); return; }
+        this.later('comp:' + p.id, 'CLOCK:' + String(p.id).slice(3), this.partAnchor(p.id), 'above', this.HOVER_MS);
+        return;
+      }
       if (!p || p.kind !== 'comp' || !this.info(p.type)) { this.hide(); return; }
       // f6: a wire that ends on a part is not a hover of that part. The editor reports the part under the mouse
       // right after the release (the tip came up and stayed); no tip until the mouse leaves the part and comes back.
@@ -2150,9 +2721,10 @@
   // tall (a phone on its side) shows the strip from the start. 「展开」 on the strip brings the whole text back.
   // The strip's buttons are put where no switch, lamp or part lies under them (placeFail).
   const FAIL_SHORT_PX = 430;
-  function showFail(title, detail, action) {
+  function showFail(title, detail, action, cls) {
     const f = S.ref.fail; if (!f) return;
     S.failRow = null;
+    f.classList.toggle('step', cls === 'step');
     const tg = h('button', { class: 'tg', testid: 'fail-toggle', html: icon('chev'), onclick: () => { Sound.play('click'); setFailCompact(!f._compact); } });
     f.replaceChildren(
       h('span', { class: 'ico', html: icon('alert') }),
@@ -2184,6 +2756,16 @@
     }
     if (!f._compact) setFailCompact(true);
   }
+  // does the open card lie on a lamp that this step got wrong?
+  function failHidesLamp(row) {
+    const f = S.ref.fail; if (!f || f.hidden || f._compact) return false;
+    const r = f.getBoundingClientRect(), exp = row.expected || {}, act = row.actual || {};
+    return Object.keys(exp).some(o => {
+      if (exp[o] == null || act[o] === exp[o]) return false;
+      const q = edCall('getScreenRect', 'output:' + o);
+      return !!q && isFinite(q.x) && q.x < r.right && q.x + q.w > r.left && q.y < r.bottom && q.y + q.h > r.top;
+    });
+  }
   function placeFail() {
     const f = S.ref.fail; if (!f || f.hidden) return;
     const tg = f._tg, c = !!f._compact;
@@ -2205,12 +2787,15 @@
     if (wrap && g && g.offsetParent) wrap.style.setProperty('--fail-top', (g.offsetTop + g.offsetHeight + 6) + 'px');
     else if (wrap) wrap.style.removeProperty('--fail-top');
     const parts = partRects(), M = 8;
-    const hits = own => {
+    const hits = (own, mid) => {   // mid: only what has its middle (where a press goes) under a button
       let n = 0;
       [tg, f.querySelector('.x')].forEach(b => {
         if (!b || b.hidden) return;
         const r = b.getBoundingClientRect();
-        parts.forEach(q => { if (!!q.own === own && q.x - M < r.right && q.x + q.w + M > r.left && q.y - M < r.bottom && q.y + q.h + M > r.top) n++; });
+        parts.forEach(q => {
+          const mx = mid ? -q.w / 2 : M, my = mid ? -q.h / 2 : M;
+          if (!!q.own === own && q.x - mx < r.right && q.x + q.w + mx > r.left && q.y - my < r.bottom && q.y + q.h + my > r.top) n++;
+        });
       });
       return n;
     };
@@ -2218,13 +2803,22 @@
       const r = f.getBoundingClientRect();
       return parts.filter(q => !!q.own === own && q.x < r.right && q.x + q.w > r.left && q.y < r.bottom && q.y + q.h > r.top).length;
     };
+    const moveIn = px => { if (px) f.style.setProperty('--fail-in', px + 'px'); else f.style.removeProperty('--fail-in'); };
     let best = null;
-    (c ? [[false, false], [false, true], [true, false], [true, true]] : [[false, false], [false, true]]).forEach((cand, i) => {
-      f.classList.toggle('at-top', cand[0]); f.classList.toggle('btn-left', cand[1]);
-      // the buttons over nothing first; then the strip itself over as few parts as it can be (they stay in sight)
-      const score = hits(false) * 100 + hits(true) * 10 + (c ? covers(false) * 20 + covers(true) * 2 : 0) + i;
-      if (!best || score < best.score) best = { cand, score };
-    });
+    // v1.5: a board can have a switch or a lamp in all four corners (seq-4, seq-6). Then the buttons may touch the edge
+    // of one, never lie over its middle: where even that is not to be had, the strip moves in from its edge, 8 px at a
+    // time, until its buttons pass between two rows
+    for (const px of c ? [0, 8, 16, 24, 32, 40] : [0]) {
+      moveIn(px);
+      (c ? [[false, false], [false, true], [true, false], [true, true]] : [[false, false], [false, true]]).forEach((cand, i) => {
+        f.classList.toggle('at-top', cand[0]); f.classList.toggle('btn-left', cand[1]);
+        // the buttons over nothing first; then the strip itself over as few parts as it can be (they stay in sight)
+        const score = (hits(false, true) + hits(true, true)) * 1000 + hits(false) * 100 + hits(true) * 10 + (c ? covers(false) * 20 + covers(true) * 2 : 0) + i;
+        if (!best || score < best.score) best = { cand, score, px };
+      });
+      if (best.score < 1000) break;
+    }
+    moveIn(best.px);
     f.classList.toggle('at-top', best.cand[0]); f.classList.toggle('btn-left', best.cand[1]);
   }
   function abortRun() {
@@ -2236,7 +2830,9 @@
     if (!on) runShowEnd(null);
     if (R.run) { R.run.disabled = !!on; R.run.querySelector('.lbl') && (R.run.querySelector('.lbl').textContent = tx(on ? 'ui.tool.running' : 'ui.tool.run')); }
     if (R.pal) for (const t in R.pal) R.pal[t].disabled = !!on;
-    if (R.runChip && !on) setTimeout(() => { if (!S.running && R.runChip) R.runChip.hidden = true; }, FAST ? 0 : 900);
+    if (R.repower) R.repower.disabled = !!on;
+    if (R.runChip && !on) setTimeout(() => { if (!S.running && R.runChip) { R.runChip.hidden = true; if (S.ref === R) renderStepChip(); } }, FAST ? 0 : 900);
+    if (on) renderStepChip();
   }
 
   function doRun() {
@@ -2296,6 +2892,7 @@
     S.runMarks = {};
     setRunUi(true);
     const rows = res.rows || [];
+    if (isStage(lvl)) return runStage(lvl, res, token, t0);
     // pacing (CONTRACT §11): a row takes min(300, 1200 / rows) ms, so 16 rows take as long as 4 do.
     // Every wait aims at a time on one clock started at the press (t0), so timer lag does not add up over the rows.
     // The result card is aimed at 1.25 s (RESULT_AT), its entrance ends by 1.5 s (RESULT_BY) and its last star
@@ -2313,6 +2910,7 @@
     const step = FAST ? 0 : Math.min(RUN_ROW_MS, RUN_ROWS_MS / Math.max(1, shown.length));
     const quick = step < 200;   // short rows: a softer tick on every other row, not a buzz
     const until = ms => sleep(Math.max(0, t0 + ms - performance.now()));
+    if (isAnalog(lvl)) return runAnalog(lvl, res, token, t0);
     const errs = res.errors || [];
     if (errs.length) {
       S.running = false; setRunUi(false);
@@ -2328,6 +2926,7 @@
       (lvl.inputs || []).forEach(n => { S.inputs[n] = (row.inputs || {})[n] ? 1 : 0; });
       S.sim = row.sim || S.sim;
       edCall('setSimResult', row.sim || null);
+      if (isSeq(lvl)) { seqShowState(row.state, true); stepsMark(i, row.state); }   // v1.5: the live board goes on from the step shown, the current row of the 步骤表
     };
     for (let k = 0; k < shown.length; k++) {
       if (S.runToken !== token) return res;
@@ -2341,7 +2940,7 @@
       S.runMarks[i] = { running: true, actual: null };
       showRow(i);
       // on a long table the count runs over all the rows: they are all being checked
-      R.runChip.textContent = tx('ui.run.progress', { i: long ? (k === shown.length - 1 ? rows.length : Math.round((k + 1) * rows.length / shown.length)) : k + 1, n: rows.length });
+      R.runChip.textContent = isSeq(lvl) ? tx('ui.run.stepProgress', { k: i, n: rows.length - 1 }) : tx('ui.run.progress', { i: long ? (k === shown.length - 1 ? rows.length : Math.round((k + 1) * rows.length / shown.length)) : k + 1, n: rows.length });
       renderTruth(); renderLiveChip();
       const tr = R.rowAt && R.rowAt[i] && R.rowAt[i].tr;
       if (tr && !FAST) runShowRow(tr);
@@ -2370,24 +2969,80 @@
     if (failedAt >= 0 || !res.passed) {
       const i = failedAt >= 0 ? failedAt : (res.firstFail >= 0 ? res.firstFail : 0);
       const row = rows[i] || {};
-      const insTxt = colsText(truthCols(lvl).ins, row.inputs, true).join(tx('list.comma'));
-      R.runChip.textContent = tx('ui.run.rowFailed', { n: i + 1 });
+      const seq = isSeq(lvl);   // v1.5: a step has a number from 0, and its message names the step itself
+      const insTxt = (seq ? stepInsText(lvl, i) : colsText(truthCols(lvl).ins, row.inputs, true)).join(tx('list.comma'));
+      R.runChip.textContent = seq ? tx('ui.run.stepFailed', { k: i }) : tx('ui.run.rowFailed', { n: i + 1 });
       runShowEnd(R.rowAt && R.rowAt[i] && R.rowAt[i].tr);
-      showFail(insTxt ? tx('ui.run.rowFailedWith', { n: i + 1, inputs: insTxt }) : tx('ui.run.rowFailed', { n: i + 1 }), failDetail(lvl, row));
+      if (seq) {
+        showFail(insTxt ? tx('ui.run.stepFailedWith', { inputs: insTxt }) : tx('ui.run.stepFailed', { k: i }), failDetail(lvl, row), null, 'step');
+        // the strip says it all (「第 9 步：Z 应为 0，实际是 1」): the card starts as the strip when, open, it would lie on
+        // the lamp it speaks of (seq-7 in a window of 1280 × 720). With a reason to read it stays open
+        if (!stepWhy(lvl, row) && failHidesLamp(row)) setFailCompact(true);
+      }
+      else showFail(insTxt ? tx('ui.run.rowFailedWith', { n: i + 1, inputs: insTxt }) : tx('ui.run.rowFailed', { n: i + 1 }), failDetail(lvl, row));
       S.failRow = { lvl: lvl, row: row };
-      Sound.play('fail');
-      edCall('flash', 'fail');
-      fx('setMood', 'tense');
-      setTimeout(() => { if (!S.running && S.sim && S.sim.status !== 'short') fx('setMood', 'calm'); }, 1600);
-      if (S.ref.tabs && S.ref.tabs.info && !tabShown('info')) S.ref.tabs.info.classList.add('alert');
+      runFailed();
       return res;
     }
-    // passed
+    return runPassed(lvl, res, token, t0);
+  }
+  // v1.6: the run of an analog level, on the same clock. The printer goes down the 打印纸, to its end also when a line fails,
+  // and the board goes with it (ui-analog.js print). An edit, another level, and a panel that opens over the board (说明,
+  // 设置) call it off: no mark stays on the paper, and no card comes when nobody waits for it any more.
+  async function runAnalog(lvl, res, token, t0) {
+    const R = S.ref, at = () => performance.now() - t0;
+    const marks = await UA.print(res, {
+      until: ms => sleep(Math.max(0, ms - at())), late: ms => at() >= ms, alive: () => S.runToken === token && !modalOpen(),
+      progress: (i, n) => { R.runChip.hidden = false; R.runChip.textContent = tx('ui.run.progress', { i: i, n: n }); },
+    });
+    if (!marks) {
+      if (S.runToken === token) abortRun();
+      if (S.level === lvl && !S.running) { R.runChip.hidden = true; simulateLive(); }
+      return res;
+    }
+    S.running = false; setRunUi(false);
+    simulateLive();
+    if (res.passed) return runPassed(lvl, res, token, t0, () => marks() && !modalOpen());
+    const f = UA.failed(res);
+    R.runChip.hidden = false; R.runChip.textContent = f.title;
+    R.fail.classList.add('an-words'); R.fail.classList.toggle('an-high', f.low);
+    showFail(f.title, f.text);
+    const d = R.fail.querySelector('.d');   // 「2.85–3.15 V」 never parts at its dash
+    if (d) d.replaceChildren(...f.text.split(/([−\d.]+–[−\d.]+)/).map((s, i) => (i % 2 ? h('span', { class: 'an-whole', text: s }) : s)));
+    runFailed();
+    return res;
+  }
+  // v1.8: the run of a stage: its view plays the result, on the clock of every run
+  async function runStage(lvl, res, token, t0) {
+    const R = S.ref;
+    const ms = FAST ? 0 : Math.max(0, RUN_ROWS_MS - (performance.now() - t0));
+    let stop = 0;   // a view that never says it has finished does not hold the run up
+    try { await Promise.race([S.ed.play(res.stage, ms), new Promise(ok => { stop = setTimeout(ok, ms + 400); })]); } catch (e) { warn('Stage.play failed', e); }
+    clearTimeout(stop);
+    if (S.runToken !== token || S.level !== lvl) return res;
+    edCall('verdict', res.stage);
+    S.running = false; setRunUi(false);
+    if (res.passed) return runPassed(lvl, res, token, t0);
+    showFail(tx('stage.fail'), res.message);
+    runFailed();
+    return res;
+  }
+  // the red card is up: sound, flash and mood, and the mark on the 任务 tab when it is not on the screen
+  function runFailed() {
+    Sound.play('fail');
+    edCall('flash', 'fail');
+    fx('setMood', 'tense');
+    setTimeout(() => { if (!S.running && S.sim && S.sim.status !== 'short') fx('setMood', 'calm'); }, 1600);
+    if (S.ref.tabs && S.ref.tabs.info && !tabShown('info')) S.ref.tabs.info.classList.add('alert');
+  }
+  // every row passed; t0: the press, the clock of the whole verdict; wanted (v1.6): is the card still to come after the pause?
+  async function runPassed(lvl, res, token, t0, wanted) {
+    const R = S.ref;
     R.runChip.textContent = tx('ui.run.allPassed');
     onPassed(lvl, res);
     // the closing pause: up to RUN_PAUSE_MS, ending at RESULT_AT; none when the rows already ran late
     if (!FAST) await sleep(Math.max(0, Math.min(RUN_PAUSE_MS, RESULT_AT - (performance.now() - t0))));
-    if (S.level !== lvl || S.runToken !== null && S.runToken !== token) return res;
+    if (S.level !== lvl || S.runToken !== null && S.runToken !== token || wanted && !wanted()) return res;
     // the card's entrance (0.35 s at most) ends at RESULT_BY: the browser starts it a frame or two after the
     // card is added, and that lag must fit inside the 2 s as well. The duration set is never shorter than
     // 0.12 s (RISE_MIN_MS): a card added too late for that gets no entrance and is shown at once, and an
@@ -2397,7 +3052,7 @@
     return res;
   }
   // the version of this build: SPICE.UI.version, and 「v1.2」 on the title screen and the end card
-  const VERSION = '1.4.0', VERSION_LABEL = 'v' + VERSION.split('.').slice(0, 2).join('.');
+  const VERSION = '1.7.0', VERSION_LABEL = 'v' + VERSION.split('.').slice(0, 2).join('.');
   // run pacing, ms from the press on 「运行测试」 (CONTRACT §11)
   // f6 G9: the whole verdict used to end 1.80–1.89 s after the press (rows 1.3 s, card at 1.45 s, entrance by 1.7 s,
   // stars by 1.85 s) and went over 2 s on a busy machine. Now: rows 1.2 s, card at 1.25 s, entrance over by 1.5 s,
@@ -2482,7 +3137,7 @@
     dismissToast(); // nothing floats over (or acts behind) a modal card
     const sw = lvl.mode === 'switch';
     const m = res.metrics || {}, p = res.par || {};
-    const rowsDef = sw
+    const rowsDef = isAnalog(lvl) ? UA.resultRows() : isStage(lvl) ? UST.resultRows(lvl) : sw
       ? [['parts', tx('ui.result.parts'), '★★'], ['transistors', tx('ui.result.transistors'), ''], ['staticRows', tx('ui.result.leakRows'), '★★★']]
       : [['parts', tx('ui.result.parts'), ''], ['cost', tx('ui.result.cost'), '★★'], ['delay', tx('ui.result.delay'), '★★★']];
     // the ★★★ row counts only once ★★ is won (logic.js starsFor): while the ★★ row is over the standard, a ★★★
@@ -2492,21 +3147,21 @@
     const twoMissed = !!twoKey && m[twoKey] != null && p[twoKey] != null && !within(twoKey);
     const tbl = h('table', { class: 'res-tbl' },
       h('thead', null, h('tr', null, h('th', { text: tx('ui.result.metric') }), h('th', { class: 'n', text: tx('ui.result.yours') }), h('th', { class: 'n', text: tx('ui.result.par') }), h('th', { class: 'n', text: '' }))),
-      h('tbody', null, rowsDef.map(([k, label, star]) => {
-        const mv = m[k], pv = p[k];
+      h('tbody', null, rowsDef.map(([k, label, star, say]) => {   // say: how a number of the row is written (v1.6: watts)
+        const mv = m[k], pv = p[k], num = say || String;
         const has = mv != null && pv != null;
         const ok = has && mv <= pv;
         if (ok && star === '★★★' && twoMissed) {
           return h('tr', { 'data-row': k }, 
             h('td', null, label, h('span', { class: 'muted', style: { fontSize: '12px', marginLeft: '6px' }, text: star })),
-            h('td', { class: 'n', text: String(mv) }),
-            h('td', { class: 'n', text: String(pv) }),
+            h('td', { class: 'n', text: num(mv) }),
+            h('td', { class: 'n', text: num(pv) }),
             h('td', { class: 'n wait' }, '✓', h('span', { class: 'why', text: tx('ui.result.needTwo') })));
         }
         return h('tr', { 'data-row': k },
           h('td', null, label, star ? h('span', { class: 'muted', style: { fontSize: '12px', marginLeft: '6px' }, text: star }) : null),
-          h('td', { class: 'n', text: mv == null ? '—' : String(mv) }),
-          h('td', { class: 'n', text: pv == null ? '—' : String(pv) }),
+          h('td', { class: 'n', text: mv == null ? '—' : num(mv) }),
+          h('td', { class: 'n', text: pv == null ? '—' : num(pv) }),
           // only a row that carries a star asks for more: 零件数 in gate mode (and 晶体管 in switch mode) is
           // shown for information, and a result over the standard there costs nothing
           h('td', { class: 'n ' + (has ? (ok ? 'ok' : star ? 'no' : 'na') : 'na'), text: has ? (ok ? '✓' : tx(star ? 'ui.result.better' : 'ui.result.noStar')) : '' }));
@@ -2514,16 +3169,18 @@
     const stars = h('div', { class: 'res-stars', 'aria-label': tx('ui.stars.aria', { n: res.stars | 0 }) });
     const starEls = [0, 1, 2].map(() => { const s = h('span', { html: starSvg(true) }).firstChild; stars.appendChild(s); return s; });
     const builtinR = (lvl.locked || []).some(c => c && c.type === 'R');
-    const rule = sw
+    const rule = isAnalog(lvl) ? tx('ui.result.ruleAnalog') : isStage(lvl) ? tx('stage.rule') : sw
       ? tx('ui.result.ruleSwitch') + ((p.staticRows | 0) > 0 && builtinR ? tx('ui.result.ruleBuiltinR') : '')
       : tx('ui.result.ruleGate');
     const next = nextAfter(lvl);
     const blocks = [];
-    if (lvl.unlocks) {
+    if (lvl.unlocks && SPICE.LIB[lvl.unlocks]) {
       const U = lib(lvl.unlocks);
       blocks.push(h('div', { class: 'res-block res-unlock' },
         h('div', { class: 'icon', html: partIcon(lvl.unlocks) }),
-        h('div', null, h('div', { class: 'h', text: tx('ui.result.newPart', { name: U.name, type: lvl.unlocks }) }), h('p', { text: U.desc || '' }))));
+        h('div', null, h('div', { class: 'h', text: tx('ui.result.newPart', { name: U.name, type: lvl.unlocks }) }), h('p', { text: SPICE.partDesc(lvl.unlocks, lvl.mode) }),
+          // the last parts of the newest tier stand in no 零件栏 yet
+          levels().some(l => l !== lvl && (l.palette || []).includes(lvl.unlocks)) ? null : h('p', { class: 'later', text: tx('ui.result.partLater') }))));
     }
     // the level's side levels (支线练习关): one more block with a link, never a third button in the row below
     const sides = sidesOf(lvl);
@@ -2547,13 +3204,15 @@
     const moreBtn = h('button', { class: 'res-more', testid: 'result-more', tabindex: '-1', hidden: true, 'aria-label': moreNames.length ? tx('ui.result.moreAriaList', { list: txList(moreNames) }) : tx('ui.result.moreAria') },
       h('span', { class: 'arr', 'aria-hidden': 'true', text: '▼' }), h('span', { class: 'lbl', text: !moreNames.length ? tx('ui.result.moreAny') : moreNames.length > 2 ? tx('ui.result.moreListEtc', { list: txList(moreNames.slice(0, 2)) }) : tx('ui.result.moreList', { list: txList(moreNames) }) }), h('span', { class: 'lbl-s', text: tx('ui.result.moreShort') }));
     const prevBest = bestStars(lvl.id);
+    let note = rule + (prevBest > (res.stars | 0) ? tx('ui.result.best', { n: prevBest }) : '');
+    if (isAnalog(lvl)) note = note.replace(/★ /g, '★\u00a0').replace(/ (\d+) /g, '\u00a0$1\u00a0');   // its rows end between the sentences (.an-words)
     const card = h('div', { class: 'res-card', role: 'dialog', 'aria-modal': 'true', 'aria-label': tx('ui.result.aria') },
       h('div', { class: 'res-top' },
         h('div', { class: 'k', text: tierById(lvl.tier).name + ' ' + levelNo(lvl) + '  ' + lvl.title }),
         h('h2', { text: tx('ui.result.title') })),
       stars,
       tbl,
-      h('p', { class: 'res-note', text: rule + (prevBest > (res.stars | 0) ? tx('ui.result.best', { n: prevBest }) : '') }),
+      h('p', { class: 'res-note' + (isAnalog(lvl) ? ' an-words' : ''), text: note }),
       blocks,
       h('div', { class: 'res-actions' }, moreBtn, retryBtn, nextBtn));
     // The row's layout is decided first, from the card's own width alone (never from the cue or from what
@@ -2684,12 +3343,12 @@
     const card = h('div', { class: 'res-card end-card', role: 'dialog', 'aria-modal': 'true', 'aria-label': tx('ui.end.title') },
       h('div', { class: 'res-top' },
         h('div', { class: 'k', text: 'SPICE · ' + tx('ui.end.kicker', { ver: VERSION_LABEL }) }),
-        h('h2', { text: tx('ui.end.title') })),
+        h('h2', { text: tx(story().nextTier ? 'ui.end.titleToCome' : 'ui.end.title') })),
       h('div', { class: 'end-total', testid: 'end-total', 'aria-label': tx('ui.end.totalAria', { got: got, total: total }) },
         h('span', { class: 'st', 'aria-hidden': 'true', html: starSvg(true) }), h('b', { text: String(got) }), h('span', { class: 'of', text: '/ ' + total })),
       h('p', { class: 'end-line', text: (passed >= L.length ? tx('ui.end.allPassed', { n: L.length, full: full }) : tx('ui.end.somePassed', { passed: passed, n: L.length, full: full })) + (got >= total ? tx('ui.end.allStars') : tx('ui.end.starsLeft', { n: total - got })) }),
       SL.length ? h('p', { class: 'end-line end-side', testid: 'end-side', text: tx(sidePassed >= SL.length ? 'ui.end.sideAll' : 'ui.end.sideSome', { passed: sidePassed, n: SL.length }) }) : null,
-      h('p', { class: 'end-next', text: tx('ui.end.next') }),
+      h('p', { class: 'end-next', text: story().nextTier ? tx('ui.end.toCome', { tier: tierById(story().nextTier).name }) : tx('ui.end.next') }),
       h('div', { class: 'res-actions' }, logBtn, okBtn));
     const el = h('div', { class: 'overlay res end', testid: 'end-card' }, h('div', { class: 'backdrop', onclick: close }), card);
     // Esc closes it wherever the focus is (on the page after a click on the card's text, or on a HUD button),
@@ -2707,11 +3366,13 @@
     try { okBtn.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
   }
 
-  // the scenes that follow a passed level: its after-dialogue, the tier's closing scene when the next level
-  // belongs to another tier (or there is none), and the epilogue after the last level
+  // the scenes that follow a passed level: the printer's last page (v1.7, a level with `listing`), its after-dialogue,
+  // the tier's closing scene when the next level belongs to another tier (or there is none), and the epilogue after
+  // the last level
   function passedSegs(level, next) {
     const st = story();
-    const segs = [{ key: 'lvl:' + level.id + ':after', lines: level.dialogueAfter }];
+    const segs = level.listing ? [{ key: 'listing:' + level.id, listing: true }] : [];
+    segs.push({ key: 'lvl:' + level.id + ':after', lines: level.dialogueAfter });
     if ((!next || next.tier !== level.tier) && st.tierOutro) segs.push({ key: 'tier:' + level.tier + ':outro', lines: st.tierOutro[level.tier] });
     if (!next) segs.push({ key: 'epilogue', lines: st.epilogue });
     return segs;
@@ -2874,6 +3535,11 @@
   function playDialogue(segments, opts) {
     const replay = !!(opts && opts.replay);
     if (NOSTORY && !replay) return Promise.resolve();
+    const page = replay ? null : (segments || []).find(seg => seg && seg.listing);
+    if (page) {
+      const token = S.levelToken, rest = segments.filter(seg => seg !== page);
+      return playListing(page.key).then(() => (S.levelToken === token ? playDialogue(rest, opts) : undefined));
+    }
     const queue = [], keys = [];
     (segments || []).forEach(seg => {
       if (!seg || !Array.isArray(seg.lines) || !seg.lines.length) return;
@@ -2917,6 +3583,30 @@
       dialogueNext();
       D.ro = watchWidth(card, fitDialogueText);
       try { next.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
+    });
+  }
+  // v1.7: the last page of the tier SPICE, once (listing.js). It takes the result card's place (S.resultEl), like the end
+  // card: Tab stays inside it, and whatever closes it (its button, Esc, another screen) lets the scenes go on.
+  function playListing(key) {
+    if (S.save.seen[key] || FAST || !SPICE.Listing) return Promise.resolve();
+    S.save.seen[key] = true; persist();
+    closeResult(); dismissToast();
+    // the HUD buttons give way when the paper reaches them (a phone on its side), as they do for a result card
+    const grown = (paper, up) => {
+      const a = paper.getBoundingClientRect(), b = S.hud ? S.hud.getBoundingClientRect() : null;
+      if (b) S.hud.classList.toggle('under-card', a.top - up < b.bottom && a.right > b.left && a.left < b.right);
+    };
+    return new Promise(resolve => {
+      const page = SPICE.Listing.build({ h, tx, Sound, still: REDUCED, grown }, SPICE.Listing.rows(mainLevels(), S.save), () => { if (S.resultEl === page.el) closeResult(); });
+      const onEsc = e => {
+        if (e.key !== 'Escape' || e.isComposing || topOverlay() !== page.el) return;
+        e.stopPropagation(); closeResult();
+      };
+      document.addEventListener('keydown', onEsc, true);
+      page.el._off = () => { document.removeEventListener('keydown', onEsc, true); page.stop(); resolve(); };
+      S.overlays.appendChild(page.el);
+      S.resultEl = page.el;
+      page.start();
     });
   }
   function dialogueNext() {
@@ -3308,7 +3998,7 @@
     // resume where the (restored) circuit already is, instead of asking for parts that are on the board
     const i0 = tutResumeIndex(steps);
     if (i0 >= steps.length) { S.save.seen['tut:' + level.id] = true; persist(); return; }
-    const layer = h('div', { class: 'tut-layer' });
+    const layer = h('div', { class: 'tut-layer' + (isAnalog(level) ? ' analog' : '') });
     const ring = h('div', { class: 'tut-ring', hidden: true });
     const arrow = h('div', { class: 'tut-arrow hidden' });
     const bubble = h('div', { class: 'tut-bubble', testid: 'tutorial', role: 'dialog', 'aria-label': tx('ui.tut.aria') });
@@ -3318,11 +4008,13 @@
     S.tut.poll = setInterval(placeTutorial, 120);
     showStep();
   }
-  function canvasTarget(t) { return typeof t === 'string' && /^(input|output|pin|comp):/.test(t); }
+  function canvasTarget(t) { return typeof t === 'string' && !isStage(S.level) && /^(input|output|pin|comp):/.test(t); }
   function domTarget(t) {
     const R = S.ref;
     if (!t || !R.root) return null;
     if (t.indexOf('palette:') === 0) return R.pal ? R.pal[t.slice(8)] || null : null;
+    if (isStage(S.level) && !/^(run|netlist|hint|truth)$/.test(t)) return edCall('target', t) || null;
+    if (isAnalog(S.level)) { const el = UA.target(t); if (el) return el; }   // 'scan', 'truth'
     switch (t) {
       case 'run': return R.run;
       case 'netlist': return R.net;
@@ -3338,19 +4030,127 @@
     const spec = until.slice(5), d = spec.indexOf('-', Math.max(0, spec.indexOf('.')));
     return d > 0 ? [spec.slice(0, d), spec.slice(d + 1)] : null;
   }
+  // v1.5 play test (P1): the inputs A and B of a gate are alike, and on a phone they lie 13 to 15 px apart inside one ring.
+  // A bubble asks for 「IN:R.P-X1.A」; a player whose finger lands on X1.B has done just as well, but the guide stood
+  // still, and a later bubble sent the next wire to the input that was taken: a short circuit. So the guide follows
+  // the player: when more of its wires are on the board with A and B of a part exchanged than as they are written,
+  // it goes on with the two exchanged (the step counts as done, and the ring goes to the input that is still free).
+  // Read from the circuit each time: nothing to remember, nothing to undo.
+  const TUT_TWINS = ['AND', 'OR', 'NAND', 'NOR', 'XOR', 'XNOR', 'HA', 'FA'];
+  function tutTwin(key) {
+    const m = /^(.+)\.([AB])$/.exec(key || '');
+    if (!m || !S.level) return null;
+    const c = ((S.circuit && S.circuit.comps) || []).concat(S.level.locked || []).find(x => x.id === m[1]);
+    return c && TUT_TWINS.indexOf(c.type) >= 0 ? m[1] + '.' + (m[2] === 'A' ? 'B' : 'A') : null;
+  }
+  function tutSwapped(id, steps) {
+    let asWritten = 0, exchanged = 0;
+    steps.forEach(st => {
+      const p = wireSpec(st && st.until); if (!p) return;
+      const i = p.findIndex(k => k.indexOf(id + '.') === 0 && tutTwin(k)); if (i < 0) return;
+      if (pinsConnected(p[i], p[1 - i])) asWritten++;
+      if (pinsConnected(tutTwin(p[i]), p[1 - i])) exchanged++;
+    });
+    return exchanged > asWritten;
+  }
+  function tutPin(key, steps) { const t = tutTwin(key); return t && tutSwapped(t.slice(0, t.lastIndexOf('.')), steps) ? t : key; }
+  // the wire a step asks for, and the target it points at, as things stand on the player's board
+  function tutWire(step, steps) { const p = wireSpec(step && step.until); return p && p.map(k => tutPin(k, steps)); }
+  function tutAim(step, steps) {
+    const t = (step && step.target) || null;
+    return typeof t === 'string' && t.indexOf('pin:') === 0 ? 'pin:' + tutPin(t.slice(4), steps) : t;
+  }
   // Does the circuit already satisfy a step? true/false for steps about the circuit (placed:, wire:),
   // null for steps that wait for an action (next, toggled, ran, netlist, …).
   // v1.4: a tutorial that places the same type again (alu-1: four FAs) counts: its n-th 'placed:FA' step holds
   // once n FAs are on the board, so the second one is not taken as done by the first
+  // v1.6: 'value:R1' (a value was changed) is true once the value is another one than the part came with, never false
   function tutStepState(step, steps) {
-    const u = (step && step.until) || '';
+    const u = (step && step.until) || '', list = steps || (S.tut && S.tut.steps) || [], cast = tutCast(list);
+    // v1.8: a stage says whether the step is reached; a step that was reached stays done (never false)
+    if (isStage(S.level)) { if (u.indexOf('work:') !== 0) return null; try { return SPICE.Stage.reached(S.level, S.circuit, u.slice(5)) ? true : null; } catch (e) { warn('Stage.reached failed', e); return null; } }
     if (u === 'placed' || u.indexOf('placed:') === 0) {
-      const type = u.slice(7), list = steps || (S.tut && S.tut.steps) || [];
+      const type = u.slice(7);
       const at = list.indexOf(step), nth = at < 0 ? 1 : list.slice(0, at + 1).filter(st => st && st.until === u).length;
+      const role = cast && cast.roles.filter(r => r.type === type)[nth - 1];
+      if (role) return !!cast.plays[role.id];
       return ((S.circuit && S.circuit.comps) || []).filter(c => !type || c.type === type).length >= nth;
     }
-    const pair = wireSpec(u);
-    return pair ? pinsConnected(pair[0], pair[1]) : null;
+    if (cast && u.indexOf('value:') === 0) {
+      const id = castPart(cast, u.slice(6)), c = ((S.circuit && S.circuit.comps) || []).find(x => x.id === id);
+      return c && c.value != null && c.value !== (S.level.defaults || {})[c.type] ? true : null;
+    }
+    const pair = cast ? wireSpec(u) : tutWire(step, list);
+    if (!pair) return null;
+    return cast ? pinsConnected(castPin(cast, pair[0]), castPin(cast, pair[1])) : pinsConnected(pair[0], pair[1]);
+  }
+  // ---- v1.6: who plays R1? (the guides of the analog levels, CONTRACT §8)
+  // The steps name the parts of the reference circuit (R1, R2, C1). On the player's board another part may stand in that
+  // place (placed in another order, or placed again after a deletion), and a resistor or a capacitor has no front: it may
+  // be wired the other way round. tutCast(steps) gives these roles to the parts that the wires so far suit best:
+  //   { roles: [{ id: 'R1', type: 'R' }], plays: { R1: { id: 'R2', type: 'R', turn: true } } }   (nobody plays it: not in plays)
+  // On every other level a step means exactly what it says: null.
+  const TUT_ENDS = { R: ['1', '2'], C: ['1', '2'] };   // the two pins of such a part are the same
+  function tutCast(steps) {
+    if (!isAnalog(S.level)) return null;
+    const T = S.tut && S.tut.steps === steps ? S.tut : null, old = T && T.cast;
+    if (old && old.circuit === S.circuit && old.sim === S.sim) return old;
+    const type = {}, roles = [], comps = (S.circuit && S.circuit.comps) || [];
+    ((S.level.solution && S.level.solution.comps) || []).forEach(c => { type[c.id] = c.type; });
+    steps.forEach(st => [st.target, st.until].join(' ').replace(/[A-Z]+\d+/g, id => { if (type[id] && !roles.some(r => r.id === id)) roles.push({ id: id, type: type[id] }); return id; }));
+    const wires = steps.map(st => wireSpec(st.until)).filter(Boolean), cast = { roles: roles, plays: {}, circuit: S.circuit, sim: S.sim };
+    const now = { plays: {} }, taken = {};
+    let best = -1;
+    // most wires first; then the first roles before the later ones; then the names and the way round they have
+    const score = () => wires.reduce((a, w, k) => a + (pinsConnected(castPin(now, w[0]), castPin(now, w[1])) ? 1000 - k : 0), 0) +
+      roles.reduce((a, r, k) => { const p = now.plays[r.id]; return a + (p ? (roles.length - k) * 10 + (p.id === r.id ? 3 : 0) + (p.turn ? 0 : 1) : 0); }, 0);
+    const give = (i) => {
+      if (i === roles.length) { const s = score(); if (s > best) { best = s; cast.plays = Object.assign({}, now.plays); } return; }
+      const r = roles[i];
+      comps.filter(c => c.type === r.type && !taken[c.id]).slice(0, 5).forEach(c => {
+        taken[c.id] = true;
+        (TUT_ENDS[r.type] ? [false, true] : [false]).forEach(turn => { now.plays[r.id] = { id: c.id, type: r.type, turn: turn }; give(i + 1); });
+        delete now.plays[r.id]; delete taken[c.id];
+      });
+      give(i + 1);
+    };
+    give(0);
+    if (T) T.cast = cast;
+    return cast;
+  }
+  // the player's part in a role, and the pin of a role ('R1.2'), in the names of the board; null: nobody plays it
+  function castPart(cast, id) { return cast.plays[id] ? cast.plays[id].id : null; }
+  function castPin(cast, key) {
+    const d = key.lastIndexOf('.'), id = key.slice(0, d), pin = key.slice(d + 1), p = cast.plays[id];
+    if (/^(IN|OUT):|^(VDD|GND)$/.test(id)) return key;
+    return p ? p.id + '.' + (p.turn ? TUT_ENDS[p.type][1 - TUT_ENDS[p.type].indexOf(pin)] : pin) : null;
+  }
+  // 「放一个电阻」, tapped in the 零件栏: it lands where the reference has that part, so the board of a guided level looks as
+  // it is told (the second resistor under the first, on its way to GND). null: the editor looks for a free spot.
+  function tutSpot(type) {
+    const T = S.tut, step = T && T.steps[T.i], cast = T && tutCast(T.steps);
+    if (!cast || !step || step.until !== 'placed:' + type) return null;
+    const nth = T.steps.slice(0, T.i + 1).filter(st => st.until === step.until).length, role = cast.roles.filter(r => r.type === type)[nth - 1];
+    const c = role && S.level.solution.comps.find(q => q.id === role.id);
+    return c ? { x: c.x, y: c.y } : null;
+  }
+  // The step on show, in the names of this board: what it points at and what it waits for.
+  // 「点一下圈出的电阻，换一档数值」: once that part is selected, the step points at the value strip.
+  function tutNow(T) {
+    const step = (T && T.steps[T.i]) || {}, cast = T ? tutCast(T.steps) : null;
+    if (!cast) return T && step.target ? Object.assign({}, step, { target: tutAim(step, T.steps) }) : step;
+    const part = id => castPart(cast, id) || id, pin = key => castPin(cast, key) || key;
+    let target = step.target || null, until = step.until || 'next';
+    if (/^pin:/.test(target)) target = 'pin:' + pin(target.slice(4));
+    else if (/^comp:/.test(target)) target = 'comp:' + part(target.slice(5));
+    const w = wireSpec(until);
+    if (w) until = 'wire:' + pin(w[0]) + '-' + pin(w[1]);
+    else if (until.indexOf('value:') === 0) {
+      until = 'value:' + part(until.slice(6));
+      const sel = S.selection;
+      if (sel && sel.kind === 'comp' && target === 'comp:' + sel.id && until === 'value:' + sel.id) target = 'strip';
+    }
+    return { text: step.text, target: target, until: until };
   }
   // Where to start: right after the last circuit step that is already done, unless an earlier circuit
   // step is not (then there). An empty circuit starts at 0.
@@ -3371,14 +4171,12 @@
     const T = S.tut; if (!T) return;
     const back = tutBrokenBefore(T);
     if (back >= 0) T.i = back;
-    const step = T.steps[T.i] || {};
+    // v1.6: 「点一下圈出的电阻」 is asked of a player who has nothing selected; a part just placed often is
+    if (/^value:/.test((T.steps[T.i] || {}).until) && !UA.busy()) edCall('select', null);
+    const step = tutNow(T);
     const target = step.target || null;
     showTabFor(target);
-    const hl = canvasTarget(target) ? target : null;
-    // v1.4: the two ends of the wire the step asks for go along, so a close-up can show both (editor.setHighlight)
-    T.hlAlso = hl ? (wireSpec(step.until) || []).map(k => 'pin:' + k) : null;
-    edCall('setHighlight', hl, T.hlAlso);
-    T.hl = hl;
+    tutPoint(T, step);
     tutUndock(T);
     tutReveal(target);
     T.view = tutView(tutTarget(target));
@@ -3388,17 +4186,27 @@
     tutRunSync();
     placeTutorial();
     // the step may already be done (restored circuit, or the player was ahead of the tutorial)
-    tutCheckState();
+    tutCheckState(true);
+  }
+  // the ring on the board (the editor's, around a canvas target) and what else the step brings on the screen
+  function tutPoint(T, step) {
+    const target = step.target || null, hl = canvasTarget(target) ? target : null;
+    // v1.4: the two ends of the wire the step asks for go along, so a close-up can show both (editor.setHighlight)
+    T.hlAlso = hl ? (tutWire(step, T.steps) || []).map(k => 'pin:' + k) : null;
+    edCall('setHighlight', hl, T.hlAlso);
+    T.hl = hl;
+    T.at = target;
+    if (isAnalog(S.level)) UA.guide(step);
   }
   function renderTutBubble() {
     const T = S.tut; if (!T) return;
-    const step = T.steps[T.i] || {};
+    const step = tutNow(T);
     const u = step.until || 'next';
     const last = T.i === T.steps.length - 1;
     let note = null, go = null;
     if (T.view === 'hidden') {
       // the player switched to another tab: say where the step is and offer the way back
-      const want = tabForTarget(step.target), name = tx('ui.tab.' + want);
+      const want = tabForTarget(step.target), name = tabName(S.level, want);
       note = h('div', { class: 'note', text: tx('ui.tut.inTab', { tab: name }) });
       go = h('button', { class: 'btn btn-sm btn-primary', testid: 'tutorial-goto', text: tx(want === 'main' ? 'ui.tut.backTo' : 'ui.tut.switchTo', { tab: name }) });
       go.addEventListener('click', () => { Sound.play('click'); setTab(want); setTimeout(placeTutorial, 30); });
@@ -3462,7 +4270,7 @@
   function tutFocusEl(target) {
     const el = domTarget(target);
     if (!el) return null;
-    return target === 'truth' ? el.querySelector('.tt-wrap') || el : el;
+    return target === 'truth' ? el.querySelector('.tt-wrap, .an-paper') || el : el;
   }
   // the docked look (and the compact bubble and table that may come with it) off
   function tutDockOff(T) {
@@ -3494,7 +4302,7 @@
     Array.prototype.forEach.call(box.children, e => {
       if (!shown(e)) return;
       cut(e, e.classList.contains('brief') || e.classList.contains('goal') ? 2 : 0.4);
-      const tw = e.classList.contains('truth') ? e.querySelector('.tt-wrap') : null;
+      const tw = e.classList.contains('truth') ? e.querySelector('.tt-wrap, .an-paper') : null;
       if (tw) cut(tw, 0.6);
     });
     return out;
@@ -3595,6 +4403,8 @@
     if (on === was) return;
     // N2: a hidden layer cannot keep the keyboard focus; remember which bubble button had it …
     if (on) { const a = document.activeElement; T.runFocus = a && T.bubble.contains(a) ? a.getAttribute('data-testid') : null; }
+    // v1.6: a player who was ahead of the guide of an analog level and has passed it needs no more bubbles
+    else if (isAnalog(S.level) && S.lastResult && S.lastResult.passed) { endTutorial(true); return; }
     T.layer.classList.toggle('tut-run', on);
     // f6 G7d: the editor's own ring around a canvas target goes with the bubble, and comes back with it
     if (T.hl) edCall('setHighlight', on ? null : T.hl, T.hlAlso);
@@ -3616,6 +4426,9 @@
       const c = hc.getBoundingClientRect();
       on = left < c.right && left + bw > c.left && top < c.bottom && top + bh > c.top;
     }
+    // v1.6: the same for the 打印纸 that a short phone lays over the board while a finger is on the value strip
+    const p = !on && isAnalog(S.level) ? UA.peekRect() : null;
+    if (p) on = left < p.right && left + bw > p.left && top < p.bottom && top + bh > p.top;
     if (on === T.layer.classList.contains('tut-yield')) return;
     if (on && T.bubble.contains(document.activeElement)) { try { document.activeElement.blur(); } catch (e) { /* ignore */ } }
     T.layer.classList.toggle('tut-yield', on);
@@ -3684,10 +4497,12 @@
     return out;
   }
   function placeTutorial() {
-    const T = S.tut; if (!T || T.layer.hidden) return;
+    let T = S.tut; if (!T || T.layer.hidden) return;
     tutRunSync();
-    const step = T.steps[T.i] || {};
+    T = S.tut; if (!T) return;
+    const step = tutNow(T);
     const target = step.target || null;
+    if (T.at !== target && !S.running) { tutPoint(T, step); tutUndock(T); }   // v1.6: the part is selected now: on to its value strip
     const vw = window.innerWidth, vh = window.innerHeight, M = 10, G = 16;
     // A new window size: place the bubble afresh. Only a new layout (rotation, or the tabs coming or going)
     // brings the target back into view (N7): a browser bar or an on-screen keyboard changes the height
@@ -3755,7 +4570,7 @@
     } else {
       // never cover the target or, for wiring steps, either pin; try hard not to cover the way between them
       const avoid = r ? [r] : [];
-      const pair = r ? wireSpec(step.until) : null;
+      const pair = r ? tutWire(step, T.steps) : null;
       if (pair) pair.forEach(k => { const pr = tutTarget('pin:' + k).rect; if (pr) avoid.push(pr); });
       const hard = avoid.map(a => ({ x: a.x - 12, y: a.y - 12, w: a.w + 24, h: a.h + 24 }));
       let box = null;
@@ -3812,7 +4627,12 @@
       // v1.3 U1: the open hint card is what the player just asked for; the bubble keeps off it where it can
       const hintCards = [S.ref.hintCard].filter(shown).map(rectOf);
       // the palette and the toolbar (运行测试!) stay usable
-      const tools = [S.ref.main && S.ref.main.querySelector('.toolbar'), S.ref.main && S.ref.main.querySelector('.palette')].filter(shown).map(rectOf);
+      // v1.6: an analog level says what a step needs besides its target: what the bubble must keep off (its value strip, the
+      // pencil line; 'comp:R1': a part on the board), what it had better not cover ([element, weight]; goal, side, own: the
+      // weights of the 目标 chip, of the 网表 column and of the player's own parts), and whether the 零件栏 is wanted at all
+      const room = isAnalog(S.level) ? UA.guideRoom(step) : null;
+      const bans = room ? room.ban.map(e => typeof e === 'string' ? tutTarget(e).rect : shown(e) ? rectOf(e) : null).filter(Boolean) : [], soft = room ? room.soft.filter(q => shown(q[0])).map(q => Object.assign(rectOf(q[0]), { k: q[1] })) : [];
+      const tools = [S.ref.main && S.ref.main.querySelector('.toolbar'), S.ref.main && (!room || room.palette) && S.ref.main.querySelector('.palette')].filter(shown).map(rectOf);
       // O-2: what the player reads while following a step: the 任务 column (brief, goal, 真值表, stars) and,
       // less so, the 网表 column. Empty board space is the place for the bubble.
       const reads = tutReads();
@@ -3839,20 +4659,20 @@
         cands.forEach((c, k) => {
           if (!fits(c[0], c[1]) || hardP.some(b => area(c[0], c[1], b) > 0)) return;
           if (!carded && hintCards.some(b => area(c[0], c[1], b) > 0)) return;
-          const onTools = tools.reduce((a, p) => a + area(c[0], c[1], p), 0);
-          if (onTools > 0 && !tooled) return;
+          const onTools = tools.reduce((a, p) => a + area(c[0], c[1], p), 0), onBans = bans.reduce((a, p) => a + area(c[0], c[1], p), 0);
+          if ((onTools > 0 || onBans > 0) && !tooled) return;
           let sc = box ? 6 * area(c[0], c[1], box) : 0;
-          sc += parts.reduce((a, p) => a + (reading ? (p.own ? 4 : 0.8) : 12) * area(c[0], c[1], p), 0);
-          sc += 12 * onTools;
+          sc += parts.reduce((a, p) => a + (reading ? (p.own ? 4 : 0.8) : room && p.own ? room.own : 12) * area(c[0], c[1], p), 0);
+          sc += 12 * onTools + 12 * onBans + soft.reduce((a, p) => a + p.k * area(c[0], c[1], p), 0);
           sc += readCost(c);
-          sc += 0.3 * side.reduce((a, p) => a + area(c[0], c[1], p), 0);
+          sc += (room ? room.side : 0.3) * side.reduce((a, p) => a + area(c[0], c[1], p), 0);
           // 「运行测试」 step with a side column on screen: the player may still be wiring (mos-3 leaves two wires
           // to them), so the board counts more than the star goals, less than the brief, the goal or the table
           if (board && reads.length && step.until === 'ran') sc += 0.5 * area(c[0], c[1], board);
           else if (roomy) sc += 0.05 * area(c[0], c[1], board);
-          sc += 0.01 * chips.reduce((a, p) => a + area(c[0], c[1], p), 0);
+          sc += (S.sim && S.sim.ok === false ? 12 : 0.01) * chips.reduce((a, p) => a + area(c[0], c[1], p), 0);
           // (not where every place lies on the tools anyway, a 320 px phone: there the least of 「提示」 and 「运行测试」 counts)
-          sc += (tooled ? 0.01 : 2) * goalChips.reduce((a, p) => a + area(c[0], c[1], p), 0);
+          sc += (tooled ? 0.01 : room ? room.goal : 2) * goalChips.reduce((a, p) => a + area(c[0], c[1], p), 0);
           sc += 2 * Math.hypot(c[0] + bw / 2 - cx, c[1] + bh / 2 - cy) + k * 0.01;
           if (c[2]) sc -= 600;
           // f6 G7b: a place from which the arrow cannot point at the target counts as 150 px further away
@@ -3952,13 +4772,30 @@
     if (left + bw <= r.x || left >= r.x + r.w) return r.y - P <= top + bh - 30 + 16 && r.y + r.h + P >= top + 14;
     return false;
   }
+  // v1.6: 「点一下圈出的电阻」: a tap anywhere inside the ring selects the part, and another tap leaves it selected. The ring
+  // is larger than the part and its words: a tap beside them would take the selection away.
+  let tutPress = null;
+  function tutPressed(id) { const r = tutTarget('comp:' + id).rect; return r && { x: r.x - 8, y: r.y - 8, w: r.w + 16, h: r.h + 16 }; }
+  window.addEventListener('pointerdown', e => {
+    tutPress = null;
+    if (!S.tut || !isAnalog(S.level) || S.running || e.button || !e.target || e.target.tagName !== 'CANVAS' || !S.ref.canvasHost || !S.ref.canvasHost.contains(e.target)) return;
+    const id = (/^value:(.+)$/.exec(tutNow(S.tut).until) || [])[1], r = id && tutPressed(id);
+    if (r && e.clientX >= r.x && e.clientX <= r.x + r.w && e.clientY >= r.y && e.clientY <= r.y + r.h) tutPress = { id: id, pointer: e.pointerId, x: e.clientX, y: e.clientY };
+  }, true);
+  window.addEventListener('pointerup', e => {   // after the editor's own answer to the tap
+    const q = tutPress; tutPress = null;
+    if (!q || q.pointer !== e.pointerId || !S.tut || Math.hypot(e.clientX - q.x, e.clientY - q.y) > 10) return;
+    if (S.selection && S.selection.id === q.id || !((S.circuit && S.circuit.comps) || []).some(c => c.id === q.id)) return;
+    edCall('cancelWire'); edCall('select', { kind: 'comp', id: q.id });
+  });
   function tutEvent(kind, p) {
     if (kind === 'ran') tutRunSync();   // the run has just started: the bubble goes at once
     const T = S.tut; if (!T || T.advancing) return;
-    const step = T.steps[T.i] || {};
+    const step = tutNow(T);
     const u = step.until || 'next';
     let ok = false;
-    if (u === kind && kind !== 'placed') ok = true;
+    // (a switch flipped on a board with an error shows nothing: the bubble 「它记住了」 must not follow it)
+    if (u === kind && kind !== 'placed') ok = kind !== 'toggled' || !(S.sim && S.sim.ok === false);
     else if (kind === 'placed' && (u === 'placed:' + (p && p.type) || u === 'placed')) ok = true;
     if (ok) tutAdvance(false);
   }
@@ -3969,8 +4806,10 @@
     if (back >= 0) { T.i = back; showStep(); return; }
     tutCheckState();
   }
-  function tutCheckState() {
+  function tutCheckState(shown) {
     const T = S.tut; if (!T || T.advancing) return;
+    // v1.6: a value is done when the finger has let go of the slider (the event 'value:R1'), not at its first step
+    if (!shown && /^value:/.test((T.steps[T.i] || {}).until)) return;
     if (tutStepState(T.steps[T.i]) === true) tutAdvance(false);
   }
   function pinsConnected(a, b) {
@@ -4005,6 +4844,7 @@
     clearInterval(T.poll);
     tutDockOff(T);
     tutPadInfo(null);
+    UA.guide(null);
     T.layer.remove();
     if (T.hl) edCall('setHighlight', null);
     if (markSeen) { S.save.seen['tut:' + T.level.id] = true; persist(); }
@@ -4062,29 +4902,42 @@
     const f = document.createDocumentFragment();
     const H = (txt, pad) => h('h3', null, h('span', { class: 'pad' + (pad ? ' ' + pad : '') }), txt);
     const cmt = (s) => '<span class="c">' + esc(s) + '</span>';
-    const lis = (name, n) => h('ul', null, Array.from({ length: n }, (x, i) => h('li', null, rich(tx('manual.' + name + '.' + (i + 1))))));
+    const lis = (name, n, params) => h('ul', null, Array.from({ length: n }, (x, i) => h('li', null, rich(tx('manual.' + name + '.' + (i + 1), params)))));
     if (t === 'play') {
-            const mouse = h('div', { class: 'ctl', 'data-ctl': 'mouse' }, h('h4', { text: tx('manual.mouse') }), lis('mouse', 6));
-      const keys = h('div', { class: 'ctl', 'data-ctl': 'keys' }, h('h4', { text: tx('manual.keys') }), lis('keys', 6));
+      // v1.5: the levels with a memory (步骤表, clock button, 重新上电). On such a level this comes right after 目标,
+      // for it is what the player opened 说明 for; everywhere else it follows 颜色.
+      const sq = levels().find(isSeq), here = !!(S.level && isSeq(S.level));
+      const steps = sq ? h('section', { testid: 'manual-steps' }, H(tx('manual.steps')), lis('steps', 5, { tier: tierById(sq.tier).name })) : null;
+      // v1.6: the levels with volts, in the same way
+      const hereV = isAnalog(S.level), hasV = levels().some(isAnalog);
+      const volts = hasV ? h('section', { testid: 'manual-analog' }, H(tx('manual.analog')), lis('analog', 4)) : null;
+      const mouse = h('div', { class: 'ctl', 'data-ctl': 'mouse' }, h('h4', { text: tx('manual.mouse') }), lis('mouse', 6));
+      const keys = h('div', { class: 'ctl', 'data-ctl': 'keys' }, h('h4', { text: tx('manual.keys') }), lis('keys', sq ? 8 : 7));
       const touch = h('div', { class: 'ctl', 'data-ctl': 'touch' }, h('h4', { text: tx('manual.touch') }), lis('touch', 7));
       // a touch device reads its own block first (phone F16)
       let coarse = false;
       try { coarse = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches); } catch (e) { /* ignore */ }
-      f.append(
+      const stageLis = [];
+      if (isStage(S.level)) for (let i = 1; SPICE.I18N_ZH[S.level.tier + '.manual.' + i] != null; i++) stageLis.push(h('li', null, rich(tx(S.level.tier + '.manual.' + i))));
+      append(f, [   // our own append: it leaves a null out (the DOM's writes the word 「null」)
         H(tx('manual.goal')),
         h('p', { text: tx('manual.goal.1') }),
         h('p', { text: tx('manual.goal.2') }),
         h('p', { text: tx('manual.goal.3') }),
+        stageLis.length ? h('section', { testid: 'manual-stage' }, H(tierById(S.level.tier).name), h('ul', null, stageLis)) : null,
+        here ? steps : hereV ? volts : null,
         H(tx('manual.controls'), 'amber'),
         h('div', { class: 'ctl-grid' }, coarse ? [touch, mouse, keys] : [mouse, keys, touch]),
         H(tx('manual.colors'), 'magenta'),
-        lis('colors', 4),
+        lis('colors', hasV ? 6 : sq ? 5 : 4),
+        here ? null : steps,
+        hereV ? null : volts,
         H(tx('manual.stars'), 'amber'),
         lis('stars', 3),
         sideLevels().length ? h('p', { testid: 'manual-side', text: tx('manual.side') }) : null,
         h('p', { class: 'muted', text: tx('manual.hints') }),
         h('p', { class: 'muted', text: tx('manual.story') }),
-        I18N.languages().length > 1 ? h('p', { class: 'muted', testid: 'manual-lang', text: tx('manual.lang') }) : null);
+        I18N.languages().length > 1 ? h('p', { class: 'muted', testid: 'manual-lang', text: tx('manual.lang') }) : null]);
     } else if (t === 'parts') {
       const un = unlockedTypes();
       const LIB = obj(SPICE.LIB);
@@ -4093,15 +4946,16 @@
       const fixed = ['IN', 'OUT', 'VDD', 'GND'];
       const grid = h('div', { class: 'parts-grid' });
       let lockedCount = 0;
+      const inGame = new Set(levels().reduce((a, l) => a.concat(l.palette || [], l.unlocks || []), []));   // a part that no level has is no secret either
       types.forEach(k => {
         const L = LIB[k];
         const open = fixed.indexOf(k) >= 0 || un.has(k) || UNLOCKALL;
-        if (!open) { lockedCount++; return; }
+        if (!open) { if (inGame.has(k)) lockedCount++; return; }
         const extra = L.cost != null ? tx('manual.parts.cost', { cost: L.cost, delay: L.delay }) : (fixed.indexOf(k) >= 0 ? tx('manual.parts.fixed') : '');
         grid.appendChild(h('div', { class: 'part' },
           h('div', { class: 'ic', html: partIcon(k) }),
           h('div', null, h('div', { class: 'nm' }, L.name || k, h('span', { class: 'mono', text: k })),
-            h('div', { class: 'ds', text: extra ? tx('manual.parts.desc', { desc: L.desc || '', extra: extra }) : (L.desc || '') }))));
+            h('div', { class: 'ds', text: extra ? tx('manual.parts.desc', { desc: L.desc || '', extra: extra }) : SPICE.partDesc(k, S.level && S.level.mode) }))));
       });
       f.append(H(tx('manual.parts.title')), h('p', { text: tx('manual.parts.intro') }), grid);
       if (lockedCount) f.append(h('p', { class: 'muted', text: tx('manual.parts.locked', { n: lockedCount }) }));
@@ -4124,8 +4978,14 @@
           'X1 A B N1 NAND        ' + cmt('; ' + tx('manual.spice.c.x')) + '\n' +
           'X2 N1 N1 Y NAND       ' + cmt('; ' + tx('manual.spice.c.same')) + '\n' +
           'V1 A Y DC 0           ' + cmt('; ' + tx('manual.spice.c.wire')) }),
-        h('p', { text: tx('manual.spice.gate.1') }),
-        h('p', { class: 'muted', text: tx('manual.spice.errors') }));
+        h('p', { text: tx('manual.spice.gate.1') }));
+      if (levels().some(isAnalog)) {   // v1.6
+        const line = (code, key) => (code + ' '.repeat(22)).slice(0, 22) + cmt('; ' + tx('manual.spice.c.' + key));
+        const rows = [line('R1 BAT OUT 4.7k', 'res'), line('D1 0 OUT DZ', 'diode'), line('Q1 BAT N1 OUT NPN', 'bjt')];
+        if (levels().some(l => (l.palette || []).includes('C'))) rows.splice(1, 0, line('C1 OUT 0 68n', 'cap'));
+        f.append(H(tx('manual.spice.analog'), 'magenta'), h('pre', { html: rows.join('\n') }), lis('spice.analog', 2));
+      }
+      f.append(h('p', { class: 'muted', text: tx('manual.spice.errors') }));
     }
     return f;
   }
@@ -4155,8 +5015,14 @@
     S.overlays.appendChild(toastEl);
     placeToast(toastEl);
     const el = toastEl;
-    S.toastTimer = setTimeout(() => { if (toastEl === el) { el.remove(); toastEl = null; } }, opt.ms || 2400);
+    toastFor(opt.ms || 2400);
     return el;
+  }
+  // the toast that is up goes in `ms` (Infinity: it stays until something takes it away)
+  function toastFor(ms) {
+    const el = toastEl;
+    clearTimeout(S.toastTimer);
+    if (el && ms !== Infinity) S.toastTimer = setTimeout(() => { if (toastEl === el) { el.remove(); toastEl = null; } }, ms);
   }
 
   // On the level screen a toast sits at the bottom of the visible canvas, i.e. above the toolbar, so its
@@ -4279,8 +5145,24 @@
     }
     // 「运行测试」 by key: not behind a card or panel, and not while the level transition plays
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && S.screen === 'level' && !modalOpen() && !transitionActive()) {
-      e.preventDefault(); doRun();
+      e.preventDefault(); doRun(); return;
     }
+    // Ctrl+Z / Ctrl+Y / Ctrl+Shift+Z: the board. In the 网表 (and any other field) they belong to the text there
+    const k = e.key && e.key.length === 1 ? e.key.toLowerCase() : '';
+    if ((k === 'z' || k === 'y') && (e.ctrlKey || e.metaKey) && !e.altKey && !(k === 'y' && e.shiftKey) && S.screen === 'level' && !modalOpen() && !transitionActive() && !typing()) {
+      e.preventDefault(); histGo(k === 'z' && !e.shiftKey);
+    }
+  }
+  const typing = () => { const a = document.activeElement; return !!a && (/^(TEXTAREA|INPUT|SELECT)$/.test(a.tagName) || a.isContentEditable); };
+  // v1.5: the space bar is the clock of a level that has one, wherever the last click went. After a click on 重新上电, on a
+  // row of the 步骤表 or on 按位 it used to press that button again, and with nothing focused it did nothing (desktop play
+  // test). Who came to a button with Tab presses the button, as everywhere; in the 网表 it types a space.
+  let byTab = false;
+  function clockKey(e) {
+    if (e.key === 'Tab') { byTab = true; return; }
+    if ((e.key !== ' ' && e.key !== 'Spacebar') || byTab || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
+    if (S.screen !== 'level' || !S.ed || !isSeq(S.level) || !(S.level.clocks || []).length || modalOpen() || transitionActive() || typing()) return;
+    if (edCall('pressKey', e)) e.stopPropagation();
   }
   let resizeTimer = 0;
   function onResize() {
@@ -4309,6 +5191,8 @@
     const unlockAudio = () => Sound.unlock();
     document.addEventListener('pointerdown', unlockAudio, true);
     document.addEventListener('keydown', unlockAudio, true);
+    document.addEventListener('pointerdown', () => { byTab = false; }, true);
+    document.addEventListener('keydown', clockKey, true);
     document.addEventListener('keydown', onKey);
     window.addEventListener('resize', onResize);
     window.addEventListener('scroll', selectScrolled, { passive: true });
@@ -4328,9 +5212,10 @@
     gotoLevel(id, opts) { return enterLevel(id, Object.assign({ story: false, tutorial: false }, opts || {})); },
     setCircuit(c) {
       if (!S.level) return false;
-      const cc = validCircuit(c) ? clone(c) : emptyCircuit();
+      const cc = validCircuit(c) ? clone(c) : emptyCircuit(), was = S.circuit;
       if (S.ed) { try { S.ed.load(S.level, cc); } catch (e) { warn('Editor.load failed', e); } }
       S.circuit = cc;
+      histNote(was, null);
       onCircuitChanged({ force: true });
       return true;
     },
@@ -4340,12 +5225,12 @@
       return {
         screen: S.screen,
         level: S.level ? S.level.id : null,
-        inputs: Object.assign({}, S.inputs),
+        inputs: Object.assign({}, isAnalog(S.level) && S.sim && S.sim.place ? S.sim.place.inputs : S.inputs),   // v1.6: what every supply gives now
         outputs: S.sim && S.sim.outputs ? Object.assign({}, S.sim.outputs) : null,
         simStatus: S.sim ? S.sim.status : null,
         running: S.running,
         dialogue: S.dlg ? { index: S.dlg.i, total: S.dlg.queue.length, typing: !!S.dlg.typing, log: !!S.dlg.logEl, who: (S.dlg.queue[S.dlg.i] || {}).who || null } : null,
-        tutorial: S.tut ? { index: S.tut.i, total: S.tut.steps.length, until: (S.tut.steps[S.tut.i] || {}).until || 'next', target: (S.tut.steps[S.tut.i] || {}).target || null, view: S.tut.view } : null,
+        tutorial: S.tut ? { index: S.tut.i, total: S.tut.steps.length, until: tutNow(S.tut).until || 'next', target: tutNow(S.tut).target || null, view: S.tut.view } : null,
         result: !!S.resultEl,
         manual: !!S.manEl,
         settings: !!S.setEl,
@@ -4360,6 +5245,9 @@
     },
     closeOverlays() { closeAllOverlays(); },
     targetRect(target) { return S.level ? tutTargetRect(target) : null; },
+    // v1.5 (E5): the live board of a sequence level (CONTRACT §8)
+    seq: { board() { return seqBoard(); }, showState(st) { return seqShowState(st); }, showStep(k) { return seqShowStep(k); }, powerOn() { onRepower(); } },
+    analog() { return UA.debug(); },   // v1.6: the board of an analog level (CONTRACT §8), read only
     editor() { return S.ed; },   // integration: the live SPICE.Editor (e2e calls ed.getScreenRect)
     showTitle() { showTitle(); },
     showSelect() { showSelect(); },

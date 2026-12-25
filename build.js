@@ -32,7 +32,15 @@ function levelFiles(opts) {
     .forEach(f => extra.push('@file:' + path.join(dir, f))));
   return own.concat(extra);
 }
-const scripts = (opts) => ['i18n/zh-CN.js', '@i18n-packs', 'i18n.js', 'logic.js', 'levels/_lib.js', ...levelFiles(opts), '@story-text', 'textpack.js', 'story.js', 'levels.js', '@media', 'media.js', 'wire-routing.js', 'editor.js', 'portraits.js', '@art', 'artpack.js', 'transition.js', 'ui.js'];
+// v1.8 (tiers 8 to 12): files picked up by their names, so that a tier needs no line here (CONTRACT §15): src/i18n/zh-CN/<tier>.js adds
+// strings to SPICE.I18N_ZH, src/stages/<kind>-engine.js and <kind>-view.js are the two halves of a stage.
+function filesOf(dir, end) {
+  const d = path.join(SRC, dir);
+  return fs.existsSync(d) ? fs.readdirSync(d).filter(f => f.endsWith(end)).sort().map(f => dir + '/' + f) : [];
+}
+const stringFiles = () => ['i18n/zh-CN.js', ...filesOf('i18n/zh-CN', '.js')];
+const ruleFiles = () => ['logic.js', 'solver.js', 'analog.js', 'stage.js', ...filesOf('stages', '-engine.js')];
+const scripts = (opts) => [...stringFiles(), '@i18n-packs', 'i18n.js', ...ruleFiles(), 'levels/_lib.js', ...levelFiles(opts), '@story-text', 'textpack.js', 'story.js', 'levels.js', '@media', 'media.js', 'wire-routing.js', 'editor.js', 'portraits.js', '@art', 'artpack.js', 'transition.js', 'paper.js', 'ui-analog.js', 'ui-stage.js', ...filesOf('stages', '-view.js'), 'listing.js', 'ui.js'];
 
 // Keep file:// play fully offline. Only compressed backgrounds go into the release.
 function mediaData(opts) {
@@ -63,6 +71,8 @@ function storyText(opts) {
   const what = 'the story text (text/story.zh-CN.json + text/side-*.json)';
   if (res.warnings.length && !(opts && opts.quiet)) console.warn(what + ': ' + res.warnings.length + ' warning(s)\n' + show(res.warnings));
   if (res.errors.length) throw new Error(what + ' has ' + res.errors.length + ' error(s) (node tools/check-text.js lists them):\n' + show(res.errors));
+  // v1.5: story slots that are still empty (待补) do not stop the build: the game skips them
+  if (res.todo.length && !(opts && opts.quiet)) console.log('note: ' + res.todo.length + ' story slot(s) still empty (待补; node tools/check-text.js lists them)');
   return pack;
 }
 
@@ -152,7 +162,7 @@ function i18nPacks(game, opts) {
 }
 
 // assemble({ fixtures, extraLevelDirs, text }) → the game's data as the page will have it, without a browser and
-// without touching Node's globals: logic.js, the level files, the story text, textpack.js, story.js and levels.js
+// without touching Node's globals: logic.js, solver.js, analog.js, the level files, the story text, textpack.js, story.js and levels.js
 // run in a vm context of their own, in the build's order. Returns that context's SPICE (LEVELS, MAIN_LEVELS,
 // sideLevelsOf, TIERS, STORY, runLevel, TextPack …). text: the story text to use (default: storyText(opts)).
 // fixtures: true adds the fixture side levels. Used by build() and by the tests.
@@ -165,10 +175,10 @@ function assemble(opts) {
   const vm = require('vm');
   const ctx = vm.createContext({ console: console });
   const run = (file) => vm.runInContext(fs.readFileSync(file, 'utf8'), ctx, { filename: file });
-  run(path.join(SRC, 'i18n', 'zh-CN.js'));
+  stringFiles().forEach(n => run(path.join(SRC, n)));
   if (opts.i18n) vm.runInContext(dataScript('I18N_PACKS', opts.i18n), ctx);
   run(path.join(SRC, 'i18n.js'));
-  run(path.join(SRC, 'logic.js'));
+  ruleFiles().forEach(n => run(path.join(SRC, n)));
   run(path.join(SRC, 'levels', '_lib.js'));
   levelFiles(opts).forEach(n => run(n.indexOf('@file:') === 0 ? n.slice(6) : path.join(SRC, n)));
   ctx.SPICE.STORY_TEXT = JSON.parse(JSON.stringify(opts.text || storyText(Object.assign({ quiet: true }, opts))));

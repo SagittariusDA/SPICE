@@ -152,7 +152,8 @@ test('keys: unique, well formed, and the table has no key the data also has', ()
   assert.ok(SRC.list.length > 900);
   // every key the code asks for exists (t('…') / tx('…') / T('…') with a literal key)
   const table = B.assemble().I18N_ZH;
-  ['ui.js', 'logic.js', 'editor.js'].forEach((f) => {
+  // (v1.6: analog.js; paper.js asks for only a few)
+  ['ui.js', 'logic.js', 'editor.js', 'analog.js', 'ui-analog.js'].forEach((f) => {
     const code = fs.readFileSync(path.join(ROOT, 'src', f), 'utf8');
     const re = /\b(?:tx|T|txList|cmt|I18N\.t)\(\s*'([a-z]+\.[A-Za-z0-9_.-]+)'/g;
     let m, n = 0;
@@ -161,11 +162,11 @@ test('keys: unique, well formed, and the table has no key the data also has', ()
   });
 });
 
-test('the source files hold no Chinese outside the table: ui.js, editor.js, logic.js messages', () => {
+test('the source files hold no Chinese outside the table: ui.js, editor.js and (v1.6) the files of the analog levels', () => {
   const han = /[\u3400-\u9fff]/;
   const strip = (code) => code.replace(/\/\*[\s\S]*?\*\//g, '').split('\n').map((l) => l.replace(/(^|[^:'"`\\])\/\/.*$/, '$1')).join('\n');
-  // ui.js and editor.js: nothing but the regular expressions that read Chinese text
-  ['ui.js', 'editor.js'].forEach((f) => {
+  // nothing but the regular expressions that read Chinese text
+  ['ui.js', 'editor.js', 'solver.js', 'analog.js', 'paper.js', 'ui-analog.js'].forEach((f) => {
     const bad = strip(fs.readFileSync(path.join(ROOT, 'src', f), 'utf8')).split('\n')
       .filter((l) => han.test(l) && !/_RE\s*=|\.replace\(\/|\.test\(|\.match\(\/|\.split\(\//.test(l));
     assert.deepEqual(bad.map((l) => l.trim().slice(0, 100)), [], f);
@@ -432,11 +433,23 @@ test('build: a file with errors stops the build and says which file; warnings do
   } finally { console.log = log; }
 });
 
-test('the prompt for the translator lists every glossary term and every language of the list', () => {
+test('the prompt for the translator prints the glossary as it is, every language of the list, and what is true of the game now', () => {
   const prompt = fs.readFileSync(path.join(I.DIR, 'PROMPT-translate.md'), 'utf8');
-  CTX.GLOSSARY.forEach((g) => assert.ok(prompt.includes('| ' + g.zh + ' |'), 'the glossary of the prompt lacks ' + g.zh));
+  CTX.GLOSSARY.forEach((g) => assert.ok(prompt.includes('\n| ' + g.zh + ' | ' + g.note + ' |\n'), 'the glossary of the prompt lacks, or tells otherwise: ' + g.zh));
+  assert.equal(new Set(CTX.GLOSSARY.map((g) => g.zh)).size, CTX.GLOSSARY.length, 'no term twice');
   const G = B.assemble();
   Object.keys(G.I18N.NAMES).filter((id) => id !== 'zh-CN').forEach((id) => assert.ok(prompt.includes('`' + id + '`'), 'the prompt has no note for ' + id));
   assert.ok(prompt.includes('spice-i18n'));
   assert.doesNotMatch(prompt, /\{\{|TODO/);
+  // a term that no text has would only cost the translator time
+  const zh = SRC.list.map((e) => e.zh).join('\n');
+  CTX.GLOSSARY.forEach((g) => assert.ok(zh.includes(g.zh), 'no text of the game has the term ' + g.zh));
+  // the number of levels, the names of the tiers, the last line of the story
+  const note = (term) => CTX.GLOSSARY.find((g) => g.zh === term).note;
+  assert.ok(note('主线').startsWith(G.LEVELS.filter((l) => l.side == null).length + ' 关'), note('主线'));
+  G.TIERS.forEach((t) => assert.ok(note('层级').includes(t.name), '层级: ' + t.name));
+  assert.ok(prompt.includes('“' + G.STORY.epilogue[G.STORY.epilogue.length - 1].text + '”'), 'the ending line');
+  // the board and the 打印纸 write their numbers in one way in every language: the prompt gives it as the engine does
+  const A = G.analog;
+  [A.show(4700, 'Ω'), A.show(1.2e-3, 'A'), A.show(25e-6, 'm'), A.show(913e-6, 'W')].forEach((v) => assert.ok(prompt.includes('`' + v + '`'), 'numbers with units: ' + v));
 });

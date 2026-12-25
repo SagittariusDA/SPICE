@@ -1,4 +1,4 @@
-# SPICE：静电纪元 — world, story and level design (MVP, 16 levels)
+# SPICE：静电纪元 — world, story and level design (MVP, 16 levels; tiers 4 to 7 at the end of 'Levels')
 
 All player-facing text is Simplified Chinese, short, warm and a little funny. Every level needs
 guidance (tutorial steps on the first levels of a tier, three progressive hints everywhere),
@@ -120,6 +120,58 @@ optimisation challenge, not required to progress.
 3. **add-3 两位加法器** (tier boss) — inputs A1, A0, B1, B0 → outputs S2, S1, S0 (S2 is the carry,
    value = 2·A1+A0 + 2·B1+B0); palette [… ,'FA']; ref HA(A0,B0) → S0, c; FA(A1,B1,c) → S1, S2.
    16 truth-table rows. Story: compute the beacon frequency offset; epilogue follows.
+
+### Tier `alu` 运算器 (gate mode, v1.4)
+
+Seven main levels, alu-1 … alu-7: 4-bit adder, subtractor, comparator, 2-bit multiplier, 4 × 2-bit multiplier, 1-bit
+ALU, 4-bit ALU. Table, goals and hints: `docs/DESIGN-v14-alu.md`.
+
+### Tier `seq` 时序与存储器 (gate mode, sequence levels, v1.5)
+
+The circuits remember. `tests` are steps in order (the 步骤表 takes the place of the 真值表), what is stored at
+power-on is unknown (「?」), and CLK is a push button. Main line only, no side levels yet. The story is the owner's
+script of act II; it has scenes for seq-1 … seq-5, and those of seq-6 and seq-7 are still empty story slots. Data in
+`src/levels/seq-*.js`; design, proofs and what changed while building: `docs/DESIGN-v15-seq.md` (§2.9).
+
+| # | id | title | the player builds | in → out (steps) | 零件栏 | unlocks | par parts / cost / delay | the step hint 3 leaves |
+|---|---|---|---|---|---|---|---|---|
+| 1 | seq-1 | 记住一位 (guided) | two NOR in a loop | S R → Q QN (13) | NOR OR NOT | SR | 2 / 8 / 6 | which NOR takes R |
+| 2 | seq-2 | 门控锁存器 | S = D 且 E, R = 非D 且 E, SR | D E → Q (16) | SR AND OR NOT NOR | DLATCH | 4 / 9 / 6 | when R is 1 |
+| 3 | seq-3 | 主从触发器 | two D latches in a row, one of them on 非CLK | D CLK → Q (16) | DLATCH SR NOT AND OR NOR | DFF | 3 / 9 / 9 | which latch gets 非CLK |
+| 4 | seq-4 | 四位寄存器 | per bit a MUX picks D or the old Q into a DFF | D3‥D0 LD CLK → Q3‥Q0 (25) | DFF MUX AND OR NOT | REG4 | 8 / 48 / 9 | Q back into its own MUX |
+| 5 | seq-5 | 四位计数器 | Q + 1 (NOT, HA, HA, XOR) or D, by a MUX per bit, into REG4 | D3‥D0 LD CLK → Q3‥Q0 (32) | REG4 ADD4 HA XOR NOT AND OR MUX | CNT4 | 9 / 76 / 18 | Q0 itself is the carry into bit 1 |
+| 6 | seq-6 | 两格存储器 | two REG4, the write decoder, a read MUX per bit | A DI3‥DI0 WE CLK → DO3‥DO0 (30) | REG4 MUX AND OR NOT NOR | RAM2 | 9 / 111 / 9 | LD of word 0 = WE 且 非A |
+| 7 | seq-7 | 累加器 (tier boss) | REG4 → ALU4 → back into REG4, B by a MUX per bit, a zero flag | F1 F0 B3‥B0 LD EN CLK → Q3‥Q0 Z (32) | ALU4 REG4 MUX OR NOR NOT | ACC | 10 / 178 / 31 | REG4.LD = LD 或 EN |
+
+What makes them different to play: a loop is the point, not a mistake (seq-1); the clock must not be gated (seq-4: a
+gate in front of CLK makes extra edges); computing means "the stored number, changed, stored again" (seq-5, seq-7);
+an address picks a word twice, for reading at once and for writing at the edge (seq-6).
+
+### Tier `spi` SPICE (analog mode, waveforms, v1.7)
+
+The same parts as in tier CANCER, and time is in the game: the 打印纸 runs down in microseconds, the capacitor is the new
+part, and the player ends with a circuit that nobody pushes and that ticks by itself. One line of the sheet is a moment;
+some levels also measure the wave (一拍有多长). Main line only, no side levels yet; the story slots are empty. Data in
+`src/levels/spi-*.js`, words in `tests/steps/spi.js`; design and proofs: `docs/DESIGN-v16-analog.md` (tiers 6 and 7
+were designed together), `tools/design-v16/`.
+
+| # | id | title | the player builds | what the sheet asks (lines) | 零件栏 | unlocks | par parts / power | the step hint 3 leaves |
+|---|---|---|---|---|---|---|---|---|
+| 1 | spi-1 | 充电要时间 (guided) | R into C | IN jumps to 5 V; OUT climbs and is half way at 10 µs (21) | R C (C is new here: `fresh`) | – | 2 / 200 µW | which R × C makes 0.7RC 10 µs, and which pair of it is cheap to charge |
+| 2 | spi-2 | 滤掉嗡嗡声 | D, then C beside the radio | AC swings ±9 V every 10 µs; OUT stays in 7–8.5 V from 3 µs on (41) | R D C | – | 2 / 160 mW | the smallest C that loses at most 1.2 V between two peaks |
+| 3 | spi-4 | 上电复位 | R up, C down, INV | RST high for at least 60 µs after power-on, low from 250 µs at the latest (41) | R C INV | POR | 3 / 650 µW | who goes to VDD, R or C; then the middle of 60 and 250 µs |
+| 4 | spi-3 | 停不下来的圈 | five INV in a ring | OUT turns by itself, once round in 0.45–0.55 µs, over 4.5 V and under 0.5 V (41, and 3 measured lines) | INV | – | 5 / 6.5 mW | how many inverters: one round is two trips |
+| 5 | spi-5 | 自己的时钟 (tier boss) | two INV, C across, R back | CLK beats every 11–13 µs, over 4.5 V and under 0.5 V (41, and 3 measured lines) | INV R C | CLKGEN | 4 / 1.1 mW | the other end of R goes where it always pulls the opposite way |
+
+After spi-5 a line printer's last page comes up (「作业结束」, `level.listing`, `src/listing.js`): every solved level of
+tiers 6 and 7 with its average power, then the words that closed a real SPICE listing and the time this device needs to
+compute all of them again. 「复制整份网表」 in the 网表 panel (every analog level, since v1.7) copies the whole deck, and a
+real SPICE runs it as it is.
+
+What makes them different to play: time is an axis, so 「什么时候」 is part of the answer (spi-1, spi-4); a capacitor
+is a small tank and size costs power (spi-1, spi-2); an odd ring never comes to rest (spi-3, against the even ring
+of seq-1, which remembers); a slow pull and a fast push make a beat of a wanted length (spi-5). POR and CLKGEN go to
+tier 8, where the processor needs a reset and a clock.
 
 Positions: put reference-solution components at sensible world coordinates (board 1000×600, inputs
 at x≈70, outputs at x≈930, VDD top, GND bottom) so they look tidy when the editor loads them.

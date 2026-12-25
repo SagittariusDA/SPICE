@@ -4,9 +4,9 @@
 // nothing the player reads prints (the hints, the goal, the tutorial, the client, brief and before-dialogue, the tier
 // intro, the palette tooltips, the previous level's pass card), and every claim the hints make still holds in the
 // simulator, so a player who follows the three hints reaches ★★★. On the guided tutorial levels (mos-2, gate-1,
-// add-1, v1.4 alu-1) the tutorial bubbles dictate the wiring by design and are left out of that check (CONTRACT §6). mos-1 is
-// the one exception: the first level, with an empty 零件栏 and a one-wire answer that its brief and Δ's line before it
-// already say (中间缺一根导线), so its hints teach how to wire.
+// add-1, v1.4 alu-1, v1.5 seq-1, v1.6 can-1, v1.7 spi-1) the tutorial bubbles dictate the wiring by design and are left out of that check
+// (CONTRACT §6). mos-1 is the one exception: the first level, with an empty 零件栏 and a one-wire answer that its brief and Δ's line before it
+// already say (中间缺一根导线), so its hints teach how to wire. (v1.6: on a level in volts the step is often a value, not a wire.)
 // Run: node --test tests/hints-steps.test.js   (node --test tests/ loads it through tests/index.js)
 'use strict';
 const test = require('node:test');
@@ -39,10 +39,11 @@ function shownText(id, withTutorial = true) {
   // also read the pass cards of the side levels before it under the same home (their facts).
   const prev = lv.parent ? L(lv.parent) : SPICE.MAIN_LEVELS[SPICE.MAIN_LEVELS.indexOf(lv) - 1];
   const prevStory = (prev && SPICE.LEVEL_STORY && SPICE.LEVEL_STORY[prev.id]) || {};
-  const prevUnlock = prev && prev.unlocks && SPICE.LIB[prev.unlocks] ? [SPICE.LIB[prev.unlocks].desc] : [];
+  // (SPICE.partDesc: R, NMOS and PMOS have a second text for the levels in volts, v1.6)
+  const prevUnlock = prev && prev.unlocks && SPICE.LIB[prev.unlocks] ? [SPICE.partDesc(prev.unlocks, prev.mode)] : [];
   const siblings = lv.parent ? SPICE.sideLevelsOf(lv.parent).filter(s => s.side < lv.side).map(s => ((SPICE.LEVEL_STORY || {})[s.id] || {}).fact || '') : [];
   return siblings.concat([lv.goal]).concat(withTutorial ? (lv.tutorial || []).map(t => t.text) : [], [story.client || '', story.brief || ''],
-    (story.dialogueBefore || []).map(d => d.text), intro.map(d => d.text), lv.palette.map(t => SPICE.LIB[t].desc),
+    (story.dialogueBefore || []).map(d => d.text), intro.map(d => d.text), lv.palette.map(t => SPICE.partDesc(t, lv.mode)),
     [prevStory.fact || ''], prevUnlock, (prevStory.dialogueAfter || []).map(d => d.text));
 }
 
@@ -170,7 +171,7 @@ const STEPS = {
   }
 };
 
-// The texts that gave each step away, to prove the patterns catch them: the v1.1 texts (before fix-hints), and for
+// The texts that gave each step away (or would), to prove the patterns catch them: the v1.1 texts (before fix-hints), and for
 // add-3 also the first fix-hints text, which pointed at the lowest FA's idle CIN (the verifier's HR-3 "partly").
 const OLD = {
   'gate-2': ['两把钥匙 A、B 都接进与非门。看真值表里 A=1、B=1 那一行：Y 要是 1，与非门却输出 0。它的输出要先经过哪个零件，才能接到 Y？'],
@@ -192,7 +193,29 @@ const OLD = {
   'gate-6': ['“都是 0”的探测器只该在 A=0、B=0 时输出 0。像造或非门时那样，先把 A、B 各自取反，“都是 0”就成了“都是 1”。（零件栏里也有一个门只在都是 0 时输出 0。）'],
   'gate-8': ['三输入的与非门：三个输入都是 1 才输出 0。“三个都是 1”，就是“其中两个都是 1”且“第三个也是 1”。先用哪个门算出“两个都是 1”？一共 5 个零件就够。'],
   'add-1': ['看 S 那一列：只有 A、B 不一样时才是 1，这是哪个门？C 那一列：两个都是 1 才为 1，又是哪个门？',
-    'S 那一列就是异或门 XOR；C 那一列也是一个你造过的门。两个门都要接 A 和 B：一个开关的引脚可以连出好几根导线。2 个零件就能拿三颗星。']
+    'S 那一列就是异或门 XOR；C 那一列也是一个你造过的门。两个门都要接 A 和 B：一个开关的引脚可以连出好几根导线。2 个零件就能拿三颗星。'],
+  // v1.5: no hint of the 时序与存储器 tier ever said these; they are here so that the patterns of tests/steps/seq.js
+  // are proven to catch a rewording that would
+  'seq-1': ['圈围好了，开关 R 接到出 Q 的那个或非门，S 给另一个。', 'S 一拨，Q 反而灭了？那是 S 和 R 接反了。'],
+  'seq-2': ['E=1 时，D=0 要变成 R=1：D 先过一个非门，再用一个与门和 E 合起来接 R。', 'R = 非D 且 E。'],
+  'seq-3': ['主的 E 先过一个非门，从的 E 直接接 CLK。', 'CLK=0 时主透明，CLK=1 时从透明。'],
+  'seq-4': ['LD=0 时让 DFF 取自己的 Q：把 Q 接回 MUX 的另一个输入。'],
+  'seq-5': ['最低位的进位就是 Q0：把它也接到 Q1 那个 HA。', 'Q0=1 的时候才进位。'],
+  'seq-6': ['第 0 格要在 WE=1 且 A=0 时写：A 先过一个非门。', 'LD0 = WE 且 非A。'],
+  'seq-7': ['装入要收，算也要收：LD 和 EN 用或门合起来，接 REG4 的 LD。', 'LD=1 或 EN=1 时都得收。'],
+  // v1.6: the same for the CANCER tier (tests/steps/can.js)
+  'can-1': ['接 BAT 的电阻是接 GND 那个的两倍。', '20 kΩ 配 10 kΩ 就对了。'],
+  'can-2': ['680 Ω 配 330 Ω，正好压着带子的下边。', '470 Ω 配 220 Ω 也行。'],
+  'can-3': ['让电池也经过一只二极管再到 OUT。', '再放一只二极管，挡在 OUT 前面。'],
+  'can-4': ['0.9 V ÷ 5.1 mA = 176 Ω，往下最近的一档是多少？', '150 Ω 正好。'],
+  'can-5': ['基极 B 接到那个 5.1 V 的点。', '电阻和稳压管相连的那个点，接三极管的基极。'],
+  'can-6': ['PMOS 要做成 NMOS 的 2.5 倍宽。', 'PMOS 用 25 µm，NMOS 用 10 µm。'],
+  // v1.7: the same for the SPICE tier (tests/steps/spi.js)
+  'spi-1': ['10 µs ÷ 0.7 就是 15 µs：R × C 凑成它。', '47 kΩ 配 330 pF 就对了。'],
+  'spi-2': ['8 mA × 10 µs ÷ 1.2 V = 67 nF，往上最近的一档是多少？', '68 nF 正好。'],
+  'spi-4': ['电阻接 VDD，电容接 GND。', 'R 接 VDD，C 接地，输入就先低后高。'],
+  'spi-3': ['圈里放五只就对了。', '一个来回要 10 次翻转：5 只反相器。'],
+  'spi-5': ['电阻的另一头接第一只反相器的输出。', '第一只的输出总和输入相反，电阻就接它。']
 };
 
 // v1.2: the side levels' steps and exceptions live in tests/steps/<group>.js, one module per group of side levels,
@@ -236,7 +259,7 @@ test('hint steps: the old texts also hand over the step when the broad hint-only
 
 test('hint steps: every level is under the last-hint standard or a listed exception (r4-hints H-3)', () => {
   const isMain = id => SPICE.MAIN_LEVELS.includes(L(id));
-  assert.deepEqual(GUIDED.filter(isMain), ['mos-1', 'mos-2', 'gate-1', 'add-1', 'alu-1'], 'the guided tutorial levels of the main path');
+  assert.deepEqual(GUIDED.filter(isMain), ['mos-1', 'mos-2', 'gate-1', 'add-1', 'alu-1', 'seq-1', 'can-1', 'spi-1'], 'the guided tutorial levels of the main path');
   for (const lv of SPICE.LEVELS) {
     assert.ok((lv.id in STEPS) !== (lv.id in EXCEPTIONS), lv.id + ' is in STEPS or in EXCEPTIONS (one of them, not both)' + (lv.side ? ': add it to tests/steps/<group>.js' : ''));
   }
@@ -743,4 +766,343 @@ test('hint steps: alu-7 claims hold and the hinted circuit gets ★★★', () =
   });
   const f0 = run('alu-7', circ(slices, ws.concat(['IN:F0.P-X1.CIN'])));
   assert.ok(f0.stars === 3 && f0.metrics.parts === 7, 'H3: switch F0 on the lowest CIN (1 for 减, 0 for 加): 7 parts, ★★★');
+});
+
+// ---------------------------------------------------------------- v1.5: the 时序与存储器 tier (sequence levels)
+// what the lamps show in step k: the number of the named lamps, or 'X' while one of them is unknown
+const lampsAt = (r, k, names) => names.reduce((s, n) => (s === 'X' || r.rows[k].actual[n] === 'X' ? 'X' : s * 2 + r.rows[k].actual[n]), 0);
+const stepWhere = (id, f) => L(id).tests.findIndex((t, k) => k > 0 && f(t.inputs, L(id).tests[k - 1].inputs, t.expected));
+const Q4 = ['Q3', 'Q2', 'Q1', 'Q0'];
+
+test('hint steps: seq-1 claims hold and the hinted circuit gets ★★★', () => {
+  says('seq-1', 1, /或非门只要有一个输入是 1，输出就一定是 0/);
+  says('seq-1', 2, /用两个或非门：一个出 Q，一个出 QN，各自的输出接到对方的一个输入/, /剩下的两个输入，一个给 S，一个给 R/);
+  says('seq-1', 3, /S 一拨，Q 反而灭了/, /R=1 时该压灭的是哪一盏灯/);
+  for (const [a, b] of [[0, 1], [1, 0], [1, 1]]) assert.equal(SPICE.LIB.NOR.eval([a, b])[0], 0, 'H1: NOR(' + a + ', ' + b + ') = 0');
+  const ring = (forQ, forQN) => run('seq-1', circ([['X1', 'NOR'], ['X2', 'NOR']],
+    ['X1.Y-OUT:Q.P', 'X2.Y-OUT:QN.P', 'X1.Y-X2.B', 'X2.Y-X1.B', 'IN:' + forQ + '.P-X1.A', 'IN:' + forQN + '.P-X2.A']));
+  const other = ring('S', 'R'), set = stepWhere('seq-1', i => i.S === 1);
+  assert.deepEqual([other.passed, other.rows[set].actual.Q, other.rows[set].actual.QN], [false, 0, 1], 'H3: with S on the gate of Q, S = 1 puts Q out');
+  const right = ring('R', 'S');
+  assert.ok(right.stars === 3 && right.metrics.parts === 2, 'H3: R on the gate of Q: 2 parts, ★★★');
+});
+
+test('hint steps: seq-2 claims hold and the hinted circuit gets ★★★', () => {
+  says('seq-2', 1, /「记住一位」里造好的 SR 正好用得上：S=1 存 1，R=1 存 0/, /S 和 R 都得是 0，它才会保持不变/);
+  says('seq-2', 2, /用一个与门把 D 和 E 合起来接 S/);
+  says('seq-2', 3, /只接好 S，D 从 1 拨到 0 时 Q 还亮着/, /4 个零件就能拿三颗星/);
+  assert.equal(L('seq-1').unlocks, 'SR', 'H1: 「记住一位」 makes the SR');
+  // H1: the SR part does what the first level asks: 1 on S, 0 on R, and it keeps the bit while both are 0
+  assert.equal(SPICE.runLevel(Object.assign({}, L('seq-1'), { palette: ['SR'] }), circ([['X1', 'SR']], ['IN:S.P-X1.S', 'IN:R.P-X1.R', 'X1.Q-OUT:Q.P', 'X1.QN-OUT:QN.P'])).passed, true);
+  const set = ['IN:D.P-X1.A', 'IN:E.P-X1.B', 'X1.Y-X2.S', 'X2.Q-OUT:Q.P'];
+  const half = run('seq-2', circ([['X1', 'AND'], ['X2', 'SR']], set));
+  const drop = stepWhere('seq-2', (i, p, e) => p.D === 1 && i.D === 0 && i.E === 1);
+  assert.deepEqual([half.passed, half.rows[drop].actual.Q, L('seq-2').tests[drop].expected.Q], [false, 1, 0], 'H3: with only S wired, Q stays lit when D goes to 0');
+  const ref = run('seq-2', circ([['X1', 'AND'], ['X2', 'SR'], ['X3', 'NOT'], ['X4', 'AND']], set.concat(['IN:D.P-X3.A', 'X3.Y-X4.A', 'IN:E.P-X4.B', 'X4.Y-X2.R'])));
+  assert.ok(ref.stars === 3 && ref.metrics.parts === 4, 'H3: R = 非D 且 E: 4 parts, ★★★');
+});
+
+test('hint steps: seq-3 claims hold and the hinted circuit gets ★★★', () => {
+  says('seq-3', 1, /一个 D 锁存器在 E=1 时一直透明，D 一变 Q 就跟着变/, /两个锁存器排成一队/);
+  says('seq-3', 2, /前一个（主）接 D，后一个（从）接主的 Q，从的 Q 接灯/, /一个的 E 直接接 CLK，另一个的先过一个非门/);
+  says('seq-3', 3, /CLK=1 时 Q 跟着主走，那时主的门要关上/, /3 个零件就能拿三颗星/);
+  const one = run('seq-3', circ([['X1', 'DLATCH']], ['IN:D.P-X1.D', 'IN:CLK.P-X1.E', 'X1.Q-OUT:Q.P']));
+  const moves = stepWhere('seq-3', (i, p) => i.CLK === 1 && p.CLK === 1 && i.D !== p.D);
+  assert.deepEqual([one.passed, one.rows[moves].actual.Q], [false, L('seq-3').tests[moves].inputs.D], 'H1: one latch lets D through while CLK = 1');
+  const line = (master, slave) => run('seq-3', circ([['X1', 'NOT'], ['X2', 'DLATCH'], ['X3', 'DLATCH']],
+    ['IN:CLK.P-X1.A', 'IN:D.P-X2.D', 'X2.Q-X3.D', 'X3.Q-OUT:Q.P', master + '-X2.E', slave + '-X3.E']));
+  assert.equal(line('IN:CLK.P', 'X1.Y').passed, false, 'H3: the NOT on the slave takes D on the falling edge');
+  const right = line('X1.Y', 'IN:CLK.P');
+  assert.ok(right.stars === 3 && right.metrics.parts === 3, 'H3: the NOT on the master: 3 parts, ★★★');
+});
+
+test('hint steps: seq-4 claims hold and the hinted circuit gets ★★★', () => {
+  says('seq-4', 1, /四个 DFF 各存一位，CLK 接到每一个/, /难在 LD=0 时要保持/);
+  says('seq-4', 2, /要是用与门把 CLK 和 LD 合起来，CLK=1 时 LD 一变，就会多出一个上升沿/);
+  says('seq-4', 3, /LD=1 时 DFF 该取开关 D/, /每一位用一个 MUX 来挑/, /8 个零件就能拿三颗星/);
+  const dff = wiresEach(4, b => [['X' + (b + 1), 'DFF']]), lamps = wiresEach(4, b => ['X' + (b + 1) + '.Q-OUT:Q' + b + '.P']);
+  const straight = wiresEach(4, b => ['IN:D' + b + '.P-X' + (b + 1) + '.D']), clk = from => wiresEach(4, b => [from + '-X' + (b + 1) + '.CLK']);
+  const bare = run('seq-4', circ(dff, straight.concat(lamps, clk('IN:CLK.P'))));
+  const keep = stepWhere('seq-4', (i, p) => i.CLK === 1 && p.CLK === 0 && i.LD === 0);
+  assert.equal(bare.firstFail, keep, 'H1: DFF alone fail at the first rising edge with LD = 0');
+  const gated = run('seq-4', circ(dff.concat([['X5', 'AND']]), straight.concat(lamps, clk('X5.Y'), ['IN:CLK.P-X5.A', 'IN:LD.P-X5.B'])));
+  const extra = stepWhere('seq-4', (i, p) => i.CLK === 1 && p.CLK === 1 && i.LD === 1 && p.LD === 0);
+  assert.ok(extra > 0 && !gated.passed && gated.firstFail === extra, 'H2: with the clock gated, LD going to 1 while CLK = 1 is one more rising edge');
+  const ref = run('seq-4', circ(dff.concat(wiresEach(4, b => [['X' + (b + 5), 'MUX']])), lamps.concat(clk('IN:CLK.P'),
+    wiresEach(4, b => ['X' + (b + 1) + '.Q-X' + (b + 5) + '.A', 'IN:D' + b + '.P-X' + (b + 5) + '.B', 'IN:LD.P-X' + (b + 5) + '.S', 'X' + (b + 5) + '.Y-X' + (b + 1) + '.D']))));
+  assert.ok(ref.stars === 3 && ref.metrics.parts === 8, 'H3: LD = 0 picks the DFF\'s own Q: 8 parts, ★★★');
+});
+
+test('hint steps: seq-5 claims hold and the hinted circuit gets ★★★', () => {
+  says('seq-5', 1, /从 REG4 的 Q 算出 Q \+ 1，再接回它的 D/, /LD 接 VDD/);
+  says('seq-5', 2, /每一位一个 MUX，LD=0 选 Q \+ 1，LD=1 选开关 D/, /用 ADD4 算 Q \+ 1 能过关，只有一颗星/);
+  says('seq-5', 3, /Q0 取反，Q1、Q2 各用一个 HA 加上低位的进位，Q3 只要一个 XOR/, /NOT 没有进位引脚/, /9 个零件就能拿三颗星/);
+  assert.deepEqual(SPICE.LIB.NOT.pins.map(p => p.name), ['A', 'Y'], 'H3: the NOT has no carry pin');
+  // X1 REG4, X2 … X5 the MUX of bit 0 … 3
+  const frame = [['X1', 'REG4']].concat(wiresEach(4, b => [['X' + (b + 2), 'MUX']]));
+  const load = ['VDD.P-X1.LD', 'IN:CLK.P-X1.CLK'].concat(wiresEach(4, b => ['IN:D' + b + '.P-X' + (b + 2) + '.B', 'IN:LD.P-X' + (b + 2) + '.S', 'X' + (b + 2) + '.Y-X1.D' + b, 'X1.Q' + b + '-OUT:Q' + b + '.P']));
+  const add4 = run('seq-5', circ(frame.concat([['X6', 'ADD4']]), load.concat(['VDD.P-X6.CIN'], wiresEach(4, b => ['X1.Q' + b + '-X6.A' + b, 'X6.S' + b + '-X' + (b + 2) + '.A']))));
+  assert.ok(add4.passed && add4.stars === 1, 'H2: ADD4 passes with one star');
+  // H3: only Q0 = 1 makes a carry when 1 is added to it, so the carry is Q0 itself
+  const plus1 = (bit3, s3) => run('seq-5', circ(frame.concat([['X6', 'NOT'], ['X7', 'HA'], ['X8', 'HA'], ['X9', bit3]]), load.concat(['X1.Q0-X6.A', 'X6.Y-X2.A',
+    'X1.Q1-X7.A', 'X1.Q0-X7.B', 'X7.S-X3.A', 'X1.Q2-X8.A', 'X7.C-X8.B', 'X8.S-X4.A', 'X1.Q3-X9.A', 'X8.C-X9.B', s3 + '-X5.A'])));
+  const ref = plus1('XOR', 'X9.Y');
+  assert.ok(ref.stars === 3 && ref.metrics.parts === 9, 'H3: NOT, HA, HA, XOR with Q0 as the first carry: 9 parts, ★★★');
+  assert.equal(plus1('HA', 'X9.S').stars, 1, 'H3: a third HA in place of the XOR costs one more: one star, so the hint names the XOR');
+});
+
+test('hint steps: seq-6 claims hold and the hinted circuit gets ★★★', () => {
+  says('seq-6', 1, /两格两个，DI 同时接到两个的 D/, /按 A 挑出一格送到 DO，每一位一个 MUX/);
+  says('seq-6', 2, /两个 REG4 的 LD 不能都接 WE/, /CLK 两个都接/);
+  says('seq-6', 3, /第 1 格的 LD 要在 WE=1 且 A=1 时为 1/, /9 个零件就能拿三颗星/);
+  const frame = [['X1', 'REG4'], ['X2', 'REG4']].concat(wiresEach(4, b => [['X' + (b + 3), 'MUX']]));   // word 0, word 1, read
+  const common = ['IN:CLK.P-X1.CLK', 'IN:CLK.P-X2.CLK'].concat(wiresEach(4, b => ['IN:DI' + b + '.P-X1.D' + b, 'IN:DI' + b + '.P-X2.D' + b,
+    'X1.Q' + b + '-X' + (b + 3) + '.A', 'X2.Q' + b + '-X' + (b + 3) + '.B', 'IN:A.P-X' + (b + 3) + '.S', 'X' + (b + 3) + '.Y-OUT:DO' + b + '.P']));
+  assert.equal(run('seq-6', circ(frame, common.concat(['IN:WE.P-X1.LD', 'IN:WE.P-X2.LD']))).passed, false, 'H2: WE on both LD writes both words');
+  const ref = run('seq-6', circ(frame.concat([['X7', 'NOT'], ['X8', 'AND'], ['X9', 'AND']]), common.concat(
+    ['IN:WE.P-X9.A', 'IN:A.P-X9.B', 'X9.Y-X2.LD', 'IN:A.P-X7.A', 'X7.Y-X8.A', 'IN:WE.P-X8.B', 'X8.Y-X1.LD'])));
+  assert.ok(ref.stars === 3 && ref.metrics.parts === 9, 'H3: LD0 = WE 且 非A: 9 parts, ★★★');
+});
+
+test('hint steps: seq-7 claims hold and the hinted circuit gets ★★★', () => {
+  says('seq-7', 1, /REG4 的 Q 接回 ALU4 的 A，ALU4 的 Y 存回 REG4 的 D/);
+  says('seq-7', 2, /每一位一个 MUX，按 LD 挑/, /照「四位运算器」那一关，用或门合起来再取反/);
+  says('seq-7', 3, /REG4 的 LD 只接开关 EN，装入时它不收数；只接开关 LD，算的时候又不收/, /10 个零件就能拿三颗星/);
+  assert.equal(L('alu-7').title, '四位运算器');
+  assert.match(L('alu-7').hints[1], /用或门合起来再取反/, 'H2: that level\'s hint puts the zero detector the same way');
+  // X1 ALU4, X2 REG4, X3 … X6 the MUX of bit 0 … 3, X7 OR, X8 OR, X9 NOR for Z
+  const parts = [['X1', 'ALU4'], ['X2', 'REG4']].concat(wiresEach(4, b => [['X' + (b + 3), 'MUX']]), [['X7', 'OR'], ['X8', 'OR'], ['X9', 'NOR']]);
+  const ws = ['IN:F1.P-X1.F1', 'IN:F0.P-X1.F0', 'IN:CLK.P-X2.CLK'].concat(wiresEach(4, b => ['X2.Q' + b + '-X1.A' + b, 'IN:B' + b + '.P-X1.B' + b,
+    'X1.Y' + b + '-X' + (b + 3) + '.A', 'IN:B' + b + '.P-X' + (b + 3) + '.B', 'IN:LD.P-X' + (b + 3) + '.S', 'X' + (b + 3) + '.Y-X2.D' + b, 'X2.Q' + b + '-OUT:Q' + b + '.P']),
+    ['X2.Q3-X7.A', 'X2.Q2-X7.B', 'X2.Q1-X8.A', 'X2.Q0-X8.B', 'X7.Y-X9.A', 'X8.Y-X9.B', 'X9.Y-OUT:Z.P']);
+  const loads = stepWhere('seq-7', (i, p) => i.CLK === 1 && p.CLK === 0 && i.LD === 1 && i.EN === 0);
+  const computes = stepWhere('seq-7', (i, p) => i.CLK === 1 && p.CLK === 0 && i.LD === 0 && i.EN === 1);
+  const onEN = run('seq-7', circ(parts, ws.concat(['IN:EN.P-X2.LD']))), onLD = run('seq-7', circ(parts, ws.concat(['IN:LD.P-X2.LD'])));
+  assert.deepEqual([onEN.firstFail, lampsAt(onEN, loads, Q4)], [loads, 'X'], 'H3: LD of the REG4 on EN: nothing is loaded');
+  assert.deepEqual([onLD.firstFail, lampsAt(onLD, computes, Q4)], [computes, lampsAt(onLD, computes - 1, Q4)], 'H3: … on LD: the result is not stored');
+  const ref = run('seq-7', circ(parts.concat([['X10', 'OR']]), ws.concat(['IN:LD.P-X10.A', 'IN:EN.P-X10.B', 'X10.Y-X2.LD'])));
+  assert.ok(ref.stars === 3 && ref.metrics.parts === 10, 'H3: LD 或 EN: 10 parts, ★★★');
+});
+
+// ---------------------------------------------------------------- v1.6: the CANCER tier (levels in volts)
+// the reference with other values: { R1: 1e3, … }; what the board shows at one point of the sweep
+const valued = (id, set) => { const c = SPICE.cloneCircuit(L(id).solution); for (const k of Object.keys(set)) c.comps.find(x => x.id === k).value = set[k]; return c; };
+const board = (id, c, x) => SPICE.analog.view(L(id), c, SPICE.analog.at(L(id), null, x));
+const volt = (id, parts, wires, values) => { const c = circ(parts, wires); for (const x of c.comps) if (values && values[x.id]) x.value = values[x.id]; return c; };
+const outAt = (r, name, x) => r.rows.find(q => Math.abs(q.inputs[name] - x) < 1e-9).actual.OUT;
+// every pair of steps of the 档 that passes, with its stars
+const pairsOf = (id, a, b, la, lb) => [].concat(...la.map(x => lb.map(y => [x, y, run(id, valued(id, { [a]: x, [b]: y }))]))).filter(q => q[2].passed).map(q => [q[0], q[1], q[2].stars]);
+
+test('hint steps: can-1 claims hold and the hinted circuit gets ★★★', () => {
+  says('can-1', 1, /两个电阻从 BAT 串到 GND，流过它们的是同一股电流/, /电阻大的那个，两端的电压也大/);
+  says('can-1', 2, /OUT 接在两个电阻相连的地方，量到的是接 GND 那个电阻两端的电压/);
+  says('can-1', 3, /OUT 只拿三分之一，剩下的电压都归接 BAT 的那个电阻/, /电阻越大，电流越小/);
+  const steps = L('can-1').values.R;
+  for (const [a, b] of [[20e3, 10e3], [10e3, 50e3], [1e3, 1e3]]) {
+    const v = board('can-1', valued('can-1', { R1: a, R2: b }), 9);
+    assert.ok(Math.abs(v.parts.R1.i - v.parts.R2.i) < 1e-9, 'H1: one current through both');
+    assert.ok(Math.abs(v.parts.R1.v / v.parts.R2.v - a / b) < 1e-4, 'H1: the voltages divide as the resistors do');
+    assert.ok(Math.abs(v.volts['OUT:OUT.P'] - v.parts.R2.v) < 1e-9, 'H2: OUT is the voltage of the resistor on GND');
+  }
+  // H3: the step left is the ratio. The two of the 零件栏 as they come fail; every pair that passes has 2 : 1
+  assert.equal(run('can-1', valued('can-1', { R1: 10e3, R2: 10e3 })).passed, false, 'as placed: one value for both');
+  const pairs = pairsOf('can-1', 'R1', 'R2', steps, steps);
+  assert.deepEqual(pairs, [[2e3, 1e3, 2], [10e3, 5e3, 2], [20e3, 10e3, 3], [100e3, 50e3, 3]], 'H3: twice, and the larger pairs get ★★★');
+});
+
+test('hint steps: can-2 claims hold and the hinted circuit gets ★★★', () => {
+  says('can-2', 1, /这股电流也得流过接 BAT 的那个电阻/, /OUT 就往下掉/);
+  says('can-2', 2, /电阻越小，灯的电流造成的下掉越少/, /比例照「分压器」那一关，两个电阻一起往小调，铅笔线就慢慢变平/);
+  says('can-2', 3, /电阻越小，从电池白白流到 GND 的电流也越大/, /从最小的电阻往回调，调到哪一档还留在带子里/);
+  // two to one on the E6 steps, from the smallest up
+  const pairs = [[220, 100], [330, 150], [470, 220], [680, 330], [1000, 470], [2200, 1000]];
+  const rs = pairs.map(([a, b]) => run('can-2', valued('can-2', { R1: a, R2: b })));
+  const sag = rs.map(r => outAt(r, 'LOAD', 0) - outAt(r, 'LOAD', 1.2e-3));
+  pairs.forEach(([a, b], k) => {
+    const v = board('can-2', valued('can-2', { R1: a, R2: b }), 1.2e-3);
+    assert.ok(Math.abs(v.parts.R1.i - v.parts.R2.i - 1.2e-3) < 1e-9, 'H1: the current of the lamps comes through R1 too');
+    if (k) assert.ok(sag[k] > sag[k - 1] && rs[k].metrics.power < rs[k - 1].metrics.power, 'H2, H3: larger resistors sag more and waste less');
+  });
+  // H3: the step left is which pair: coming from the smallest, the last that stays in the band
+  assert.deepEqual(rs.map(r => r.stars), [2, 2, 3, 3, 0, 0], 'the smallest pairs pass too hot, 680 / 330 is the last');
+  assert.deepEqual(pairsOf('can-2', 'R1', 'R2', L('can-2').values.R, L('can-2').values.R).map(p => p.slice(0, 2)), pairs.slice(0, 4), 'no other pair of steps passes');
+});
+
+test('hint steps: can-3 claims hold and the hinted circuit gets ★★★', () => {
+  says('can-3', 1, /A 比 K 高出约 0\.7 V，电流才过得去；反过来就堵死/, /两个电源直接接在一起，会互相顶着短路/);
+  says('can-3', 2, /先让 GRID 经过一只二极管通到 OUT：电网高的时候已经对了/, /OUT 也不会倒流回电网/);
+  says('can-3', 3, /电网停了，OUT 跟着掉到 0/, /可电池直接接上 OUT，电网再高，OUT 也被按在 6 V/, /电池和 OUT 之间缺什么/);
+  const tied = run('can-3', circ([], ['IN:GRID.P-IN:BAT.P', 'IN:GRID.P-OUT:OUT.P']));
+  assert.match(tied.message, /短路/, 'H1: two supplies on one wire');
+  const one = ['IN:GRID.P-D1.A', 'D1.K-OUT:OUT.P'];
+  const half = run('can-3', circ([['D1', 'D']], one));
+  assert.equal(half.passed, false);
+  half.rows.forEach(r => assert.equal(r.passed, r.inputs.GRID >= 6, 'H2: with one diode the lines where the grid is the higher one are right, no other: GRID = ' + r.inputs.GRID));
+  assert.ok(Math.abs(outAt(half, 'GRID', 0)) < 1e-3, 'H3: without the grid OUT is 0');
+  const tie = run('can-3', circ([['D1', 'D']], one.concat(['IN:BAT.P-OUT:OUT.P'])));
+  tie.rows.forEach(r => assert.ok(Math.abs(r.actual.OUT - 6) < 1e-6, 'H3: the battery straight on OUT holds it at 6 V'));
+  assert.equal(tie.passed, false);
+  // H3: the step left: the battery's own diode
+  const two = circ([['D1', 'D'], ['D2', 'D']], one.concat(['IN:BAT.P-D2.A', 'D2.K-OUT:OUT.P'])), ref = run('can-3', two);
+  assert.ok(ref.stars === 3 && ref.metrics.parts === 2, 'a diode each: 2 parts, ★★★');
+  ref.rows.forEach(r => { const d = Math.max(r.inputs.GRID, 6) - r.actual.OUT; assert.ok(d > 0.66 && d < 0.75, 'H1: about 0.7 V below the higher one: ' + d); });
+  assert.ok(Math.abs(board('can-3', two, 0).parts.D1.i) < 1e-9, 'H2: nothing flows back into the grid');
+});
+
+test('hint steps: can-4 claims hold and the hinted circuit gets ★★★', () => {
+  says('can-4', 1, /稳压管反着用才稳压：K 接电压高的一头，A 接 GND/);
+  says('can-4', 2, /稳压管不能直接跨在电池上，前面要有个电阻/, /OUT 接在电阻和稳压管相连的地方/);
+  says('can-4', 3, /电池只剩 6 V 时：电阻两端只有 0\.9 V 可用，收音机照样要吃 5 mA/, /再大，稳压管就没电可压了/);
+  const frame = ['IN:BAT.P-R1.1', 'R1.2-OUT:OUT.P'], at = (v, zener) => run('can-4', volt('can-4', [['R1', 'R'], ['D1', 'DZ']], frame.concat(zener), { R1: v }));
+  const good = ['D1.K-OUT:OUT.P', 'D1.A-GND.P'];
+  assert.equal(at(150, ['D1.A-OUT:OUT.P', 'D1.K-GND.P']).passed, false, 'H1: the other way round it is a plain diode');
+  assert.match(run('can-4', circ([['D1', 'DZ']], ['IN:BAT.P-D1.K', 'D1.A-GND.P', 'IN:BAT.P-OUT:OUT.P'])).message, /D1 里的电流超过 10 A，等于短路/, 'H2: straight across the battery it is a short');
+  // H3: 0.9 V and 5 mA: at most 176 Ω, so the step left is the largest one of the 档 below that
+  const low = outAt(at(150, good), 'BAT', 6);
+  assert.ok(Math.abs(6 - 5.1 - 0.9) < 1e-9 && Math.abs(low / 1000 - 5e-3) < 1e-4, 'the radio (1 kΩ) takes about 5 mA');
+  assert.deepEqual(L('can-4').values.R.filter(v => at(v, good).passed), L('can-4').values.R.filter(v => v <= 0.9 / 5.1e-3), 'every step up to 176 Ω passes, none above');
+  assert.deepEqual([at(100, good).stars, at(150, good).stars, at(220, good).stars], [2, 3, 0], 'the largest one that passes gets ★★★');
+  assert.ok(Math.abs(board('can-4', valued('can-4', { R1: 220 }), 6).parts.D1.i) < 3e-4, 'at 220 Ω nothing much is left for the zener');
+});
+
+test('hint steps: can-5 claims hold and the hinted circuit gets ★★★', () => {
+  says('can-5', 1, /靠电阻硬喂太费电/, /基极 B 进一份，集电极 C 就放过一百份，都从发射极 E 流出去/);
+  says('can-5', 2, /先用电阻和稳压管定出 5\.1 V 的一个点/, /千万别拿它直接喂收音机/, /C 接电池，E 接 OUT/);
+  says('can-5', 3, /E 总比 B 低 0\.7 V 左右/, /B 该待在几伏/, /接好以后把电阻往大调：基极只要那一小份/);
+  const ref = ['IN:BAT.P-R1.1', 'R1.2-D1.K', 'D1.A-GND.P', 'IN:BAT.P-Q1.C', 'Q1.E-OUT:OUT.P'], parts = [['R1', 'R'], ['D1', 'DZ'], ['Q1', 'NPN']];
+  // H1: no resistor alone, no pair of resistors holds the band inside the par
+  const values = L('can-5').values.R;
+  assert.ok(values.every(a => run('can-5', volt('can-5', [['R1', 'R']], ['IN:BAT.P-R1.1', 'R1.2-OUT:OUT.P'], { R1: a })).passed === false));
+  assert.ok(values.every(a => values.every(b => run('can-5', volt('can-5', [['R1', 'R'], ['R2', 'R']], ['IN:BAT.P-R1.1', 'R1.2-OUT:OUT.P', 'R2.1-OUT:OUT.P', 'R2.2-GND.P'], { R1: a, R2: b })).stars < 2)));
+  const direct = run('can-5', volt('can-5', [['R1', 'R'], ['D1', 'DZ']], ['IN:BAT.P-R1.1', 'R1.2-D1.K', 'D1.A-GND.P', 'R1.2-OUT:OUT.P'], { R1: 1e3 }));
+  assert.equal(direct.passed, false, 'H2: the 5.1 V point alone cannot feed the radio');
+  const point = run('can-5', volt('can-5', parts, ref, { R1: 1e3 }));
+  assert.equal(point.passed, false, 'H2 done, B still open: not there yet, one wire is left');
+  // H3: the step left: B on the 5.1 V point
+  const at = v => volt('can-5', parts, ref.concat(['R1.2-Q1.B']), { R1: v }), v = board('can-5', at(4700), 0.05);
+  assert.ok(Math.abs(v.volts['Q1.B'] - v.volts['Q1.E'] - 0.7) < 0.08, 'H3: E is about 0.7 V below B');
+  assert.ok(Math.abs(v.parts.Q1.i / v.parts.Q1.ib - 100) < 1 && Math.abs(v.parts.Q1.i + v.parts.Q1.ib - 0.05) < 1e-6, 'H1: one part in, a hundred through, all out of E');
+  assert.deepEqual([1000, 1500, 2200, 3300, 4700, 6800, 10e3].map(x => run('can-5', at(x)).stars), [2, 2, 3, 3, 3, 3, 0], 'H3: as placed (1 kΩ) it passes, larger ones get ★★★, 10 kΩ starves the base');
+});
+
+test('hint steps: can-6 claims hold and the hinted circuit gets ★★★', () => {
+  says('can-6', 1, /两边力气一样大的那一刻，OUT 就翻过去。一样宽的两只管子，翻得太早/);
+  says('can-6', 2, /同样宽度，PMOS 的力气只有 NMOS 的五分之二/);
+  says('can-6', 3, /要让两只管子在 2\.5 V 势均力敌，PMOS 该是 NMOS 的几倍宽/, /比例对的搭配有好几对/, /管子越窄，漏掉的电越少/);
+  const { M1, M2 } = Object.fromEntries(L('can-6').solution.comps.map(c => [c.id, c.type]));
+  assert.deepEqual([M1, M2], ['PMOS', 'NMOS']);
+  const u = 1e-6, w = L('can-6').values.PMOS;
+  for (const x of w) {
+    const same = run('can-6', valued('can-6', { M1: x, M2: x }));
+    assert.ok(!same.passed && outAt(same, 'IN', 2.25) < 2.5, 'H1: as wide as each other, it has turned before 2.5 V');
+  }
+  const KP = SPICE._analog.MODELS;
+  assert.ok(Math.abs(KP.PMOS.p.KP / KP.NMOS.p.KP - 0.4) < 1e-12, 'H2: two fifths');
+  const even = board('can-6', valued('can-6', { M1: 25 * u, M2: 10 * u }), 2.5);
+  assert.ok(Math.abs(even.volts['OUT:OUT.P'] - 2.5) < 1e-3, 'H3: 2.5 times as wide, both pull alike at 2.5 V');
+  // H3: the step left is the ratio; every pair that passes has it, and the narrow ones get ★★★
+  const pairs = pairsOf('can-6', 'M1', 'M2', w, L('can-6').values.NMOS);
+  assert.ok(pairs.every(p => Math.abs(p[0] / p[1] - 2.5) < 0.03), JSON.stringify(pairs));
+  assert.deepEqual(pairs.map(p => [Math.round(p[0] / u), Math.round(p[1] / u), p[2]]), [[25, 10, 3], [40, 16, 3], [63, 25, 2], [100, 40, 2]]);
+});
+
+// ---------------------------------------------------------------- v1.7: the SPICE tier (levels in time)
+// the moment OUT comes through half of the supply for the first time, from the waveform of a run
+const halfTime = (r, name) => {
+  const k = r.rows.findIndex(q => 't' in q && q.t > 0 && q.actual[name] >= 2.5), a = r.rows[k - 1], b = r.rows[k];
+  return a.t + (b.t - a.t) * (2.5 - a.actual[name]) / (b.actual[name] - a.actual[name]);
+};
+const near = (x, want, share, msg) => assert.ok(Math.abs(x / want - 1) <= share, msg + ': ' + x + ' against ' + want);
+
+test('hint steps: spi-1 claims hold and the hinted circuit gets ★★★', () => {
+  says('spi-1', 1, /灌进电流，电压才慢慢升上来/, /越大流得越慢/);
+  says('spi-1', 2, /IN 经过电阻通到 OUT，电容从 OUT 接到 GND/, /0\.7 × R × C 这么久，电阻和电容谁大一倍，时间就长一倍/);
+  says('spi-1', 3, /10 kΩ 配 1 nF，0\.7 × R × C 是 7 µs，还不够 10 µs/, /凑得出来的搭配有好几对，电容越小，充一次电越省/);
+  const at = (r, c) => run('spi-1', valued('spi-1', { R1: r, C1: c }));
+  near(halfTime(at(10e3, 1e-9), 'OUT'), 0.7 * 10e3 * 1e-9, 0.03, 'H2, H3: 10 kΩ and 1 nF are half full after 7 µs');
+  assert.equal(at(10e3, 1e-9).passed, false, 'H3: … which is too early');
+  near(halfTime(at(20e3, 1e-9), 'OUT'), 2 * halfTime(at(10e3, 1e-9), 'OUT'), 0.03, 'H2: twice the resistor, twice the time');
+  near(halfTime(at(10e3, 2e-9), 'OUT'), 2 * halfTime(at(10e3, 1e-9), 'OUT'), 0.03, 'H2: twice the capacitor, twice the time');
+  // H3: the step left is R × C; every pair that passes has it, and the smaller the capacitor, the less power
+  const { R, C } = L('spi-1').values, pairs = pairsOf('spi-1', 'R1', 'C1', R, C);
+  assert.equal(pairs.length, 13);
+  pairs.forEach(([r, c]) => near(r * c, 15e-6, 0.04, 'R × C of a pair that passes'));
+  const power = pairs.map(([r, c]) => at(r, c).metrics.power);
+  power.forEach((p, k) => assert.ok(!k || p < power[k - 1], 'H3: ' + pairs[k][1] + ' F takes less than ' + (k && pairs[k - 1][1])));
+  assert.deepEqual(pairs.filter(p => p[2] === 3).map(p => p.slice(0, 2)), [[47e3, 330e-12], [68e3, 220e-12], [100e3, 150e-12]], '★★★ needs the small ones');
+});
+
+test('hint steps: spi-2 claims hold and the hinted circuit gets ★★★', () => {
+  says('spi-2', 1, /先用一只二极管，只放正的那一半过来/, /两个波峰之间没人供电，OUT 又掉到 0/);
+  says('spi-2', 2, /电容在波峰存下电，低谷时放出来/, /接在二极管后面，跨在 OUT 和 GND 之间/);
+  says('spi-2', 3, /电容掉的电压 = 电流 × 时间 ÷ C/, /收音机吃 8 mA 左右，两个波峰隔 10 µs，OUT 最多只能掉 1\.2 V/, /太大也费电/);
+  const outs = r => r.rows.filter(q => q.t > 3e-6).map(q => q.actual.OUT), low = r => Math.min(...outs(r)), high = r => Math.max(...outs(r));
+  const bare = run('spi-2', circ([['D1', 'D']], ['IN:AC.P-D1.A', 'D1.K-OUT:OUT.P']));
+  assert.ok(!bare.passed && Math.abs(low(bare)) < 0.01 && high(bare) > 7, 'H1: with the diode alone OUT is 0 between two peaks');
+  const at = c => run('spi-2', valued('spi-2', { C1: c })), { C } = L('spi-2').values;
+  // H3: the radio is 1 kΩ, OUT comes up to 8.2 V and has to stay above 7 V: 8 mA × 10 µs ÷ 1.2 V = 67 nF
+  near(high(at(68e-9)), 8.2, 0.02, 'H3: the peak'); near(8.2 - 1.2, 7, 1e-9, 'H3: 1.2 V to the lower edge');
+  const need = 8e-3 * 10e-6 / 1.2;
+  assert.deepEqual(C.filter(c => at(c).passed), C.filter(c => c >= need), 'every step from 67 nF up passes, none below');
+  const ok = C.filter(c => c >= need).map(at);
+  ok.forEach((r, k) => assert.ok(!k || r.metrics.power > ok[k - 1].metrics.power, 'H3: too large wastes power'));
+  assert.deepEqual(ok.map(r => r.stars), [3, 3, 2, 2, 2, 2, 2, 2], '68 nF and 100 nF get ★★★');
+});
+
+test('hint steps: spi-4 claims hold and the hinted circuit gets ★★★', () => {
+  says('spi-4', 1, /刚通电时电容是空的，两端 0 V/, /「充电要时间」那一关/);
+  says('spi-4', 2, /RST 却要干脆。让它去推一只反相器：输入爬过 2\.5 V 时，输出一下子翻到底/);
+  says('spi-4', 3, /通电时 RST 要高，反相器的输入就得先低后高/, /按 0\.7 × R × C 算，让它在 60 和 250 µs 正中间翻最稳/);
+  assert.equal(L('spi-1').title, '充电要时间');
+  const at = (r, c) => run('spi-4', valued('spi-4', { R1: r, C1: c })), { R, C } = L('spi-4').values;
+  // H2: without the inverter RST creeps, whichever way round R and C are
+  for (const w of [['C1.1-VDD.P', 'C1.2-R1.1', 'R1.2-GND.P'], ['R1.1-VDD.P', 'R1.2-C1.1', 'C1.2-GND.P']]) {
+    const mid = w[0] === 'C1.1-VDD.P' ? 'C1.2' : 'R1.2';
+    assert.equal(run('spi-4', volt('spi-4', [['R1', 'R'], ['C1', 'C']], w.concat([mid + '-OUT:RST.P']), { R1: 100e3, C1: 2.2e-9 })).passed, false, 'H2: RST straight off the capacitor');
+  }
+  // H3: the step left is which of the two goes to VDD: the other way round RST starts low
+  const swapped = run('spi-4', volt('spi-4', [['R1', 'R'], ['C1', 'C'], ['X1', 'INV']], ['C1.1-VDD.P', 'C1.2-R1.1', 'R1.2-GND.P', 'C1.2-X1.A', 'X1.Y-OUT:RST.P'], { R1: 100e3, C1: 2.2e-9 }));
+  assert.ok(!swapped.passed && swapped.rows.find(q => q.t > 20e-6).actual.RST < 0.5, 'H3: C to VDD: the wrong way round');
+  // … and 0.7 × R × C says when it turns: every pair well inside 60 … 250 µs passes, none outside
+  const pairs = pairsOf('spi-4', 'R1', 'C1', R, C);
+  assert.ok(pairs.length >= 20 && pairs.every(([r, c]) => 0.7 * r * c > 60e-6 && 0.7 * r * c < 250e-6));
+  for (const r of R) for (const c of C) if (0.7 * r * c > 90e-6 && 0.7 * r * c < 160e-6) assert.ok(pairs.some(p => p[0] === r && p[1] === c), 'H3: ' + r + ' Ω and ' + c + ' F turn in the middle');
+  near(0.7 * 100e3 * 2.2e-9, (60e-6 + 250e-6) / 2, 0.01, 'H3: the middle');
+  assert.equal(at(100e3, 2.2e-9).stars, 3, 'H3: … gets ★★★');
+});
+
+test('hint steps: spi-3 claims hold and the hinted circuit gets ★★★', () => {
+  says('spi-3', 1, /「记住一位」那一关，两只门围成圈会咬住自己的尾巴，停在 0 或 1/, /绕一圈回来时，总和原来相反/);
+  says('spi-3', 2, /圈里有偶数只，绕一圈又变回原样，安定了；有奇数只，绕一圈正好相反，永远安定不了/);
+  says('spi-3', 3, /每只反相器大约耽误 50 ns/, /一个来回要 0\.5 µs，圈里该有几只/);
+  assert.equal(L('seq-1').title, '记住一位');
+  const ring = n => run('spi-3', circ(Array.from({ length: n }, (_, i) => ['X' + (i + 1), 'INV']),
+    Array.from({ length: n }, (_, i) => 'X' + (i + 1) + '.Y-X' + ((i + 1) % n + 1) + '.A').concat(['X' + n + '.Y-OUT:OUT.P'])));
+  for (const n of [2, 4, 6]) { const m = ring(n).measures.OUT; assert.ok(!m || !m.period, 'H2: ' + n + ' inverters settle'); }
+  const T = [3, 5, 7].map(n => [n, ring(n).measures.OUT.period]);
+  T.forEach(([n, p]) => near(p, 2 * n * 50e-9, 0.05, 'H3: ' + n + ' inverters: two trips round of 50 ns each'));
+  // H3: the step left is the number
+  assert.deepEqual([1, 2, 3, 4, 5, 6, 7].filter(n => ring(n).passed), [5]);
+  assert.equal(ring(5).stars, 3);
+});
+
+test('hint steps: spi-5 claims hold and the hinted circuit gets ★★★', () => {
+  says('spi-5', 1, /两只反相器排成一串：第二只的输出就是 CLK，总和第一只的输入同相/);
+  says('spi-5', 2, /电容从 CLK 接回第一只反相器的输入：CLK 一翻，就把输入狠狠推过去一把/);
+  says('spi-5', 3, /得有一个电阻把输入慢慢拉回来/, /它的另一头接哪里，才总是往反方向拉？一拍大约是 2\.5 × R × C/);
+  assert.equal(L('spi-3').title, '停不下来的圈');
+  const chain = ['X1.Y-X2.A', 'X2.Y-OUT:CLK.P', 'C1.1-X2.Y', 'C1.2-X1.A', 'R1.1-X1.A'], parts = [['X1', 'INV'], ['X2', 'INV'], ['R1', 'R'], ['C1', 'C']];
+  const at = (end, r, c) => run('spi-5', volt('spi-5', parts, chain.concat(end ? ['R1.2-' + end] : []), { R1: r, C1: c }));
+  // H3: the step left is the resistor's other end: of all the places on the board only the first inverter's output works
+  assert.deepEqual([null, 'X2.Y', 'VDD.P', 'GND.P', 'X1.Y'].filter(end => at(end, 47e3, 100e-12).passed), ['X1.Y']);
+  assert.equal(at('X1.Y', 47e3, 100e-12).stars, 3);
+  const { R, C } = L('spi-5').values, pairs = pairsOf('spi-5', 'R1', 'C1', R, C);
+  assert.ok(pairs.length >= 8);
+  pairs.forEach(([r, c]) => near(at('X1.Y', r, c).measures.CLK.period, 2.5 * r * c, 0.05, 'H3: the period of ' + r + ' Ω and ' + c + ' F'));
+  // H1, H2: CLK is high exactly while the input of the first inverter is, and each turn pushes that input past the supply
+  const ref = at('X1.Y', 47e3, 100e-12), lv = L('spi-5'), c = volt('spi-5', parts, chain.concat(['R1.2-X1.Y']), { R1: 47e3, C1: 100e-12 });
+  const seen = ref.wave.t.filter(t => t > 5e-6).map(t => [t, SPICE.analog.view(lv, c, SPICE.analog.at(lv, ref, t)).volts]).map(([t, v]) => [v['X1.A'], v['X2.Y'], t]);
+  const apart = seen.reduce((sum, [a, clk, t], k) => sum + (k && (a > 2.5) !== (clk > 2.5) ? t - seen[k - 1][2] : 0), 0);   // the turns themselves, some 60 ns each
+  assert.ok(apart > 0 && apart < 0.06 * (seen[seen.length - 1][2] - seen[0][2]), 'H1: in phase, but for ' + apart + ' s');
+  assert.ok(Math.max(...seen.map(q => q[0])) > 6.5 && Math.min(...seen.map(q => q[0])) < -1.5, 'H2: pushed past 5 V and below 0');
 });

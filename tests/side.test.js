@@ -21,6 +21,10 @@ const PRELOAD = !!(globalThis.SPICE && globalThis.SPICE._extraLevelDirs);
 const ENV = Object.assign({}, process.env, { NODE_OPTIONS: '' });
 const MAIN = ['mos-1', 'mos-2', 'mos-3', 'mos-4', 'mos-5', 'gate-1', 'gate-2', 'gate-3', 'gate-4', 'gate-5', 'gate-6', 'gate-7', 'gate-8', 'add-1', 'add-2', 'add-3',
   'alu-1', 'alu-2', 'alu-3', 'alu-4', 'alu-5', 'alu-6', 'alu-7'];
+// ALL_MAIN: the main levels, each with a level file and a text (v1.5: tier 5, v1.6: tier 6); TODO: the story slots that are
+// still empty (待补), as TextPack.validate lists them for the built-in text.
+const ALL_MAIN = MAIN.concat(['seq-1', 'seq-2', 'seq-3', 'seq-4', 'seq-5', 'seq-6', 'seq-7'], ['can-1', 'can-2', 'can-3', 'can-4', 'can-5', 'can-6']);
+const TODO = TP.validate(TP.loadBuiltin()).todo;
 const FIX = ['mos-5s9', 'gate-1s8', 'gate-1s9'];
 const FILE = () => JSON.parse(fs.readFileSync(path.join(ROOT, 'text', 'story.zh-CN.json'), 'utf8'));
 const FIXTEXT = () => JSON.parse(fs.readFileSync(B.FIXTURE_TEXT, 'utf8'));
@@ -33,7 +37,7 @@ test('levels.js: MAIN_LEVELS, sideLevelsOf and the order of LEVELS (fixtures)', 
   const S = B.assemble({ fixtures: true });
   const ids = plain(S.LEVELS.map(l => l.id));
   for (const id of FIX) assert.ok(ids.includes(id), id);
-  assert.deepEqual(plain(S.MAIN_LEVELS.map(l => l.id)), MAIN);
+  assert.deepEqual(plain(S.MAIN_LEVELS.map(l => l.id)), ALL_MAIN);
   // (the game's own side levels, s1 … s3, sit before the fixtures' s8 and s9)
   const own = plain(B.assemble().LEVELS.map(l => l.id));
   assert.deepEqual(ids.filter(id => !FIX.includes(id)), own, 'the game\'s levels, and the fixtures');
@@ -63,7 +67,7 @@ test('levels.js: MAIN_LEVELS, sideLevelsOf and the order of LEVELS (fixtures)', 
 test('levels.js: the game without fixtures has no fixture level, and the normal build does not hold them', () => {
   const S = B.assemble();
   for (const id of FIX) assert.ok(!S.LEVELS.some(l => l.id === id), id);
-  assert.deepEqual(plain(S.MAIN_LEVELS.map(l => l.id)), MAIN);
+  assert.deepEqual(plain(S.MAIN_LEVELS.map(l => l.id)), ALL_MAIN);
   if (!PRELOAD) assert.ok(!((globalThis.SPICE || {})._levelDefs || []).some(l => FIX.includes(l.id)), 'assemble() leaves Node\'s globals alone');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'spice-side-'));
   const a = B.build({ out: path.join(dir, 'a.html'), quiet: true }), b = B.build({ out: path.join(dir, 'b.html'), quiet: true, fixtures: true });
@@ -127,8 +131,11 @@ test('levels.js: whatever the text holds, a side level gets no dialogue (and its
 
 // ------------------------------------------------------------------ level ids
 test('textpack: level ids come from the built-in text; parse, side or main, play order', () => {
-  assert.deepEqual(TP.MAIN_LEVEL_IDS, MAIN);
-  assert.deepEqual(TP.LEVEL_IDS.filter(id => !TP.isSideId(id)), MAIN);
+  assert.deepEqual(TP.MAIN_LEVEL_IDS, ALL_MAIN);
+  assert.deepEqual(TP.LEVEL_IDS.filter(id => !TP.isSideId(id)), ALL_MAIN);
+  assert.deepEqual(TP.parseLevelId('seq-7'), { prefix: 'seq', n: 7, side: 0, parent: null });
+  assert.deepEqual(TP.parseLevelId('can-6'), { prefix: 'can', n: 6, side: 0, parent: null });
+  assert.deepEqual(TP.sortLevelIds(['can-2', 'seq-2', 'alu-7s1', 'can-1', 'seq-1', 'alu-7']), ['alu-7', 'alu-7s1', 'seq-1', 'seq-2', 'can-1', 'can-2'], 'tier 5 comes after the 运算器 tier, tier 6 after that');
   if (!PRELOAD) assert.deepEqual(TP.LEVEL_IDS, Object.keys(TP.loadBuiltin().levels), 'LEVEL_IDS = the built-in text\'s levels, in its (play) order');
   assert.deepEqual(TP.parseLevelId('gate-4s2'), { prefix: 'gate', n: 4, side: 2, parent: 'gate-4' });
   assert.deepEqual(TP.parseLevelId('add-1'), { prefix: 'add', n: 1, side: 0, parent: null });
@@ -138,7 +145,7 @@ test('textpack: level ids come from the built-in text; parse, side or main, play
     ['mos-5', 'mos-5s9', 'gate-1', 'gate-1s8', 'gate-1s9', 'gate-2', 'gate-10', 'add-1']);
   assert.deepEqual(TP.levelIds({ levels: { 'gate-1s8': {}, _n: 1 } }).filter(id => id === 'gate-1s8' || id === 'gate-1' || id === 'gate-2'), ['gate-1', 'gate-1s8', 'gate-2'], 'a base\'s ids are sorted in');
   assert.deepEqual(TP.levelIds(null, { levelIds: ['gate-1s8', 'gate-1'] }), ['gate-1', 'gate-1s8'], 'opts.levelIds is the authority');
-  assert.deepEqual(fixIds().slice().sort(), MAIN.concat(FIX, Object.keys(TP.loadBuiltin().levels).filter(TP.isSideId)).sort(), 'levelFileIds: the level files, plus the extra folders');
+  assert.deepEqual(fixIds().slice().sort(), ALL_MAIN.concat(FIX, Object.keys(TP.loadBuiltin().levels).filter(TP.isSideId)).sort(), 'levelFileIds: the level files, plus the extra folders');
   assert.deepEqual(TP.levelFileIds().slice().sort(), Object.keys(TP.loadBuiltin().levels).sort(), 'every level file has text and every text a level file');
 });
 
@@ -150,12 +157,12 @@ test('textpack: loadBuiltin merges text/side-*.json over the story file, in play
   fs.writeFileSync(path.join(dir, 'notes.json'), '{ "levels": { "gate-2s1": { "client": "不读", "brief": "不读。" } } }');
   fs.writeFileSync(path.join(dir, 'side-.json'), '{ nope');
   const p = TP.loadBuiltin({ dir });
-  assert.deepEqual(Object.keys(p.levels), ['mos-1', 'mos-2', 'mos-3', 'mos-4', 'mos-5', 'mos-5s9', 'gate-1', 'gate-1s8', 'gate-1s9'].concat(MAIN.slice(6)));
+  assert.deepEqual(Object.keys(p.levels), ['mos-1', 'mos-2', 'mos-3', 'mos-4', 'mos-5', 'mos-5s9', 'gate-1', 'gate-1s8', 'gate-1s9'].concat(ALL_MAIN.slice(6)));
   assert.deepEqual(p.levels['gate-1s8'], { client: '甲', brief: '甲的活。', fact: '甲。', keep: ['甲的活'] });
   assert.deepEqual(p.levels['gate-1s9'], { client: '乙', brief: '乙的活。', fact: '' }, 'files merge in name order (side-b over side-a); a missing fact is empty');
   assert.deepEqual(p.levels['gate-1'], FILE().levels['gate-1']);
   assert.deepEqual(TP.sideFiles({ dir }).map(f => path.basename(f)), ['side-a.json', 'side-b.json']);
-  assert.deepEqual(TP.validate(p, null, { levelIds: MAIN.concat('gate-1s8', 'gate-1s9', 'mos-5s9') }), { errors: [], warnings: [] });
+  assert.deepEqual(TP.validate(p, null, { levelIds: ALL_MAIN.concat('gate-1s8', 'gate-1s9', 'mos-5s9') }), { errors: [], warnings: [], todo: TODO });
   // a broken side file names itself
   fs.writeFileSync(path.join(dir, 'side-c.json'), '{\n  "levels": {\n    "gate-1s8": { "client": "甲" "brief": "x" }\n  }\n}');
   assert.throws(() => TP.loadBuiltin({ dir }), /side-c\.json is not valid JSON \(line 3, column \d+\)/);
@@ -165,7 +172,7 @@ test('textpack: loadBuiltin merges text/side-*.json over the story file, in play
 // ------------------------------------------------------------------ validate
 test('validate: a complete text needs every level the game has, side levels too', () => {
   const full = withFix(), ids = fixIds();
-  assert.deepEqual(TP.validate(full, null, { levelIds: ids }), { errors: [], warnings: [] });
+  assert.deepEqual(TP.validate(full, null, { levelIds: ids }), { errors: [], warnings: [], todo: TODO });
   // the story file alone, when the game has side levels: each one is missing
   const res = TP.validate(TP.loadBuiltin(), null, { levelIds: ids });
   assert.deepEqual(res.errors.map(e => e.path), ['levels.mos-5s9', 'levels.gate-1s8', 'levels.gate-1s9']);
@@ -181,7 +188,7 @@ test('validate: a complete text needs every level the game has, side levels too'
     assert.deepEqual(TP.validate(p, null, { levelIds: ids }).errors.map(e => e.path), ['levels.gate-1s8.' + f]);
   }
   const p2 = withFix(); p2.levels['gate-1s8'].fact = ''; delete p2.levels['mos-5s9'].fact;
-  assert.deepEqual(TP.validate(p2, null, { levelIds: ids }), { errors: [], warnings: [] });
+  assert.deepEqual(TP.validate(p2, null, { levelIds: ids }), { errors: [], warnings: [], todo: TODO });
   // a main level's fact still must be there, and an empty one is still a warning
   const p3 = withFix(); p3.levels['gate-1'].fact = '';
   assert.deepEqual(TP.validate(p3, null, { levelIds: ids }).warnings.map(w => w.path), ['levels.gate-1.fact']);
@@ -220,7 +227,7 @@ test('validate: a pack with the 16 main levels only (v1.1) is fine against a tex
   assert.ok(!Object.keys(v11.levels).some(TP.isSideId) || true);
   FIX.forEach(id => delete v11.levels[id]);
   v11.levels['gate-1'].fact = '改过的小知识。';
-  assert.deepEqual(TP.validate(v11, base), { errors: [], warnings: [] });
+  assert.deepEqual(TP.validate(v11, base), { errors: [], warnings: [], todo: [] });
   const m = TP.merge(base, v11);
   assert.equal(m.levels['gate-1'].fact, '改过的小知识。');
   for (const id of FIX) assert.deepEqual(m.levels[id], base.levels[id], id + ' keeps the built-in text');
@@ -315,7 +322,7 @@ test('build --fixtures writes dist/SPICE-fixtures.html and leaves dist/SPICE-MVP
   const ctx = vm.createContext({ console });
   for (const m of html.matchAll(/<script>\n([\s\S]*?)\n<\/script>/g)) { if (/==== (editor|portraits|art|artpack|transition|ui)\b|==== art\//.test(m[1].slice(0, 80))) continue; vm.runInContext(m[1].replace(/<\\\/script/g, '</script'), ctx); }
   assert.deepEqual(plain(ctx.SPICE.LEVELS.map(l => l.id)).filter(id => FIX.includes(id)), FIX);
-  assert.equal(ctx.SPICE.MAIN_LEVELS.length, MAIN.length);
+  assert.equal(ctx.SPICE.MAIN_LEVELS.length, ALL_MAIN.length);
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
@@ -337,7 +344,7 @@ test('tools/check-text.js: the default check reads text/side-*.json and wants te
   fs.copyFileSync(B.FIXTURE_TEXT, path.join(dir, 'text', 'side-zz-fixture.json'));
   const ok = tool([]);
   assert.equal(ok.status, 0, ok.stdout);
-  assert.match(ok.stdout, /text\/side-\*\.json）：0 处错误，0 条提醒；完整文本/);
+  assert.match(ok.stdout, new RegExp('text/side-\\*\\.json）：0 处错误，0 条提醒，' + TODO.length + ' 处待补；完整文本'));
   // a rewrite that changes a main level and a side level: each goes back to its own file
   const part = path.join(dir, 'part.json');
   fs.writeFileSync(part, JSON.stringify({ format: 'spice-story-text', version: 1, levels: { 'gate-2': { fact: '两个输入都为 1，与门才输出 1。' }, 'gate-1s8': { brief: '老周的伞灯坏了。用新入库的非门替他接一个。' } } }));

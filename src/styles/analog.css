@@ -1,0 +1,175 @@
+/* The analog levels (v1.6, CONTRACT §8 'The analog board'): star lines, value strip, scan bar, the small sheet of a phone
+   and the goal above the board. ui-analog.js builds them. */
+
+/* ---------- 任务: the two star lines stand between the goal and the sheet ---------- */
+.an-goals { display:flex; flex-direction:column; gap:4px; font-size:13px; color:var(--muted); }
+.an-goals .row { display:flex; flex-wrap:wrap; align-items:center; gap:2px 8px; }   /* 「现在」 on a row of its own in a language with longer words */
+.an-goals .st { display:inline-flex; width:47px; flex:none; }
+.an-goals .st svg { width:15px; height:15px; flex:none; }
+.an-goals .w { min-width:0; }
+.an-goals .now { margin-left:auto; font-family:var(--font-mono); font-size:12px; color:var(--good); white-space:nowrap; }
+.an-goals .now.over { color:var(--warn); }
+.p-info .scroll.analog { gap:12px; }
+.lv.analog .goal .txt { text-wrap:balance; }
+
+/* ---------- 电路 ----------
+   .an-mid is everything between the 零件栏 and the toolbar. Its three ways to stand (--an-lay: under, column, side) are set by
+   the media queries at the end; the classes tall, text and flat come from ui-analog.js arrange(), which knows the room.
+   Heights that arrange() counts with: strip 70 (flat 52), bar 48 (above 52), goal 18 a line + 18. */
+.an-mid { --an-lay:under; --foot:118px; position:relative; display:flex; flex-direction:column; flex:1; min-width:0; min-height:0; }
+.an-mid:has(> .an-scan.above) { --foot:122px; }
+.an-mid.flat { --foot:104px; }
+.an-strip, .an-scan { flex:none; position:relative; min-width:0; border-top:1px solid var(--line); user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
+
+/* the value strip: what is selected, its value, what flows now; under it − slider ＋ */
+.an-strip { height:70px; padding:3px 10px; container:strip / inline-size; }
+.vs-t { display:flex; align-items:baseline; gap:8px; height:19px; line-height:19px; overflow:hidden; font-size:13px; white-space:nowrap; }
+.vs-t b { flex:none; font-family:var(--font-mono); }
+.vs-n { flex:none; }
+.vs-v { flex:none; font-family:var(--font-mono); font-weight:700; color:var(--cyan); }
+.vs-v:empty { display:none; }
+/* pieces that do not fit go to a second line, which nobody sees: the power first, then the current */
+.vs-now, .vs-live { display:flex; flex-wrap:wrap; overflow:hidden; min-width:0; font-size:12.5px; color:var(--muted); }
+.vs-now { flex:1 1 0; height:19px; }
+.vs-now span, .vs-live span { flex:none; white-space:pre; line-height:19px; }
+.vs-now:empty { display:none; }   /* no numbers (a short circuit): an empty box would push the words beside it down */
+.vs-c { display:flex; align-items:center; gap:10px; height:44px; }
+.vs-live { display:none; height:19px; margin-top:12px; font-size:13px; color:var(--text); }
+.vs-none { display:none; position:absolute; inset:0; align-items:center; justify-content:center; gap:8px; padding:0 10px; font-size:13px; color:var(--muted); }
+.vs-none svg { flex:none; width:18px; height:18px; color:var(--cyan); }
+.vs-none span { text-wrap:balance; word-break:keep-all; overflow-wrap:anywhere; }
+.an-strip[data-kind="none"] > .vs-none { display:flex; }
+.an-strip[data-kind="none"] > .vs-t, .an-strip[data-kind="none"] > .vs-c, .an-strip[data-kind="fixed"] > .vs-c { display:none; }
+.an-strip[data-kind="fixed"] > .vs-live { display:flex; }
+
+/* − ＋ ▶: pressed in a box of 44 px and more, drawn a little smaller */
+.an-strip .vs-b, .an-scan .sc-b { position:relative; z-index:0; flex:none; width:48px; min-width:48px; height:44px; min-height:44px; padding:0; border:0; background:none; box-shadow:none;
+  display:inline-flex; align-items:center; justify-content:center; color:var(--cyan); touch-action:none; }
+.an-strip .vs-b::before, .an-scan .sc-b::before { content:''; position:absolute; z-index:-1; inset:3px 0; border:1px solid var(--line-2); border-radius:7px; background:rgba(28,43,86,.5); transition:background .12s; }
+.an-strip .vs-b { font-size:22px; line-height:1; font-family:var(--font-ui); }
+.an-scan .sc-b svg { width:18px; height:18px; }
+@media (hover:hover) { .an-strip .vs-b:hover::before, .an-scan .sc-b:hover::before { border-color:var(--cyan); } }
+.an-strip .vs-b:active::before, .an-scan .sc-b:active::before { background:rgba(57,230,255,.28); border-color:var(--cyan); }
+.an-strip .vs-b:disabled, .an-scan .sc-b:disabled { opacity:.35; }
+
+/* a slider: .an-r draws the rail with a mark at each place (--n) and what is filled (--p), the range input on it the thumb */
+.an-r { --c:var(--cyan); --glow:rgba(57,230,255,.5); --p:0; --n:2; --rt:0px; position:relative; flex:1; min-width:0; height:44px; }
+.an-r::before, .an-r::after { content:''; position:absolute; left:11px; top:calc(var(--rt) + (100% - var(--rt)) / 2); pointer-events:none; }
+.an-r::before { right:11px; height:14px; margin-top:-7px;
+  background:linear-gradient(90deg, #4a68a8 2px, transparent 2px) 0 50% / calc((100% - 2px) / (var(--n) - 1)) 12px repeat-x, linear-gradient(#27407a, #27407a) 0 50% / 100% 4px no-repeat; }
+.an-r.smooth::before { background:linear-gradient(#27407a, #27407a) 0 50% / 100% 4px no-repeat; }
+.an-r::after { width:calc((100% - 24px) * var(--p)); height:4px; margin-top:-2px; border-radius:2px; background:var(--c); opacity:.75; }
+.an-range { -webkit-appearance:none; appearance:none; position:absolute; z-index:1; inset:0; width:100%; height:100%; box-sizing:border-box; margin:0; padding:var(--rt) 0 0; background:none; border:0; outline:0; cursor:pointer; touch-action:none; }
+.an-range::-webkit-slider-runnable-track { height:24px; background:none; border:0; }
+.an-range::-moz-range-track { height:24px; background:none; border:0; }
+.an-range::-webkit-slider-thumb { -webkit-appearance:none; appearance:none; box-sizing:border-box; width:24px; height:24px; border:0; border-radius:50%; background:var(--c); box-shadow:0 0 0 4px rgba(7,11,24,.55), 0 0 14px 3px var(--glow); }
+.an-range::-moz-range-thumb { box-sizing:border-box; width:24px; height:24px; border:0; border-radius:50%; background:var(--c); box-shadow:0 0 0 4px rgba(7,11,24,.55), 0 0 14px 3px var(--glow); }
+.an-range:focus-visible::-webkit-slider-thumb { box-shadow:0 0 0 3px var(--bg), 0 0 0 5px var(--c); }
+.an-range:focus-visible::-moz-range-thumb { box-shadow:0 0 0 3px var(--bg), 0 0 0 5px var(--c); }
+.an-r:has(:disabled) { opacity:.45; }
+
+/* the scan bar: ▶, one place a line of the sheet, what the supply and OUT are there */
+.an-scan { height:48px; padding:0 10px; display:flex; align-items:center; gap:10px; transition:background .45s ease-out, box-shadow .45s ease-out; }
+.an-scan .an-r { --c:var(--amber); --glow:rgba(255,182,39,.45); }
+.an-scan .sc-b { width:44px; min-width:44px; }
+.sc-t { flex:none; display:flex; gap:14px; font-family:var(--font-mono); font-size:12.5px; line-height:17px; white-space:nowrap; }
+.sc-w { display:inline-grid; }
+.sc-w > * { grid-area:1 / 1; font-style:normal; }
+.sc-w > i { visibility:hidden; }
+.sc-at { color:var(--amber); }
+.sc-at > span { display:flex; min-width:0; }
+.sc-at > span > span { flex:none; white-space:pre; }
+.sc-at > span > span:nth-last-child(2) { flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; }
+.sc-out { color:var(--cyan); }
+.sc-p { color:var(--muted); }
+.an-scan.flash { background:rgba(255,182,39,.3); box-shadow:inset 0 0 0 1px var(--amber); transition-duration:0s; }   /* a supply on the board was tapped */
+
+/* flat: the words of the strip and of the bar stand above their sliders; above: those of the bar alone, where they are too
+   long to stand beside it. What has no room there ends in 「…」: the name, never a number */
+.an-mid.flat .an-strip, .an-scan.above { height:52px; }
+.an-mid.flat .an-strip { padding:0 10px; }
+.an-mid.flat .an-strip .an-r, .an-scan.above .an-r { height:51px; --rt:20px; }
+.an-mid.flat .vs-c { height:51px; }
+.an-mid.flat .vs-t { position:absolute; z-index:2; left:68px; right:68px; top:5px; height:16px; line-height:16px; justify-content:center; pointer-events:none; }
+.an-mid.flat .vs-n { flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; }
+.an-mid.flat .vs-now { display:none; }
+.an-mid.flat .an-strip[data-kind="fixed"] > .vs-t { left:10px; right:10px; top:6px; height:18px; justify-content:flex-start; }
+.an-mid.flat .an-strip[data-kind="fixed"] .vs-now { display:flex; }
+.an-mid.flat .vs-live { position:absolute; left:10px; right:10px; bottom:6px; margin:0; }
+.an-scan.above .sc-out { flex:none; justify-items:end; }
+.an-scan.above .sc-at { min-width:0; grid-template-columns:minmax(0, auto); }
+.an-scan.above .sc-at > * { overflow:hidden; }
+.an-scan.above .sc-t { position:absolute; z-index:2; left:66px; right:12px; top:5px; height:16px; line-height:16px; font-size:12px; justify-content:space-between; gap:8px; pointer-events:none; }
+
+/* the sheet without its numbers */
+.an-small { display:none; position:relative; flex:none; padding:0 6px 4px; }
+.an-small .an-paper { height:100%; }
+.an-mid.tall .an-small { display:block; height:var(--sheet-h, 195px); }
+/* no room for it: it lies over the board while a finger is on the value strip, and while a run prints */
+.an-mid.peek .an-small { display:block; position:absolute; z-index:6; inset:0 0 var(--foot) 0; height:auto; padding:6px; background:var(--bg); animation:an-in .12s ease-out; }
+.an-mid.peek.leave .an-small { opacity:0; transition:opacity .15s ease-in; }
+.an-mid.peek.guide { --foot:160px; }   /* the guide talks about it: room for its bubble under it */
+.an-mid.peek .hint-card, .an-mid.peek .chip-row { visibility:hidden; }
+@keyframes an-in { from { opacity:0; } }
+
+/* ---------- the goal above the board, and under it what is wrong with the circuit ---------- */
+.lv.analog .goal-chip { left:6px; top:6px; max-width:calc(100% - 12px); padding:3px 10px; font-size:13px; line-height:18px; }
+.gc-t { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:var(--gl, none); overflow:hidden; text-wrap:pretty; }
+.gc-m { display:none; color:var(--warn); text-wrap:balance; }
+.gc-m.bad { color:var(--bad); }
+.gc-v { display:none; position:absolute; right:6px; top:4px; width:16px; height:16px; color:var(--muted); }
+.gc-v svg { display:block; width:16px; height:16px; }
+.an-goal.note .gc-m { display:block; }
+.an-goal.nogoal .gc-t { display:none; }
+.lv.analog .an-goal.cut { pointer-events:auto; cursor:pointer; padding-right:26px; }
+.an-goal.cut .gc-v { display:block; }
+.an-goal.pill .gc-t b { margin-right:0; }
+.an-goal.pill:not(.open) .gc-t span { display:none; }
+.an-goal.pill.open .gc-t b { margin-right:6px; }
+.an-goal.open { z-index:8; background:rgba(7,11,24,.96); border-color:var(--amber); }
+.an-goal.open .gc-t { display:block; }
+.an-goal.open .gc-v { transform:rotate(180deg); }
+/* the status line stands in the corner of the board and never reaches its middle, where GND is. Beside the small sheet, which
+   has the same words, it only speaks to a screen reader */
+.lv.analog .live-chip { max-width:calc(50% - 30px); font-family:var(--font-ui); font-size:13px; line-height:18px; padding:4px 9px; text-wrap:balance; }
+.an-mid.note-top .live-chip { display:none; }
+.an-mid.tall .live-chip { position:absolute; clip-path:inset(50%); }
+/* no status line in the corner of an upright phone: the red card goes down to the edge of the board, off the supplies and OUT */
+.an-mid:is(.tall, .note-top) > .canvas-wrap { --chip-h:-8px !important; }
+
+/* the card of a part: its numbers and what flows now, a row each; the text ends its rows between clauses */
+.part-tip.analog { max-width:min(336px, calc(100vw - 12px)); }
+.part-tip.analog :is(.pt-stat, .pt-desc) { word-break:keep-all; overflow-wrap:anywhere; }
+
+/* the bubbles of a guided analog level: lines of one length, on a narrow phone too */
+.tut-layer.analog .tut-bubble .txt { text-wrap:balance; }
+
+/* ---------- the three ways ---------- */
+/* a narrow board beside the 任务 panel (900 × 700): the bar keeps its length, the 总功率 goes */
+@container main (max-width:600px) { .sc-p { display:none; } }
+/* 「M1 25 µm」 between − and ＋ on a small phone on its side: no room for 「P 型晶体管」 */
+@container strip (max-width:290px) { .an-strip[data-kind="value"] .vs-n { display:none; } }
+@container strip (max-width:230px) { .vs-c { gap:4px; } .an-mid.flat .vs-t { left:60px; right:60px; gap:4px; font-size:12px; } }
+/* split: the 任务 tab beside the board has the goal; with the 网表 there it is a word in the corner of the board */
+@media (max-width:1199px), (max-height:500px) {
+  .lv.analog[data-side="info"] .goal-chip { display:none; }
+}
+/* one column */
+@media (max-width:819px), (max-width:1199px) and (orientation:portrait) {
+  .an-mid { --an-lay:column; }
+  .lv.analog .goal-chip, .lv.analog[data-side="info"] .goal-chip { display:block; }
+  .an-scan:not(.above) .sc-t { flex-direction:column; gap:0; font-size:12px; }
+  .sc-p { display:none; }
+}
+/* a phone on its side: the small sheet beside the board, strip and bar in one row */
+@media (max-height:500px) and (orientation:landscape) {
+  .an-mid { --an-lay:side; display:grid; grid-template-columns:45% minmax(0,1fr) var(--sheet-w, 240px); grid-template-rows:minmax(0,1fr) 52px; }
+  .an-mid > .canvas-wrap { grid-area:1 / 1 / 2 / 3; }
+  .an-mid > .an-strip { grid-area:2 / 1; }
+  .an-mid > .an-scan { grid-area:2 / 2 / 3 / 4; border-left:1px solid var(--line); }
+  .an-mid > .an-small { display:block; grid-area:1 / 3; min-width:0; min-height:0; padding:4px 4px 4px 0; }
+  .lv.analog .goal-chip, .lv.analog[data-side="info"] .goal-chip { display:block; }
+  .lv.analog .live-chip { position:absolute; clip-path:inset(50%); }
+  .sc-p { display:none; }
+  .tut-layer.analog .tut-bubble:not(.dock, [data-until="scanned"]) { width:min(400px, calc(100vw - 323px)); }   /* as wide as the board beside the sheet, unless the bubble is about the bar and the board */
+}

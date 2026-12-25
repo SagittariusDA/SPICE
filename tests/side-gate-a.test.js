@@ -494,7 +494,8 @@ function canon(names, rows, col, maxDep) {
   });
 }
 const MAX_SIDE_INPUTS = Math.max(...IDS.map(id => L(id).inputs.length));
-const fnsOf = lv => lv.outputs.map(o => canon(lv.inputs, lv.tests.map(t => t.inputs), lv.tests.map(t => t.expected[o]), MAX_SIDE_INPUTS)[0]);
+// (v1.6, v1.7: a level in volts computes no function of 0 and 1)
+const fnsOf = lv => (lv.mode === 'analog' ? [] : lv.outputs).map(o => canon(lv.inputs, lv.tests.map(t => t.inputs), lv.tests.map(t => t.expected[o]), MAX_SIDE_INPUTS)[0]);
 
 // A column a side level may share with a later main level, and why. v1.4: alu-4's P3 is 1 only at 3 × 3, so it is the
 // AND of all four bits, gate-2s2's whole lesson (the AND tree). alu-4's step is that the first HA's carry already is

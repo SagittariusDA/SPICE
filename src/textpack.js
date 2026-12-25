@@ -17,14 +17,16 @@
   const VERSION = 1;
   const FILE_NAME = 'story.zh-CN.json';
   const CHARACTER_KEYS = ['delta', 'xiaofu', 'rewop', 'latot', 'narrator'];
-  const TIER_KEYS = ['mos', 'gate', 'adder', 'alu'];
+  const TIER_KEYS = ['mos', 'gate', 'adder', 'alu', 'seq', 'can', 'spi', 'cpu', 'vhdl', 'fpga', 'mc', 'mod'];
   // Level ids are not listed here: they are the ids of the built-in text (v1.2; levelIds below). An id is
   // <tier prefix>-<n> for a main level and <main id>s<n> for a side level (支线练习关, CONTRACT §13).
-  // The continuation is checked against its own level list. An ordinary rewrite of
-  // the four-tier demo still cannot introduce a tier or a level by misspelling a key.
-  const NEXT_TIERS = ['seq', 'can', 'spi', 'cpu', 'vhdl', 'fpga', 'mc', 'mod'];
-  const LEVEL_PREFIXES = ['mos', 'gate', 'add', 'alu'].concat(NEXT_TIERS);
-  const tierKeysFor = ids => TIER_KEYS.concat(NEXT_TIERS.filter(k => ids.some(id => id.startsWith(k + '-'))));
+  // The tiers of the story that have no levels yet. Their texts (text/story.t7-t12.zh-CN.json, made from the
+  // manuscripts by tools/story-from-markdown.js) are checked against their own level list. An ordinary rewrite of the
+  // game's text still cannot introduce a tier or a level by misspelling a key. A tier that gets its levels moves from
+  // here to TIER_KEYS.
+  const NEXT_TIERS = []; // every tier of the story has its levels now
+  const LEVEL_PREFIXES = ['mos', 'gate', 'add', 'alu', 'seq', 'can', 'spi', 'cpu', 'vhdl', 'fpga', 'mc', 'mod'].concat(NEXT_TIERS); // id prefix per tier, in tier order
+  const tierKeysFor = (ids) => TIER_KEYS.concat(NEXT_TIERS.filter((k) => ids.some((id) => id.startsWith(k + '-'))));
   const LEVEL_ID_RE = /^([a-z]+)-(\d+)(?:s(\d+))?$/;
   const TOP_KEYS = ['format', 'version', 'lang', 'game', 'characters', 'tiers', 'prologue', 'levels', 'epilogue'];
   const GAME_FIELDS = ['title', 'subtitle'];
@@ -35,7 +37,13 @@
   const LEVEL_LINE_FIELDS = ['before', 'after'];
   const NO_LINE_FIELDS = []; // a side level has no dialogue scenes
   const MAX_LINE_CHARS = 60;
-  const LAST_EPILOGUE_LINE = '未完待续 · 下一层级：时序与存储器';
+  const LAST_EPILOGUE_LINE = '未完待续 · 下一层级：微处理器';
+  // Story slots (v1.5): a tier's intro / outro and a main level's client, brief, before and after may be EMPTY in the
+  // built-in text ("" or []): the text is written later. The game skips an empty scene, shows the goal for an
+  // empty brief and no client line for an empty client; validate lists the empty slots as `todo`, not as errors.
+  const TODO = '待补';
+  const EMPTIED = '这里原来有文字，留空会让游戏跳过它';
+  const LEVEL_SLOT_TEXT = ['client', 'brief'];
   const NOTICE_KEY = 'spice.text.notice'; // sessionStorage, v1.1: removed with the stored text (dropStored)
   const NOT_UTF8 = '文件不是 UTF-8 编码，请另存为 UTF-8 再试';
   const SIDE_FILE_RE = /^side-[\w-]+\.json$/; // text/side-<group>.json: the side levels' text (CONTRACT §13)
@@ -154,8 +162,8 @@
     if (opts && Array.isArray(opts.levelIds)) return sortLevelIds(opts.levelIds.slice());
     return sortLevelIds(idsIn(base).concat(idsIn(builtinText())));
   }
-  // A complete set of continuation tiers can be checked and merged offline before
-  // the puzzles exist. The build supplies the real ids, which always take priority.
+  // A complete set of the tiers to come can be checked and merged offline before their puzzles exist.
+  // The build supplies the real ids, which always take priority.
   function storyIds(base, pack, opts) {
     const ids = levelIds(base, opts);
     if ((opts && Array.isArray(opts.levelIds)) || !isObj(pack) || !isObj(pack.tiers)
@@ -241,24 +249,44 @@
   // ---------------------------------------------------------------- validate
   // validate(pack, base): pack may be partial (an import, or one part of a rewrite) and is checked against the
   // built-in text `base`. validate(pack) with no base checks a complete file (the built-in one): every key must
-  // be there. Returns { errors: [{ path, message }], warnings: [{ path, message }] }.
+  // be there. Returns { errors: [{ path, message }], warnings: [{ path, message }], todo: [{ path, message: '待补' }] }.
+  // todo (v1.5): the story slots a complete text leaves empty (a tier's intro / outro, a main level's client, brief,
+  // before, after): they are neither errors nor warnings. A partial pack has no todo list of its own (always []):
+  // a slot it leaves empty is a warning when the built-in text has text there (it cannot be emptied), and nothing
+  // when the built-in slot is empty too.
+  // A complete text may hold the story slots of a main level that has no level file yet (opts.levelIds does not
+  // name it), as long as all four are empty: the slots are reserved, and counted as todo.
   // opts.levelIds: the ids of the levels the game has (default: levelIds(base)). With it, a level that `base` does
   // not have yet (a new side level's text) must bring its client and brief.
   function validate(pack, base, opts) {
-    const errors = [], warnings = [];
+    const errors = [], warnings = [], todo = [];
     let LEVEL_IDS = storyIds(base, pack, opts);
     if (!LEVEL_IDS.length) LEVEL_IDS = sortLevelIds(idsIn(pack)); // no reference at all (a sandbox): the pack's own ids
-    const MAIN_IDS = LEVEL_IDS.filter((id) => !isSideId(id));
-    const tierKeys = tierKeysFor(MAIN_IDS);
-    const finale = MAIN_IDS.includes('mod-5');
+    let MAIN_IDS = LEVEL_IDS.filter((id) => !isSideId(id));
     const strictNew = !!(opts && Array.isArray(opts.levelIds));
     const err = (path, message) => errors.push({ path: path, message: message });
     const warn = (path, message) => warnings.push({ path: path, message: message });
     const full = !base;
     if (!isObj(pack)) {
       err('', '文本包必须是一个 JSON 对象（以 { 开头、以 } 结尾），现在是' + typeName(pack) + '。');
-      return { errors: errors, warnings: warnings };
+      return { errors: errors, warnings: warnings, todo: todo };
     }
+    // reserved slots: a main level of the text with no level file yet, every story slot empty
+    if (full && isObj(pack.levels)) {
+      const blank = (v) => v === undefined || (typeof v === 'string' && !v.trim()) || (Array.isArray(v) && !v.length);
+      const reserved = idsIn(pack).filter((id) => LEVEL_IDS.indexOf(id) < 0 && !isSideId(id) && isObj(pack.levels[id]) &&
+        LEVEL_SLOT_TEXT.concat(LEVEL_LINE_FIELDS).every((f) => blank(pack.levels[id][f])));
+      if (reserved.length) { LEVEL_IDS = sortLevelIds(LEVEL_IDS.concat(reserved)); MAIN_IDS = LEVEL_IDS.filter((id) => !isSideId(id)); }
+    }
+    const tierKeys = tierKeysFor(MAIN_IDS);
+    const finale = TIER_KEYS.includes('mod'); // the text holds the end of the story: no teaser, and mod-5 runs into the epilogue
+    // an empty story slot at `path`; filled: what the built-in text has there (undefined when it has no such key)
+    const slot = (path, filled) => {
+      if (full) todo.push({ path: path, message: TODO });
+      else if (typeof filled === 'string' && filled.trim()) warn(path, EMPTIED + '。');
+      else if (Array.isArray(filled) && filled.length) warn(path, '这里原来有台词，留空不会删掉它们：合并时保留原来的这一场。');
+    };
+    const baseAt = (a, b, c) => { const o = base && isObj(base[a]) && isObj(base[a][b]) ? base[a][b] : null; return o ? o[c] : undefined; };
 
     const unknownKey = (path, k, allowed) => {
       if (noteKey(k)) return;
@@ -277,15 +305,19 @@
         warn(path, '对话里出现了屏幕方位词「' + POSITION_WORDS.exec(s)[0] + '」；手机和电脑上的布局不同，请不要用方位指代界面。原文：「' + clip(s, 30) + '」');
       }
     };
-    const checkText = (path, v, label, allowEmpty) => {
+    // isSlot: a story slot (may be empty: slot()); given as the built-in value's holder { filled }
+    const checkText = (path, v, label, allowEmpty, isSlot) => {
       if (typeof v !== 'string') { err(path, label + '必须是字符串，现在是' + typeName(v) + '。'); return false; }
-      if (!v.trim()) { if (!allowEmpty) warn(path, label + '是空的。'); return true; }
+      if (!v.trim()) { if (isSlot) slot(path, isSlot.filled); else if (!allowEmpty) warn(path, label + '是空的。'); return true; }
       checkProse(path, v, false);
       return true;
     };
-    const checkLines = (path, v, label) => {
+    const checkLines = (path, v, label, isSlot) => {
       if (!Array.isArray(v)) { err(path, label + '必须是数组（每一项是 { "who": …, "text": … }），现在是' + typeName(v) + '。'); return false; }
-      if (!v.length) { err(path, label + '是空数组：至少要有一句台词。'); return false; }
+      if (!v.length) {
+        if (isSlot) { slot(path, isSlot.filled); return true; }
+        err(path, label + '是空数组：至少要有一句台词。'); return false;
+      }
       let ok = true;
       v.forEach((ln, i) => {
         const p = path + '[' + i + ']';
@@ -375,7 +407,7 @@
             // The final puzzle goes straight into the epilogue. Do not repeat it as an outro.
             if (finale && k === 'mod' && f === 'outro' && !has(t, f)) return;
             const label = f === 'intro' ? '层级开场对话' : '层级收尾对话';
-            if (has(t, f)) checkLines(p + '.' + f, t[f], label); else missing(p + '.' + f, label + ' "' + f + '"');
+            if (has(t, f)) checkLines(p + '.' + f, t[f], label, { filled: baseAt('tiers', k, f) }); else missing(p + '.' + f, label + ' "' + f + '"');
           });
         });
         tierKeys.forEach((k) => { if (!has(pack.tiers, k)) missing('tiers.' + k, '层级 "' + k + '"'); });
@@ -421,11 +453,12 @@
           LEVEL_TEXT_FIELDS.forEach((f) => {
             const label = { client: '委托人', brief: '任务说明', fact: '小知识' }[f];
             const optional = side && f === 'fact';
-            if (has(lv, f)) sound = checkText(p + '.' + f, lv[f], label, optional) && sound; else if (!optional) needed(p + '.' + f, label + ' "' + f + '"');
+            const isSlot = !side && LEVEL_SLOT_TEXT.indexOf(f) >= 0 ? { filled: ref ? ref[f] : undefined } : null;
+            if (has(lv, f)) sound = checkText(p + '.' + f, lv[f], label, optional, isSlot) && sound; else if (!optional) needed(p + '.' + f, label + ' "' + f + '"');
           });
           lineFields.forEach((f) => {
             const label = f === 'before' ? '关前对话' : '过关对话';
-            if (has(lv, f)) sound = checkLines(p + '.' + f, lv[f], label) && sound; else missing(p + '.' + f, label + ' "' + f + '"');
+            if (has(lv, f)) sound = checkLines(p + '.' + f, lv[f], label, { filled: ref ? ref[f] : undefined }) && sound; else missing(p + '.' + f, label + ' "' + f + '"');
           });
           if (has(lv, 'keep') && !(Array.isArray(lv.keep) && lv.keep.every((w) => typeof w === 'string'))) {
             err(p + '.keep', '"keep" 必须是字符串数组。');
@@ -444,7 +477,7 @@
               if (typeof w === 'string' && all.indexOf(w) < 0) warn(p, '这一关的文本里必须保留「' + w + '」：本关的教程和提示引用了这个词。');
             });
           }
-          if (ref && has(lv, 'brief') && typeof ref.brief === 'string') {
+          if (ref && has(lv, 'brief') && typeof ref.brief === 'string' && lv.brief.trim()) {   // (an emptied brief has its own warning)
             const now = techTokens(lv.brief);
             const lost = techTokens(ref.brief).filter((t) => now.indexOf(t) < 0);
             if (lost.length) warn(p + '.brief', '任务说明里少了这些技术标记：' + lost.join('、') + '（引脚名和数字要和电路一致，请照原样保留）。');
@@ -498,7 +531,20 @@
       });
     }
 
-    return { errors: errors, warnings: warnings };
+    return { errors: errors, warnings: warnings, todo: todo };
+  }
+  // todoGroups(todo): the 待补 list grouped the way tools/check-text.js prints it, one entry per tier or level, in
+  // the order of the list: [{ id: 'tiers.seq', fields: ['intro', 'outro'] }, { id: 'seq-1', fields: ['client', …] }]
+  function todoGroups(todo) {
+    const out = [];
+    (todo || []).forEach((t) => {
+      const m = /^(tiers\.[^.]+|levels\.[^.]+)\.(.+)$/.exec(t.path);
+      const id = m ? m[1].replace(/^levels\./, '') : t.path, field = m ? m[2] : '';
+      let g = out[out.length - 1];
+      if (!g || g.id !== id) out.push(g = { id: id, fields: [] });
+      if (field) g.fields.push(field);
+    });
+    return out;
   }
 
   // ---------------------------------------------------------------- merge
@@ -528,14 +574,6 @@
     }
     if (isObj(partial.tiers)) {
       out.tiers = isObj(out.tiers) ? out.tiers : {};
-      // Move the demo's radio scene to the end of alu once. A full pack already
-      // contains this bridge and must not acquire a second copy.
-      if (ids.includes('seq-1') && partial.tiers.seq && !out.tiers.seq && !partial.tiers.alu
-          && usableLines(partial.epilogue)
-          && out.tiers.alu && usableLines(out.tiers.alu.outro) && usableLines(out.epilogue)
-          && out.epilogue[out.epilogue.length - 1].text === LAST_EPILOGUE_LINE) {
-        out.tiers.alu.outro.push(...out.epilogue.slice(0, -1));
-      }
       tierKeysFor(ids).forEach((k) => {
         if (!isObj(partial.tiers[k])) return;
         out.tiers[k] = isObj(out.tiers[k]) ? out.tiers[k] : {};
@@ -1059,10 +1097,16 @@
     return n;
   }
   // ---- copied lines (the rewrite prompt's 照抄, text/PROMPT-rewrite-story.md 交付前自检)
-  // The prompt hands a rewrite over in three parts: 1 = the prologue and the mos tier, 2 = the gate tier,
+  // The prompt hands a rewrite over in parts: 1 = the prologue and the mos tier, 2 = the gate tier,
   // 3 = the adder and alu tiers and the epilogue. scenesOf(pack): every dialogue scene the pack holds, as
   // { path, part, lines }, in play order (pack may be partial; a scene of the wrong type is left out).
-  const PART_OF_TIER = { mos: 1, gate: 2, adder: 3, alu: 3 };   // v1.4: the 运算器 tier joins part 3
+  // v1.4: the 运算器 tier joins part 3. v1.5: the 时序与存储器 tier is part 4, a hand-over of its own (it comes from the
+  // owner's script, and the prompt leaves it alone unless the owner asks for it). v1.6: CANCER is part 5 (the SPICE
+  // tier of v1.7 joins it: one hand-over for both).
+  const PART_OF_TIER = { mos: 1, gate: 2, adder: 3, alu: 3, seq: 4, can: 5, spi: 6, cpu: 7, vhdl: 8, fpga: 9, mc: 10, mod: 11 };
+  const PARTS = 5;
+  const perPart = () => Array.from({ length: PARTS }, () => 0);
+  const partIdx = Array.from({ length: PARTS }, (x, i) => i);
   const tierOfLevel = (id) => (id.indexOf('add-') === 0 ? 'adder' : id.slice(0, id.indexOf('-')));
   function scenesOf(pack) {
     const out = [];
@@ -1083,9 +1127,9 @@
     return out;
   }
   // copyCaps(base): how many copied lines the prompt allows in each part: a third of the part's lines in the
-  // built-in text, rounded down ([20, 28, 14]; tests/prompt.test.js holds the prompt to the same sum).
+  // built-in text, rounded down ([21, 27, 37, 27, 0]; tests/prompt.test.js holds the prompt to the same sum).
   function copyCaps(base) {
-    const n = [0, 0, 0];
+    const n = perPart();
     scenesOf(base).forEach((sc) => { n[sc.part - 1] += sc.lines.length; });
     return n.map((x) => Math.floor(x / 3));
   }
@@ -1128,13 +1172,13 @@
     if (/^tiers\.\w+\.intro$/.test(path)) return same && i === 0 && /^第.层级 · /.test(line.text);
     return path === 'epilogue' && same && i === lines.length - 1;
   }
-  // copyCount(base, pack) → { held: [n1, n2, n3], copied: [n1, n2, n3] }: per part, the dialogue lines the
+  // copyCount(base, pack) → { held: [n1, …, n5], copied: [n1, …, n5] }: per part, the dialogue lines the
   // pack itself holds and how many of them are copies of the same scene of the built-in text. Lines the pack
   // does not hold are the built-in ones and are not counted.
   function copyCount(base, pack) {
     const ref = {};
     scenesOf(base).forEach((sc) => { ref[sc.path] = sc.lines; });
-    const held = [0, 0, 0], copied = [0, 0, 0];
+    const held = perPart(), copied = perPart();
     scenesOf(pack).forEach((sc) => {
       const scene = ref[sc.path];
       if (!scene) return;
@@ -1156,9 +1200,9 @@
   //   lines = levelLines + otherLines, others = clients + names, total = lines + briefs + facts + others
   // A count by position cannot tell a rewrite from a copy (a line added at the top of a scene "changes" all
   // of it), so the copied lines are counted too, the way the rewrite prompt defines them (copyCount):
-  //   held, heldParts [3]       the dialogue lines the pack itself holds, in all and per part of the prompt
-  //   copied, copiedParts [3]   how many of them are copies of the same scene of the built-in text
-  //   copyCaps [3]              the most copies the prompt allows per part
+  //   held, heldParts [5]       the dialogue lines the pack itself holds, in all and per part of the prompt
+  //   copied, copiedParts [5]   how many of them are copies of the same scene of the built-in text
+  //   copyCaps [5]              the most copies the prompt allows per part
   function summarize(base, pack) {
     const a = base || {}, b = merge(a, pack);
     const s = { levels: 0, levelIds: [], levelLines: 0, briefs: 0, facts: 0, clients: 0,
@@ -1193,8 +1237,8 @@
     const cc = copyCount(a, pack);
     s.heldParts = cc.held;
     s.copiedParts = cc.copied;
-    s.held = cc.held[0] + cc.held[1] + cc.held[2];
-    s.copied = cc.copied[0] + cc.copied[1] + cc.copied[2];
+    s.held = cc.held.reduce((a, b) => a + b, 0);
+    s.copied = cc.copied.reduce((a, b) => a + b, 0);
     s.copyCaps = copyCaps(a);
     return s;
   }
@@ -1226,17 +1270,17 @@
   function copiedText(s) {
     if (!s || !s.total || !s.held) return '';
     if (!s.copied) return s.held + ' 句对话里，没有照抄的句子';
-    const parts = [0, 1, 2].filter((i) => s.heldParts[i]).map((i) => '第 ' + (i + 1) + ' 段 ' + s.copiedParts[i] + ' 句');
+    const parts = partIdx.filter((i) => s.heldParts[i]).map((i) => '第 ' + (i + 1) + ' 段 ' + s.copiedParts[i] + ' 句');
     return s.held + ' 句对话里，照抄或只改了一两个字的有 ' + s.copied + ' 句（' + parts.join('、') + '）';
   }
   // The 提醒 for every part that holds more copies than the prompt allows: [{ path, message }]. A warning,
   // never an error: a text the player edited by hand is full of built-in lines, and that is fine.
   // (「第 N 段」 is the prompt's part, not the Nth piece of JSON in the pasted text: the warning says what it holds)
-  const PART_NAMES = ['序章和晶体管层级', '门电路层级', '半加器、运算器层级和尾声'];
+  const PART_NAMES = ['序章和晶体管层级', '门电路层级', '半加器、运算器层级和尾声', '时序与存储器层级', 'CANCER 层级', 'SPICE 层级', '微处理器层级', 'VHDL 层级', 'FPGA 层级', '多核与存储层次层级', '现代计算机层级'];
   const COPY_REPLY = '按自检再数一遍照抄的句子，重写超出的部分';
   function copyWarnings(s) {
     if (!s || !s.total || !s.held) return [];
-    return [0, 1, 2].filter((i) => s.copiedParts[i] > s.copyCaps[i]).map((i) => ({
+    return partIdx.filter((i) => s.copiedParts[i] > s.copyCaps[i]).map((i) => ({
       path: '',
       message: '第 ' + (i + 1) + ' 段（' + PART_NAMES[i] + '）有 ' + s.copiedParts[i] + ' 句是照抄的（和内置文本一样，或只改了标点和一两个字），超过了改写提示词的上限 ' +
         s.copyCaps[i] + ' 句。如果这是模型重写的，可以回复它「' + COPY_REPLY + '」。',
@@ -1263,8 +1307,8 @@
     get LEVEL_IDS() { return levelIds(null); },
     get MAIN_LEVEL_IDS() { return levelIds(null).filter((id) => !isSideId(id)); },
     levelIds: levelIds, parseLevelId: parseLevelId, isSideId: isSideId, sortLevelIds: sortLevelIds, loadBuiltin: loadBuiltin, sideFiles: sideFiles, levelFileIds: levelFileIds,
-    MAX_LINE_CHARS: MAX_LINE_CHARS, LAST_EPILOGUE_LINE: LAST_EPILOGUE_LINE,
-    validate: validate, merge: merge, combine: combine, stringify: stringify, parseLoose: parseLoose, contentPaths: contentPaths, decodeBytes: decodeBytes,
+    MAX_LINE_CHARS: MAX_LINE_CHARS, LAST_EPILOGUE_LINE: LAST_EPILOGUE_LINE, TODO: TODO,
+    validate: validate, todoGroups: todoGroups, merge: merge, combine: combine, stringify: stringify, parseLoose: parseLoose, contentPaths: contentPaths, decodeBytes: decodeBytes,
     summarize: summarize, summaryText: summaryText, techTokens: techTokens,
     copyCaps: copyCaps, copyCount: copyCount, copyText: copiedText, copyWarnings: copyWarnings,
     dropStored: dropStored,

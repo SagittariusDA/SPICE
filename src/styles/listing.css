@@ -1,0 +1,27 @@
+/* 作业结束 (v1.7, CONTRACT §8): the last page of the tier SPICE, a line printer's listing (listing.js). The printer is the
+ * strip at the bottom of the screen; the paper comes up out of it, and ends with its text in the middle. */
+.lst { --lst-h:clamp(18px, 3.1vh, 27px); z-index:74; flex-direction:column; align-items:center; justify-content:flex-end; cursor:pointer; }
+.lst-paper { position:relative; flex:0 1 auto; min-height:0; width:min(620px, calc(100% - 24px)); overflow-y:auto; scrollbar-width:none; background:#0d1a2b; border:1px solid #25405c; border-bottom:0; box-shadow:0 0 44px rgba(57,230,255,.12); }
+.lst-paper::-webkit-scrollbar { display:none; }
+.lst-line { position:relative; display:flex; align-items:baseline; gap:10px; height:var(--lst-h); padding:0 30px; font:clamp(12px, 1.75vh, 15px)/var(--lst-h) var(--font-mono); color:#c9d6ee; white-space:nowrap; overflow:hidden; }
+.lst-line[hidden] { display:none; }
+.lst-line:nth-child(4n+3), .lst-line:nth-child(4n+4) { background:#12263a; }
+.lst-line::before, .lst-line::after { content:""; position:absolute; top:50%; width:8px; height:8px; margin-top:-4px; border-radius:50%; background:#060c18; }
+.lst-line::before { left:9px; }
+.lst-line::after { right:9px; }
+.lst-line.title { justify-content:center; color:#e9f6ff; }
+.lst-line.title b { letter-spacing:.3em; margin-right:-.3em; }
+.lst-line .l { color:#7f92b8; }
+.lst-line .n { overflow:hidden; text-overflow:ellipsis; }
+.lst-line i { flex:1 1 20px; min-width:12px; border-bottom:1px dotted #46608a; }
+.lst-line .r { color:#e9f6ff; }
+.lst-line.end .l, .lst-line.time .l { color:var(--amber); }
+.lst-tail { height:0; transition:height .35s ease-out; }
+.lst-out { position:relative; flex:none; align-self:stretch; display:flex; justify-content:center; padding:10px 12px max(12px, env(safe-area-inset-bottom)); background:#070b18; border-top:2px solid var(--amber); box-shadow:0 -6px 24px rgba(255,182,39,.16); }
+.lst-out .btn { min-width:150px; }
+@media (prefers-reduced-motion:reduce) { .lst-tail { transition:none; } }
+
+/* 「复制整份网表」 (v1.7): a row of its own between the end of the deck and the status line */
+.nl-copy { flex:none; display:flex; justify-content:flex-end; padding:0 12px 8px; background:rgba(0,0,0,.12); }
+.nl-copy .btn { min-height:36px; gap:8px; }
+.nl-copy svg { width:16px; height:16px; }

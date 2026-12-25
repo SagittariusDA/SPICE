@@ -15,7 +15,8 @@
   const SPICE = root.SPICE = root.SPICE || {};
 
   // ---------------------------------------------------------------- code data (not text)
-  const TIER_MODES = [['mos', 'switch'], ['gate', 'gate'], ['adder', 'gate'], ['alu', 'gate']];
+  const TIER_MODES = [['mos', 'switch'], ['gate', 'gate'], ['adder', 'gate'], ['alu', 'gate'], ['seq', 'gate'], ['can', 'analog'], ['spi', 'analog'],
+    ['cpu', 'gate'], ['vhdl', 'stage'], ['fpga', 'stage'], ['mc', 'stage'], ['mod', 'stage']];
   const COLORS = { delta: '#ffb627', xiaofu: '#39e6ff', rewop: '#ff4fd8', latot: '#3dff9a', narrator: '#8b97bd' };
 
   // ---------------------------------------------------------------- the text pack
@@ -73,12 +74,19 @@
     tierIntro[tm[0]] = lines(t.intro);
     tierOutro[tm[0]] = lines(t.outro);
   });
+  // The ending is the end of the last tier. While its levels are not in the game, the last scene is one line that names the
+  // tier to come (level files stand before this file; without any, as in a check of the text alone, the text is as it is).
+  const have = {};
+  (SPICE._levelDefs || []).forEach(function (l) { have[l.tier] = true; });
+  const toCome = Object.keys(have).length ? TIER_MODES.map(function (tm) { return tm[0]; }).filter(function (id) { return !have[id]; }) : [];
+  const open = toCome.indexOf(TIER_MODES[TIER_MODES.length - 1][0]) >= 0;
   SPICE.STORY = {
+    nextTier: open ? toCome[0] : null,
     title: 'SPICE',
     prologue: lines(pack.prologue),
     tierIntro: tierIntro,
     tierOutro: tierOutro,
-    epilogue: lines(pack.epilogue),
+    epilogue: open ? [{ who: 'narrator', text: '未完待续 · 下一层级：' + ((pack.tiers[toCome[0]] || {}).name || toCome[0]) }] : lines(pack.epilogue),
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = SPICE;

@@ -34,8 +34,15 @@ const DIST = process.env.SPICE_DIST || path.join(ROOT, 'dist', 'SPICE-MVP.html')
 const PAGE_URL = pathToFileURL(DIST).href + '?fast=1&unlockall=1&nostory=1';
 const SHOTS = path.join(ROOT, 'shots');
 const VERBOSE = process.argv.includes('-v');
+// --only=phone|desktop|layout runs one part: the hint cards on a phone, on a desktop, or the all-level layout checks
+// (lamps in view, goal chip, goal rows). The parts can run side by side; the full run is the check.
+const ONLY = (process.argv.find(a => a.indexOf('--only=') === 0) || '').slice(7);
+const PARTS = ['phone', 'desktop', 'layout'];
+if (ONLY && !PARTS.includes(ONLY)) { console.error('unknown part --only=' + ONLY + ' (one of ' + PARTS.join(', ') + ')'); process.exit(2); }
+const want = n => !ONLY || ONLY === n;
 const MAIN_IDS = ['mos-1', 'mos-2', 'mos-3', 'mos-4', 'mos-5', 'gate-1', 'gate-2', 'gate-3', 'gate-4', 'gate-5', 'gate-6', 'gate-7',
-  'gate-8', 'add-1', 'add-2', 'add-3', 'alu-1', 'alu-2', 'alu-3', 'alu-4', 'alu-5', 'alu-6', 'alu-7'];
+  'gate-8', 'add-1', 'add-2', 'add-3', 'alu-1', 'alu-2', 'alu-3', 'alu-4', 'alu-5', 'alu-6', 'alu-7',
+  'seq-1', 'seq-2', 'seq-3', 'seq-4', 'seq-5', 'seq-6', 'seq-7', 'can-1', 'can-2', 'can-3', 'can-4', 'can-5', 'can-6'];
 // v1.2: every level of the build, the side levels (支线练习关) too: read from the page before the first check
 // (CONTRACT §13: the per-level checks of hints, goal chips and last rows cover side levels)
 const LEVEL_IDS = MAIN_IDS.slice();
@@ -46,7 +53,9 @@ const LEVEL_IDS = MAIN_IDS.slice();
 // checks the whole lamp on all 16 levels at 1440×900 and 1024×768, also with the fail panel showing.
 const LAMP_IN_VIEW_DESKTOP = LEVEL_IDS;
 const LAMP_SIZES = [[1440, 900], [1024, 768]];
-// The goal chip shows on the canvas in the split layout (820–1199 px wide) and on portrait phones.
+// The goal chip shows on the canvas in the split layout (820–1199 px wide) and on portrait phones. v1.6, a level in volts
+// (mode 'analog'): in the split layout it stays away while the 任务 panel with the goal stands beside the board; on a phone
+// it may be folded to the rows there is room for, and a press opens it. Its numbers hold on to their units (9\u00a0V).
 const CHIP_SIZES = [[1024, 768, false], [1024, 600, false], [390, 844, true], [360, 740, true]];
 // The card's li has text-wrap:pretty, but Chromium still leaves two characters alone on a last row. r4-hints worded
 // its new texts so that every last row holds at least three (punctuation not counted) at 390×844 and 1440×900 (the
@@ -330,7 +339,7 @@ async function goalChipClear(browser, w, h, touchy) {
     await page.goto(PAGE_URL);
     await page.waitForSelector('[data-testid=title-screen]', { timeout: 10000 });
     const ids = await dbg(page, () => SPICE.LEVELS.map(l => l.id));
-    let shown = 0;
+    let shown = 0, beside = 0;
     for (const id of ids) {
       const r = await dbg(page, async id => {
         const lv = SPICE.LEVELS.find(l => l.id === id);
@@ -340,13 +349,17 @@ async function goalChipClear(browser, w, h, touchy) {
         // which runs before the first frame is painted; until then the editor has laid the board out without them.
         await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
         const ed = SPICE.UI.debug.editor(), chip = document.querySelector('.goal-chip');
-        if (!chip || !chip.offsetParent || getComputedStyle(chip).display === 'none') return { shown: false };
+        if (!chip || !chip.offsetParent || getComputedStyle(chip).display === 'none') {
+          const t = document.querySelector('.p-info .goal .txt');
+          return { shown: false, beside: lv.mode === 'analog' && !!t && t.getClientRects().length > 0 && t.textContent.replace(/\u00a0/g, ' ') === lv.goal };
+        }
         const b = chip.getBoundingClientRect(), c = [b.left, b.top, b.right, b.bottom];
         const g = t => { const q = ed.getScreenRect(t); return q ? [q.x, q.y, q.x + q.w, q.y + q.h] : null; };
         const hit = a => !!a && a[0] < c[2] && c[0] < a[2] && a[1] < c[3] && c[1] < a[3];
         const things = lv.inputs.map(n => 'input:' + n).concat(lv.outputs.map(n => 'output:' + n), lv.solution.comps.map(k => 'comp:' + k.id));
-        return { shown: true, text: chip.textContent, chip: c.map(Math.round), missing: things.filter(t => !g(t)), covered: things.filter(t => hit(g(t))) };
+        return { shown: true, text: chip.textContent.replace(/\u00a0/g, ' '), chip: c.map(Math.round), missing: things.filter(t => !g(t)), covered: things.filter(t => hit(g(t))) };
       }, id);
+      if (r.beside) beside++;
       if (!r.shown) continue;
       shown++;
       const tag = id + ' ' + w + 'x' + h;
@@ -354,7 +367,7 @@ async function goalChipClear(browser, w, h, touchy) {
       check(r.missing.length === 0, tag + ': every switch, lamp and part is on the board', r.missing);
       check(r.covered.length === 0, tag + ': the goal chip covers no switch, lamp or part', r);
     }
-    check(shown === ids.length, w + 'x' + h + ': the goal chip shows on every level', shown);
+    check(shown + beside === ids.length, w + 'x' + h + ': the goal chip shows on every level (or, on ' + beside + ' levels in volts, the 任务 panel beside the board shows the goal)', { shown, beside });
     // f5 INT-1: at 1024×600 the canvas is about 270 px tall. The longest goal (add-3) stays on one line there in a wider
     // font than Inter too, and stays clear of the switches (r4-hints NP-7: in DejaVu Sans it wrapped and covered A1 and S2).
     if (w === 1024 && h === 600) {
@@ -426,17 +439,22 @@ async function goalRows(browser, w, h, touchy) {
         const tag = id + ' ' + where + ' ' + size;
         measured++;
         const goal = await dbg(page, id => SPICE.LEVELS.find(l => l.id === id).goal, id);
-        const rows = (await rowsOf(page, sel))[0];
+        const folded = where === 'chip' && await dbg(page, sel => { const c = document.querySelector(sel).classList; return c.contains('cut') && !c.contains('open'); }, sel);
+        if (folded) { await press(sel); await sleep(80); } // v1.6: opened, it shows every row
+        // v1.6: on a level in volts the words of the chip stand in a box of their own, beside what is wrong with the board
+        const words = where === 'chip' && await page.$('.goal-chip .gc-t') ? '.goal-chip .gc-t' : sel;
+        const rows = (await rowsOf(page, words))[0];
         check(rows.join('').replace(/^目标/, '').replace(/\s/g, '') === goal.replace(/\s/g, ''), tag + ': shows the goal', rows);
         if (id === 'add-3') {
           for (const part of ['11 + 01 = 100', '3 + 1 = 4']) check(rows.some(r => r.includes(part)), tag + ': the example ' + part + ' sits on one row', rows);
         }
-        const lr = await pinnedRows(page, sel);
+        const lr = await pinnedRows(page, words);
         if (!lr.ref) { refSkip(tag, lr.fonts); continue; }
         refRun.checked++;
         const r = lr.rows[0], last = r[r.length - 1] || '';
         check(r.length < 2 || rowChars(last) >= 3 || (GOAL_SHORT_OK[id] || []).includes(where + ' ' + size),
           tag + ': the goal leaves no one or two characters alone on its last row', r);
+        if (folded) { await press(sel); await sleep(80); }
       }
     }
     check(measured >= ids.length, size + ': the goal measured on every level', measured);
@@ -471,16 +489,22 @@ async function goalRows(browser, w, h, touchy) {
       LEVEL_IDS.length = 0; LEVEL_IDS.push(...game.all);
       console.log('  ' + LEVEL_IDS.length + ' levels (' + (LEVEL_IDS.length - MAIN_IDS.length) + ' side levels)');
     }
-    section('hints on a phone, 390×844 (touch)');
-    for (const id of LEVEL_IDS) await playLevel(browser, id, 390, 844, true);
-    section('hints on a desktop, 1440×900 (mouse)');
-    for (const id of LEVEL_IDS) await playLevel(browser, id, 1440, 900, false);
-    section('all levels on a desktop: the open hint card leaves the output lamps in view (DP-6)');
-    for (const [w, h] of LAMP_SIZES) await lampsClear(browser, w, h);
-    section('all levels: the goal chip leaves the switches, lamps and parts in view (r4-hints H-6)');
-    for (const [w, h, touchy] of CHIP_SIZES) await goalChipClear(browser, w, h, touchy);
-    section('all levels: the goal\'s rows in the 任务 panel and the goal chip (r4-hints repair NP-4)');
-    for (const [w, h, touchy] of GOAL_SIZES) await goalRows(browser, w, h, touchy);
+    if (want('phone')) {
+      section('hints on a phone, 390×844 (touch)');
+      for (const id of LEVEL_IDS) await playLevel(browser, id, 390, 844, true);
+    }
+    if (want('desktop')) {
+      section('hints on a desktop, 1440×900 (mouse)');
+      for (const id of LEVEL_IDS) await playLevel(browser, id, 1440, 900, false);
+    }
+    if (want('layout')) {
+      section('all levels on a desktop: the open hint card leaves the output lamps in view (DP-6)');
+      for (const [w, h] of LAMP_SIZES) await lampsClear(browser, w, h);
+      section('all levels: the goal chip leaves the switches, lamps and parts in view (r4-hints H-6)');
+      for (const [w, h, touchy] of CHIP_SIZES) await goalChipClear(browser, w, h, touchy);
+      section('all levels: the goal\'s rows in the 任务 panel and the goal chip (r4-hints repair NP-4)');
+      for (const [w, h, touchy] of GOAL_SIZES) await goalRows(browser, w, h, touchy);
+    }
   } finally { await browser.close(); }
   const secs = ((Date.now() - t0) / 1000).toFixed(1);
   console.log('\nlast-row checks in the reference fonts ' + REF_STACK + ': ' + refRun.checked + ' run, ' + refRun.skipped + ' skipped'

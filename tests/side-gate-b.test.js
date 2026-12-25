@@ -347,7 +347,8 @@ test('gate-b no spoilers: no side level computes a later main level’s function
   for (const id of IDS) {
     const lv = L(id), at = SPICE.LEVELS.indexOf(lv), seen = {};
     const out = inputs => lv.tests.find(r => lv.inputs.every(n => r.inputs[n] === inputs[n])).expected;
-    for (const m of MAIN.filter(x => SPICE.LEVELS.indexOf(x) > at && x.inputs.length === lv.inputs.length)) {
+    // (a level in volts, v1.6, has no function of 0 and 1: its output follows a sweep; a level with steps, v1.5, has more inputs)
+    for (const m of MAIN.filter(x => SPICE.LEVELS.indexOf(x) > at && x.mode !== 'analog' && x.inputs.length === lv.inputs.length)) {
       const mcols = m.outputs.map(o => m.tests.map(r => r.expected[o]).join(''));
       for (const p of perms(lv.inputs)) {
         const scols = lv.outputs.map(o => m.tests.map(r => {

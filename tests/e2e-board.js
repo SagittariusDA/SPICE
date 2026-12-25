@@ -567,7 +567,7 @@ async function b4(browser) {
         if (m.frame.top < m.canvas.top - 0.5 || m.frame.bottom > m.canvas.bottom + 0.5 || (!dense && (m.frame.left < m.canvas.left - 0.5 || m.frame.right > m.canvas.right + 0.5))) bad.push({ id, frameOutsideCanvas: m.frame });
       }
       check(!bad.length, 'on every level the 目标 chip and the status line are clear of the board frame, and the frame is inside the canvas (a dense board in its close-up: clear of every switch, lamp, rail and label; top and bottom inside)', bad);
-      check(denseIds.every(id => /^alu-/.test(id)) && (w === 390 ? denseIds.length > 0 : denseIds.length === 0), 'boards in the close-up while empty: only tier-4 boards, only on the phone (' + denseIds.length + ')', denseIds);
+      check(denseIds.every(id => /^(alu|seq)-/.test(id)) && (w === 390 ? denseIds.length > 0 : denseIds.length === 0), 'boards in the close-up while empty: only boards of tiers 4 and 5, only on the phone (' + denseIds.length + ')', denseIds);
       if (w === 1024) {
         check(rowsOf['gate-8'] === 1, "gate-8 (8 parts): the 零件栏 fits in one row", rowsOf['gate-8']);
         check(rowsOf['add-3'] === 2, 'add-3 (11 parts) still wraps into two rows, and its chips are clear all the same', rowsOf['add-3']);

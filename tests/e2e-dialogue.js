@@ -358,6 +358,9 @@ const noHScroll = page => page.evaluate(() => document.documentElement.scrollWid
         ['prologue', 'epilogue'].forEach(k => { s.seen[k] = true; });
         SPICE.TIERS.forEach(t => { s.seen['tier:' + t.id + ':intro'] = true; s.seen['tier:' + t.id + ':outro'] = true; });
         SPICE.LEVELS.forEach(l => { s.seen['lvl:' + l.id + ':before'] = true; s.seen['lvl:' + l.id + ':after'] = true; });
+        // v1.5: finished means the last main level is passed too. (The opening scene of the last tier is still an empty
+        // slot; then an ending marked seen without that level is one of an older version, and the game drops the mark.)
+        SPICE.MAIN_LEVELS.forEach(l => { s.done[l.id] = s.done[l.id] || { stars: 1, metrics: null }; });
         localStorage.setItem('spice.save.v1', JSON.stringify(s));
       });
       await page.goto(BASE + '?fast=1&nostory=1');
@@ -432,6 +435,7 @@ const noHScroll = page => page.evaluate(() => document.documentElement.scrollWid
 
       await page.evaluate(() => SPICE.UI.debug.showSelect());
       await page.waitForSelector(T('level-select'));
+      await page.evaluate(() => document.querySelector('[data-testid=open-story-log]').scrollIntoView({ block: 'nearest' })); // the list opens at the level played last
       check(await inViewport(page, T('open-story-log')) && await noHScroll(page), '「剧情回顾」 is on screen on the level select');
       check(await page.evaluate(() => { const c = document.querySelector('[data-testid="open-story-log"]').getBoundingClientRect(); return c.height >= 40 && [].every.call(document.querySelectorAll('.hud > button'), b => { const r = b.getBoundingClientRect(); return r.right <= c.left || r.left >= c.right || r.bottom <= c.top || r.top >= c.bottom; }); }),
         'it is ≥ 40 px tall and clear of the HUD');
@@ -700,7 +704,8 @@ const noHScroll = page => page.evaluate(() => document.documentElement.scrollWid
           return s; });
         await c0.close(); return sv;
       })(), 'dp5-end'));
-      const end = await sceneOf(page, () => { const L = SPICE.MAIN_LEVELS, last = L[L.length - 1], st = SPICE.STORY; return { n: last.dialogueAfter.length + ((st.tierOutro || {})[last.tier] || []).length + (st.epilogue || []).length, first: last.dialogueAfter[0].text }; });
+      // (v1.5: the after-scene of the last level is still an empty slot: the closing scene of its tier and the ending play)
+      const end = await sceneOf(page, () => { const L = SPICE.MAIN_LEVELS, last = L[L.length - 1], st = SPICE.STORY, all = last.dialogueAfter.concat((st.tierOutro || {})[last.tier] || [], st.epilogue || []); return { n: all.length, first: all[0].text }; });
       await page.click(T('start'));
       await page.waitForSelector(T('dialogue'));
       st = await state(page);

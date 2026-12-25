@@ -300,18 +300,95 @@ const ONLY = (process.argv.find(a => a.startsWith('--only=')) || '').slice(7); /
       await page.click(T('hint'));
       check(play.indexOf('最后一条只指方向，不直接给答案') >= 0, '「最后一条只指方向，不直接给答案」 is kept');
       const stars = play.split('\n').filter(l => /^★★/.test(l.trim()));
-      check(stars.length === 2 && stars.every(l => l.indexOf('晶体管关') >= 0 && l.indexOf('门电路、半加器和运算器关') >= 0), 'both ★★ and ★★★ rules name 晶体管关 and 门电路、半加器和运算器关', stars);
+      check(stars.length === 2 && stars.every(l => ['晶体管关', '电压关', '门电路和其他层级的关'].every(w => l.indexOf(w) >= 0)), 'both ★★ and ★★★ rules name 晶体管关, 电压关 (v1.6) and 门电路和其他层级的关', stars);
       const tierNames = await page.evaluate(() => SPICE.TIERS.map(t => t.name + ':' + t.mode));
-      check(JSON.stringify(tierNames) === JSON.stringify(['晶体管:switch', '门电路:gate', '半加器:gate', '运算器:gate']), 'which matches the tiers (晶体管 = switch rules; 门电路, 半加器 and 运算器 = gate rules)', tierNames);
+      check(JSON.stringify(tierNames) === JSON.stringify(['晶体管:switch', '门电路:gate', '半加器:gate', '运算器:gate', '时序与存储器:gate', 'CANCER:analog']), 'which matches the tiers (晶体管 = switch rules, CANCER = the rules of a 电压关, every other tier = gate rules)', tierNames);
+      check(['晶体管关', '门电路和其他层级的关', '电压关'].every(h => spice.split('\n').some(l => l.trim() === h)), 'and the SPICE tab shows how each of the three kinds is written', spice.split('\n').filter(l => /关$/.test(l.trim())));
       check(/再按一次 Esc 跳过/.test(play) && /按两次\s*Esc\s*跳过/.test(play), 'the keys block says Esc must be pressed twice to skip a dialogue');
       check(/按\s*Tab\s*离开网表/.test(play), 'and that Tab leaves the 网表');
       check(/Ctrl\s*\+\s*Enter\s*：运行测试/.test(play), 'and Ctrl + Enter：运行测试');
       check(!/网络/.test(all), 'glossary: 节点, never 网络');
+      check(!/\b(null|undefined|NaN)\b/.test(all), 'no stray 「null」 in any tab (it stood at the end of 怎么玩 while the game had one language)', (all.match(/.{0,12}\b(null|undefined|NaN)\b.{0,12}/) || [])[0]);
       const order = await (async () => { await page.click(T('open-manual')); return page.$$eval(T('manual') + ' .ctl h4', hs => hs.map(h => h.textContent)); })();
       check(JSON.stringify(order) === JSON.stringify(['鼠标', '键盘', '触屏']), 'fine pointer: the blocks are 鼠标, 键盘, 触屏', order);
       await sleep(400);
       await shot(page, 'manual-desktop');
+
+      // v1.5: the levels with a memory. Their section is there for everybody, and right after 目标 on such a level
+      section('说明: 步骤表和时钟 (v1.5)');
+      const heads = () => page.$$eval(T('manual') + ' .man-body h3', hs => hs.map(h => h.textContent));
+      const h0 = await heads();
+      check(JSON.stringify(h0) === JSON.stringify(['目标', '操作', '颜色', '步骤表和时钟', '电压关', '星级']), 'on gate-1: 步骤表和时钟 and 电压关 stand after 颜色', h0);
+      const steps = await page.$eval(T('manual-steps'), e => e.innerText);
+      check(steps.indexOf('按住是 1，松开是 0') >= 0 && steps.indexOf('「?」是未知') >= 0 && steps.indexOf('「–」是不检查') >= 0, 'it explains the clock button, 「?」 and 「–」', steps);
+      check(/另一根手指/.test(steps) && /按住空格键/.test(steps), 'and how to flip a switch while the clock is held: a second finger, or Space');
+      check(/真值表（会记事的关卡是步骤表，电压关是打印纸）/.test(play), '目标 does not say that every level has a 真值表');
+      await page.keyboard.press('Escape');
+      await page.evaluate(() => { SPICE.UI.debug.gotoLevel('seq-4'); });
+      await page.waitForSelector(T('repower'));
+      await page.click(T('open-manual'));
+      check(/按住空格就是按住时钟/.test(await page.$eval(T('manual') + ' .man-body', b => b.innerText)), 'on a level with a clock the keys block says that Space presses the clock');
+      await page.keyboard.press('Escape');
+      const ui = await page.evaluate(() => ({ repower: document.querySelector('[data-testid=repower]').textContent.trim(), tip: SPICE.I18N.t('ui.clock.tip'), x: SPICE.I18N.t('ui.steps.legend.x'), none: SPICE.I18N.t('ui.steps.legend.none'), rise: SPICE.I18N.t('ui.steps.legend.rise'), title: SPICE.I18N.t('ui.steps.title'), tier: SPICE.TIERS.find(t => t.id === 'seq').name }));
+      check(steps.indexOf('「' + ui.repower + '」') >= 0 && steps.indexOf(ui.tip) >= 0 && ['x', 'none', 'rise', 'title'].every(k => steps.indexOf(ui[k]) >= 0) && steps.indexOf('「' + ui.tier + '」') >= 0, 'in the words the level screen uses', ui);
+      await page.click(T('open-manual'));
+      const h1 = await heads();
+      check(JSON.stringify(h1) === JSON.stringify(['目标', '步骤表和时钟', '操作', '颜色', '电压关', '星级']), 'on seq-4: right after 目标', h1);
+      await sleep(400);
+      await shot(page, 'manual-seq');
+
+      // v1.6: the levels in volts, in the same way: a section for everybody, right after 目标 on such a level
+      section('说明: 电压关 (v1.6)');
+      const volts = await page.$eval(T('manual-analog'), e => e.innerText);
+      await page.keyboard.press('Escape');
+      await page.evaluate(() => { SPICE.UI.debug.gotoLevel('can-5', { tutorial: false }); });
+      await page.waitForSelector(T('paper'));
+      const an = await page.evaluate(() => { const t = SPICE.I18N.t; return { sheet: t('ui.paper.title'), down: document.querySelector('[data-testid=value-down]').textContent, up: document.querySelector('[data-testid=value-up]').textContent, run: document.querySelector('[data-testid=run]').textContent.trim(), tier: SPICE.TIERS.find(x => x.mode === 'analog').name }; });
+      check([an.sheet, an.down, an.up, an.run, an.tier].every(w => w && volts.indexOf(w) >= 0) && /绿带/.test(volts) && /铅笔线/.test(volts) && /扫描条/.test(volts) && /档位/.test(volts), 'it names the sheet, the two buttons of the value strip and the run button as the level screen does', [an, volts]);
+      check(/\* 在带子里，X 在带子外/.test(volts), 'and says what * and X on the sheet mean');
+      await page.click(T('open-manual'));
+      const h2 = await heads();
+      check(JSON.stringify(h2) === JSON.stringify(['目标', '电压关', '操作', '颜色', '步骤表和时钟', '星级']), 'on can-5: right after 目标', h2);
+      await sleep(400);
+      await shot(page, 'manual-volts');
+      // the sample lines of the SPICE tab are lines the 网表 takes
+      await page.click(T('manual') + ' .tab:text-is("SPICE 网表")');
+      const sample = await page.evaluate(() => {
+        const h = [...document.querySelectorAll('[data-testid=manual] .man-body h3')].find(x => x.textContent.trim() === '电压关');
+        const text = h && h.nextElementSibling ? h.nextElementSibling.textContent : '', r = SPICE.parseNetlist(SPICE.LEVELS.find(l => l.id === 'can-5'), text);
+        return { text, errors: r.errors, types: r.circuit ? r.circuit.comps.map(c => c.type).join() : null };
+      });
+      check(sample.errors.length === 0 && sample.types === 'R,DZ,NPN', 'SPICE tab: the sample lines for a resistor, a diode and a transistor are read by the game', sample);
       await ctx.close();
+
+      // what 零件 counts as still to come: the types that some level offers or hands over and that the player has not met.
+      // A part that a passed level handed over is shown although no 零件栏 has it yet, and a type that is in no level
+      // of the game (C, a capacitor, until v1.7) is not counted
+      section('说明 → 零件: what is still to come (v1.6)');
+      const c3 = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
+      const p3 = await c3.newPage();
+      allProblems.push(watch(p3, 'manual-parts'));
+      await p3.goto(BASE + '?fast=1&nostory=1');
+      await p3.waitForSelector(T('title-screen'));
+      for (const [through, shown, toCome, has] of [[null, 0, 31, []], ['seq-7', 27, 4, ['CNT4', 'RAM2', 'ACC']], ['can-6', 31, 0, ['ACC', 'D', 'DZ', 'NPN', 'INV']]]) {
+        await p3.evaluate(through => {
+          const M = SPICE.MAIN_LEVELS, done = {};
+          M.slice(0, M.findIndex(l => l.id === through) + 1).forEach(l => { done[l.id] = { stars: 3, metrics: null }; });
+          localStorage.setItem('spice.save.v1', JSON.stringify({ version: 1, done, circuits: {}, seen: {}, hints: {}, settings: { sound: false, textSpeed: 'instant' } }));
+        }, through);
+        await p3.reload();
+        await p3.waitForSelector(T('title-screen'));
+        await p3.click(T('open-manual'));
+        await p3.click(T('manual') + ' .tab:text-is("零件")');
+        const g = await p3.evaluate(() => {
+          const body = document.querySelector('[data-testid=manual] .man-body');
+          return { types: [...body.querySelectorAll('.part .nm .mono')].map(e => e.textContent).filter(t => !['IN', 'OUT', 'VDD', 'GND'].includes(t)), line: (/还有 (\d+) 种零件等你亲手造出来。/.exec(body.textContent) || [])[1] || null };
+        });
+        const tag = through ? 'passed up to ' + through : 'a fresh save';
+        check(g.types.length === shown && has.every(t => g.types.includes(t)) && !g.types.includes('C'), tag + ': ' + shown + ' parts are shown' + (has.length ? ', ' + has.join(', ') + ' among them' : ''), g.types);
+        check(g.line === (toCome ? String(toCome) : null), tag + ': ' + (toCome ? '「还有 ' + toCome + ' 种零件等你亲手造出来。」' : 'nothing is left to come, so nothing is said about it'), g.line);
+      }
+      await c3.close();
 
       for (const vp of [{ width: 390, height: 844 }, { width: 844, height: 390 }]) {
         section('说明 on a touch device ' + vp.width + '×' + vp.height + ' (K-4)');

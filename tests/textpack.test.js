@@ -28,14 +28,19 @@ const errs = pack => TP.validate(pack, BASE).errors;
 const warns = pack => TP.validate(pack, BASE).warnings;
 const HEAD = { format: 'spice-story-text', version: 1 };
 const part = o => Object.assign({}, HEAD, o);
+// v1.5 – v1.7: the story slots the built-in text leaves empty (待补), as validate lists them for the complete text
+const TODO = TP.validate(FILE_BASE).todo;
+const SEQ = ['seq-1', 'seq-2', 'seq-3', 'seq-4', 'seq-5', 'seq-6', 'seq-7'];
+const CAN = ['can-1', 'can-2', 'can-3', 'can-4', 'can-5', 'can-6'];
+const FILE_IDS = TP.levelFileIds();       // the levels that have a level file
 // a clean partial pack: no errors, no warnings
 const NEW_LINE = '灯不亮？那就先找找哪根导线没接上。';
 const mos1 = () => part({ levels: { 'mos-1': { before: BASE.levels['mos-1'].before.map((l, i) => (i === 0 ? line(l.who, NEW_LINE) : l)) } } });
 
 // ------------------------------------------------------------------ the built-in file
 test('the built-in text validates with 0 errors and 0 warnings (as a full file, and against itself)', () => {
-  assert.deepEqual(TP.validate(BASE), { errors: [], warnings: [] });
-  assert.deepEqual(TP.validate(BASE, BASE), { errors: [], warnings: [] });
+  assert.deepEqual(TP.validate(BASE), { errors: [], warnings: [], todo: TODO });
+  assert.deepEqual(TP.validate(BASE, BASE), { errors: [], warnings: [], todo: [] }, 'against itself it is a pack: no 待补 list, and an empty slot that is empty in the base too is nothing');
   assert.deepEqual(Object.keys(BASE.levels), TP.LEVEL_IDS);
   assert.deepEqual(Object.keys(BASE.characters), TP.CHARACTER_KEYS);
   assert.deepEqual(Object.keys(BASE.tiers), TP.TIER_KEYS);
@@ -199,18 +204,18 @@ test('parseLoose: errors say 第 N 行第 M 列 in the text as given, and why', 
 
 // ------------------------------------------------------------------ validate: robustness
 test('validate: partial packs are valid; _keys are ignored; key order is free', () => {
-  assert.deepEqual(TP.validate(mos1(), BASE), { errors: [], warnings: [] });
-  assert.deepEqual(TP.validate(part({ prologue: BASE.prologue }), BASE), { errors: [], warnings: [] });
-  assert.deepEqual(TP.validate(part({ tiers: { adder: BASE.tiers.adder } }), BASE), { errors: [], warnings: [] });
-  assert.deepEqual(TP.validate(part({ tiers: { gate: { blurb: '只用一种砖。' } } }), BASE), { errors: [], warnings: [] });
-  assert.deepEqual(TP.validate(part({}), BASE), { errors: [], warnings: [] });
+  assert.deepEqual(TP.validate(mos1(), BASE), { errors: [], warnings: [], todo: [] });
+  assert.deepEqual(TP.validate(part({ prologue: BASE.prologue }), BASE), { errors: [], warnings: [], todo: [] });
+  assert.deepEqual(TP.validate(part({ tiers: { adder: BASE.tiers.adder } }), BASE), { errors: [], warnings: [], todo: [] });
+  assert.deepEqual(TP.validate(part({ tiers: { gate: { blurb: '只用一种砖。' } } }), BASE), { errors: [], warnings: [], todo: [] });
+  assert.deepEqual(TP.validate(part({}), BASE), { errors: [], warnings: [], todo: [] });
   const notes = part({ _comment: '改写说明', levels: { _note: 'x', 'mos-1': { _why: '更口语', fact: BASE.levels['mos-1'].fact } },
     tiers: { _n: 1 }, characters: { _n: 1, delta: { _n: 1, title: '前将军' } }, prologue: [{ who: 'narrator', text: '静电纪元。', _alt: '备选' }] });
-  assert.deepEqual(TP.validate(notes, BASE), { errors: [], warnings: [] });
+  assert.deepEqual(TP.validate(notes, BASE), { errors: [], warnings: [], todo: [] });
   const reversed = {};
   Object.keys(BASE).reverse().forEach(k => { reversed[k] = BASE[k]; });
   reversed.levels = {}; Object.keys(BASE.levels).reverse().forEach(k => { reversed.levels[k] = BASE.levels[k]; });
-  assert.deepEqual(TP.validate(reversed, BASE), { errors: [], warnings: [] });
+  assert.deepEqual(TP.validate(reversed, BASE), { errors: [], warnings: [], todo: [] });
   assert.deepEqual(TP.merge(BASE, reversed), BASE);
 });
 
@@ -250,13 +255,130 @@ test('error: a field of the wrong type', () => {
   }
 });
 
-test('error: an empty dialogue array', () => {
-  for (const [o, p] of [[{ prologue: [] }, 'prologue'], [{ epilogue: [] }, 'epilogue'], [{ tiers: { mos: { intro: [] } } }, 'tiers.mos.intro'],
-    [{ levels: { 'add-1': { before: [] } } }, 'levels.add-1.before'], [{ levels: { 'add-1': { after: [] } } }, 'levels.add-1.after']]) {
+test('error: an empty prologue or epilogue (v1.5: a tier\'s or a level\'s scene is a story slot, see the 待补 tests)', () => {
+  for (const [o, p] of [[{ prologue: [] }, 'prologue'], [{ epilogue: [] }, 'epilogue']]) {
     const e = errs(part(o));
     assert.deepEqual(paths(e), [p]);
     assert.match(e[0].message, /空数组/);
+    assert.deepEqual(paths(TP.validate(Object.assign(clone(BASE), o)).errors), [p], 'in a complete text too');
   }
+});
+
+// ------------------------------------------------------------------ v1.5: story slots (待补), DESIGN-v15 §6
+// The owner's script of act II has scenes for seq-1 … seq-5 and for four of the six levels of tier 6; these four levels
+// are still to be written.
+const UNWRITTEN = ['seq-6', 'seq-7', 'can-2', 'can-4'];
+test('待补: the built-in text lists its 16 empty story slots as todo, not as errors or warnings', () => {
+  const want = UNWRITTEN.flatMap(id => ['client', 'brief', 'before', 'after'].map(f => 'levels.' + id + '.' + f));
+  assert.deepEqual(TODO, want.map(p => ({ path: p, message: '待补' })));
+  assert.equal(TODO.length, 16, '4 levels × (client, brief, before, after)');
+  assert.equal(TP.TODO, '待补');
+  // the same list whether the level files are there or not: without them the slots are reserved
+  const without = FILE_IDS.filter(id => !UNWRITTEN.includes(id));
+  assert.deepEqual(TP.validate(FILE_BASE, null, { levelIds: without }), { errors: [], warnings: [], todo: TODO });
+  assert.deepEqual(TP.validate(FILE_BASE, null, { levelIds: without.concat(UNWRITTEN) }), { errors: [], warnings: [], todo: TODO });
+  // the tier's name, years and blurb are the script's; every level has its 历史档案 (history, not story)
+  assert.deepEqual([FILE.tiers.seq.name, FILE.tiers.seq.era], ['时序与存储器', '1940 — 1970 年代']);
+  assert.match(FILE.tiers.seq.blurb, /^只会算数的机器一松手就忘。/);
+  assert.deepEqual([FILE.tiers.can.name, FILE.tiers.can.era], ['CANCER', '1969 — 1971 年']);
+  assert.match(FILE.tiers.can.blurb, /^有了运算器、时钟和账本，/);
+  for (const id of SEQ.concat(CAN)) {
+    assert.deepEqual(Object.keys(FILE.levels[id]), ['client', 'brief', 'before', 'after', 'fact'], id + ': every key is there');
+    assert.ok(FILE.levels[id].fact.length > 10 && Array.from(FILE.levels[id].fact).length <= 120, id + ' fact');
+  }
+  for (const t of ['seq', 'can']) assert.deepEqual(Object.keys(FILE.tiers[t]), ['name', 'era', 'blurb', 'intro', 'outro']);
+  // grouped the way tools/check-text.js prints it
+  assert.deepEqual(TP.todoGroups(TODO).map(g => g.id + '：' + g.fields.join('、')), UNWRITTEN.map(id => id + '：client、brief、before、after'));
+  // a tier's opening and closing scene are slots too; they come before the levels
+  const tier = clone(FILE_BASE); tier.tiers.seq.intro = []; tier.tiers.seq.outro = [];
+  const rt = TP.validate(tier, null, { levelIds: FILE_IDS });
+  assert.deepEqual([rt.errors, rt.warnings, paths(rt.todo)], [[], [], ['tiers.seq.intro', 'tiers.seq.outro'].concat(paths(TODO))]);
+  assert.deepEqual([TP.todoGroups(rt.todo)[0].id, TP.todoGroups(rt.todo)[0].fields], ['tiers.seq', ['intro', 'outro']]);
+  assert.deepEqual(TP.todoGroups([]), []);
+});
+
+test('待补: a slot is empty or filled; a filled one keeps every rule; the key itself must stay', () => {
+  // filling one slot takes it off the list, and nothing else changes
+  const one = clone(BASE);
+  one.levels['seq-6'].client = '小伏';
+  one.levels['seq-6'].before = [line('xiaofu', '一个本子不够记！'), line('delta', '那就两格。先说清楚写哪一格。'), line('xiaofu', '像抽屉！')];
+  const r = TP.validate(one);
+  assert.deepEqual([r.errors, r.warnings], [[], []]);
+  assert.deepEqual(paths(r.todo), paths(TODO).filter(p => p !== 'levels.seq-6.client' && p !== 'levels.seq-6.before'));
+  // whitespace is empty
+  const blank = clone(BASE); blank.levels['seq-6'].brief = '  ';
+  assert.deepEqual(TP.validate(blank), { errors: [], warnings: [], todo: TODO });
+  // a filled slot is checked like any text: speaker, length, glossary
+  const bad = clone(BASE);
+  bad.tiers.seq.intro = [line('旁白', '第五层级 · 时序与存储器。'), line('delta', '电'.repeat(61))];
+  bad.levels['seq-6'].brief = '把元件接好。';
+  const rb = TP.validate(bad);
+  assert.deepEqual(paths(rb.errors), ['tiers.seq.intro[0]']);
+  assert.deepEqual(paths(rb.warnings), ['tiers.seq.intro[1]', 'levels.seq-6.brief']);
+  assert.equal(rb.todo.length, TODO.length - 1);
+  // the keys must stay: a missing key is an error, as for every level
+  const gone = clone(FILE_BASE); delete gone.levels['seq-6'].before; delete gone.tiers.seq.outro; delete gone.levels['seq-7'];
+  assert.deepEqual(paths(TP.validate(gone, null, { levelIds: FILE_IDS }).errors), ['tiers.seq.outro', 'levels.seq-6.before', 'levels.seq-7']);
+  // wrong types are still errors
+  const typed = clone(BASE); typed.levels['seq-6'].before = ''; typed.levels['seq-6'].client = [];
+  assert.deepEqual(paths(TP.validate(typed).errors).sort(), ['levels.seq-6.before', 'levels.seq-6.client']);
+  // only story slots may be empty: a level's fact, a tier's name, the prologue are not slots
+  // (from act II on a main level may have no 历史档案: the script has none for 21 of its levels, CONTRACT §10)
+  const not = clone(BASE); not.levels['alu-7'].fact = ''; not.tiers.seq.name = ''; not.levels['seq-6'].fact = '';
+  assert.deepEqual(paths(TP.validate(not).warnings), ['tiers.seq.name', 'levels.alu-7.fact', 'levels.seq-6.fact']);
+  // a side level's client and brief are not slots either (CONTRACT §13): empty is still a warning there
+  const sideId = Object.keys(BASE.levels).find(TP.isSideId);
+  const side = clone(BASE); side.levels[sideId].client = '';
+  assert.deepEqual(TP.validate(side), { errors: [], warnings: [{ path: 'levels.' + sideId + '.client', message: '委托人是空的。' }], todo: TODO });
+});
+
+test('待补: text for a level that has no level file is reserved only while all its slots are empty', () => {
+  const ids = FILE_IDS.filter(id => !UNWRITTEN.includes(id));
+  // one slot of seq-6 filled, no level file: the old warning (a typo in an id must not pass as a reserved level)
+  const p = clone(FILE_BASE); p.levels['seq-6'].client = '小伏';
+  const r = TP.validate(p, null, { levelIds: ids });
+  assert.deepEqual(paths(r.warnings), ['levels.seq-6']);
+  assert.match(r.warnings[0].message, /没有 "seq-6" 这一关，已忽略/);
+  assert.equal(r.todo.length, TODO.length - 4);
+  // with its level file the same text is fine
+  assert.deepEqual(TP.validate(p, null, { levelIds: ids.concat(UNWRITTEN) }).warnings, []);
+  // a made-up id with text is still unknown
+  const q = clone(FILE_BASE); q.levels['seq-9'] = clone(FILE_BASE.levels['alu-7']);
+  assert.deepEqual(paths(TP.validate(q, null, { levelIds: ids }).warnings), ['levels.seq-9']);
+});
+
+test('待补: a pack that fills a slot is valid and merges; a pack that empties a filled slot gets a warning', () => {
+  // (a tier whose two scenes are empty as well: that is how the next tiers start)
+  const slots = clone(BASE); slots.tiers.seq.intro = []; slots.tiers.seq.outro = [];
+  const fill = part({ tiers: { seq: { intro: [line('narrator', '第五层级 · 时序与存储器：记得住的那一半。'), line('delta', '先教它记一位。')] } },
+    levels: { 'seq-6': { client: '小伏', brief: '小伏要一本两格的账：DO 显示第 A 格存的数；CLK 从 0 变 1 时，WE=1 就把 DI 写进这一格，WE=0 不动。',
+      before: [line('xiaofu', '一个本子不够记！'), line('delta', '那就两格。'), line('xiaofu', '像抽屉！')], after: [line('xiaofu', '两格都还在！'), line('delta', '别写错格。')] } } });
+  assert.deepEqual(TP.validate(fill, slots), { errors: [], warnings: [], todo: [] });
+  const m = TP.merge(slots, fill);
+  assert.deepEqual(m.levels['seq-6'].before, fill.levels['seq-6'].before);
+  assert.equal(m.levels['seq-6'].fact, BASE.levels['seq-6'].fact, 'the 历史档案 stays');
+  assert.deepEqual(Object.keys(m.levels), Object.keys(BASE.levels), 'in the same order');
+  assert.deepEqual(m.tiers.seq.outro, []);
+  assert.equal(TP.validate(m).todo.length, TODO.length + 2 - 5, 'five slots fewer: the count goes down');
+  assert.deepEqual([TP.validate(m).errors, TP.validate(m).warnings], [[], []]);
+  // the summary counts the new lines like any other change
+  const s = TP.summarize(slots, fill);
+  assert.deepEqual([s.levels, s.levelIds, s.levelLines, s.briefs, s.clients, s.tierLines], [1, ['seq-6'], 5, 1, 1, 2]);
+  // nothing of it is a copy (the built-in scene is empty), and there is no cap to break
+  assert.deepEqual([s.held, s.copied, TP.copyWarnings(s)], [0, 0, []]);
+  // a pack that leaves a slot empty which is empty in the built-in text too: nothing to say
+  assert.deepEqual(TP.validate(part({ tiers: { seq: { intro: [], outro: [] } }, levels: { 'seq-6': { client: '', brief: '', before: [], after: [] } } }), slots), { errors: [], warnings: [], todo: [] });
+  // emptying what the built-in text has: a warning each (never an error), and merge keeps a scene it is not given lines for
+  const empty = part({ tiers: { mos: { intro: [] } }, levels: { 'mos-1': { client: '', brief: ' ', before: [], after: [] } } });
+  const re = TP.validate(empty, BASE);
+  assert.deepEqual(re.errors, []);
+  assert.deepEqual(paths(re.warnings), ['tiers.mos.intro', 'levels.mos-1.client', 'levels.mos-1.brief', 'levels.mos-1.before', 'levels.mos-1.after']);
+  assert.match(find(re.warnings, 'levels.mos-1.client')[0].message, /^这里原来有文字，留空会让游戏跳过它。$/);
+  assert.match(find(re.warnings, 'levels.mos-1.before')[0].message, /这里原来有台词，留空不会删掉它们/);
+  const me = TP.merge(BASE, empty);
+  assert.deepEqual(me.levels['mos-1'].before, BASE.levels['mos-1'].before);
+  assert.deepEqual(me.tiers.mos.intro, BASE.tiers.mos.intro);
+  assert.equal(me.levels['mos-1'].client, '', 'an empty string replaces the client, as before v1.5 (hence the warning)');
 });
 
 test('error: who is not a character key; obvious variants name the right key', () => {
@@ -327,7 +449,7 @@ test('warning: a keep word missing from its level (the built-in list is the auth
   // still somewhere in the level after the rewrite (here: a new dialogue line): fine
   const moved = without('gate-2', '两把钥匙');
   moved.after.push(line('xiaofu', '两把钥匙，一把都不能少。'));
-  assert.deepEqual(TP.validate(part({ levels: { 'gate-2': moved } }), BASE), { errors: [], warnings: [] });
+  assert.deepEqual(TP.validate(part({ levels: { 'gate-2': moved } }), BASE), { errors: [], warnings: [], todo: [] });
   // a partial level is judged together with the built-in fields it does not replace
   assert.deepEqual(warns(part({ levels: { 'gate-2': { fact: '与门：两个输入都是 1，输出才是 1。' } } })), []);
   // the pack's own keep list is ignored
@@ -360,10 +482,15 @@ test('warning: the last epilogue line changed', () => {
   const ep = clone(BASE.epilogue);
   assert.equal(ep[ep.length - 1].text, TP.LAST_EPILOGUE_LINE);
   assert.deepEqual(warns(part({ epilogue: ep })), []);
+  assert.equal(TP.LAST_EPILOGUE_LINE, '未完待续 · 下一层级：微处理器');
+  assert.deepEqual(BASE.epilogue, [line('narrator', TP.LAST_EPILOGUE_LINE)], 'v1.5: the ending is this one line (the v1.4 ending closes the 运算器 tier)');
   ep[ep.length - 1].text = '未完待续';
-  onlyWarn({ epilogue: ep }, 'epilogue[' + (ep.length - 1) + ']', /未完待续 · 下一层级：时序与存储器/);
-  // changing other lines is free
-  const ep2 = clone(BASE.epilogue); ep2[0].text = '（收音机里一阵杂音）';
+  onlyWarn({ epilogue: ep }, 'epilogue[' + (ep.length - 1) + ']', /未完待续 · 下一层级：微处理器/);
+  // the ending of v1.5, in an answer written from its text, gets the same note
+  ep[ep.length - 1].text = '未完待续 · 下一层级：CANCER';
+  onlyWarn({ epilogue: ep }, 'epilogue[' + (ep.length - 1) + ']', /应保持为「未完待续 · 下一层级：微处理器」（下一层级的预告），现在是「未完待续 · 下一层级：CANCER」/);
+  // lines before it are free
+  const ep2 = clone(BASE.epilogue); ep2.unshift(line('narrator', '（收音机里一阵杂音）'));
   assert.deepEqual(warns(part({ epilogue: ep2 })), []);
 });
 
@@ -408,7 +535,7 @@ test('warning: unknown level id, unknown keys (with a hint for common slips), mi
   assert.deepEqual(paths(warns({ prologue: BASE.prologue })), ['format', 'version']);
   assert.deepEqual(errs({ prologue: BASE.prologue }), []);
   assert.deepEqual(paths(warns({ version: 1 })), ['format']);
-  onlyWarn({ levels: { 'mos-1': { client: '' } } }, 'levels.mos-1.client', /空的/);
+  onlyWarn({ levels: { 'mos-1': { fact: '' } } }, 'levels.mos-1.fact', /空的/);   // (v1.5: an empty client or brief is a story slot: the 待补 tests)
   onlyWarn({ tiers: { mos: { era: ' ' } } }, 'tiers.mos.era', /空的/);
   assert.deepEqual(warns(part({ characters: { narrator: { name: '' } } })), [], 'the narrator has no name');
 });
@@ -474,8 +601,8 @@ test('v1.2: the game shows the built-in text whatever the browser stored; loadin
   for (const [label, raw] of Object.entries(cases)) {
     const store = fakeStorage({ 'spice.text.v1': raw });
     const S = boot(store, true);
-    assert.equal(S.MAIN_LEVELS.length, TP.MAIN_LEVEL_IDS.length, label);
-    assert.equal(S.MAIN_LEVELS.length, 23, label);
+    assert.equal(S.MAIN_LEVELS.length, FILE_IDS.filter(id => !TP.isSideId(id)).length, label);
+    assert.equal(S.MAIN_LEVELS.length, 41, label + ': 41 main levels in seven tiers');
     assert.equal(S.LEVEL_STORY['mos-1'].dialogueBefore[0].text, BASE.levels['mos-1'].before[0].text, label);
     assert.equal(S.LEVELS.find(l => l.id === 'mos-1').dialogueBefore[0].text, BASE.levels['mos-1'].before[0].text, label);
     assert.equal(S.TIERS[1].name, BASE.tiers.gate.name, label);
@@ -595,7 +722,7 @@ test('tools/check-text.js --merge: validates each part and writes the merged, pr
   const want = TP.merge(TP.merge(FILE_BASE, mos1()), second);
   assert.deepEqual(JSON.parse(text), want);
   assert.equal(text, TP.stringify(want), 'pretty-printed');
-  assert.deepEqual(TP.validate(JSON.parse(text), null, { levelIds: TP.levelFileIds() }), { errors: [], warnings: [] }, 'the merged file is a complete, valid text');
+  assert.deepEqual(TP.validate(JSON.parse(text), null, { levelIds: TP.levelFileIds() }), { errors: [], warnings: [], todo: TODO }, 'the merged file is a complete, valid text');
   assert.match(r.stdout, /已写入/);
   // one bad part: nothing is written
   const bad = path.join(dir, 'bad.json'), out2 = path.join(dir, 'merged2.json');
@@ -1199,8 +1326,10 @@ test('real answers cut every 7 characters (alone, concatenated, fenced): a cut a
   let cuts = 0;
   // text: the whole text; done: [from, to] ranges of cut lengths at which the text is a whole number of parts
   // begin: where the first part's { is (before it the text holds no JSON at all, only prose)
-  const sweep = (name, text, done, wantAt, begin) => {
-    for (let c = 1; c < text.length; c += 7) {
+  // from, by: the first cut and the step. (v1.6: the three concatenated kinds hold the same parts, so each is cut every 21
+  // characters, 7 further on in the parts than the one before: together about every 7 again, in a third of the time.)
+  const sweep = (name, text, done, wantAt, begin, from, by) => {
+    for (let c = from; c < text.length; c += by) {
       const cutText = text.slice(0, c);
       const r = TP.parseLoose(cutText);
       const k = done.findIndex(d => c >= d[0] && c <= d[1]);
@@ -1223,18 +1352,18 @@ test('real answers cut every 7 characters (alone, concatenated, fenced): a cut a
   for (const set of ANSWER_SETS) {
     const packs = set.parts.map(t => JSON.parse(t));
     const upTo = packs.map((_, i) => packs.slice(0, i + 1).reduce((x, y) => TP.combine(x, y)));
-    set.parts.forEach((t, i) => sweep(set.name + '/answer-' + (i + 1), t, [[t.replace(/\s+$/, '').length, t.length]], [packs[i]], 0));
+    set.parts.forEach((t, i) => sweep(set.name + '/answer-' + (i + 1), t, [[t.replace(/\s+$/, '').length, t.length]], [packs[i]], 0, 1, 7));
     // concatenated: a cut between two parts leaves whole parts, which are a valid (shorter) answer
-    for (const [kind, open, close] of [['plain', '', '\n\n'], ['fenced', '```json\n', '\n```\n\n'], ['prose', '下一部分（每句是 {who, text}）：\n', '\n以上。\n']]) {
+    [['plain', '', '\n\n'], ['fenced', '```json\n', '\n```\n\n'], ['prose', '下一部分（每句是 {who, text}）：\n', '\n以上。\n']].forEach(([kind, open, close], k) => {
       let text = '';
       const ends = [], starts = [];
       set.parts.forEach((t) => { text += open; starts.push(text.length); text += t.replace(/\s+$/, ''); ends.push(text.length); text += close; });
       const done = ends.map((e, i) => [e, i + 1 < starts.length ? starts[i + 1] : text.length]);
       assert.deepEqual(TP.parseLoose(text).pack, upTo[2], set.name + ' ' + kind + ' whole');
-      sweep(set.name + '/' + kind, text, done, upTo, starts[0]);
-    }
+      sweep(set.name + '/' + kind, text, done, upTo, starts[0], 1 + (starts[0] + 7 * k) % 21, 21);
+    });
   }
-  assert.ok(cuts > 30000, cuts + ' cuts tried');
+  assert.ok(cuts > 15000, cuts + ' cuts tried');
 });
 
 // ------------------------------------------------------------------ F5: files that are not UTF-8
@@ -1320,9 +1449,10 @@ test('F1: summarize counts lines in levels and outside them apart; summaryText s
   // epilogue follows the 运算器 tier, so 1 is the same)
   const now = TP.summarize(BASE, JSON.parse(ANSWER_3));
   assert.equal(TP.summaryText(now) + '；' + TP.copyText(now), '改动了 3 关：21 句对话；另有关卡之外的 32 句对话（层级 20 句、尾声 12 句）；43 句对话里，照抄或只改了一两个字的有 1 句（第 3 段 1 句）');
-  // (v1.4: the answer's last epilogue line is v1.1's 「…加/乘法器与运算器」, so the tool now notes that line)
+  // (v1.4: the answer's last epilogue line is v1.1's 「…加/乘法器与运算器」, so the tool now notes that line; v1.5: the
+  // ending is one line, the old one closes the 运算器 tier: the counts stay, 12 = the answer's 12 lines against 1)
   assert.ok(r.stdout.includes('0 处错误，1 条提醒；' + TP.summaryText(now) + '；' + TP.copyText(now) + '\n'), r.stdout);
-  assert.match(r.stdout, /提醒 {2}epilogue\[\d+\]：尾声的最后一句应保持为「未完待续 · 下一层级：时序与存储器」/);
+  assert.match(r.stdout, /提醒 {2}epilogue\[\d+\]：尾声的最后一句应保持为「未完待续 · 下一层级：微处理器」/);
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
@@ -1375,27 +1505,27 @@ const TEST3_COPIED = { 'model-a': [20, 35, 25], 'model-b': [4, 5, 7] };
 const COPY_REPLY = '按自检再数一遍照抄的句子，重写超出的部分';
 
 test('NEW-1: summarize counts the copied lines of a pack per part, the way the rewrite prompt defines them', () => {
-  assert.deepEqual(TP.copyCaps(BASE), [21, 27, 37], 'a third of 63, 83 and 111 lines (v1.4: part 3 holds the 运算器 tier too)');
-  assert.deepEqual(TP.copyCaps(V11), [20, 28, 14], 'v1.1: a third of 62, 84 and 43 lines');
+  assert.deepEqual(TP.copyCaps(BASE), [21, 27, 37, 27, 22], 'a third of 63, 83, 111 and 83 lines (v1.4: part 3 holds the 运算器 tier too; v1.5: part 4 is the 时序与存储器 tier; v1.6: part 5, 66 lines, the CANCER tier)');
+  assert.deepEqual(TP.copyCaps(V11), [20, 28, 14, 0, 0], 'v1.1: a third of 62, 84 and 43 lines');
   {
     const BASE = V11; // the answers of prompt test 3 were written from the v1.1 text: measure.js counted against it
   for (const set of TEST3) {
     const want = TEST3_COPIED[set.name], packs = set.parts.map(t => JSON.parse(t));
     const merged = packs.reduce((x, y) => TP.combine(x, y));
     const s = TP.summarize(BASE, merged);
-    assert.deepEqual(s.copiedParts, want, set.name + ' merged');
+    assert.deepEqual(s.copiedParts, want.concat(0, 0), set.name + ' merged');
     assert.equal(s.copied, want[0] + want[1] + want[2]);
-    assert.deepEqual(s.copyCaps, [20, 28, 14]);
+    assert.deepEqual(s.copyCaps, [20, 28, 14, 0, 0]);
     assert.equal(s.held, s.heldParts[0] + s.heldParts[1] + s.heldParts[2]);
     // the same from a full file (the parts merged over the built-in text), and from each part alone
-    assert.deepEqual(TP.summarize(BASE, TP.merge(BASE, merged)).copiedParts, want, set.name + ' as a full file');
+    assert.deepEqual(TP.summarize(BASE, TP.merge(BASE, merged)).copiedParts, want.concat(0, 0), set.name + ' as a full file');
     packs.forEach((p, i) => {
       const one = TP.summarize(BASE, p);
-      assert.deepEqual(one.copiedParts, want.map((n, k) => (k === i ? n : 0)), set.name + ' part ' + (i + 1));
-      assert.deepEqual(one.heldParts.map(n => n > 0), [0, 1, 2].map(k => k === i), 'a part holds lines of its own part only');
+      assert.deepEqual(one.copiedParts, want.concat(0, 0).map((n, k) => (k === i ? n : 0)), set.name + ' part ' + (i + 1));
+      assert.deepEqual(one.heldParts.map(n => n > 0), [0, 1, 2, 3, 4].map(k => k === i), 'a part holds lines of its own part only');
     });
     // through the parser, all three in one text
-    assert.deepEqual(TP.summarize(BASE, TP.parseLoose(set.parts.join('\n\n')).pack).copiedParts, want);
+    assert.deepEqual(TP.summarize(BASE, TP.parseLoose(set.parts.join('\n\n')).pack).copiedParts, want.concat(0, 0));
   }
   // the sentence and the warnings
   const modelA = TP.summarize(BASE, TEST3[0].parts.map(t => JSON.parse(t)).reduce((x, y) => TP.combine(x, y)));
@@ -1404,7 +1534,10 @@ test('NEW-1: summarize counts the copied lines of a pack per part, the way the r
   assert.deepEqual(hw.map(w => w.message.slice(0, 16)), ['第 2 段（门电路层级）有 35', '第 3 段（半加器、运算器层级和'], 'part 1 is at its cap, not over it');
   // repair round, NP-D: 「第 N 段」 here is the prompt's part, so the warning says what the part holds
   assert.match(hw[0].message, /^第 2 段（门电路层级）有 35 句是照抄的（.*上限 28 句/);
-  assert.match(TP.copyWarnings(Object.assign({}, modelA, { copiedParts: [21, 0, 0] }))[0].message, /^第 1 段（序章和晶体管层级）有 21 句是照抄的/);
+  assert.match(TP.copyWarnings(Object.assign({}, modelA, { copiedParts: [21, 0, 0, 0, 0] }))[0].message, /^第 1 段（序章和晶体管层级）有 21 句是照抄的/);
+  // v1.6: every part has its name
+  const names = [1, 2, 3, 4, 5].map(n => (TP.copyWarnings(Object.assign({}, modelA, { copiedParts: [1, 2, 3, 4, 5].map(k => (k === n ? 99 : 0)) })).map(w => /^第 (\d) 段（(.*?)）/.exec(w.message).slice(1).join(' ')).join()));
+  assert.deepEqual(names, ['1 序章和晶体管层级', '2 门电路层级', '3 半加器、运算器层级和尾声', '4 时序与存储器层级', '5 CANCER 层级']);
   assert.match(hw[1].message, /上限 14 句/);
   hw.forEach(w => assert.ok(w.message.includes('回复它「' + COPY_REPLY + '」'), w.message));
   const modelB = TP.summarize(BASE, TEST3[1].parts.map(t => JSON.parse(t)).reduce((x, y) => TP.combine(x, y)));
@@ -1445,7 +1578,7 @@ test('NEW-1: what counts as a copied line', () => {
   const cards = TP.summarize(BASE, { tiers: { gate: { intro: [BASE.tiers.gate.intro[0], line('delta', '新的开场白，一共两句。')] } },
     epilogue: [line('narrator', '尾声换了一句新的。'), BASE.epilogue[BASE.epilogue.length - 1]] });
   assert.match(BASE.tiers.gate.intro[0].text, /^第.层级 · /);
-  assert.deepEqual([cards.held, cards.copied, cards.heldParts], [4, 0, [0, 2, 2]]);
+  assert.deepEqual([cards.held, cards.copied, cards.heldParts], [4, 0, [0, 2, 2, 0, 0]]);
   assert.equal(TP.summarize(BASE, { epilogue: [BASE.epilogue[BASE.epilogue.length - 1], line('narrator', '完。')] }).copied, 1, 'the last line anywhere but last is a copy');
   // lines the pack does not hold are not counted, whatever else it changes
   const fact = TP.summarize(BASE, { levels: { 'gate-4': { fact: '新的小知识。' } } });
@@ -1458,20 +1591,21 @@ test('NEW-1: what counts as a copied line', () => {
   // that is a warning only, and it says it is meant for a model's rewrite
   const hand = clone(BASE); hand.prologue[0].text = '手改的第一句。';
   const hs = TP.summarize(BASE, hand);
-  assert.equal(hs.held, 257);
-  assert.equal(hs.copied, 257 - 1 - 5, 'all but the changed line, the 4 title cards and the last line');
-  assert.equal(TP.copyWarnings(hs).length, 3);
+  assert.equal(hs.held, 406);
+  assert.equal(hs.copied, 406 - 1 - 7, 'all but the changed line, the 6 title cards and the last line');
+  assert.equal(TP.copyWarnings(hs).length, 5);
   TP.copyWarnings(hs).forEach(w => assert.match(w.message, /如果这是模型重写的/));
-  assert.deepEqual(TP.validate(hand, BASE), { errors: [], warnings: [] }, 'the validator itself stays silent');
+  assert.deepEqual(TP.validate(hand, BASE), { errors: [], warnings: [], todo: [] }, 'the validator itself stays silent');
 });
 
 // A rewrite of the built-in text that copies most of it, built from the text itself (the answers in the fixtures
 // were written from the v1.1 text and copy almost nothing of today's). Part 1 keeps the built-in lines until it
 // holds exactly `cap1` copies and is new from there on; in parts 2 and 3 only the last line of each scene is new
-// (the first line in the epilogue, whose last line is fixed). → { pack, held: [n1, n2, n3], copied: [n1, n2, n3] }
+// (the epilogue is its one fixed line, v1.5, and stays). Part 4 (the 时序与存储器 tier) is left out, as the prompt says.
+// → { pack, held: [n1, n2, n3, n4], copied: [n1, n2, n3, n4] }
 function lazyRewrite(cap1) {
   const pack = part({ prologue: [], tiers: {}, levels: {}, epilogue: [] });
-  const held = [0, 0, 0], copied = [0, 0, 0];
+  const held = [0, 0, 0, 0, 0], copied = [0, 0, 0, 0, 0];
   let n = 0;
   const fresh = () => line('xiaofu', '这是新写的第 ' + (++n) + ' 句，内置文本里没有它。');
   const tierOf = id => (id.startsWith('add-') ? 'adder' : id.split('-')[0]);
@@ -1479,7 +1613,7 @@ function lazyRewrite(cap1) {
   const scene = (lines, p, path) => lines.map((l, i) => {
     held[p]++;
     const fixed = (/^tiers\.\w+\.intro$/.test(path) && i === 0) || (path === 'epilogue' && i === lines.length - 1);
-    const makeNew = p === 0 ? (!fixed && copied[0] >= cap1) : (path === 'epilogue' ? i === 0 : i === lines.length - 1);
+    const makeNew = p === 0 ? (!fixed && copied[0] >= cap1) : (path === 'epilogue' ? i === 0 && lines.length > 1 : i === lines.length - 1);
     if (makeNew) return fresh();
     if (!fixed) copied[p]++;
     return l;
@@ -1502,15 +1636,15 @@ test('NEW-1: tools/check-text.js prints the copy count and the over-the-cap warn
   const dir = tmp();
   // over the cap in parts 2 and 3, exactly at the cap in part 1
   const lazy = lazyRewrite(21);
-  assert.deepEqual([lazy.held, lazy.copied], [[63, 83, 111], [21, 64, 83]], 'counted while building it: 83 - 18 scenes - 1 title card; 111 - 25 scenes - 2 title cards - the last line');
+  assert.deepEqual([lazy.held, lazy.copied], [[63, 83, 111, 0, 0], [21, 64, 84, 0, 0]], 'counted while building it: 83 - 18 scenes - 1 title card; 111 - 24 scenes - 2 title cards - the last line (the 25th scene, the ending, is that line alone)');
   assert.deepEqual(TP.summarize(BASE, lazy.pack).copiedParts, lazy.copied, 'the game\'s count agrees');
   const f = path.join(dir, 'lazy.json');
   fs.writeFileSync(f, JSON.stringify(lazy.pack));
   const r = run([f]);
   assert.equal(r.status, 0, r.stdout + r.stderr);
-  assert.match(r.stdout, /；257 句对话里，照抄或只改了一两个字的有 168 句（第 1 段 21 句、第 2 段 64 句、第 3 段 83 句）\n/);
+  assert.match(r.stdout, /；257 句对话里，照抄或只改了一两个字的有 169 句（第 1 段 21 句、第 2 段 64 句、第 3 段 84 句）\n/);
   assert.match(r.stdout, / {2}提醒 {2}第 2 段（门电路层级）有 64 句是照抄的.*上限 27 句.*按自检再数一遍照抄的句子，重写超出的部分/);
-  assert.match(r.stdout, / {2}提醒 {2}第 3 段（半加器、运算器层级和尾声）有 83 句是照抄的.*上限 37 句/);
+  assert.match(r.stdout, / {2}提醒 {2}第 3 段（半加器、运算器层级和尾声）有 84 句是照抄的.*上限 37 句/);
   assert.doesNotMatch(r.stdout, /第 1 段（[^）]*）有 21 句是照抄的/, 'part 1 is at its cap, not over it');
   // a real answer (prompt test 3, written from the v1.1 text): far under the caps of today's text, no such warning
   const g = path.join(dir, 'model-b.json');
@@ -1534,7 +1668,7 @@ test('NEW-1: tools/check-text.js prints the copy count and the over-the-cap warn
   const out = path.join(dir, 'out.json');
   const r3 = run(['--merge', ...three, '--out', out]);
   assert.equal(r3.status, 0, r3.stdout + r3.stderr);
-  assert.match(r3.stdout, /p3\.json：0 处错误，\d+ 条提醒；.*111 句对话里，照抄或只改了一两个字的有 83 句（第 3 段 83 句）/);
+  assert.match(r3.stdout, /p3\.json：0 处错误，\d+ 条提醒；.*111 句对话里，照抄或只改了一两个字的有 84 句（第 3 段 84 句）/);
   assert.ok(fs.existsSync(out));
   assert.deepEqual(JSON.parse(fs.readFileSync(out, 'utf8')).epilogue, lazy.pack.epilogue);
   fs.rmSync(dir, { recursive: true, force: true });

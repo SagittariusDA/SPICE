@@ -7,7 +7,8 @@
 //   g  numbers on the board: a bracket per level.groups entry with the name and the value, live
 //   h  press boxes of switches in a bank (40 units apart): every switch flips by a tap, 390×844 and 1440×900
 //   k  brackets and labels keep clear of switches (and their names), lamps, rails and parts; the reference circuits stay
-//      where they are
+//      where they are; v1.5, every sequence level: switches, the clock button, lamps and names are clear of each other
+//      and of the parts, and the goal and the values line lie over none of them
 //   c  the six chips of the tier: the type name is clear of the pin names (COUT …), desktop and phone
 //   w  wires from a 4-bit bank run into a chip at the 40-unit pitch without crossing
 //   s  wiring load (Q7): alu-7 and alu-5 built from nothing by touch (390×844) and by mouse (1440×900), 3 stars
@@ -20,6 +21,7 @@ const { pathToFileURL } = require('url');
 const { chromium } = require('playwright');
 
 const FIX = require('./fixtures/v14-board.js').build();
+const { dbg, waitFor, worldPt, circuit, touchSession, pointer, build } = require('./fixtures/board-driver.js');
 const BASE = pathToFileURL(FIX.file).href;
 const URL_FAST = BASE + '?fast=1&unlockall=1&nostory=1';
 const ID = (id) => FIX.ids[id] || id;
@@ -50,10 +52,6 @@ function watch(page, label) {
   page.on('request', r => { const u = r.url(); if (!/^(file|data|blob):/.test(u)) problems.push(label + ' network request: ' + u); });
   return problems;
 }
-const dbg = (page, fn, arg) => page.evaluate(fn, arg);
-async function waitFor(page, fn, arg, timeout) {
-  try { await page.waitForFunction(fn, arg, { timeout: timeout || 5000 }); return true; } catch (e) { return false; }
-}
 const PHONE = { w: 390, h: 844, touch: true }, DESK = { w: 1440, h: 900 };
 async function open(browser, size) {
   const ctx = await browser.newContext(Object.assign({ viewport: { width: size.w, height: size.h }, deviceScaleFactor: SHOTS ? 2 : 1 },
@@ -83,37 +81,6 @@ async function shot(page, name) {
 const loadSolution = (page) => dbg(page, () => { const l = SPICE.LEVELS.find(l => l.id === SPICE.UI.debug.state().level); return SPICE.UI.debug.setCircuit(l.solution); });
 const marks = (page) => dbg(page, () => SPICE.UI.debug.editor().getGroupMarks());
 const inputs = (page) => dbg(page, () => SPICE.UI.debug.state().inputs);
-const worldPt = (page, x, y) => dbg(page, c => SPICE.UI.debug.editor().worldToClient(c[0], c[1]), [x, y]);
-const circuit = page => dbg(page, () => SPICE.UI.debug.getCircuit());
-// one-finger touch through CDP (real touch → pointer events with pointerType 'touch')
-async function touchSession(page) {
-  const cdp = await page.context().newCDPSession(page);
-  const send = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(p => ({ x: Math.round(p.x), y: Math.round(p.y), id: 0 })) });
-  return {
-    async drag(a, b, opt) {
-      const n = (opt && opt.steps) || 8;
-      await send('touchStart', [a]);
-      for (let i = 1; i <= n; i++) { await send('touchMove', [{ x: a.x + (b.x - a.x) * i / n, y: a.y + (b.y - a.y) * i / n }]); await sleep(16); }
-      if (opt && opt.hold) await opt.hold();
-      await send('touchEnd', []);
-    },
-    async tap(p) { await send('touchStart', [p]); await sleep(30); await send('touchEnd', []); },
-  };
-}
-// a pointer for the solver: the same moves by finger or by mouse
-async function pointer(page, touch) {
-  if (touch) { const T = await touchSession(page); return { touch: true, tap: p => T.tap(p), drag: (a, b, opt) => T.drag(a, b, opt) }; }
-  return {
-    touch: false,
-    async tap(p) { await page.mouse.click(p.x, p.y); },
-    async drag(a, b, opt) {
-      await page.mouse.move(a.x, a.y); await page.mouse.down();
-      await page.mouse.move((a.x + b.x) / 2, (a.y + b.y) / 2, { steps: 5 }); await page.mouse.move(b.x, b.y, { steps: 5 });
-      if (opt && opt.hold) await opt.hold();
-      await page.mouse.up();
-    },
-  };
-}
 // the fixed switches and lamps of the level, with client rects of body and pin
 const ioFacts = (page) => dbg(page, () => {
   const ed = SPICE.UI.debug.editor();
@@ -266,6 +233,41 @@ async function h(browser) {
 }
 
 // ---------------------------------------------------------------- k: brackets keep clear
+// What lies under the goal or under the values line (the two chips over the board): switches, lamps, parts, labels.
+const underChips = (page) => dbg(page, () => {
+  const ed = SPICE.UI.debug.editor(), cv = ed.canvas.getBoundingClientRect(), out = [];
+  const things = ed.comps.map(c => [c.id, ed.getScreenRect((c.type === 'IN' ? 'input:' : c.type === 'OUT' ? 'output:' : 'comp:') + (c.name || c.id))]);
+  ed._groupMarks().forEach(m => { const a = ed.worldToClient(m.label[0], m.label[1]), z = ed.worldToClient(m.label[2], m.label[3]); things.push(['label ' + m.name, { x: a.x, y: a.y, w: z.x - a.x, h: z.y - a.y }]); });
+  ['.goal-chip', '.live-chip'].forEach(sel => {
+    const e = document.querySelector(sel);
+    if (!e || !e.getClientRects().length) return;
+    const b = e.getBoundingClientRect();
+    things.forEach(([id, q]) => { if (q && q.x < b.right && q.x + q.w > b.left && q.y < b.bottom && q.y + q.h > b.top && q.x + q.w > cv.left && q.x < cv.right) out.push([id, 'under', sel]); });
+  });
+  return out;
+});
+// The switches, clock buttons and lamps of the level against each other, the names beside them and the parts (units)
+const ioClear = (page) => dbg(page, () => {
+  const ed = SPICE.UI.debug.editor(), px = ed._fontPx(17), out = { bad: [], clocks: 0 };
+  const gap = (a, b) => Math.max(Math.max(a[0] - b[2], b[0] - a[2]), Math.max(a[1] - b[3], b[1] - a[3]));
+  const clocks = SPICE.LEVELS.find(l => l.id === SPICE.UI.debug.state().level).clocks || [];
+  const io = ed.comps.filter(c => c.type === 'IN' || c.type === 'OUT').map(c => {
+    const w = ed._textW(c.name, 17, '700'), clock = clocks.indexOf(c.name) >= 0;
+    if (clock) out.clocks++;
+    const b = clock ? [-30, -22, 30, 22] : c.type === 'IN' ? [-30, -19, 30, 19] : [-21, -21, 21, 21];
+    return { id: c.id, clock, r: b.map((v, i) => v + (i % 2 ? c.y : c.x)), name: c.type === 'IN' ? [c.x - 36 - w, c.y - px / 2, c.x - 36, c.y + px / 2] : [c.x + 27, c.y - px / 2, c.x + 27 + w, c.y + px / 2] };
+  });
+  const parts = ed.comps.filter(c => c.type !== 'IN' && c.type !== 'OUT' && c.type !== 'VDD' && c.type !== 'GND').map(c => { const g = SPICE.partGeom(c.type); return { id: c.id, r: g.rect.map((v, i) => v + (i % 2 ? c.y : c.x)) }; });
+  io.forEach((a, i) => {
+    io.forEach((b, j) => {
+      if (j > i && gap(a.r, b.r) < (a.clock || b.clock ? 6 : 0)) out.bad.push([a.id, 'on', b.id]);
+      if (j !== i && gap(a.name, b.r) < 0) out.bad.push(['the name of', a.id, 'on', b.id]);
+      if (j > i && gap(a.name, b.name) < 0) out.bad.push(['the name of', a.id, 'on the name of', b.id]);
+    });
+    parts.forEach(p => { if (gap(a.r, p.r) < 20) out.bad.push([p.id, 'is under 20 units from', a.id]); });
+  });
+  return out;
+});
 async function k(browser) {
   for (const size of [DESK, PHONE]) {
     const { ctx, page, problems } = await open(browser, size);
@@ -273,10 +275,19 @@ async function k(browser) {
     try {
       section('k ' + tag + ': brackets and labels keep clear of switches, lamps, rails, parts and each other');
       // every level with numbers on the board (the fixture's and, once the tier is in the game, all of its levels)
-      const grouped = await dbg(page, () => SPICE.LEVELS.filter(l => Array.isArray(l.groups) && l.groups.length).map(l => l.id));
+      const grouped = await dbg(page, () => SPICE.LEVELS.filter(l => l.sequence || (Array.isArray(l.groups) && l.groups.length)).map(l => l.id));
+      const seq = await dbg(page, () => SPICE.LEVELS.filter(l => l.sequence).map(l => l.id));
+      check(seq.length === 7, 'the seven sequence levels are in the game', seq);
       const ids = Object.keys(FIX.ids).map(ID).concat(grouped).filter((id, i, a) => a.indexOf(id) === i);
       for (const id of ids) {
         await goto(page, id);
+        if (seq.includes(id)) {
+          const under = await underChips(page), all = await ioFacts(page);
+          check(!under.length, id + ': as the level opens, no switch, clock button, lamp or label lies under the goal or the values line', under);
+          const cv = await dbg(page, () => { const b = SPICE.UI.debug.editor().canvas.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom]; });
+          const cut = all.filter(c => c.type === 'IN' && !(c.rect.x >= cv[0] && c.rect.y >= cv[1] && c.rect.x + c.rect.w <= cv[2] && c.rect.y + c.rect.h <= cv[3])).map(c => c.name);
+          check(!cut.length, id + ': … and every switch and the clock button is wholly in view', cut);
+        }
         const sol = await dbg(page, () => SPICE.LEVELS.find(l => l.id === SPICE.UI.debug.state().level).solution.comps.map(c => [c.id, c.x, c.y]));
         await loadSolution(page);
         await sleep(120);
@@ -315,6 +326,11 @@ async function k(browser) {
             return out;
           });
           check(!f.bad.length, id + ' (' + view + '): ' + f.n + ' bracket(s) clear of everything', f.bad.slice(0, 8));
+          if (seq.includes(id)) {
+            const io = await ioClear(page);
+            check(!io.bad.length && io.clocks === (/^seq-[12]$/.test(id) ? 0 : 1), id + ' (' + view + '): switches, ' + io.clocks + ' clock button, lamps and names clear of each other and 20 units from the reference\'s parts', io);
+            if (view === 'whole board') { const under = await underChips(page); check(!under.length, id + ' (whole board): nothing of the finished circuit lies under the goal or the values line', under); }
+          }
           if (view !== 'whole board' || !size.touch) check(JSON.stringify(f.moved) === JSON.stringify(sol), id + ': the reference circuit\'s parts stay where the level put them', [f.moved, sol].map(x => x.slice(0, 4)));
         }
       }
@@ -430,133 +446,7 @@ async function w(browser) {
 }
 
 // ---------------------------------------------------------------- s: building a whole level by hand (Q7)
-// Builds the level's reference circuit as a player would: every part dragged from the 零件栏 to its place, every
-// wire drawn by a drag from pin to pin when both ends are in view, otherwise by a tap on each end with the view
-// dragged over in between. Every step is checked against the circuit; a wire that lands on another pin than the one
-// aimed at is recorded (and taken out again) → { stats, misses }.
-async function build(page, P, log) {
-  const stats = { placeDrags: 0, moveDrags: 0, wireDrags: 0, wireTaps: 0, pans: 0, retries: 0 };
-  const misses = [];
-  const sol = await dbg(page, () => SPICE.LEVELS.find(l => l.id === SPICE.UI.debug.state().level).solution);
-  const cvBox = () => page.locator('[data-testid=canvas]').boundingBox();
-  // is this client point on the bare canvas, `m` px inside it?
-  const onCanvas = (p, m) => dbg(page, ([p, m]) => {
-    const cv = document.querySelector('[data-testid=canvas]').getBoundingClientRect();
-    if (p.x < cv.left + m || p.x > cv.right - m || p.y < cv.top + m || p.y > cv.bottom - m) return false;
-    const e = document.elementFromPoint(p.x, p.y);
-    return !!e && e.tagName === 'CANVAS';
-  }, [p, m]);
-  // drag the view by (dx, dy) px with one finger (or the mouse) on empty board
-  const pan = async (dx, dy) => {
-    const start = await dbg(page, ([dx, dy, ptype]) => {
-      const ed = SPICE.UI.debug.editor(), cv = ed.canvas.getBoundingClientRect();
-      let best = null, bd = Infinity;
-      for (let y = cv.top + 20; y < cv.bottom - 20; y += 10) for (let x = cv.left + 20; x < cv.right - 20; x += 10) {
-        const ex = x + dx, ey = y + dy;
-        if (ex < cv.left + 8 || ex > cv.right - 8 || ey < cv.top + 8 || ey > cv.bottom - 8) continue;
-        const e = document.elementFromPoint(x, y);
-        if (!e || e.tagName !== 'CANVAS') continue;
-        if (ed._hitTest(x - cv.left, y - cv.top, ptype).kind !== 'empty') continue;
-        const d = Math.hypot(x - (cv.left + cv.right) / 2, y - (cv.top + cv.bottom) / 2);
-        if (d < bd) { bd = d; best = { x, y }; }
-      }
-      return best;
-    }, [dx, dy, P.touch ? 'touch' : 'mouse']);
-    if (!start) throw new Error('no empty spot on the board to drag the view from');
-    await P.drag(start, { x: start.x + dx, y: start.y + dy });
-    stats.pans++;
-    await sleep(60);
-  };
-  // bring a world point into view, `m` px inside the canvas (and its finger point `fy` px below it)
-  const reveal = async (wx, wy, m, fy) => {
-    for (let i = 0; i < 8; i++) {
-      const p = await worldPt(page, wx, wy);
-      if (await onCanvas(p, m) && (!fy || await onCanvas({ x: p.x, y: p.y + fy }, 4))) return p;
-      const cv = await cvBox();
-      const tx = Math.max(cv.x + m + 30, Math.min(cv.x + cv.width - m - 30, p.x));
-      let dx = tx - p.x, dy = 0;
-      if (p.y < cv.y + m + 30) dy = cv.y + m + 60 - p.y; else if (p.y + (fy || 0) > cv.y + cv.height - m - 30) dy = cv.y + cv.height - m - 60 - p.y - (fy || 0);
-      if (Math.abs(dx) < 1 && Math.abs(dy) < 1) dy = 40;   // under one of the UI's chips: any move helps
-      dx = Math.max(-220, Math.min(220, dx)); dy = Math.max(-160, Math.min(160, dy));
-      await pan(dx, dy);
-    }
-    throw new Error('could not bring (' + wx + ', ' + wy + ') into view');
-  };
-  const pinWorld = (ref) => dbg(page, (r) => SPICE.UI.debug.editor()._pinWorld(r.comp, r.pin), ref);
-
-  // ---- parts
-  const idOf = {};
-  for (const sc of sol.comps) {
-    const lift = P.touch ? 44 : 0;   // the ghost (and the drop point) rides 44 px above a finger
-    const to = await reveal(sc.x, sc.y, 40, lift);
-    const btn = page.locator('[data-testid=palette-' + sc.type + ']');
-    await btn.scrollIntoViewIfNeeded();
-    const b = await btn.boundingBox();
-    const before = (await circuit(page)).comps.map(k => k.id);
-    const to2 = await worldPt(page, sc.x, sc.y);
-    await P.drag({ x: b.x + b.width / 2, y: b.y + b.height / 2 }, { x: to2.x, y: to2.y + lift }, { steps: 10, hold: P.touch ? async () => {
-      await waitFor(page, t => { const g = document.querySelector('[data-testid=palette-ghost]'); if (!g) return false; const r = g.getBoundingClientRect(); return Math.abs(r.left + r.width / 2 - t.x) < 3 && Math.abs(r.top + r.height / 2 - t.y) < 3; }, to2, 1500);
-    } : null });
-    stats.placeDrags++;
-    await sleep(150);
-    const now = (await circuit(page)).comps;
-    const made = now.filter(k => before.indexOf(k.id) < 0);
-    if (made.length !== 1 || made[0].type !== sc.type) throw new Error('dropping ' + sc.type + ' made ' + JSON.stringify(made));
-    idOf[sc.id] = made[0].id;
-    // not where it was aimed (the drop snapped elsewhere, or it was moved clear of something): drag it there
-    // (a reference circuit may stand between grid points; a dropped part is on the grid: one grid step off is its place)
-    let cur = made[0];
-    const off = (k) => Math.max(Math.abs(k.x - sc.x), Math.abs(k.y - sc.y)) > 20;
-    for (let i = 0; i < 3 && off(cur); i++) {
-      misses.push({ what: 'part', id: sc.id, type: sc.type, wanted: [sc.x, sc.y], got: [cur.x, cur.y] });
-      await reveal(sc.x, sc.y, 40);
-      const from = await reveal(cur.x, cur.y, 30);
-      const dst = await worldPt(page, sc.x, sc.y);
-      await P.drag(from, dst, { steps: 10 });
-      stats.moveDrags++;
-      await sleep(100);
-      cur = (await circuit(page)).comps.find(k => k.id === cur.id);
-    }
-    if (off(cur)) throw new Error(sc.id + ' could not be moved to its place: ' + JSON.stringify(cur));
-  }
-  if (log) log('parts placed', stats);
-
-  // ---- wires
-  const ref = (e) => ({ comp: idOf[e.comp] || e.comp, pin: e.pin });
-  const same = (w, a, b) => (w.a.comp === a.comp && w.a.pin === a.pin && w.b.comp === b.comp && w.b.pin === b.pin) || (w.a.comp === b.comp && w.a.pin === b.pin && w.b.comp === a.comp && w.b.pin === a.pin);
-  for (const sw of sol.wires) {
-    const a = ref(sw.a), b = ref(sw.b);
-    let done = false;
-    for (let attempt = 0; attempt < 3 && !done; attempt++) {
-      const before = (await circuit(page)).wires;
-      const wa = await pinWorld(a), wb = await pinWorld(b);
-      let pa = await worldPt(page, wa.x, wa.y), pb = await worldPt(page, wb.x, wb.y);
-      let how;
-      if (attempt === 0 && await onCanvas(pa, 34) && await onCanvas(pb, 34)) {
-        await P.drag(pa, pb, { steps: 10 });
-        stats.wireDrags++; how = 'drag';
-      } else {
-        pa = await reveal(wa.x, wa.y, 14);
-        await P.tap(pa);
-        await sleep(40);
-        pb = await reveal(wb.x, wb.y, 14);
-        await P.tap(pb);
-        stats.wireTaps += 2; how = 'taps';
-      }
-      await sleep(70);
-      const after = (await circuit(page)).wires;
-      const made = after.filter(k => !before.some(o => o.id === k.id));
-      if (made.length === 1 && same(made[0], a, b)) { done = true; break; }
-      misses.push({ what: 'wire', how, wanted: a.comp + '.' + a.pin + ' — ' + b.comp + '.' + b.pin, got: made.map(k => k.a.comp + '.' + k.a.pin + ' — ' + k.b.comp + '.' + k.b.pin), pa, pb });
-      stats.retries++;
-      // take the wrong wire out again (not a player's move: the count of a miss is what is reported)
-      await dbg(page, (ids) => { const c = SPICE.UI.debug.getCircuit(); c.wires = c.wires.filter(w => ids.indexOf(w.id) < 0); SPICE.UI.debug.setCircuit(c); SPICE.UI.debug.editor().cancelWire(); }, made.map(k => k.id));
-      await sleep(60);
-    }
-    if (!done) throw new Error('wire ' + JSON.stringify(sw) + ' could not be drawn');
-  }
-  return { stats, misses, parts: sol.comps.length, wires: sol.wires.length };
-}
+// (build: tests/fixtures/board-driver.js)
 async function s(browser) {
   const report = [];
   for (const id of ['alu-7', 'alu-5']) {
@@ -638,8 +528,8 @@ async function s(browser) {
 // ---------------------------------------------------------------- z: the close-up on boards with tight banks (review P2-4, P3-16)
 // A phone's whole-board view shows alu-1's switches 14.6 px apart. A board whose switches (or lamps) would stand
 // closer than 22 px there opens in the close-up, empty too, and keeps it while the tutorial points at things on
-// the board: the view moves to the target. Boards with switches further apart (every level of tiers 1–3) are shown
-// whole while empty, as since v1.1, and their tutorials show the whole board.
+// the board: the view moves to the target. Boards with switches further apart (every level of tiers 1–3 and 6) are
+// shown whole while empty, as since v1.1, and their tutorials show the whole board.
 async function z(browser) {
   const URL_PLAY = BASE + '?unlockall=1&nostory=1';
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -685,7 +575,7 @@ async function z(browser) {
         const px = f.units * v.fit;
         const want = px < 22;
         if (v.focused !== want || v.dense !== want) bad.push([id, 'pitch ' + px.toFixed(1) + ' px in the whole view', v]);
-        if (tier !== 'alu' && (v.focused || Math.abs(v.scale - v.fit) > 1e-6)) bad.push([id, 'a level of tiers 1–3 is not shown whole', v]);
+        if (['alu', 'seq'].indexOf(tier) < 0 && (v.focused || Math.abs(v.scale - v.fit) > 1e-6)) bad.push([id, 'a level outside tiers 4 and 5 is not shown whole', v]);
         if (v.focused) {
           close.push(id);
           if (f.units * v.scale < 22 - 1e-6) bad.push([id, 'close-up, and still under 22 px', f.units * v.scale]);
@@ -694,9 +584,10 @@ async function z(browser) {
           if (out.length) bad.push([id, 'switches out of view', out]);
         } else whole.push(id);
       }
-      check(!bad.length, 'an empty board opens in the close-up exactly when its switches or lamps would be under 22 px apart in the whole view; tiers 1–3 are shown whole', bad.slice(0, 6));
-      check(close.length >= 8 && close.includes('alu-1') && close.includes('alu-7') && close.every(id => /^alu-/.test(id)), 'the close-up boards are tier-4 boards with banks (' + close.join(', ') + ')', close);
-      check(whole.includes('gate-1') && whole.includes('add-3') && whole.includes('mos-5'), 'gate-1, add-3 and mos-5 are among the ' + whole.length + ' boards shown whole');
+      check(!bad.length, 'an empty board opens in the close-up exactly when its switches or lamps would be under 22 px apart in the whole view; tiers 1–3 and tier 6 are shown whole', bad.slice(0, 6));
+      check(close.length >= 8 && close.includes('alu-1') && close.includes('alu-7') && close.every(id => /^(alu|seq)-/.test(id)), 'the close-up boards are boards of tiers 4 and 5 with banks (' + close.join(', ') + ')', close);
+      check(JSON.stringify(close.filter(id => /^seq-/.test(id))) === '["seq-4","seq-5","seq-6","seq-7"]', 'v1.5: of tier 5 the four levels with 4-bit numbers open in the close-up, seq-1 … seq-3 whole', close);
+      check(whole.includes('gate-1') && whole.includes('add-3') && whole.includes('mos-5') && whole.filter(id => /^can-/.test(id)).length === 6, 'gate-1, add-3, mos-5 and the six boards in volts are among the ' + whole.length + ' boards shown whole', whole);
       console.log('  close-up from the start: ' + close.join(', '));
 
       // the close-up is the editor's own view: 「适配」 shows the whole board, a cleared board comes back to the close-up

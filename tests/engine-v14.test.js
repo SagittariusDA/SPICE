@@ -52,9 +52,9 @@ function circuitsOf(lv) {
   (lv.extras || []).forEach((x) => { if (!x.palette) list.push(['extra (' + x.name + ')', x.circuit]); });
   return list.filter(([, c]) => c);
 }
-function sameAsPerRow(lv) {
+function sameAsPerRow(lv, which) {
   let n = 0;
-  for (const [what, c] of circuitsOf(lv)) {
+  for (const [what, c] of circuitsOf(lv).filter(([name]) => !which || which.test(name))) {
     const now = SPICE.runLevel(lv, c);
     const old = runLevelPerRow(lv, c);
     const where = lv.id + ', ' + what;
@@ -71,18 +71,27 @@ function sameAsPerRow(lv) {
 
 describe('E4: runLevel analyses the circuit once', () => {
   it('every shipped level: reference, empty board and wrong circuits give the per-row results', () => {
-    assert.ok(SPICE.LEVELS.length >= 46);
+    // every level with a truth table (a sequence level, v1.5, has steps that build on each other, no rows to run one
+    // by one: tests/engine-v15.test.js compares those with the design's reference engine; the lines of a level in volts,
+    // v1.6, come from one sweep: tests/engine-v16.test.js solves each of them alone as well)
+    const levels = SPICE.LEVELS.filter((l) => !l.sequence && l.mode !== 'analog');
+    assert.ok(levels.length >= 65);
+    assert.deepEqual([...new Set(SPICE.LEVELS.filter((l) => !levels.includes(l)).map((l) => l.tier))], ['seq', 'can', 'spi'], 'only the levels of tiers 5 to 7 are left out');
     let n = 0;
-    for (const lv of SPICE.LEVELS) n += sameAsPerRow(lv);
-    assert.ok(n >= 3 * SPICE.LEVELS.length, 'circuits compared: ' + n);
+    for (const lv of levels) n += sameAsPerRow(lv);
+    assert.ok(n >= 3 * levels.length, 'circuits compared: ' + n);
   });
 
-  it('every tier-4 level of tools/design-v14/levels-v14.js: reference, empty board, wrong circuits and extra builds', () => {
+  it('every tier-4 level of tools/design-v14/levels-v14.js: the extra builds too, and every wrong circuit fails', () => {
     assert.equal(V14.MAIN.length, 7);
     assert.equal(V14.SIDE.length, 12);
+    // (reference and wrong circuits are the ones in the shipped files, compared above: v1.6)
+    const pins = (c) => c.wires.map((w) => [w.a.comp + '.' + w.a.pin, w.b.comp + '.' + w.b.pin].sort().join('-')).sort();
     for (const lv of V14_LEVELS) {
       assert.ok(lv.wrong.length >= 2, lv.id);
-      sameAsPerRow(lv);
+      const shipped = SPICE.LEVELS.find((l) => l.id === lv.id);
+      assert.deepEqual([lv.solution].concat(lv.wrong.map((w) => w.circuit)).map(pins), [shipped.solution].concat(shipped.wrong.map((w) => w.circuit)).map(pins), lv.id);
+      sameAsPerRow(lv, /^extra/);
       assert.equal(SPICE.runLevel(lv, lv.solution).passed, true, lv.id);
       for (const w of lv.wrong) assert.equal(SPICE.runLevel(lv, w.circuit).passed, false, lv.id + ': ' + w.why);
     }
@@ -112,13 +121,13 @@ describe('E4: runLevel analyses the circuit once', () => {
     assert.equal(lv.tests.length, 1024);
     const best = (fn) => {
       let b = Infinity;
-      for (let k = 0; k < 5; k++) { const t0 = process.hrtime.bigint(); fn(); b = Math.min(b, Number(process.hrtime.bigint() - t0) / 1e6); }
+      for (let k = 0; k < 5; k++) { const c0 = process.cpuUsage(); fn(); const c = process.cpuUsage(c0); b = Math.min(b, (c.user + c.system) / 1e3); }
       return b;
     };
     SPICE.runLevel(lv, lv.solution); // warm up (par is memoised here)
     const now = best(() => SPICE.runLevel(lv, lv.solution));
     const perRow = best(() => runLevelPerRow(lv, lv.solution));
-    // the best of five runs: other work on the machine can only make a run slower
+    // the best of five runs, in processor time: other work on the machine makes a run wait, not work longer
     assert.ok(now < 100, 'runLevel took ' + now.toFixed(1) + ' ms');
     assert.ok(now < 0.6 * perRow, 'runLevel ' + now.toFixed(1) + ' ms, per-row ' + perRow.toFixed(1) + ' ms');
   });
@@ -331,13 +340,16 @@ describe('E8: the netlist header names the pin order of the big chips in use', (
     for (const t of Object.keys(SPICE.LIB)) {
       if (SPICE.LIB[t].mode !== 'gate') continue;
       const ins = SPICE.LIB[t].pins.filter((p) => p.dir === 'in').length;
-      assert.equal(notes(lv, circuit([{ id: 'X1', type: t }], [])).length, ins > 3 ? 1 : 0, t);
+      // v1.5: a clocked part always gets one (it names the clock pin), tests/engine-v15.test.js
+      assert.equal(notes(lv, circuit([{ id: 'X1', type: t }], [])).length, ins > 3 || SPICE.LIB[t].clocked ? 1 : 0, t);
     }
     for (const t of ['NAND', 'MUX', 'MAJ', 'HA', 'FA']) assert.deepEqual(notes(lv, circuit([{ id: 'X1', type: t }], [])), []);
   });
 
   it('the headers of the shipped tiers (晶体管, 门电路, 半加器) do not change', () => {
-    for (const lv of SPICE.LEVELS.filter((l) => l.tier !== 'alu')) {
+    const levels = SPICE.LEVELS.filter((l) => ['mos', 'gate', 'adder'].includes(l.tier));
+    assert.ok(levels.length >= 46);
+    for (const lv of levels) {
       const h = SPICE.toNetlist(lv, lv.solution).header;
       assert.ok(!/→|常量/.test(h), lv.id + '\n' + h);
     }
@@ -360,6 +372,7 @@ describe('E8: the netlist header names the pin order of the big chips in use', (
     for (const lv of SPICE.LEVELS) {
       const n = name(lv);
       if (n === null) continue; // transistor levels have no .SUBCKT
+      if (lv.mode === 'analog') { assert.equal(n, 'INV', lv.id + ': the deck of a level in volts holds the definition of the part it calls'); continue; }
       assert.ok(!SPICE.LIB[n], lv.id + ' -> ' + n);
       assert.ok(/^[A-Z][A-Z0-9_]*$/.test(n), n);
       assert.ok(!seen.has(n), 'twice: ' + n); seen.add(n);

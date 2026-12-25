@@ -81,6 +81,7 @@
 .tier[data-tier=gate] { --tint:#88aaff; }
 .tier[data-tier=adder] { --tint:#ffa4d8; }
 .tier[data-tier=alu] { --tint:#ffca68; }
+.tier[data-tier=seq] { --tint:#86efac; }
 .tier-info { position:relative; padding:0 0 0 18px; }
 .tier-info::before {
   content:''; position:absolute; top:0; left:0; height:95px; width:2px;

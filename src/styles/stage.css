@@ -1,0 +1,9 @@
+/* The levels that are not a board of parts (v1.8, CONTRACT §15): the room a view gets. The looks of a kind are in stage-<kind>.css. */
+.lv.stage .palette { display:none; }
+.lv.stage .canvas-wrap { display:flex; flex-direction:column; }
+.lv.stage .canvas-host { position:relative; inset:auto; flex:1 1 0; min-height:0; touch-action:auto; overflow:hidden; }
+.lv.stage .goal-chip { order:-1; position:static; flex:none; max-width:none; margin:6px 6px 0; }
+.stage-host { position:absolute; inset:0; overflow:hidden; }
+.stage-spot { position:absolute; pointer-events:none; visibility:hidden; }
+.lv.stage .chip-row { justify-content:flex-end; }
+.lv.stage .live-chip { display:none; }

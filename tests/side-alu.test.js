@@ -77,7 +77,7 @@ test('side alu: ids, side, parent, num, tier, mode and unlocks are consistent (C
     assert.deepEqual(lv.dialogueAfter, [], id + ' plays no dialogue after');
   }
   const ids = SPICE.LEVELS.map(l => l.id);
-  assert.deepEqual(ids.slice(ids.indexOf('alu-1')), ['alu-1', 'alu-1s1', 'alu-1s2', 'alu-2', 'alu-2s1', 'alu-2s2', 'alu-3', 'alu-3s1', 'alu-3s2',
+  assert.deepEqual(ids.filter(id => /^alu-/.test(id)), ['alu-1', 'alu-1s1', 'alu-1s2', 'alu-2', 'alu-2s1', 'alu-2s2', 'alu-3', 'alu-3s1', 'alu-3s2',
     'alu-4', 'alu-4s1', 'alu-4s2', 'alu-5', 'alu-6', 'alu-6s1', 'alu-6s2', 'alu-7', 'alu-7s1', 'alu-7s2'], 'each side level right after its home');
   assert.deepEqual(SPICE.sideLevelsOf('alu-5'), [], 'alu-5 unlocks nothing and has no side level');
   // only the levels that need a constant 1 have rails; the others take 0 from open inputs

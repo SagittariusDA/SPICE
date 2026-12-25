@@ -456,13 +456,21 @@ async function pseudo(browser) {
       await page.click(T('run')); await page.waitForSelector(T('result-pass')); await sleep(500);
       await look('result');
       await page.evaluate(() => { const c = document.querySelector('.res-card'); if (c) c.scrollTop = c.scrollHeight; }); await look('result-end');
-      // a transistor level (other panels, other metrics), a side level, the biggest truth table
-      for (const id of ['mos-4', levels.find(x => /s\d+$/.test(x)) || 'mos-3', 'add-3']) {
+      // a transistor level (other panels, other metrics), a side level, the biggest truth table, a level in volts (v1.6)
+      for (const id of ['mos-4', levels.find(x => /s\d+$/.test(x)) || 'mos-3', 'add-3', 'can-2']) {
         await go('&unlockall=1', full);
         await page.evaluate((lid) => SPICE.UI.debug.gotoLevel(lid), id);
         await page.waitForSelector(T('level-screen')); await sleep(300);
         await look('level-' + id);
         if (tabbed) { const t = await page.$$('.lv-tabs .tab'); await t[0].click(); await look('level-' + id + '-task'); await t[1].click(); }
+        if (id === 'can-2') { // the words of the value strip with a part selected, and the red card with a line of the 打印纸
+          await page.evaluate((lid) => { const l = SPICE.LEVELS.find(x => x.id === lid); SPICE.UI.debug.setCircuit(l.wrong[0].circuit); }, id);
+          await sleep(200);
+          const at = await page.evaluate(() => { const c = SPICE.UI.debug.getCircuit().comps.find(x => x.id === 'R1'); return SPICE.UI.debug.editor().worldToClient(c.x, c.y); }); // (its box also holds the words beside it)
+          if (sname === 'desk') await page.mouse.click(at.x, at.y); else await page.touchscreen.tap(at.x, at.y);
+          await look('strip-' + id);
+          await page.click(T('run')); await page.waitForSelector(T('fail-message') + ':not([hidden])'); await look('fail-' + id);
+        }
         await page.evaluate((lid) => { const l = SPICE.LEVELS.find(x => x.id === lid); SPICE.UI.debug.setCircuit(l.solution); }, id);
         await page.click(T('run')); await page.waitForSelector(T('result-pass'), { timeout: 20000 }); await sleep(400);
         await look('result-' + id);

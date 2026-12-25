@@ -43,6 +43,12 @@
 .res-card.is-tiny .res-tbl { font-size:12.5px; }
 .res-card.is-tiny .res-tbl th, .res-card.is-tiny .res-tbl td { padding-left:3px; padding-right:3px; }
 .res-card.is-tiny .res-tbl th { white-space:normal; }
+/* v1.6: numbers with their units (926 µW) are too wide for three columns of a 172 px card: the name of a row stands on a
+   line of its own, the two numbers and the tick under it */
+.res-card.is-tiny .res-tbl :is(thead, tbody) { display:block; }
+.res-card.is-tiny .res-tbl tr { display:grid; grid-template-columns:1fr 1fr 20px; border-bottom:1px solid var(--line); }
+.res-card.is-tiny .res-tbl :is(th, td) { border:0; }
+.res-card.is-tiny .res-tbl :is(th, td):first-child { grid-column:1 / -1; padding-bottom:0; }
 .res-card.is-tiny .res-unlock { flex-wrap:wrap; gap:8px; }
 .res-card.is-tiny .res-block, .res-card.is-tiny .res-top .k { overflow-wrap:anywhere; }
 /* while there is more, the sticky row's fade is taller, so the cut-off block visibly runs under it. The extra
@@ -60,7 +66,7 @@
 .end-total .st svg { width:44px; height:44px; filter:drop-shadow(0 0 12px rgba(255,182,39,.7)); }
 .end-total b { font-size:52px; line-height:1; color:var(--amber); text-shadow:0 0 22px rgba(255,182,39,.45); }
 .end-total .of { font-size:22px; color:var(--muted); }
-.end-line { margin:8px 0 0; font-size:15px; line-height:1.7; }
+.end-line { margin:8px 0 0; font-size:15px; line-height:1.7; text-wrap:balance; } /* centred and short: even rows, so no count of levels or stars leaves 「优化。」 alone */
 .end-next { margin:10px 0 0; font-size:13.5px; color:var(--muted); }
 .end-card .res-actions { justify-content:center; margin-top:14px; }
 .end-card .res-actions .btn { flex:1 1 150px; max-width:220px; }

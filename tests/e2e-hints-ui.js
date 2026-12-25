@@ -348,7 +348,7 @@ async function hints(browser) {
 async function formulas(browser) {
   // HR-13: a formula run such as 与非(A, B) or 非(非A 且 非B) stays on one line; the hint text is unchanged
   for (const [w, h, touchy] of [[390, 844, true], [360, 780, true], [1440, 900, false]]) {
-    section('hint card ' + w + '×' + h + ': formulas do not break across lines (all 16 levels)');
+    section('hint card ' + w + '×' + h + ': formulas do not break across lines (every level)');
     const F = await openCtx(browser, w, h, touchy, 'formulas-' + w);
     try {
       const page = F.page;
@@ -684,7 +684,7 @@ async function timedRun(page, id, opts) {
     const seen = new Set();
     const mo = new MutationObserver(() => {
       const now = performance.now();
-      const m = /测试 (\d+) \/ (\d+)/.exec(chip.textContent || '');
+      const m = /(?:测试|第) (\d+) \/ (\d+)/.exec(chip.textContent || '');
       if (m && !seen.has(m[1])) {
         seen.add(m[1]); T.rows.push(now);
         if (stall && +m[1] === stall.atRow) { const end = performance.now() + stall.ms; while (performance.now() < end) { /* busy */ } T.stallEnd = performance.now(); }

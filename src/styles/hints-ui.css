@@ -25,7 +25,7 @@
 .part-tip .pt-h { display:flex; align-items:baseline; gap:8px; font-size:14px; }
 .part-tip .pt-h b { color:#fff; font-weight:700; }
 .part-tip .pt-h .mono { font-family:var(--font-mono); font-size:12px; color:var(--cyan); }
-.part-tip .pt-stat { margin-top:2px; color:var(--amber); font-size:13px; font-variant-numeric:tabular-nums; }
+.part-tip .pt-stat { margin-top:2px; white-space:pre-line; color:var(--amber); font-size:13px; font-variant-numeric:tabular-nums; }
 .part-tip .pt-desc { margin-top:3px; color:var(--muted); }
 @keyframes part-tip-in { from { opacity:0; transform:translateY(2px); } }
 @media (prefers-reduced-motion: reduce) { .part-tip { animation:none; } }
