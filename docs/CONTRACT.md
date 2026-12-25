@@ -773,8 +773,9 @@ is `{ "who": <character key>, "text": <string> }`):
   Both use version 1. The compiler checks every planned id. With all eight continuation tiers present,
   `TextPack.validate` and `merge` can use their ids offline. The build still passes the actual puzzle ids.
   The demo radio scene moves to `alu.outro` without its teaser. After `mod-5.after` the game plays
-  `epilogue` directly, so `mod.outro` is absent. Later main levels with no history note use an empty
-  `fact` string. See [the story authoring guide](../text/README.md) for the activation and test workflow.
+  `epilogue` directly, so `mod.outro` is absent. The complete pack has a non-empty history note (`fact`)
+  for each of its 59 main levels. The compiler rejects missing or blank notes on the main path.
+  See [the story authoring guide](../text/README.md) for the activation and test workflow.
 - **Side entries**: `client`, `brief`, `fact` (may be empty or left out: the result card then has no 历史档案 block),
   `keep`. `before`/`after` on a side level is a warning and is ignored by `merge` and `story.js`. The gate-4 check
   reads every side level that comes before gate-4 in play order (the side levels of mos-2 … gate-3).

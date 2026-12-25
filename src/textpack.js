@@ -420,10 +420,8 @@
           let sound = true;
           LEVEL_TEXT_FIELDS.forEach((f) => {
             const label = { client: '委托人', brief: '任务说明', fact: '小知识' }[f];
-            // Later main puzzles without a history note explicitly carry fact: "".
             const optional = side && f === 'fact';
-            const allowEmpty = optional || (f === 'fact' && NEXT_TIERS.includes(parseLevelId(id).prefix));
-            if (has(lv, f)) sound = checkText(p + '.' + f, lv[f], label, allowEmpty) && sound; else if (!optional) needed(p + '.' + f, label + ' "' + f + '"');
+            if (has(lv, f)) sound = checkText(p + '.' + f, lv[f], label, optional) && sound; else if (!optional) needed(p + '.' + f, label + ' "' + f + '"');
           });
           lineFields.forEach((f) => {
             const label = f === 'before' ? '关前对话' : '过关对话';

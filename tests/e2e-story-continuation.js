@@ -25,15 +25,17 @@ async function replay(browser, width, height) {
       if (t.outro) scenes['tier:' + tier + ':outro'] = t.outro;
     }
     scenes.epilogue = part.epilogue;
-    // Simulate the level metadata in this browser context only. Use the real adapter,
-    // level assembler and replay player. Never put test levels into a release HTML file.
+    // Borrow one solved puzzle for the pass cards while the later levels are in development.
+    // This changes only this test context. Real level definitions always take priority.
     await page.addInitScript(({ full, ids, keys }) => {
       const S = window.SPICE = {};
       Object.defineProperty(S, 'STORY_TEXT', { configurable: true, set() {
         Object.defineProperty(S, 'STORY_TEXT', { value: full, configurable: true, writable: true });
+        const sample = S._levelDefs.find(l => l.id === 'gate-1');
         for (const id of ids) {
+          if (S._levelDefs.some(l => l.id === id)) continue;
           const [tier, n] = id.split('-');
-          S._levelDefs.push({ id, tier, num: +n, mode: 'gate', title: full.levels[id]._title });
+          S._levelDefs.push({ ...sample, id, tier, num: +n, title: full.levels[id]._title, unlocks: null });
         }
       } });
       const seen = Object.fromEntries(keys.map(k => [k, true]));
@@ -75,7 +77,30 @@ async function replay(browser, width, height) {
     assert.deepEqual(result.keys, Object.keys(scenes));
     assert.deepEqual(result.lines, Object.values(scenes).flat());
     assert.deepEqual(result.overflow, []);
-    console.log(width + 'x' + height, result.keys.length, 'scenes', result.lines.length, 'lines, no overflow');
+    const notes = await page.evaluate(async ids => {
+      const debug = SPICE.UI.debug, shown = {};
+      for (const id of ids) {
+        debug.closeOverlays();
+        debug.gotoLevel(id);
+        debug.setCircuit(SPICE.LEVELS.find(l => l.id === id).solution);
+        await debug.run();
+        const card = document.querySelector('.res-card'), note = card?.querySelector('.res-fact p');
+        if (!note) throw new Error(id + ' has no history note on the pass card');
+        // A short screen can scroll the card, with the buttons pinned above its lower edge.
+        card.scrollTop = card.scrollHeight;
+        const r = note.getBoundingClientRect(), bottom = card.querySelector('.res-actions').getBoundingClientRect().top;
+        if (!r.height || r.left < -1 || r.right > innerWidth + 1 || r.top < card.getBoundingClientRect().top - 1
+            || r.bottom > bottom + 1 || note.scrollWidth > note.clientWidth + 1 || note.scrollHeight > note.clientHeight + 1) {
+          throw new Error(id + ' history note clipped at ' + innerWidth + 'x' + innerHeight);
+        }
+        shown[id] = note.textContent;
+      }
+      return shown;
+    }, Object.keys(part.levels));
+    assert.deepEqual(errors, []);
+    assert.deepEqual(notes, Object.fromEntries(Object.entries(part.levels).map(([id, l]) => [id, l.fact])));
+    console.log(width + 'x' + height, result.keys.length, 'scenes', result.lines.length, 'lines,',
+      Object.keys(notes).length, 'history notes, no overflow');
   } finally { await page.close(); }
 }
 (async () => {

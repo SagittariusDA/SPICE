@@ -54,7 +54,8 @@ node tools/story-from-markdown.js --check
 
 - 每个关卡文件的 `id`、`tier` 和 `num` 对应剧本编号。例如 `seq-1` 属于 `seq` 层，序号是 1。玩法、模拟模式和判题由关卡代码提供。关卡标题可取自 `levels[id]._title`，幕次和剧情时间保存在 `tiers[tier]._act`、`_time`。
 - 游戏按 `intro → before → 关卡 → after` 读取场景，一层的末关之后播放 `outro`。第 4 层收尾保留了原试玩版尾声里的五句广播与批注。第 12 层的 `mod-5.after` 直接接 `epilogue`，没有重复的 `mod.outro`。
-- 原稿没写历史档案的 21 关使用 `fact: ""`，结算页自动隐藏这块内容。磁带中的 Latot 使用现有角色键 `latot`。
+- 59 个主线关都有历史档案。第 5–12 层每关的过关对话后写一行 `- **历史档案**：…`，生成器会把它写进 `levels[id].fact`。补写的 21 条附有[史料索引](history-sources.md)。支线仍可留空。
+- 磁带中的 Latot 使用现有角色键 `latot`。
 - 试玩版仍读取原来的四层剧情。两份新增 JSON 都不会随普通构建提前发布。用下面的代码可以在不改动试玩版和存档的情况下读取后续对白。此时 `LEVEL_STORY` 包含全部剧情，`LEVELS` 仍只包含已实现的关卡。
 
 ```js
@@ -64,7 +65,7 @@ const game = assemble({ text });
 console.log(game.STORY.tierIntro.seq, game.LEVEL_STORY['seq-1'].dialogueBefore);
 ```
 
-也可以用 `TextPack.merge(TextPack.loadBuiltin(), 增量包)` 得到相同的游戏对白。正式打包时，校验器以实际关卡文件的编号为准。浏览器回归测试 `node tests/e2e-story-continuation.js` 只在测试会话中补入关卡编号，逐句重播后续 88 个场景。
+也可以用 `TextPack.merge(TextPack.loadBuiltin(), 增量包)` 得到相同的游戏对白。正式打包时，校验器以实际关卡文件的编号为准。浏览器回归测试 `node tests/e2e-story-continuation.js` 逐句重播后续 88 个场景，并检查 36 张通关卡片上的历史档案。尚未实现的关卡只在测试会话里借用一道现有谜题。
 
 ## 换一套文本
 

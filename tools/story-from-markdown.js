@@ -44,7 +44,7 @@ function readAct(pack, raw, index) {
   function finishLevel() {
     if (!level) return;
     if (!level.before?.length || !level.after?.length || !level.client || !level.brief) fail('关卡缺少题面或对话 ' + level._title);
-    if (!has(level, 'fact')) level.fact = '';
+    if (!level.fact) fail('关卡缺少历史档案 ' + level._title);
     level = null;
   }
   for (const line of raw.replace(/^\uFEFF/, '').split(/\r?\n/)) {
@@ -159,6 +159,10 @@ function check(input, base = TP.loadBuiltin()) {
   for (const id of IDS) {
     const title = input.levels?.[id]?._title;
     if (typeof title !== 'string' || !title.trim()) error('levels.' + id, '缺少关卡标题');
+  }
+  for (const id of levelIds) {
+    const fact = pack.levels?.[id]?.fact;
+    if (!TP.isSideId(id) && typeof fact === 'string' && !fact.trim()) error('levels.' + id + '.fact', '主线关卡缺少历史档案');
   }
   if (input.tiers?.mod?.outro) error('tiers.mod.outro', '第十二层直接进入尾声');
   if (!Array.isArray(input.epilogue) || input.epilogue.at(-1)?.text !== '全剧终 · SPICE（完）') error('epilogue', '缺少 SPICE 结束画面');

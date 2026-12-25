@@ -79,8 +79,11 @@ test('all manuscript beats, headings and task fields survive in order and withou
   assert.equal(g.STORY.epilogue.length, 23);
   assert.deepEqual(tasks.map(l => l.client), values('委托人'));
   assert.deepEqual(tasks.map(l => l.brief), values('题面概要'));
-  assert.deepEqual(tasks.map(l => l.fact).filter(Boolean), values('历史档案'));
-  assert.equal(tasks.filter(l => l.fact === '').length, 21);
+  assert.deepEqual(tasks.map(l => l.fact), values('历史档案'));
+  assert.equal(new Set(tasks.map(l => l.fact)).size, 36);
+  for (const [id, level] of Object.entries(full.levels)) {
+    if (!TP.isSideId(id)) assert.ok(level.fact.trim(), id + ' needs a history note');
+  }
   for (const [field, label] of [['era', '时代'], ['_time', '游戏内时间'], ['blurb', '简介']]) {
     assert.deepEqual(Object.values(part.tiers).map(t => t[field]), values(label));
   }
@@ -145,6 +148,7 @@ test('incomplete or mislabelled manuscripts and invalid staged packs fail loudly
     ['**旁白**：', '**旁白**：' + '长'.repeat(61), /台词须为/],
     ['### `seq-2`', '### `seq-1`', /重复字段/],
     ['seq.intro', 'mos.intro', /场景标识/],
+    [/^- \*\*历史档案\*\*：.*$/m, '', /关卡缺少历史档案/],
   ]) {
     fs.writeFileSync(path.join(dir, name), read(name).replace(from, to));
     assert.throws(() => convert(dir), pattern);
@@ -153,6 +157,7 @@ test('incomplete or mislabelled manuscripts and invalid staged packs fail loudly
   delete partial.levels['cpu-3'];
   partial.levels['spi-5'].after = [];
   partial.epilogue[4].who = 'unknown';
+  partial.levels['mod-5'].fact = '  ';
   assert.deepEqual(new Set(check(partial).errors.map(e => e.path)),
-    new Set(['levels.cpu-3', 'levels.spi-5.after', 'epilogue[4]', 'levels']));
+    new Set(['levels.cpu-3', 'levels.spi-5.after', 'levels.mod-5.fact', 'epilogue[4]', 'levels']));
 });
