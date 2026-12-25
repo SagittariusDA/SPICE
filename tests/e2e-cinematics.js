@@ -1,4 +1,4 @@
-// Standalone interludes. Run after placing all three silent MP4 files next to the player.
+// Standalone interludes with embedded instrumental scores and separate silent renders.
 // Uses the same Playwright setup as the other tests. Pass --full for real-time playback.
 'use strict';
 const path = require('node:path');
@@ -16,6 +16,9 @@ function stamp(t) {
 async function main() {
   assert.equal(cuts.length,3);
   for (const cut of cuts) {
+    for(const file of [cut.id+'.mp4','silent/'+cut.id+'.mp4','score/'+cut.id+'.wav','score/'+cut.id+'.mp3']){
+      assert.ok(fs.statSync(path.join(dir,file)).size>0,file);
+    }
     let last = 0;
     const captions = fs.readFileSync(path.join(dir, cut.id+'.zh-CN.vtt'),'utf8').replace(/\r\n/g,'\n');
     const items = captions.trim().split('\n\n');
@@ -38,6 +41,24 @@ async function main() {
     assert.equal(await page.title(),'SPICE');
     const buttons=page.locator('nav button');
     assert.equal(await buttons.count(),3);
+    const movie=page.locator('#movie');
+    const volume=page.locator('#volume'), mute=page.locator('#mute');
+    const checkSound=async (muted,level)=>{
+      await page.waitForFunction(([quiet,gain])=>{
+        const video=document.querySelector('video');
+        return video.muted===quiet && Math.abs(video.volume-gain)<.001 &&
+          document.querySelector('#mute').getAttribute('aria-pressed')===String(quiet);
+      },[muted,level]);
+      assert.equal(await volume.inputValue(),String(muted ? 0 : Math.round(level*100)));
+    };
+    assert.ok(await movie.evaluate(m=>m.paused));
+    await checkSound(false,1);
+    await volume.fill('43');
+    await checkSound(false,.43);
+    await volume.fill('0');
+    await checkSound(true,0);
+    await mute.click();
+    await checkSound(false,.43);
     await page.locator('#chain').uncheck();
     for(let i=0;i<cuts.length;i++){
       const cut=cuts[i];
@@ -47,12 +68,19 @@ async function main() {
         return m.currentSrc.endsWith(name+'.mp4') && m.currentTime>.1 && !m.paused && m.readyState>=2;
       },cut.id);
       assert.equal(await buttons.nth(i).getAttribute('aria-current'),'true');
-      const info=await page.locator('video').evaluate(m=>[m.videoWidth,m.videoHeight,m.duration,m.webkitAudioDecodedByteCount||0]);
-      assert.deepEqual(info,[1920,1080,cut.duration,0]);
+      const info=await movie.evaluate(m=>[m.videoWidth,m.videoHeight,m.duration]);
+      assert.deepEqual(info,[1920,1080,cut.duration]);
+      await checkSound(i===1,.43);
+      if(i===1) await page.keyboard.press('m');
+      await checkSound(false,.43);
+      await page.waitForFunction(()=>document.querySelector('video').webkitAudioDecodedByteCount>0);
       await page.locator('video').click({position:{x:70,y:60}});
       await page.waitForFunction(()=>document.querySelector('video').paused);
       assert.equal(await page.locator('#mp4').getAttribute('href'),cut.id+'.mp4');
       assert.equal(await page.locator('#vtt').getAttribute('href'),cut.id+'.zh-CN.vtt');
+      assert.equal(await page.locator('#wav').getAttribute('href'),'score/'+cut.id+'.wav');
+      assert.equal(await page.locator('#silent').getAttribute('href'),'silent/'+cut.id+'.mp4');
+      assert.equal(await page.locator('#silent').getAttribute('download'),cut.id+'-silent.mp4');
       for(const [a,b,who,words] of cut.cues){
         await page.locator('#seek').fill(String(Math.floor((a+b)*50)/100));
         await page.waitForFunction(s=>document.querySelector('#words').textContent===s,words);
@@ -69,7 +97,11 @@ async function main() {
       await page.waitForFunction(()=>document.querySelector('video').ended);
       assert.ok(await page.locator('#sub').isHidden());
       assert.ok(await page.locator('#error').isHidden());
-      console.log(cut.id, 'video, seeking, captions and ending passed.');
+      if(i===0) {
+        await mute.click();
+        await checkSound(true,.43);
+      }
+      console.log(cut.id, 'picture, score, controls, downloads, captions and ending passed.');
     }
     for(const [width,height] of [[320,568],[390,844],[568,320],[844,390],[1024,768],[1440,900]]) {
       await page.setViewportSize({width,height});
@@ -87,18 +119,24 @@ async function main() {
       await page.evaluate(()=>{
         window.sequence=[];
         const movie=document.querySelector('video');
-        movie.addEventListener('ended',()=>window.sequence.push('end'),{capture:true});
+        window.audioChecks=[];
+        movie.addEventListener('ended',()=>{
+          window.sequence.push('end');
+          window.audioChecks.push([!movie.muted, movie.volume, movie.webkitAudioDecodedByteCount>0]);
+        },{capture:true});
         const seen = new MutationObserver(()=>{
           const words=document.querySelector('#words').textContent;
           if(words && window.sequence.at(-1)!==words) window.sequence.push(words);
         });
         seen.observe(document.querySelector('#words'),{childList:true});
       });
+      await volume.fill('60');
       await buttons.first().click();
       await page.waitForFunction(()=>window.sequence.filter(x=>x==='end').length===3,null,{timeout:85000});
       const expected=cuts.flatMap(c=>[...c.cues.map(row=>row[3]),'end']);
       assert.deepEqual(await page.evaluate(()=>window.sequence),expected);
-      console.log('Continuous playback completed in order, all twelve subtitle cues shown.');
+      assert.deepEqual(await page.evaluate(()=>window.audioChecks),cuts.map(()=>[true,.6,true]));
+      console.log('Continuous playback completed in order with audio and all twelve subtitle cues.');
     }
     assert.deepEqual(errors,[]);
     console.log('Offline movie player passed.');

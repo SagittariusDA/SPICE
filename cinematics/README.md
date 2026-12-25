@@ -1,14 +1,24 @@
 # SPICE 幕间过场
 
-三段独立的无声动画。解压后用浏览器打开 [index.html](index.html)，点画面中央的播放键可以依次观看。也可以点下方或右侧的缩略图，直接播放其中一段。预览器使用本地文件，不需联网。
+三段动画各有一首原创纯器乐配乐，共 51.5 秒。解压后用浏览器打开 [index.html](index.html)，点画面中央的播放键可以依次观看。也可以点缩略图直接播放其中一段。点扬声器或按 `M` 切换静音，宽屏界面可以用滑杆调音量。切换短片时保留音量与静音状态。预览器使用本地文件，不需联网。
 
-视频均为 1920 × 1080、16∶9、24 fps、H.264、YUV 4∶2∶0。MP4 只含画面，台词和时间提示保存在同名的简体中文 WebVTT 文件里。配乐母带、游戏主程序和存档与这些短片彼此独立。
+视频均为 1920 × 1080、16∶9、24 fps、H.264、YUV 4∶2∶0。成片自带 48 kHz AAC 立体声配乐，台词和时间提示保存在同名的简体中文 WebVTT 文件里。原始无声画面保存在 [silent/](silent/)。
 
 | 幕间 | 视频 | 时长 | 中文字幕 | 剧情位置 |
 | --- | --- | ---: | --- | --- |
 | I → II | [第二只钟](01-second-clock.mp4) | 16 秒 | [VTT](01-second-clock.zh-CN.vtt) | 第 4 层结束，进入 `seq.intro` 前 |
 | II → III | [第四盘磁带](02-tape-04.mp4) | 18 秒 | [VTT](02-tape-04.zh-CN.vtt) | `spi.outro` 后，`cpu.intro` 前 |
 | III → IV | [一台大机器](03-one-machine.mp4) | 17.5 秒 | [VTT](03-one-machine.zh-CN.vtt) | `fpga.outro` 后，`mc.intro` 前 |
+
+## 配乐
+
+三段音乐使用 Sound 分别创作，按分镜调整重音和响度，保留乐器自然收尾。第二段收窄了钢琴和大提琴的声像，方便用单声道扬声器听。以下 WAV 均为 48 kHz、16 位立体声，从对应成片的第 0 帧开始对齐。MP3 可供单独试听。
+
+| 曲名 | 镜头与音乐 | 文件 |
+| --- | --- | --- |
+| 第二只钟 | 高低两组拨奏交错报时。图纸上的反馈线闭合后，只留下明亮的尾音。 | [WAV](score/01-second-clock.wav) · [MP3](score/01-second-clock.mp3) |
+| 第四盘磁带 | 空凳出现时大提琴接过钢琴的旋律。翻页后，开头的短句随磁带特写再现。 | [WAV](score/02-tape-04.wav) · [MP3](score/02-tape-04.mp3) |
+| 一台大机器 | 雷击引出低音重拍，电池亮起时琶音加快。镜头切到小伏，弦乐展开，地图连线时两者汇合。 | [WAV](score/03-one-machine.wav) · [MP3](score/03-one-machine.mp3) |
 
 ## 剧情衔接
 
@@ -20,7 +30,7 @@
 
 ## 以后接入时
 
-[场次表](cuts.js) 提供 `id`、前后剧情锚点、时长、预览图和字幕时间码。时间单位是秒。视频用 `<id>.mp4`，字幕用 `<id>.zh-CN.vtt`。关卡名来自当前剧情规划，后续如有改名请同步调整锚点。
+[场次表](cuts.js) 提供 `id`、前后剧情锚点、时长、预览图和字幕时间码。时间单位是秒。播放带配乐的 `<id>.mp4` 时，直接使用内置音轨。若要独立控制游戏音乐总线，使用 `silent/<id>.mp4` 和 `score/<id>.wav`，共用播放进度。字幕用 `<id>.zh-CN.vtt`。关卡名来自当前剧情规划，后续如有改名请同步调整锚点。
 
 过场可以在主线幕间播放一次，允许跳过或在剧情回顾中重看。播完、跳过或加载失败都应能继续下一场。正式接入前，游戏的 `build.js` 不读取这个文件夹。
 
@@ -34,10 +44,12 @@
 node cinematics/source/captions.cjs
 ```
 
-重新渲染用 Node.js 18 以上、`@napi-rs/canvas`（制作时使用 0.1.100）和支持 libx264 的 FFmpeg。渲染器从环境变量 `FFMPEG` 或 PATH 查找编码器。字盘和标签使用 Georgia、Consolas，替代字体的字距可能略有不同。第一段与第二段还使用项目的 [城市全景](../art/scenes/skyline.webp)。
+只改音乐时，替换 `score/` 中的 WAV，再运行 `node cinematics/source/score.cjs`。可在命令后附加编号 1、2 或 3。脚本检查配乐采样数，生成 MP3 并将音轨封装到成片，保留原画面码流。
+
+重新渲染会依次生成无声原片、配乐版、MP3 和字幕。需要 Node.js 18 以上、`@napi-rs/canvas`（制作时使用 0.1.100）和支持 libx264、AAC、libmp3lame 的 FFmpeg。渲染器从环境变量 `FFMPEG` 或 PATH 查找编码器。字盘和标签使用 Georgia、Consolas，替代字体的字距可能略有不同。第一段与第二段还使用项目的 [城市全景](../art/scenes/skyline.webp)。
 
 ```sh
 node cinematics/source/render.cjs 1    # 单独重绘第一段
 node cinematics/source/render.cjs      # 重绘全部三段
-node tests/e2e-cinematics.js --full    # 在离线浏览器完整连播，需安装 Playwright 与 Chromium
+node tests/e2e-cinematics.js --full    # 在离线浏览器完整连播，需 Playwright 和支持 H.264、AAC 的 Chromium
 ```

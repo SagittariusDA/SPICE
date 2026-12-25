@@ -40,16 +40,20 @@ video { width:100%; height:100%; object-fit:contain; display:block; cursor:point
 .controls>* { pointer-events:auto; }
 .controls button { display:grid; place-items:center; height:44px; min-width:40px; border-radius:4px; }
 .controls button:hover { background:#ceeaff1a; }
+#mute[aria-pressed=true] { color:var(--gold); }
+#mute[aria-pressed=false] .off, #mute[aria-pressed=true] .on { display:none; }
 .controls #cc { font-size:14px; font-weight:600; letter-spacing:.06em; }
 #cc[aria-pressed=true] { color:var(--ice); text-decoration:underline; text-underline-offset:5px; }
 svg { width:22px; display:block; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linejoin:round; stroke-linecap:round; }
 time, .digits { font:14px/1.2 Consolas,ui-monospace,monospace; font-variant-numeric:tabular-nums; color:#d6e4f7; white-space:nowrap; }
-#seek { margin:0 9px; min-width:20px; flex:1; appearance:none; background:transparent; height:36px; --v:0%; }
-#seek::-webkit-slider-runnable-track { background:linear-gradient(to right,var(--ice) var(--v),#f0fcff50 var(--v)); height:4px; border-radius:3px; }
-#seek::-webkit-slider-thumb { appearance:none; margin-top:-4px; width:12px; height:12px; border-radius:50%; background:#c6f8ff; }
-#seek::-moz-range-track { background:#f0fcff50; height:4px; }
-#seek::-moz-range-progress { background:var(--ice); height:4px; }
-#seek::-moz-range-thumb { width:12px; height:12px; background:#c6f8ff; border:0; }
+.controls input { appearance:none; background:transparent; height:36px; min-width:20px; }
+#seek { margin:0 9px; flex:1; --v:0%; }
+#volume { width:clamp(56px,6vw,90px); margin:0 10px 0 0; --v:100%; }
+.controls input::-webkit-slider-runnable-track { background:linear-gradient(to right,var(--ice) var(--v),#f0fcff50 var(--v)); height:4px; border-radius:3px; }
+.controls input::-webkit-slider-thumb { appearance:none; margin-top:-4px; width:12px; height:12px; border-radius:50%; background:#c6f8ff; }
+.controls input::-moz-range-track { background:#f0fcff50; height:4px; }
+.controls input::-moz-range-progress { background:var(--ice); height:4px; }
+.controls input::-moz-range-thumb { width:12px; height:12px; background:#c6f8ff; border:0; }
 #player.viewing #playBig, #player:not(.paused) #playBig, [hidden] { display:none !important; }
 #player.quiet:not(.paused):not(:has(:focus-visible)) .controls { opacity:0; }
 #player.quiet:not(.paused) video { cursor:none; }
@@ -68,6 +72,8 @@ footer { justify-content:space-between; gap:14px; color:#9aaeca; font-size:13px;
 .tools svg { width:15px; }
 #error { color:#ffbd88; padding:10px 0; }
 @media(max-width:890px) {
+  #volume { display:none; }
+  .tools { gap:12px; }
   main { width:95vw; }
   .item { padding:8px; gap:9px; }
   .item .digits { gap:7px; font-size:12px; }
@@ -94,10 +100,15 @@ footer { justify-content:space-between; gap:14px; color:#9aaeca; font-size:13px;
   #sub { font-size:clamp(13px,3.6vw,17px); bottom:22%; }
   #player:fullscreen #sub { bottom:18%; }
   footer { flex-wrap:wrap; padding-inline:4px; gap:0; font-size:12px; }
-  .tools { gap:12px; }
+  .tools { gap:8px; justify-content:space-between; width:100%; }
+  .tools a { gap:4px; }
   .next { gap:6px; font-size:13px; }
   .logo { width:92px; }
   h1 { letter-spacing:.06em; font-size:14px; }
+}
+@media(max-width:349px) {
+  .tools svg { display:none; }
+  #seek { margin-inline:4px; }
 }
 @media(orientation:landscape) and (max-height:540px) {
   main { width:min(98vw,calc(177.778dvh + 215px)); display:grid; gap:8px 12px; padding:6px 0; grid-template-columns:minmax(0,1fr) clamp(150px,21vw,205px); grid-template-rows:auto 1fr auto; min-height:100dvh; align-items:center; }
@@ -117,7 +128,8 @@ footer { justify-content:space-between; gap:14px; color:#9aaeca; font-size:13px;
   .item:first-child img { object-position:62% 50%; }
   .item:nth-child(2) img { object-position:88% 50%; }
   .item:last-child img { object-position:81% 50%; }
-  .tools { font-size:12px; gap:8px; }
+  .tools { font-size:12px; gap:5px; width:100%; justify-content:space-between; }
+  .tools span, .tools svg, #volume { display:none; }
   .tools a { min-height:33px; gap:3px; }
   .controls { padding:22px 5px 0;gap:2px; }
   .controls button { min-width:34px; height:38px; }
@@ -144,11 +156,15 @@ footer { justify-content:space-between; gap:14px; color:#9aaeca; font-size:13px;
   <label class="next">连续播放<input type="checkbox" id="chain" checked></label>
 </header>
 <section id="player" class="paused" aria-label="播放过场">
-  <video id="movie" muted playsinline preload="metadata"></video>
+  <video id="movie" playsinline preload="metadata"></video>
   <button id="playBig" aria-label="播放"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M6 3L21 12L6 21Z"/></svg></button>
   <div id="sub" hidden><span><b id="who"></b><span id="words" style="padding:0;background:none"></span></span></div>
   <div class="controls">
     <button id="play" aria-label="播放"><svg viewBox="0 0 24 24"><path id="glyph" fill="currentColor" d="M6 3L21 12L6 21Z"/></svg></button>
+    <button id="mute" aria-label="静音" aria-keyshortcuts="M" aria-pressed="false" title="静音 (M)">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9H7L12 5V19L7 15H3Z"/><path class="on" d="M15.5 8.5Q18.5 12 15.5 15.5M18.5 5.5Q24 12 18.5 18.5"/><path class="off" d="M16 9L22 15M22 9L16 15"/></svg>
+    </button>
+    <input type="range" min="0" max="100" value="100" id="volume" aria-label="配乐音量">
     <time id="now">00:00</time>
     <input type="range" min="0" step="0.01" id="seek" value="0" aria-label="进度">
     <time id="total"></time>
@@ -159,8 +175,13 @@ footer { justify-content:space-between; gap:14px; color:#9aaeca; font-size:13px;
 <div id="error" role="alert" hidden></div>
 <nav aria-label="选择过场"></nav>
 <footer>
-  <div>无声　·　1080p　·　24 fps</div>
-  <div class="tools"><a id="mp4" download>视频 MP4</a><a id="vtt" download>字幕 VTT</a></div>
+  <div>1080p　·　24 fps　·　立体声</div>
+  <div class="tools">
+    <a id="mp4" aria-label="下载配乐版 MP4" download><span>成片</span>MP4</a>
+    <a id="wav" aria-label="下载配乐 WAV" download><span>配乐</span>WAV</a>
+    <a id="vtt" aria-label="下载字幕 VTT" download><span>字幕</span>VTT</a>
+    <a id="silent" aria-label="下载无声版 MP4" download>无声版</a>
+  </div>
 </footer>
 <noscript>请启用 JavaScript，或直接打开同目录的三个 MP4 文件。</noscript>
 </main>
@@ -183,7 +204,7 @@ const buttons = cuts.map((cut,i) => {
   document.querySelector('nav').appendChild(button);
   return button;
 });
-for (const id of ['mp4','vtt']) {
+for (const id of ['mp4','wav','vtt','silent']) {
   $(id).insertAdjacentHTML('afterbegin','<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3V16M6 10L12 16L18 10M3 16V21H21V16"/></svg>');
 }
 function update() {
@@ -239,6 +260,9 @@ function select(i,play=false) {
   movie.src=cut.id+'.mp4';
   movie.setAttribute('aria-label',cut.title);
   $('mp4').href=cut.id+'.mp4';
+  $('wav').href='score/'+cut.id+'.wav';
+  $('silent').href='silent/'+cut.id+'.mp4';
+  $('silent').download=cut.id+'-silent.mp4';
   $('vtt').href=cut.id+'.zh-CN.vtt';
   $('total').textContent=clock(cut.duration)+(Number.isInteger(cut.duration)?'':'.5');
   $('seek').max=cut.duration;
@@ -257,6 +281,26 @@ async function full() {
 }
 for(const el of [movie,$('playBig'),$('play')]) el.addEventListener('click',toggle);
 for(const name of ['play','pause','seeked','loadedmetadata']) movie.addEventListener(name,state);
+let lastVolume = 1;
+function updateVolume() {
+  const quiet = movie.muted || movie.volume === 0;
+  if (movie.volume > 0) lastVolume = movie.volume;
+  $('mute').setAttribute('aria-pressed',String(quiet));
+  $('mute').title = quiet ? '取消静音 (M)' : '静音 (M)';
+  $('volume').value = quiet ? 0 : Math.round(movie.volume * 100);
+  $('volume').style.setProperty('--v',$('volume').value+'%');
+  reveal();
+}
+$('mute').addEventListener('click',()=>{
+  const quiet = movie.muted || movie.volume === 0;
+  if (movie.volume === 0) movie.volume = lastVolume;
+  movie.muted = !quiet;
+});
+$('volume').addEventListener('input',e=>{
+  movie.volume = Number(e.target.value)/100;
+  movie.muted = movie.volume === 0;
+});
+movie.addEventListener('volumechange',updateVolume);
 movie.addEventListener('timeupdate',update);
 movie.addEventListener('error',showError);
 movie.addEventListener('ended',()=>{
@@ -275,9 +319,11 @@ document.addEventListener('fullscreenchange',()=>{
 });
 for(const event of ['pointermove','pointerdown','focusin']) player.addEventListener(event,reveal);
 document.addEventListener('keydown',e=>{
-  if(e.ctrlKey || e.altKey || e.metaKey || e.target.closest('input,button,a')) return;
+  if(e.ctrlKey || e.altKey || e.metaKey) return;
   const key=e.key.toLowerCase();
-  if(key===' ' || key==='k') toggle();
+  if(key==='m') { if(!e.repeat) $('mute').click(); }
+  else if(e.target.closest('input,button,a')) return;
+  else if(key===' ' || key==='k') toggle();
   else if(key==='f') $('full').click();
   else if(key==='c') $('cc').click();
   else if(key==='arrowleft' || key==='arrowright') movie.currentTime=Math.min(cuts[index].duration,Math.max(0,movie.currentTime+(key==='arrowleft'?-3:3)));

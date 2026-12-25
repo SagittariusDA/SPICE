@@ -43,8 +43,10 @@ async function setup(i) {
 }
 async function render(i) {
   const cut=cuts[i], frame=await setup(i);
-  const out=path.join(dir,cut.id+'.mp4');
-  const temp=path.join(dir,cut.id+'.rendering.mp4');
+  const silent=path.join(dir,'silent');
+  fs.mkdirSync(silent,{recursive:true});
+  const out=path.join(silent,cut.id+'.mp4');
+  const temp=path.join(silent,cut.id+'.rendering.mp4');
   const ffmpeg=process.env.FFMPEG || 'ffmpeg';
   const proc=spawn(ffmpeg,[
     '-hide_banner','-nostdin','-loglevel','error','-y',
@@ -68,6 +70,7 @@ async function render(i) {
   const [code]=await ended;
   if(code!==0) throw Error('ffmpeg exit '+code);
   fs.renameSync(temp,out);
+  require('./score.cjs').score(cut);
   require('./captions.cjs').write(cut);
   console.log(cut.id, fs.statSync(out).size,'bytes');
 }

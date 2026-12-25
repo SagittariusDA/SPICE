@@ -6,3 +6,5 @@
 *.html text eol=lf
 *.vtt text eol=lf
 *.mp4 binary
+*.mp3 binary
+*.wav binary
