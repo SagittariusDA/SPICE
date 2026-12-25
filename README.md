@@ -40,6 +40,7 @@ node tests/e2e.js      # 浏览器测试（需要 Playwright 和 Chromium），�
 | `text/i18n/` | 多语言：中文原文导出、翻译提示词、操作说明（见 `text/i18n/README.md`） |
 | `art/` | 立绘、剧情背景、[竖版宣传海报](art/posters/SPICE-Poster.png)、[横版标题画面](art/posters/SPICE-Title-16x9.png) |
 | `music/Masters/` | 六首纯器乐精修母带及 MP3 试听文件 |
+| [`cinematics/`](cinematics/README.md) | 三段独立幕间动画和字幕。含后续剧情，尚未接入试玩版。下载文件夹后打开 `index.html` 可连续观看 |
 | `tools/` | 文本检查、多语言导出 / 检查 / 合并等工具 |
 | `tests/` | 单元测试和浏览器测试 |
 | `docs/` | 设计约定（`CONTRACT.md`）、关卡说明和每一轮开发记录 |

@@ -1,5 +1,6 @@
 # Keep generated text and the offline build reproducible on Windows.
 *.js text eol=lf
+*.cjs text eol=lf
 *.css text eol=lf
 *.json text eol=lf
 *.html text eol=lf
