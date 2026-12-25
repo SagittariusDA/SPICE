@@ -194,11 +194,13 @@
   // hints the player has revealed on a level: kept in the save, so they are still on the card after
   // leaving the level or reloading (清除进度 starts from none again)
   function savedHints(level) {
-    return Math.min(hintCount(obj(S.save.hints)[level.id]), (level.hints || []).length);
+    const saved = hintCount(obj(S.save.hints)[level.id]), n = (level.hints || []).length;
+    // An out-of-range count in a damaged save is not consent to reveal the solution.
+    return saved > n && hasAnswer(level) ? n - 1 : Math.min(saved, n);
   }
   // A reveal is permanent until progress is cleared. Reopening a card, switching tabs
   // and copying the same answer are reads, not additional reveals.
-  const hasAnswer = level => (level.hints || []).length === 6 && level.solution != null;
+  const hasAnswer = level => (level.hints || []).length > 3 && level.solution != null;
   function countHints() {
     const zero = () => ({ hints: 0, answers: 0 });
     const totals = { total: zero(), tiers: {} };
@@ -207,7 +209,7 @@
       const n = savedHints(level);
       for (const group of [tier, totals.total]) {
         group.hints += n;
-        if (hasAnswer(level) && n === 6) group.answers++;
+        if (hasAnswer(level) && n === level.hints.length) group.answers++;
       }
     }
     S.save.hintStats = totals;
@@ -804,7 +806,7 @@
     leaveNet: () => {
       const ta = S.ref.nlInput;
       if (!ta || document.activeElement !== ta) return;
-      if (S.ref.nlStatus.classList.contains('busy')) { clearTimeout(S.nl.timer); parseNetlistNow(); }
+      if (S.ref.nlStatus.classList.contains('busy')) flushNetlistEdit();
       ta.blur();
     },
   });
@@ -1733,9 +1735,12 @@
         PartTip.hide();
         const before = S.circuit; // the player circuit before this edit
         const wasOk = !(S.sim && S.sim.ok === false);
-        onCircuitChanged({ edit: true, merge: p.reason === 'move' ? 'move' : null });
-        if (p.reason === 'delete' && before) offerDeleteUndo(before);
-        else if (p.reason === 'wire' && p.id && wasOk && S.sim && S.sim.ok === false) offerWireUndo(p.id);
+        const guide = p.reason === 'delete' || p.reason === 'wire' ? tutCheckpoint() : null;
+        const merge = p.reason === 'value' ? UA.valueGesture() : p.reason === 'move' ? 'move' : null;
+        onCircuitChanged({ edit: true, merge,
+          guide: p.reason === 'clear' ? tutCheckpoint(true) : null });
+        if (p.reason === 'delete' && before) offerDeleteUndo(before, guide);
+        else if (p.reason === 'wire' && p.id && wasOk && S.sim && S.sim.ok === false) offerWireUndo(p.id, guide);
         break;
       }
       case 'toggleInput': toggleInput(p.name); break;
@@ -1772,7 +1777,7 @@
     const p = footOf(a), q = footOf(b);
     return p[0] < q[2] && q[0] < p[2] && p[1] < q[3] && q[1] < p[3];
   }
-  function restoreGone(lvl, gone) {
+  function restoreGone(lvl, gone, guide) {
     const cur = getCircuit();
     const rename = {};
     gone.comps.forEach(g => {
@@ -1802,59 +1807,82 @@
       cur.wires.splice(Math.min(g.at, cur.wires.length), 0, w);
     });
     edCall('load', lvl, cur);
-    onCircuitChanged({ force: true });
+    onCircuitChanged({ force: true, guide });
   }
   // stay (清空, v1.5: a board has up to 41 wires by now): the offer has no time limit until the player changes the
   // board again; from that change on it has the usual 5 s (undoGuard)
-  function offerUndo(msg, before, stay) {
+  function offerUndo(msg, before, stay, guide) {
     const lvl = S.level;
     const gone = circuitDiff(before, S.circuit || emptyCircuit());
     if (!gone.comps.length && !gone.wires.length) return;
     const el = toast(msg, {
       action: tx('ui.undo'), deleted: !stay, ms: stay ? Infinity : UNDO_MS,
-      fn: () => { S.undo = null; if (S.level !== lvl || !S.ed || modalOpen()) return; restoreGone(lvl, gone); },
+      fn: () => { S.undo = null; if (S.level !== lvl || !S.ed || modalOpen()) return; restoreGone(lvl, gone, guide); },
     });
     S.undo = el ? { el, lvl, gone, stay: !!stay } : null;
   }
   const UNDO_MS = 5000;
   // v1.5 play test (phone): the wire that turned a sound board into a broken one (two outputs on one net: half the
   // board goes red) is selected, so it can be seen among thirty others and 删除 takes it away; 撤销 does it at once
-  function offerWireUndo(id) {
+  function offerWireUndo(id, guide) {
     const lvl = S.level;
     if (!edCall('selectWire', id)) return;
     const el = toast(tx('ui.toast.badWire'), {
       action: tx('ui.undo'), ms: 8000,
-      fn: () => { S.undo = null; if (S.level !== lvl || !S.ed || modalOpen()) return; if (edCall('removeWire', id)) Sound.play('delete'); },
+      fn: () => {
+        S.undo = null;
+        if (S.level !== lvl || !S.ed || modalOpen()) return;
+        if (edCall('removeWire', id)) { tutRestore(guide); Sound.play('delete'); }
+      },
     });
     S.undo = el ? { el, lvl, gone: { comps: [], wires: [] }, wire: id } : null;
   }
   // ---- v1.5: Ctrl+Z, Ctrl+Y (Ctrl+Shift+Z)
   // The boards the player had in this level since it was opened: 「撤销」 of a toast is gone after some seconds, and one
   // wrong Delete on a board of tier 5 takes 18 of its 41 wires with it (desktop play test). S.hist = { past, next }
-  // holds circuits, the latest last. Steps of the arrow keys and letters typed into the 网表 that follow each other
+  // holds the circuit and the step that was on screen before each edit. Arrow keys and letters in the 网表 that follow each other
   // closely count as one change (`key`). The memory of a sequence level goes on as after any other edit.
   const HIST_MAX = 120, HIST_MERGE_MS = 1000;
-  function histNote(was, key) {
+  function histEntry(circuit, text, guideOnly) { return { circuit: clone(circuit), guide: tutCheckpoint(), text, guideOnly }; }
+  function histNote(was, key, guideOnly) {
     const H = S.hist; if (!H || !was) return;
-    if (JSON.stringify(was) === JSON.stringify(S.circuit)) return;
-    const now = Date.now(), same = !!key && key === H.key && now - H.at < HIST_MERGE_MS && H.past.length > 0;
+    if (!guideOnly && JSON.stringify(was) === JSON.stringify(S.circuit)) return;
+    const now = Date.now(), last = H.past[H.past.length - 1];
+    const same = !!key && key === H.key && (typeof key === 'object' || now - H.at < HIST_MERGE_MS) && last &&
+      (!last.guide || last.guide.i === (tutCheckpoint() || {}).i);
     H.key = key || null; H.at = now;
     H.next.length = 0;
     if (same) return;
-    H.past.push(clone(was));
+    H.past.push(histEntry(was, key === 'net', guideOnly));
     if (H.past.length > HIST_MAX) H.past.shift();
   }
+  // A textarea owns its Ctrl+Z. A native undo can group several edits. Reuse the matching
+  // step only if the browser took us back through text edits to that exact board.
+  function histMove(back, parsed) {
+    const H = S.hist, from = back ? H.past : H.next, to = back ? H.next : H.past;
+    let i = from.length - 1;
+    if (parsed) {
+      if (!S.tut && !H.finishedGuide) return null;
+      const body = c => SPICE.toNetlist(S.level, c).body.trimEnd(), target = body(parsed);
+      while (i >= 0 && from[i].text && body(from[i].circuit) !== target) i--;
+      if (i < 0 || !from[i].text) return null;
+    }
+    if (i < 0) return null;
+    const entry = from[i];
+    to.push(histEntry(S.circuit || emptyCircuit(), entry.text, entry.guideOnly));
+    from.length = i;
+    H.key = null;
+    return entry;
+  }
   function histGo(back) {
-    const H = S.hist;
-    if (!H || !S.level || !S.ed) return;
-    const from = back ? H.past : H.next, to = back ? H.next : H.past;
-    if (!from.length) { toast(tx(back ? 'ui.toast.noUndo' : 'ui.toast.noRedo')); return; }
+    if (!S.hist || !S.level || !S.ed) return;
+    flushNetlistEdit();
+    const entry = histMove(back);
+    if (!entry) { toast(tx(back ? 'ui.toast.noUndo' : 'ui.toast.noRedo')); return; }
     if (S.running) abortRun();
     withdrawUndo();
-    to.push(clone(S.circuit || emptyCircuit()));
-    H.key = null;
-    edCall('load', S.level, clone(from.pop()));
-    onCircuitChanged({ force: true, hist: true });
+    edCall('load', S.level, entry.circuit);
+    onCircuitChanged({ force: true, hist: true, guide: entry.guide });
     Sound.play('click');
   }
   function withdrawUndo() {
@@ -1865,16 +1893,17 @@
   function undoGuard(opts) {
     const u = S.undo; if (!u) return;
     if (u.el !== toastEl) { S.undo = null; return; }       // the toast timed out or was replaced
+    if (u.history) { withdrawUndo(); return; }  // a later edit has taken the top history slot
     const max = u.lvl.maxParts, n = ((S.circuit && S.circuit.comps) || []).length;
     if (!opts.edit || u.lvl !== S.level || (max != null && n + u.gone.comps.length > max)) { withdrawUndo(); return; }
     if (u.wire && !((S.circuit && S.circuit.wires) || []).some(w => w.id === u.wire)) { withdrawUndo(); return; }   // it is gone already
     if (u.stay) { u.stay = false; toastFor(UNDO_MS); }   // the first change after 清空: from now on the usual time
   }
-  function offerDeleteUndo(before) {
+  function offerDeleteUndo(before, guide) {
     Sound.play('delete');
     const now = S.circuit || emptyCircuit();
     const gone = (before.comps || []).filter(c => !(now.comps || []).some(x => x.id === c.id));
-    offerUndo(gone.length ? tx('ui.toast.deleted', { list: txList(gone.map(c => c.id)) }) : tx('ui.toast.deletedWire'), before);
+    offerUndo(gone.length ? tx('ui.toast.deleted', { list: txList(gone.map(c => c.id)) }) : tx('ui.toast.deletedWire'), before, false, guide);
   }
   function handlePlaced(p) {
     const now = Date.now();
@@ -1910,20 +1939,22 @@
   }
   function onClear() {
     if (!S.ed) return;
-    const before = getCircuit();
-    if (isStage(S.level)) {
-      edCall('clear');
-      if (JSON.stringify(getCircuit()) === JSON.stringify(before)) { toast(tx('ui.toast.nothingToClear')); return; }
-      onCircuitChanged({ edit: true });
+    flushNetlistEdit();
+    const before = getCircuit(), guide = tutCheckpoint(), stage = isStage(S.level);
+    if (stage) edCall('clear');  // stages restore their starting work without emitting a change
+    const empty = stage ? JSON.stringify(getCircuit()) === JSON.stringify(before) : !before.comps.length && !before.wires.length;
+    if (empty && !(guide && guide.i)) { toast(tx('ui.toast.nothingToClear')); return; }
+    if (stage || empty) {
+      // The introductory pages can be several steps in before the first edit.
+      onCircuitChanged({ edit: true, guide: tutCheckpoint(true), guideOnly: empty });
       Sound.play('delete');
-      toast(tx('ui.toast.cleared'), { action: tx('ui.undo'), fn: () => histGo(true) });
+      const el = toast(tx('ui.toast.cleared'), { action: tx('ui.undo'), fn: () => histGo(true) });
+      S.undo = el ? { el, history: true } : null;
       return;
     }
-    if (!before.comps.length && !before.wires.length) { toast(tx('ui.toast.nothingToClear')); return; }
-    edCall('clear');
-    onCircuitChanged({ edit: true });
-    edCall('fit');   // an empty board: back to the view that shows its switches and lamps
-    offerUndo(tx('ui.toast.cleared'), before, true);
+    edCall('clear');  // editor emits 'clear' synchronously, recording the old board and step together
+    edCall('fit');
+    offerUndo(tx('ui.toast.cleared'), before, true, guide);
   }
   function updateDeleteBtn() {
     const b = S.ref.del; if (!b || isStage(S.level)) return;
@@ -1938,11 +1969,11 @@
     hideFail();
     const was = S.circuit;
     S.circuit = getCircuit();
-    if (!opts.hist) histNote(was, opts.merge || (opts.fromNetlist ? 'net' : null));
+    if (!opts.hist) histNote(was, opts.merge || (opts.fromNetlist ? 'net' : null), opts.guideOnly);
     simulateLive();
     if (!opts.fromNetlist) refreshNetlist(!!opts.force);
     scheduleCircuitSave();
-    tutSync();
+    if (!tutRestore(opts.guide)) tutSync();
     undoGuard(opts);
   }
   function simulateLive() {
@@ -1968,6 +1999,7 @@
       return;
     }
     if (!S.level || S.running || !(name in S.inputs)) return;
+    tutSwitchEdit();
     S.inputs[name] = S.inputs[name] ? 0 : 1;
     Sound.play('toggle');
     simulateLive();
@@ -2083,8 +2115,9 @@
     if (isSeq(S.level)) return seqShowStep(i);   // v1.5: a step is replayed, not just set
     if (!S.level || S.running) return;
     const t = (S.level.tests || [])[i]; if (!t) return;
-    let changed = false;
-    (S.level.inputs || []).forEach(n => { const v = (t.inputs || {})[n] ? 1 : 0; if (S.inputs[n] !== v) changed = true; S.inputs[n] = v; });
+    const changed = (S.level.inputs || []).some(n => S.inputs[n] !== ((t.inputs || {})[n] ? 1 : 0));
+    if (changed) tutSwitchEdit();
+    (S.level.inputs || []).forEach(n => { S.inputs[n] = (t.inputs || {})[n] ? 1 : 0; });
     Sound.play('toggle');
     simulateLive();
     if (changed) tutEvent('toggled', {});
@@ -2273,8 +2306,10 @@
     st.replaceChildren();
     append(st, content);
   }
-  function onNetlistInput() {
+  function onNetlistInput(e) {
     if (!S.level) return;
+    if (S.undo && S.undo.history) withdrawUndo();
+    S.nl.history = e && (e.inputType === 'historyUndo' || e.inputType === 'historyRedo') ? e.inputType : null;
     S.nl.dirty = true;
     renderGutter();
     setNlStatus('busy', tx('ui.net.editing'));
@@ -2282,12 +2317,20 @@
     clearTimeout(S.nl.timer);
     S.nl.timer = setTimeout(parseNetlistNow, 400);
   }
+  // A button can beat the 400 ms text timer. Do not let a late parse undo a clear
+  // or leave the newest edit out of the history used by the toolbar.
+  function flushNetlistEdit() {
+    if (!S.nl.dirty) return;
+    clearTimeout(S.nl.timer);
+    parseNetlistNow();
+  }
   // 「第 3 行：…」 for a netlist error or warning that has a line
   function lineMsg(e) { return e.line != null ? tx('ui.net.line', { n: e.line, msg: e.message }) : e.message; }
   function parseNetlistNow() {
     const R = S.ref, lvl = S.level;
     if (!lvl || !R.nlInput) return;
-    const text = R.nlInput.value;
+    const text = R.nlInput.value, history = S.nl.history;
+    S.nl.history = null;
     let res = null;
     try { res = SPICE.parseNetlist(lvl, text, S.circuit || emptyCircuit()); } catch (e) {
       warn('parseNetlist failed', e);
@@ -2305,9 +2348,10 @@
     S.nl.errLines = []; S.nl.errors = [];
     renderGutter();
     if (S.running) abortRun();
-    if (S.ed) { try { S.ed.load(lvl, res.circuit); } catch (e) { warn('Editor.load failed', e); } }
+    const entry = history && histMove(history === 'historyUndo', res.circuit);
+    if (S.ed) { try { S.ed.load(lvl, entry ? entry.circuit : res.circuit); } catch (e) { warn('Editor.load failed', e); } }
     S.nl.dirty = false;
-    onCircuitChanged({ fromNetlist: !!S.nl.focused, force: !S.nl.focused });
+    onCircuitChanged({ fromNetlist: !!S.nl.focused, force: !S.nl.focused, hist: !!entry, guide: entry && entry.guide });
     const items = [h('li', { text: tx('ui.net.synced') })];
     warnings.forEach(w => items.push(h('li', { class: 'w', text: lineMsg(w) })));
     setNlStatus('ok', h('ul', null, items));
@@ -2797,7 +2841,7 @@
   }
   function renderHintCard(fresh) {
     const card = S.ref.hintCard, hints = S.level.hints || [];
-    const k = S.hintsShown, n = hints.length, answer = hasAnswer(S.level);
+    const k = S.hintsShown, n = hints.length, answer = hasAnswer(S.level), beforeAnswer = answer && k === n - 1;
     if (!card.hasAttribute('tabindex')) {
       card.tabIndex = -1; card.setAttribute('aria-label', tx('ui.tool.hint'));
       card.addEventListener('keydown', hintNextKey);
@@ -2809,15 +2853,15 @@
       h('div', { class: 'hh' }, h('span', { html: icon('bulb'), style: { width: '18px', height: '18px', display: 'inline-flex' } }), tx('ui.hint.head', { k: k, n: n }), h('span', { class: 'grow' }),
         h('button', { class: 'x', testid: 'hint-close', 'aria-label': tx('ui.hint.close'), html: icon('close'), onclick: closeHintCard })),
       k === 0 ? h('p', { class: 'hint-intro', text: tx('ui.hint.intro', { n: n }) })
-        : h('ol', null, hints.slice(0, k).map((t, i) => h('li', { class: ((fresh && i === k - 1 ? 'new ' : '') + (answer && i === 5 ? 'answer' : '')).trim() }, hintTextNodes(t)))),
-      answer && k === 5 ? h('p', { class: 'hint-warn', text: tx('ui.hint.spoiler') }) : null,
+        : h('ol', null, hints.slice(0, k).map((t, i) => h('li', { class: ((fresh && i === k - 1 ? 'new ' : '') + (answer && i === n - 1 ? 'answer' : '')).trim() }, hintTextNodes(t)))),
+      beforeAnswer ? h('p', { class: 'hint-warn', text: tx('ui.hint.spoiler') }) : null,
       k < n ? h('button', { class: 'btn btn-amber btn-sm hint-next', testid: 'hint-next',
-        text: answer && k === 5 ? tx('ui.hint.reveal') : tx('ui.hint.next', { n: k + 1 }), onclick: revealHint })
+        text: beforeAnswer ? tx('ui.hint.reveal', { n }) : tx('ui.hint.next', { n: k + 1 }), onclick: revealHint })
         : answer ? answerPanel(S.level) : h('p', { class: 'hint-end', text: tx('ui.hint.end') })]);
   }
 
   // Serialize the actual three-star reference through the same editor as the player.
-  // The answer stays read-only and is only created after an explicit sixth reveal.
+  // The answer stays read-only and is only created when the player explicitly reveals the last entry.
   function answerPanel(lvl) {
     const circuit = isStage(lvl) ? SPICE.Stage.circuitOf(lvl.solution) : lvl.solution;
     const body = SPICE.toNetlist(lvl, circuit).body.trimEnd();
@@ -2947,8 +2991,7 @@
     // the level transition is still playing over the next board: nothing runs behind it
     try { if (SPICE.Transition && typeof SPICE.Transition.active === 'function' && SPICE.Transition.active()) return Promise.resolve(null); } catch (e) { /* ignore */ }
     if (S.nl.dirty) {
-      clearTimeout(S.nl.timer);
-      parseNetlistNow();
+      flushNetlistEdit();
       // still dirty = the typed netlist does not parse: testing the canvas instead would pass or fail a
       // circuit the player is not looking at, so refuse and say why
       if (S.nl.dirty) { refuseRunNetlist(); return Promise.resolve(null); }
@@ -4160,10 +4203,46 @@
     if (!Array.isArray(steps) || !steps.length || S.save.seen['tut:' + level.id]) return;
     startTutorial(level, steps);
   }
-  function startTutorial(level, steps) {
+  // A requested toggle can be the very first action, with no component or wire to undo.
+  // The clocks and momentary buttons of sequential levels keep their own live state.
+  function tutSwitchEdit() {
+    const T = S.tut;
+    if (T && !T.advancing && !isSeq(S.level) && T.steps[T.i].until === 'toggled') histNote(S.circuit, null, true);
+  }
+  // A board alone cannot tell us which explanation was read or skipped, or which
+  // intermediate edit a stage was asking for. Keep those details in this visit's
+  // undo stack only. A naturally finished guide can still be rewound until the
+  // player leaves, passes the level or closes the guide explicitly.
+  function tutCheckpoint(first) {
+    const T = S.tut, done = S.hist && S.hist.finishedGuide;
+    if (!T && !done) return null;
+    // An advance may be waiting for its 450 ms pause. The action already happened.
+    const i = first ? 0 : T ? T.i + (T.advancing ? 1 : 0) : done.i;
+    const skipped = first ? {} : Object.assign({}, (T || done).skipped);
+    const frame = { i, skipped };
+    if (!isSeq(S.level) && S.level.tutorial.some(step => step.until === 'toggled')) {
+      frame.inputs = Object.assign({}, S.inputs);
+      if (first) for (const name of Object.keys(frame.inputs)) frame.inputs[name] = 0;
+    }
+    return frame;
+  }
+  function tutRestore(frame) {
+    if (!frame || (!S.tut && !S.hist.finishedGuide)) return false;
+    if (frame.inputs && Object.keys(frame.inputs).some(k => frame.inputs[k] !== S.inputs[k])) {
+      S.inputs = Object.assign({}, frame.inputs);
+      simulateLive();
+    }
+    const level = S.level, steps = level.tutorial;
+    if (frame.i >= steps.length) { endTutorial(true, frame); return true; }
+    const key = 'tut:' + level.id;
+    if (S.save.seen[key]) { delete S.save.seen[key]; persist(); }
+    startTutorial(level, steps, frame);
+    return true;
+  }
+  function startTutorial(level, steps, frame) {
     endTutorial(false);
-    // resume where the (restored) circuit already is, instead of asking for parts that are on the board
-    const i0 = tutResumeIndex(steps);
+    // A new visit resumes from the board. Undo/redo has the exact previous step.
+    const i0 = frame ? frame.i : tutResumeIndex(steps);
     if (i0 >= steps.length) { S.save.seen['tut:' + level.id] = true; persist(); return; }
     const layer = h('div', { class: 'tut-layer' + (isAnalog(level) ? ' analog' : '') });
     const ring = h('div', { class: 'tut-ring', hidden: true });
@@ -4171,7 +4250,7 @@
     const bubble = h('div', { class: 'tut-bubble', testid: 'tutorial', role: 'dialog', 'aria-label': tx('ui.tut.aria') });
     layer.append(ring, arrow, bubble);
     S.overlays.appendChild(layer);
-    S.tut = { level, steps, i: i0, layer, ring, arrow, bubble, advancing: false, poll: 0, hl: null, view: 'ok', pos: null, skipped: {} };
+    S.tut = { level, steps, i: i0, layer, ring, arrow, bubble, advancing: false, poll: 0, hl: null, view: 'ok', pos: null, skipped: Object.assign({}, frame && frame.skipped) };
     S.tut.poll = setInterval(placeTutorial, 120);
     showStep();
   }
@@ -4333,7 +4412,7 @@
   // first earlier circuit step that no longer holds (part deleted, wire removed, netlist edit), or -1;
   // steps the player skipped on purpose (跳过这一步) stay skipped
   function tutBrokenBefore(T) {
-    for (let i = 0; i < T.i; i++) if (!T.skipped[i] && tutStepState(T.steps[i]) === false) return i;
+    for (let i = 0; i < T.i; i++) if (!T.skipped[i] && tutStepState(T.steps[i], T.steps) === false) return i;
     return -1;
   }
   function showStep() {
@@ -4832,9 +4911,9 @@
           sc += 12 * onTools + 12 * onBans + soft.reduce((a, p) => a + p.k * area(c[0], c[1], p), 0);
           sc += readCost(c);
           sc += (room ? room.side : 0.3) * side.reduce((a, p) => a + area(c[0], c[1], p), 0);
-          // 「运行测试」 step with a side column on screen: the player may still be wiring (mos-3 leaves two wires
-          // to them), so the board counts more than the star goals, less than the brief, the goal or the table
-          if (board && reads.length && step.until === 'ran') sc += 0.5 * area(c[0], c[1], board);
+          // Keep a board that still needs wiring clear (e.g. mos-3). Once live simulation works,
+          // use the empty space above Run so the pointer can reach it, including after an undo.
+          if (board && reads.length && step.until === 'ran' && !(S.sim && S.sim.ok)) sc += 0.5 * area(c[0], c[1], board);
           else if (roomy) sc += 0.05 * area(c[0], c[1], board);
           sc += (S.sim && S.sim.ok === false ? 12 : 0.01) * chips.reduce((a, p) => a + area(c[0], c[1], p), 0);
           // (not where every place lies on the tools anyway, a 320 px phone: there the least of 「提示」 and 「运行测试」 counts)
@@ -4967,7 +5046,18 @@
   }
   // after every circuit change: step back if an earlier step was undone, else advance if this one is done
   function tutSync() {
-    const T = S.tut; if (!T || T.advancing) return;
+    const T = S.tut;
+    if (!T) {
+      // Some side lessons end as soon as their one component lands. Deleting
+      // that component on the same visit should point back to the palette.
+      const done = S.hist.finishedGuide;
+      if (done) {
+        const i = tutBrokenBefore({ ...done, steps: S.level.tutorial });
+        if (i >= 0) tutRestore({ ...done, i });
+      }
+      return;
+    }
+    if (T.advancing) return;
     const back = tutBrokenBefore(T);
     if (back >= 0) { T.i = back; showStep(); return; }
     tutCheckState();
@@ -4993,7 +5083,7 @@
     const T = S.tut; if (!T || T.advancing) return;
     T.advancing = true;
     if (manual) T.skipped[T.i] = true;
-    setTimeout(() => {
+    T.advanceTimer = setTimeout(() => {
       if (S.tut !== T) return;
       T.advancing = false;
       T.i++;
@@ -5001,13 +5091,25 @@
       // steps at once (a line typed in the 网表 places a part and its wires) used to show them one by one, 0.45 s
       // each, and looked stuck on a step that was done.
       while (T.i < T.steps.length - 1 && tutStepState(T.steps[T.i]) === true) T.i++;
-      if (T.i >= T.steps.length) endTutorial(true);
+      const back = tutBrokenBefore(T);
+      if (back >= 0) T.i = back;
+      if (T.i >= T.steps.length) endTutorial(true, { i: T.i, skipped: T.skipped });
       else showStep();
     }, manual || FAST ? 0 : 450);
   }
-  function endTutorial(markSeen) {
+  function endTutorial(markSeen, finished) {
+    const H = S.hist;
+    if (H && markSeen && !finished && (S.tut || H.finishedGuide)) {
+      // Dismissing the guide should not leave invisible steps in the board's undo stack.
+      if (S.undo && S.undo.history && H.past.length && H.past[H.past.length - 1].guideOnly) withdrawUndo();
+      H.past = H.past.filter(e => !e.guideOnly);
+      H.next = H.next.filter(e => !e.guideOnly);
+    }
+    if (H) H.finishedGuide = finished || null;
     const T = S.tut; if (!T) return;
+    clearTimeout(T.advanceTimer);
     clearInterval(T.poll);
+    UA.cancelGuideEvents();
     tutDockOff(T);
     tutPadInfo(null);
     UA.guide(null);
@@ -5343,9 +5445,9 @@
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && S.screen === 'level' && !modalOpen() && !transitionActive()) {
       e.preventDefault(); doRun(); return;
     }
-    // Ctrl+Z / Ctrl+Y / Ctrl+Shift+Z: the board. In the 网表 (and any other field) they belong to the text there
+    // Native text editing keeps Ctrl+Z / Ctrl+Y. The selected part's value slider edits the board.
     const k = e.key && e.key.length === 1 ? e.key.toLowerCase() : '';
-    if ((k === 'z' || k === 'y') && (e.ctrlKey || e.metaKey) && !e.altKey && !(k === 'y' && e.shiftKey) && S.screen === 'level' && !modalOpen() && !transitionActive() && !typing()) {
+    if ((k === 'z' || k === 'y') && (e.ctrlKey || e.metaKey) && !e.altKey && !(k === 'y' && e.shiftKey) && S.screen === 'level' && !modalOpen() && !transitionActive() && (!typing() || UA.valueFocused())) {
       e.preventDefault(); histGo(k === 'z' && !e.shiftKey);
     }
   }

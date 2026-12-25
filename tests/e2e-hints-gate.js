@@ -218,12 +218,12 @@ async function playLevel(browser, id, w, h, touchy) {
     if (!(await visible(page, '[data-testid=hint]')) && await visible(page, '.lv-tabs .tab-main')) { await press('.lv-tabs .tab-main'); await sleep(200); }
     check((await state(page)).level === id, tag + ': the level opens from the level select');
     const hints = await dbg(page, id => SPICE.LEVELS.find(l => l.id === id).hints, id);
-    check([3, 6].includes(hints.length), tag + ': standard or extended hints', hints.length);
-    hints.slice(0, 5).forEach((t, i) => check(!/答案/.test(t), tag + ': no answer in clue ' + (i + 1), t));
+    check([4, 6].includes(hints.length), tag + ': standard or extended hints', hints.length);
+    hints.slice(0, -1).forEach((t, i) => check(!/答案/.test(t), tag + ': no answer in clue ' + (i + 1), t));
     check(await page.locator('.hint-stats').count() === 0, tag + ': cumulative hint stats live on level select only');
     await revealAll(page, press, hints.length);
     check((await state(page)).hintsShown === hints.length, tag + ': every hint revealed', (await state(page)).hintsShown);
-    check(await visible(page, '[data-testid=hint-answer]') === (hints.length === 6), tag + ': reference only on the sixth reveal');
+    check(await visible(page, '[data-testid=hint-answer]'), tag + ': full reference on the final reveal');
     const m = await measure(page, hints);
     if (!check(m.open, tag + ': the hint card is open')) return;
     check(m.items.every(x => x.found), tag + ': the card lists every revealed hint', m.text);

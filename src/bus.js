@@ -466,6 +466,10 @@
     for (const x of level.locked || []) { head.push(line(x, B.fixed.of)); if (LIB[x.type].data) head.push(...data(x)); }
     const body = (c.comps || []).map((x) => line(x, B.of)); let v = 0;
     for (const n of B.nets) for (const other of n.fixed.slice(1)) body.push('V' + (++v) + ' ' + n.name + ' ' + other + ' DC 0');
+    // Only editable ROM words belong in the player's text. The rest of DATA stays locked.
+    for (const [id, rows] of Object.entries(level.open || {})) {
+      for (const row of rows) if (c.data && c.data[id]) body.push('.ROM ' + id + ' ' + row + ' ' + I.bits(t[id][row]));
+    }
     return { header: head.join('\n'), body: body.join('\n'), footer: '.ENDS' };
   }
   /** The player's lines back into a circuit (positions are the editor's business). errors: [{ line, kind, what }]: part (not in
@@ -476,9 +480,18 @@
     const ids = new Map((level.locked || []).map((x) => [x.id.toUpperCase(), 0])), up = new Map(), find = (k) => { while (up.has(k)) k = up.get(k); return k; };
     const isWide = (s) => s.endsWith(W), put = (node, pin) => { const k = node.toUpperCase(); if (!nodes.has(k)) nodes.set(k, []); nodes.get(k).push(pin); };
     for (const n of F.nets) for (const p of n.pins) put(n.name, { comp: p.comp, pin: p.pin, out: p.out, net: n });
+    const words = [];
     I.half(String(body)).split(/\r?\n/).forEach((raw, i) => {
       const s = raw.replace(/;.*$/, '').trim(), line = i + 1; if (!s || s[0] === '*') return;
       const t = s.split(/\s+/), id = t[0].toUpperCase();
+      if (id === '.ROM') {
+        const chip = (t[1] || '').toUpperCase(), row = Number(t[2]), bits = t.slice(3).join('');
+        const open = level.open && level.open[chip];
+        if (!Array.isArray(open) || !/^\d+$/.test(t[2]) || !open.includes(row) || !/^[01]{12}$/.test(bits) ||
+            words.some(w => w.chip === chip && w.row === row)) { bad(line, 'rom', s); return; }
+        words.push({ chip, row, value: parseInt(bits, 2) });
+        return;
+      }
       if (id[0] !== 'V' && id[0] !== 'X') { bad(line, 'form', t[0]); return; }
       if (ids.has(id)) { bad(line, 'name', t[0], { first: ids.get(id) }); return; } ids.set(id, line);
       if (id[0] === 'V') {
@@ -495,7 +508,15 @@
     const nets = new Map(); for (const [k, l] of nodes) { const r = find(k); nets.set(r, (nets.get(r) || []).concat(l)); }
     const wires = []; let k = 0;
     for (const l of nets.values()) { const from = l.find((p) => p.out) || l[0], done = new Set([from.net]); for (const p of l) { if (p === from || (p.net && done.has(p.net))) continue; if (p.net) done.add(p.net); wires.push({ id: 'w' + (++k), a: { comp: from.comp, pin: from.pin }, b: { comp: p.comp, pin: p.pin } }); } }
-    return { circuit: { comps, wires }, errors };
+    const circuit = { comps, wires };
+    if (words.length) {
+      circuit.data = {};
+      for (const { chip, row, value } of words) {
+        if (!circuit.data[chip]) circuit.data[chip] = Array(16).fill(0);
+        circuit.data[chip][row] = value;
+      }
+    }
+    return { circuit, errors };
   }
 
   /* ======================================================================
@@ -673,7 +694,8 @@
     for (const w of r.circuit.wires) if (join(key(w.a), key(w.b))) wires.push(Object.assign({}, w, { id: fresh() }));
     const B = boardNets(level, { comps, wires }), hot = B.nets.find((n) => n.pins.filter((p) => p.out && !(/^IN:/.test(p.comp) ? null : triPin(B.parts.find((x) => x.id === p.comp).type, p.pin))).length > 1);
     if (hot) { const d = hot.pins.filter((p) => p.out); return { circuit: null, errors: [{ line: null, message: T('net.err.multiDrive', { node: hot.name, what: T('logic.noun.outputs'), list: d.map((p) => key(p).replace(/^IN:(.+)\.P$/, '$1')).join(T('list.sep')) }) }], warnings: [] }; }
-    return { circuit: Object.assign({ comps, wires }, prev.data ? { data: JSON.parse(JSON.stringify(prev.data)) } : null), errors: [], warnings: [] };
+    const data = r.circuit.data || prev.data;
+    return { circuit: Object.assign({ comps, wires }, data ? { data: JSON.parse(JSON.stringify(data)) } : null), errors: [], warnings: [] };
   }
 
   /* ======================================================================
@@ -761,6 +783,7 @@
         case 'part': return T(LIB[String(e.what).toUpperCase()] ? 'logic.notAllowed' : 'net.err.unknownGateList', { type: e.what, word: e.what, list: level.palette.join(T('list.sep')) });
         case 'nodes': return T('net.err.gateNodes', { name: e.id, type: w[0], want: w[1], pins: pins(w[0]).map((p) => p.name + (p.wide ? W : '')).join(' '), got: w[2] });
         case 'width': return T(e.wire ? 'net.err.busWire' : 'net.err.bus', { node: e.what, id: e.id });
+        case 'rom': return T('net.err.rom');
         case 'name': return T(e.first ? 'net.err.nameTwice' : 'net.err.nameLocked', { name: e.what, line: e.first });
         default: return e.wire ? T('net.err.wireForm', { name: e.id, usage: T('net.usage.wire', { name: e.id }) }) : T('net.err.letterGate', { name: w[0] });
       }

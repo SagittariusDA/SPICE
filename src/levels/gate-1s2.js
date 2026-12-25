@@ -17,6 +17,7 @@
     layout: ioLayout(['A'], [300], ['Y', 'Z'], [200, 420]),
     locked: [{ id: 'X0', type: 'NOT', x: 720, y: 200, locked: true }],
     lockedWires: wireList('lw', ['X0.Y-OUT:Y.P']),
+    nodes: { 'X0.A': 'X0_A' }, // editable connection to the fixed inverter, even on an empty board
     tests: truthTable(['A'], ['Y', 'Z'], function (v) { return { Y: v.A, Z: 1 - v.A }; }),
     // par: 1 part, cost 1, delay 2 (A → X1 → X0 → Y). A second NOT for Z: cost 2, ★.
     solution: circuit([comp('X1', 'NOT', 420, 300)], ['IN:A.P-X1.A', 'X1.Y-X0.A', 'X1.Y-OUT:Z.P']),
@@ -32,7 +33,8 @@
     hints: [
       '灯 Y 焊死在一个非门的输出上：Y 总是和这个非门的输入相反。',
       '要 Y = A，焊死的非门的输入就得是 非 A。再放一个非门，把 A 变成 非 A，送进焊死的那个非门。',
-      '给灯 Z 再放一个非门也能过关，延迟达标，能拿两颗星；三星只用一个零件。Z 要的 非 A，电路里是不是已经有了？'
+      '给灯 Z 再放一个非门也能过关，延迟达标，能拿两颗星；三星只用一个零件。Z 要的 非 A，电路里是不是已经有了？',
+      '放一个 NOT，把 A 接进去。它的输出分两路，一路接 Z，一路接焊好的 X0 的输入。到灯 Y 时，信号刚好翻了两次。'
     ],
     tutorial: [
       { text: '带小锁的 X0 是关卡自带的非门：能拖动，不能删除，它连到灯 Y 的导线也拆不掉。', target: 'comp:X0', until: 'next' }

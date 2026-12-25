@@ -244,7 +244,7 @@ async function g10(browser) {
     check(/Esc/.test(man), '说明 is open', man.slice(0, 40));
     const tabs = await page.$$('.overlay.man [role=tab]');
     let found = false;
-    for (const t of tabs) { await t.click(); await sleep(60); if (/过关卡片/.test(await page.evaluate(() => document.querySelector('.overlay.man').innerText))) { found = true; break; } }
+    for (const t of tabs) { await t.click(); await sleep(60); if (/Esc[^\n]*过关[^\n]*再优化一次/.test(await page.evaluate(() => document.querySelector('.overlay.man').innerText))) { found = true; break; } }
     check(found, '说明 says what Esc does on the 过关卡片');
     await page.keyboard.press('Escape');
     // the end card keeps its own Esc

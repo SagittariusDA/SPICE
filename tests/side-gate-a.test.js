@@ -216,13 +216,13 @@ test('gate-a side levels: no circuit beats the par (exhaustive, within the par c
 });
 
 // ---------------------------------------------------------------- text rules for hints, goals, tutorial bubbles
-test('gate-a side levels: hints (3, ≤ 100 characters, no 答案), goals and bubbles follow the §6 typography', () => {
+test('gate-a side levels: hints (4, ≤ 100 characters, no 答案), goals and bubbles follow the §6 typography', () => {
   const position = /左边|右边|左侧|右侧|左面|右面|上面|下面|上方|下方|上边|下边|左上|右上|左下|右下|顶部|底部|顶端|底端|旁边|中间的/;
   const UI = ['零件', '零件栏', '引脚', '导线', '节点', '画布', '运行测试', '真值表', '网表', '提示', '目标', '任务', '电路',
     '期望', '实际', '撤销', '清空', '删除', '设置', '说明', '关卡', '下一步', '跳过这一步', '剧情回顾', '回看', '悬空'];
   for (const id of IDS) {
     const lv = L(id);
-    assert.equal(lv.hints.length, 3, id + ' has 3 hints');
+    assert.equal(lv.hints.length, 4, id + ' has three clues and an explicit answer');
     assert.ok(!/[?:]/.test(lv.goal), id + ' goal: no ASCII ? or :');
     const texts = [['goal', lv.goal]].concat(lv.hints.map((h, i) => ['hint ' + (i + 1), h]), lv.tutorial.map((t, i) => ['tutorial ' + (i + 1), t.text]));
     for (const [where, s] of texts) {
@@ -281,7 +281,7 @@ test('gate-a steps: every side level is in STEPS (no exceptions), and the steps 
 for (const id of IDS) {
   test('gate-a steps: ' + id + ' leaves the player the step (' + STEPS[id].step + ')', () => {
     const s = STEPS[id];
-    L(id).hints.forEach((h, i) => {
+    L(id).hints.slice(0, -1).forEach((h, i) => {
       for (const re of s.give.concat(s.hintsOnly || [])) assert.ok(!re.test(h), id + ' hint ' + (i + 1) + ' prints the step (' + re + '): ' + h);
     });
     for (const t of shownText(id)) for (const re of s.give) assert.ok(!re.test(t), id + ': shown text prints the step (' + re + '): ' + t);

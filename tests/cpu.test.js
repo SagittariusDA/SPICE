@@ -77,7 +77,7 @@ describe('the seven levels', () => {
     });
     it(l.id + ': goal, hints and bubbles keep to the rules of the text', () => {
       assert.ok(l.goal.length <= 80, l.goal);
-      assert.equal(l.hints.length, l.num >= 3 ? 6 : 3);
+      assert.equal(l.hints.length, l.num >= 3 ? 6 : 4);
       for (const h of l.hints) assert.ok(h.length <= 100 && !/上一关|前一关|答案|左边|右边|上方|下方/.test(h), h);
       for (const b of l.tutorial) {
         assert.ok(b.text.length <= 60, b.text);
@@ -111,6 +111,24 @@ describe('the boards with bus wires', () => {
     const l = level('cpu-3'), r = SPICE.runLevel(l, l.wrong[0].circuit), says = r.message || r.rows[r.firstFail].message;
     assert.match(says, /撞车|一起/);
     assert.match(SPICE.runLevel(l, { comps: [], wires: [] }).rows[0].message, /应为 6，实际是 0/);
+  });
+  it('a pasted program word overrides only the editable ROM line, and plain wiring preserves it', () => {
+    const l = level('cpu-2'), body = SPICE.toNetlist(l, l.solution).body;
+    const word = '.ROM XROM 3 1001 0000 0011';
+    assert.ok(body.includes(word), body);
+    const programmed = SPICE.parseNetlist(l, body).circuit;
+    assert.equal(programmed.data.XROM[3], l.solution.data.XROM[3]);
+    assert.deepEqual(SPICE.parseNetlist(l, body.replace(word, ''), programmed).circuit.data, programmed.data);
+    const clear = SPICE.parseNetlist(l, '.rom xrom 3 000000000000', programmed);
+    assert.equal(clear.circuit.data.XROM[3], 0);
+    assert.equal(programmed.data.XROM[3], l.solution.data.XROM[3]);
+    for (const text of [word.replace(' 3 ', ' 2 '), word.replace('XROM', 'OTHER'), word.slice(0, -1),
+      word + '0', word.slice(0, -1) + 'X', word + '\n' + word]) {
+      const r = SPICE.parseNetlist(l, text);
+      assert.equal(r.circuit, null, text);
+      assert.match(r.errors[0].message, /ROM/, text);
+    }
+    assert.ok(SPICE.parseNetlist(level('cpu-4'), word).errors.length, 'locked ROM');
   });
   it('a wrong line of the netlist is told in a whole sentence, with its line and its own name', () => {
     const l = level('cpu-4'), at = (text) => SPICE.parseNetlist(l, text).errors.map((e) => [e.line, e.message]);

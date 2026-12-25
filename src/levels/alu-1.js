@@ -64,7 +64,8 @@
     hints: [
       '列竖式，从最低位算起：每一位把 A、B 和低位送来的进位加起来，写下本位，把进位交给高一位。',
       '每一位要加三个数，用 FA。最低位的 FA 接 A0、B0 和开关 CIN，本位 S 接灯 S0；其余三位照样各放一个 FA。',
-      '四个 FA 就能拿三颗星，可这样它们各算各的。拨 7 + 1 试试：最低位进的那个 1，要一路走到哪里？'
+      '四个 FA 就能拿三颗星，可这样它们各算各的。拨 7 + 1 试试：最低位进的那个 1，要一路走到哪里？',
+      '从第 0 位开始排四块 FA。每块接同一位的 A、B，S 接对应的灯。第一块的 CIN 接开关 CIN，之后每块都接前一块的 COUT。最后的进位接 COUT 灯。'
     ],
     // guided (CONTRACT §6, like add-1): the bubbles place every FA and ask for every wire of the reference
     tutorial: [

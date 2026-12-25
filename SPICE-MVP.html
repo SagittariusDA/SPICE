@@ -3547,9 +3547,9 @@ html .title-screen .title-foot {
     'ui.hint.total': '全游戏',
     'ui.hint.read': '已看提示',
     'ui.hint.answers': '其中答案',
-    'ui.hint.countRule': '每条提示只计一次。第 6 条同时计入提示和答案，重看不重复计数。',
+    'ui.hint.countRule': '每条提示只计一次。最后一条同时计入提示和答案，重看不重复计数。',
     'ui.hint.spoiler': '下一条会给出完整解法。查看后会记入答案数，不影响得星。',
-    'ui.hint.reveal': '第 6 条 · 查看正确答案',
+    'ui.hint.reveal': '第 {n} 条 · 查看正确答案',
     'ui.hint.solution': '三星参考解 · {net}',
     'ui.hint.note': '可以对照着做，也可以复制到「{net}」的编辑区。查看不会改动你的作品。',
     'ui.hint.copy': '复制参考解',
@@ -3734,7 +3734,7 @@ html .title-screen .title-foot {
     'manual.keys.4': '对话中按 [Enter] 或空格看下一句。按两次 [Esc] 跳过对话，看到「再按一次 Esc 跳过」后，须在 2 秒内按第二次',
     'manual.keys.5': '也可以直接在网表里写电路。按 [Tab] 离开网表',
     'manual.keys.6': '用 Tab 选中画布后，用方向键平移（选中零件时是移动这个零件），+ 和 − 缩放，0 看全图',
-    'manual.keys.7': '按 [Ctrl] + [Z] 撤销画布上的改动，可以连按。按 [Ctrl] + [Y] 重做',
+    'manual.keys.7': '按 [Ctrl] + [Z] 撤销画布上的改动，可以连按。按 [Ctrl] + [Y] 重做。教程会跟着回到对应步骤，点「清空」就从第一步开始',
     'manual.keys.8': '有时钟时，按住空格就是按住时钟，松开就放手。如果用 Tab 选中了按钮，空格会按下那个按钮',
     'manual.touch': '触屏',
     'manual.touch.1': '轻点零件栏里的零件，或直接拖到画布上',
@@ -3761,7 +3761,7 @@ html .title-screen .title-foot {
     'manual.analog.3': '拖动扫描条，让画布停在你想看的那一行。导线越亮，正电压越高。光点跑得越快，电流越大。',
     'manual.analog.4': '按「运行测试」逐行打印。* 表示落在绿带里，X 表示超出范围。',
     'manual.side': '关卡列表里带「支线」的是练习。通过对应的主线关卡就能玩，跳过也不影响主线。',
-    'manual.hints': '点「提示」切到提示页，切回网表时，没写完的内容也会保留。卡住了再点「看第 1 条提示」。看过的随时可以再看，不重复计数。前三条帮你理清思路。「接通」和「验货」等入门关会直接教你接线。难关有六条，第六条给出完整解法。选关页能看到本层和全游戏看过多少条提示，其中多少条是答案。看提示不扣星。查 NAND 当量和延迟，可以用鼠标悬停，或用 Tab 选中零件。触屏上长按零件栏里的零件，或点选画布上的零件。进度自动保存在这台设备的浏览器里。',
+    'manual.hints': '点「提示」切到提示页，切回网表时，没写完的内容也会保留。卡住了再点「看第 1 条提示」。看过的随时可以再看，不重复计数。前三条帮你理清思路。「接通」和「验货」等入门关会直接教你接线。每关最后一条都是参考答案。普通关的第四条、难关的第六条给出完整解法。点「查看正确答案」才会展开，也可以复制到编辑区。选关页能看到本层和全游戏看过多少条提示，其中多少条是答案。看提示不扣星。查 NAND 当量和延迟，可以用鼠标悬停，或用 Tab 选中零件。触屏上长按零件栏里的零件，或点选画布上的零件。进度自动保存在这台设备的浏览器里。',
     'manual.story': '对话时按「回看」，能往前翻这一段。想从头重看某场戏，去「设置」找「剧情回顾」。对话的文字速度也能在「设置」里调。',
     'manual.lang': '游戏的语言也在「设置」里换。',
 
@@ -4165,6 +4165,7 @@ html .title-screen .title-foot {
     'editor.bus.silent': '没有人说话，读出来是 0',
     'editor.bus.value': '{name} = {v}（{bits}）',
     'net.bus': 'A[3:0] 就是 A[3] A[2] A[1] A[0] 四个节点',
+    'net.err.rom': '只能填关卡开放的存储行。每行写一次，格式为 .ROM 存储器名 行号 十二位二进制数。',
     'net.err.bus': '{node} 和 {id} 的这只脚粗细不一样：四根一组的节点要写 [3:0]，单根的不写',
     'net.err.busWire': '{id} 两头的节点粗细不一样：四根一组的节点要写 [3:0]，单根的不写',
 
@@ -6126,13 +6127,19 @@ html .title-screen .title-foot {
     const body = [];
     const lockedIds = new Set((level.locked || []).map((c) => up(c.id)));
     for (const c of an.comps) {
-      const line = elementLine(c, netName); // null for fixed IO comps
+      const line = elementLine(c, k => (level.nodes && level.nodes[k]) || netName(k)); // null for fixed IO comps
       if (!line) continue;
       if (lockedIds.has(up(c.id))) header.push(withComment(line, T('netlist.locked')));
       else body.push(line);
     }
     // Zero-volt sources for nets that join more than one named IO pin.
     let v = 0;
+    // Keep a named, soldered pin in the header stable. Its wire must travel with the
+    // editable body even when pasted onto a board where that pin is still floating.
+    for (const [key, node] of Object.entries(level.nodes || {})) {
+      const name = netName(key);
+      if (name !== '0' && name !== node) body.push(withComment('V' + (++v) + ' ' + node + ' ' + name + ' DC 0', T('netlist.wire')));
+    }
     for (const net of an.nets) {
       for (const k of net.io.slice(1)) {
         body.push(withComment('V' + (++v) + ' ' + net.name + ' ' + ioNameOf(an.pinInfo[k].comp) + ' DC 0', T('netlist.wire')));
@@ -6421,6 +6428,7 @@ html .title-screen .title-foot {
         const k = pinKey(c.id, p.name);
         const li = lockAn.netOfPin[k];
         if (li !== undefined && lockAn.nets[li].io.length) assign(k, canonNode(lockAn.nets[li].name));
+        else if (level.nodes && level.nodes[k]) assign(k, canonNode(level.nodes[k]));
         else if (prevAn.netOfPin[k] !== undefined) assign(k, canonNode(prevAn.nets[prevAn.netOfPin[k]].name));
       }
     }
@@ -9720,6 +9728,10 @@ html .title-screen .title-foot {
     for (const x of level.locked || []) { head.push(line(x, B.fixed.of)); if (LIB[x.type].data) head.push(...data(x)); }
     const body = (c.comps || []).map((x) => line(x, B.of)); let v = 0;
     for (const n of B.nets) for (const other of n.fixed.slice(1)) body.push('V' + (++v) + ' ' + n.name + ' ' + other + ' DC 0');
+    // Only editable ROM words belong in the player's text. The rest of DATA stays locked.
+    for (const [id, rows] of Object.entries(level.open || {})) {
+      for (const row of rows) if (c.data && c.data[id]) body.push('.ROM ' + id + ' ' + row + ' ' + I.bits(t[id][row]));
+    }
     return { header: head.join('\n'), body: body.join('\n'), footer: '.ENDS' };
   }
   /** The player's lines back into a circuit (positions are the editor's business). errors: [{ line, kind, what }]: part (not in
@@ -9730,9 +9742,18 @@ html .title-screen .title-foot {
     const ids = new Map((level.locked || []).map((x) => [x.id.toUpperCase(), 0])), up = new Map(), find = (k) => { while (up.has(k)) k = up.get(k); return k; };
     const isWide = (s) => s.endsWith(W), put = (node, pin) => { const k = node.toUpperCase(); if (!nodes.has(k)) nodes.set(k, []); nodes.get(k).push(pin); };
     for (const n of F.nets) for (const p of n.pins) put(n.name, { comp: p.comp, pin: p.pin, out: p.out, net: n });
+    const words = [];
     I.half(String(body)).split(/\r?\n/).forEach((raw, i) => {
       const s = raw.replace(/;.*$/, '').trim(), line = i + 1; if (!s || s[0] === '*') return;
       const t = s.split(/\s+/), id = t[0].toUpperCase();
+      if (id === '.ROM') {
+        const chip = (t[1] || '').toUpperCase(), row = Number(t[2]), bits = t.slice(3).join('');
+        const open = level.open && level.open[chip];
+        if (!Array.isArray(open) || !/^\d+$/.test(t[2]) || !open.includes(row) || !/^[01]{12}$/.test(bits) ||
+            words.some(w => w.chip === chip && w.row === row)) { bad(line, 'rom', s); return; }
+        words.push({ chip, row, value: parseInt(bits, 2) });
+        return;
+      }
       if (id[0] !== 'V' && id[0] !== 'X') { bad(line, 'form', t[0]); return; }
       if (ids.has(id)) { bad(line, 'name', t[0], { first: ids.get(id) }); return; } ids.set(id, line);
       if (id[0] === 'V') {
@@ -9749,7 +9770,15 @@ html .title-screen .title-foot {
     const nets = new Map(); for (const [k, l] of nodes) { const r = find(k); nets.set(r, (nets.get(r) || []).concat(l)); }
     const wires = []; let k = 0;
     for (const l of nets.values()) { const from = l.find((p) => p.out) || l[0], done = new Set([from.net]); for (const p of l) { if (p === from || (p.net && done.has(p.net))) continue; if (p.net) done.add(p.net); wires.push({ id: 'w' + (++k), a: { comp: from.comp, pin: from.pin }, b: { comp: p.comp, pin: p.pin } }); } }
-    return { circuit: { comps, wires }, errors };
+    const circuit = { comps, wires };
+    if (words.length) {
+      circuit.data = {};
+      for (const { chip, row, value } of words) {
+        if (!circuit.data[chip]) circuit.data[chip] = Array(16).fill(0);
+        circuit.data[chip][row] = value;
+      }
+    }
+    return { circuit, errors };
   }
 
   /* ======================================================================
@@ -9927,7 +9956,8 @@ html .title-screen .title-foot {
     for (const w of r.circuit.wires) if (join(key(w.a), key(w.b))) wires.push(Object.assign({}, w, { id: fresh() }));
     const B = boardNets(level, { comps, wires }), hot = B.nets.find((n) => n.pins.filter((p) => p.out && !(/^IN:/.test(p.comp) ? null : triPin(B.parts.find((x) => x.id === p.comp).type, p.pin))).length > 1);
     if (hot) { const d = hot.pins.filter((p) => p.out); return { circuit: null, errors: [{ line: null, message: T('net.err.multiDrive', { node: hot.name, what: T('logic.noun.outputs'), list: d.map((p) => key(p).replace(/^IN:(.+)\.P$/, '$1')).join(T('list.sep')) }) }], warnings: [] }; }
-    return { circuit: Object.assign({ comps, wires }, prev.data ? { data: JSON.parse(JSON.stringify(prev.data)) } : null), errors: [], warnings: [] };
+    const data = r.circuit.data || prev.data;
+    return { circuit: Object.assign({ comps, wires }, data ? { data: JSON.parse(JSON.stringify(data)) } : null), errors: [], warnings: [] };
   }
 
   /* ======================================================================
@@ -10015,6 +10045,7 @@ html .title-screen .title-foot {
         case 'part': return T(LIB[String(e.what).toUpperCase()] ? 'logic.notAllowed' : 'net.err.unknownGateList', { type: e.what, word: e.what, list: level.palette.join(T('list.sep')) });
         case 'nodes': return T('net.err.gateNodes', { name: e.id, type: w[0], want: w[1], pins: pins(w[0]).map((p) => p.name + (p.wide ? W : '')).join(' '), got: w[2] });
         case 'width': return T(e.wire ? 'net.err.busWire' : 'net.err.bus', { node: e.what, id: e.id });
+        case 'rom': return T('net.err.rom');
         case 'name': return T(e.first ? 'net.err.nameTwice' : 'net.err.nameLocked', { name: e.what, line: e.first });
         default: return e.wire ? T('net.err.wireForm', { name: e.id, usage: T('net.usage.wire', { name: e.id }) }) : T('net.err.letterGate', { name: w[0] });
       }
@@ -13234,7 +13265,8 @@ html .title-screen .title-foot {
     hints: [
       '列出四种情况：0+0=00，0+1=01，1+0=01，1+1=10。每个和都是两位数，比如 10：进位 C=1，本位 S=0。',
       'S、C 两列各是一个门的输出。C 那一列只有 1+1 那行是 1：两个都是 1 才为 1，正是你造过的与门 AND。S 那一列又是哪个门？',
-      'S 那一列依次是 0、1、1、0：A、B 怎样的时候它才是 1？这样的门，你在门电路层级造过。两个门都要接 A 和 B，用 2 个零件就能拿三颗星。'
+      'S 那一列依次是 0、1、1、0：A、B 怎样的时候它才是 1？这样的门，你在门电路层级造过。两个门都要接 A 和 B，用 2 个零件就能拿三颗星。',
+      'A、B 同时接到 XOR 和 AND。XOR 的输出接本位 S，AND 的输出接进位 C。两个 1 相加就显示 10。'
     ],
     tutorial: [
       { text: '二进制只有 0 和 1。1+1 放不下了，就向高位进 1，写成 10：进位 C=1，本位 S=0。', target: null, until: 'next' },
@@ -13291,7 +13323,8 @@ html .title-screen .title-foot {
     hints: [
       '两个开关最多 2 个是 1，2 写成二进制是 10，所以要两盏灯：N1 是高位，N0 是低位。',
       '一块 HA 就能把 A、B 相加：开关 A、B 接它的两个输入，S 是本位，C 是进位。',
-      '看 1+1 那一行：N1 N0 应该是 10，这时 HA 的 S、C 各是几？对上了，只用 1 个零件就能拿三颗星。'
+      '看 1+1 那一行：N1 N0 应该是 10，这时 HA 的 S、C 各是几？对上了，只用 1 个零件就能拿三颗星。',
+      '把 A、B 接给半加器 HA，本位 S 接 N0，进位 C 接 N1。两个开关都拨到 1，读出来就是二进制的 10。'
     ],
     tutorial: [
       { text: '零件栏里多了一块 HA：上一关你用两个门搭的电路，现在装进了一块芯片。放一个 HA。', target: 'palette:HA', until: 'placed:HA' },
@@ -13344,7 +13377,8 @@ html .title-screen .title-foot {
     hints: [
       '列出四种情况：0 − 0 = 0，1 − 0 = 1，1 − 1 = 0；0 − 1 不够减，借 1 来算 10 − 1 = 1，所以 D=1，BO=1。',
       'D 那一列依次是 0、1、1、0，和 HA 的本位 S 一样。BO 只在 A=0、B=1 那一行是 1，可零件栏里没有非门。',
-      'S 在 0 − 1 和 1 − 0 两行都是 1，BO 只要 0 − 1 那一行。拿一个开关和 S 一起送进一个门，把它挑出来：2 个零件就能拿三颗星。'
+      'S 在 0 − 1 和 1 − 0 两行都是 1，BO 只要 0 − 1 那一行。拿一个开关和 S 一起送进一个门，把它挑出来：2 个零件就能拿三颗星。',
+      '把 A、B 接到 HA，本位 S 接 D。再让 S 和 B 进 AND，输出接 BO。两数不同而 B 为 1 时，才需要借位。'
     ]
   }));
 
@@ -13449,7 +13483,8 @@ html .title-screen .title-foot {
     hints: [
       '三个开关最多 3 个是 1，3 写成二进制是 11，两位就够：N1 是高位，N0 是低位。',
       'FA 能把三个一位数相加：A、B、CIN 三个输入地位一样，三个开关各接一个。S 是本位，COUT 是进位。',
-      '看 A、B 是 1、C 是 0 那一行：N1 N0 应该是 10，这时 FA 的 S、COUT 各是几？对上了，1 个零件就能拿三颗星。'
+      '看 A、B 是 1、C 是 0 那一行：N1 N0 应该是 10，这时 FA 的 S、COUT 各是几？对上了，1 个零件就能拿三颗星。',
+      '把 A、B、C 分别接到全加器 FA 的 A、B、CIN。把 S 接 N0，COUT 接 N1，就能数到三。'
     ],
     tutorial: [
       { text: '零件栏里多了一块 FA：上一关的全加器，现在装进了一块芯片。放一个 FA。', target: 'palette:FA', until: 'placed:FA' },
@@ -13501,7 +13536,8 @@ html .title-screen .title-foot {
     hints: [
       '先用 FA 把三票加起来：COUT S 这两位就是赞成的票数，比如 2 票是 10，1 票是 01。',
       'T 要至少两票，就是票数为 10 或 11 的时候：这时 COUT 都是 1，T 直接接 COUT 就行。Q 只在 3 票时亮。',
-      'Q 用三个开关自己算也能过关，延迟达标，能拿两颗星。票数 FA 已经算好了，读出来就行：再加一个门，2 个零件就能拿三颗星。'
+      'Q 用三个开关自己算也能过关，延迟达标，能拿两颗星。票数 FA 已经算好了，读出来就行：再加一个门，2 个零件就能拿三颗星。',
+      'A、B、C 分别接 FA 的 A、B、CIN。进位 COUT 直接接 T。再把 COUT 和本位 S 送进 AND，输出接全票灯 Q。'
     ]
   }));
 
@@ -13649,7 +13685,8 @@ html .title-screen .title-foot {
     hints: [
       '列竖式，从最低位算起：每一位把 A、B 和低位送来的进位加起来，写下本位，把进位交给高一位。',
       '每一位要加三个数，用 FA。最低位的 FA 接 A0、B0 和开关 CIN，本位 S 接灯 S0；其余三位照样各放一个 FA。',
-      '四个 FA 就能拿三颗星，可这样它们各算各的。拨 7 + 1 试试：最低位进的那个 1，要一路走到哪里？'
+      '四个 FA 就能拿三颗星，可这样它们各算各的。拨 7 + 1 试试：最低位进的那个 1，要一路走到哪里？',
+      '从第 0 位开始排四块 FA。每块接同一位的 A、B，S 接对应的灯。第一块的 CIN 接开关 CIN，之后每块都接前一块的 COUT。最后的进位接 COUT 灯。'
     ],
     // guided (CONTRACT §6, like add-1): the bubbles place every FA and ask for every wire of the reference
     tutorial: [
@@ -13720,7 +13757,8 @@ html .title-screen .title-foot {
     hints: [
       'ADD4 一口气能加两个四位数。两位数也能交给它：只用它的低两位，高位空着就当 0。',
       'A1、A0 接 ADD4 的 A1、A0，B1、B0 接 B1、B0。S1、S0 直接接同名的灯。',
-      '两位数相加，最大是 3 + 3 = 6，写成 110：第三位从 ADD4 的哪个引脚出来？1 个零件就能拿三颗星。'
+      '两位数相加，最大是 3 + 3 = 6，写成 110：第三位从 ADD4 的哪个引脚出来？1 个零件就能拿三颗星。',
+      'A、B 的低两位接到 ADD4 的同名脚，其他输入留空。把 S0、S1、S2 都接出来。两位数相加的进位在 S2 上。'
     ],
     tutorial: [
       { text: '零件栏里多了一块 ADD4：「四位加法器」那一关的电路，装进了一块芯片。放一个 ADD4。', target: 'palette:ADD4', until: 'placed:ADD4' },
@@ -13772,7 +13810,8 @@ html .title-screen .title-foot {
     hints: [
       '3 × A = 2 × A + A。二进制里乘 2 就是整体往左挪一位、末尾补 0，像十进制乘 10。',
       '2 × A 不用零件：A 整排往高位挪一位就是。可 ADD4 只有四位，A3 再往上挪就没有引脚了。换个办法：先把最低位单独拿出来。',
-      '2 × A 的末位是 0，所以 P0 等于 A0，不必进 ADD4。其余五盏灯合起来，是 A 加上“A 去掉最低位”：这两个数各进 ADD4 的哪一组、哪几位？'
+      '2 × A 的末位是 0，所以 P0 等于 A0，不必进 ADD4。其余五盏灯合起来，是 A 加上“A 去掉最低位”：这两个数各进 ADD4 的哪一组、哪几位？',
+      '把 A0 直接接到 P0。ADD4 的 A 端照常接，B0、B1、B2 依次接 A1、A2、A3。S0 到 S3 顺次接 P1 到 P4，COUT 接 P5。'
     ]
   }));
 
@@ -13840,7 +13879,8 @@ html .title-screen .title-foot {
     hints: [
       '减去 B，就是加上 B 的“相反数”。四位数只看低四位：−1 写成 1111，因为 1111 + 1 = 10000，低四位正好是 0。',
       '把 B 的每一位取反（4 个 NOT），和 A 一起送进 ADD4，S 接 D，COUT 接 C。拨 5 − 3 试试，D 是几？',
-      '差了 1 吧？取反只得到 −B − 1，还得再加 1。这个 1 从哪里来，又从 ADD4 的哪里进去？5 个零件就能拿三颗星。'
+      '差了 1 吧？取反只得到 −B − 1，还得再加 1。这个 1 从哪里来，又从 ADD4 的哪里进去？5 个零件就能拿三颗星。',
+      'A 的四位照常接到 ADD4，B 的每一位都先过一个 NOT。把 CIN 接到 VDD，补上那个 1。四个 S 按位接 D，COUT 接 C。'
     ]
   }));
 
@@ -13883,7 +13923,8 @@ html .title-screen .title-foot {
     hints: [
       'SUB4 算 A − B。这一关的 B 一直是 1，写成四位就是 0001。',
       '一直是 1 的信号从电源 VDD 来，一直是 0 的从地 GND 来；空着的输入也按 0 算。',
-      'B 的四个引脚里，只有最低位 B0 该是 1：把它接到 VDD。1 个零件就能拿三颗星。'
+      'B 的四个引脚里，只有最低位 B0 该是 1：把它接到 VDD。1 个零件就能拿三颗星。',
+      '把 A 的四位送进 SUB4。B 端只给 B0 接 VDD，其他位留空，减掉的数就是 0001。四位差接 D，C 接 C 灯。'
     ],
     tutorial: [
       { text: '零件栏里多了一块 SUB4：「减法器」那一关的电路。放一个 SUB4，再看看电源 VDD 和地 GND。', target: 'palette:SUB4', until: 'placed:SUB4' }
@@ -13931,7 +13972,8 @@ html .title-screen .title-foot {
     hints: [
       '先用 SUB4 算 A − B。够减时差就是结果；不够减时差是借过位的数，要把它压成 0。',
       'SUB4 的 C 说明够不够减：够减是 1，不够减是 0。差的每一位都要听 C 的。',
-      '让一位差“C 是 1 才放行，C 是 0 就出 0”：哪个门能这样做？两位各用一个，3 个零件就能拿三颗星。'
+      '让一位差“C 是 1 才放行，C 是 0 就出 0”：哪个门能这样做？两位各用一个，3 个零件就能拿三颗星。',
+      '把 A、B 的低两位接进 SUB4。用两个 AND 分别把 D1、D0 和 C 相与，输出接 Y1、Y0。不够减时 C 为 0，两位都清零。'
     ]
   }));
 
@@ -14041,7 +14083,8 @@ html .title-screen .title-foot {
     hints: [
       'CMP4 比的是两个四位数。两位数也能交给它：只用低两位，高位空着就当 0。',
       'A1、A0 接 CMP4 的 A1、A0，B1、B0 接 B1、B0，三个输出接同名的灯。',
-      '高位都空着，两边都按 0 算，比的就是低两位。1 个零件就能拿三颗星：拨几行开关仔细核对一下。'
+      '高位都空着，两边都按 0 算，比的就是低两位。1 个零件就能拿三颗星：拨几行开关仔细核对一下。',
+      '把 A1、A0、B1、B0 接到 CMP4 的同名引脚，高两位留空。GT、EQ、LT 分别接同名的灯。'
     ],
     tutorial: [
       { text: '零件栏里多了一块 CMP4：「比较器」那一关的电路，装进了一块芯片。放一个 CMP4。', target: 'palette:CMP4', until: 'placed:CMP4' }
@@ -14086,7 +14129,8 @@ html .title-screen .title-foot {
     hints: [
       '拿 A 和 6 比：B 那一组不接开关，接成固定的 6。6 写成四位二进制是 0110。',
       '是 1 的位接电源 VDD，是 0 的位接地 GND 或者空着。CMP4 会告诉你 A 比 6 大、一样还是小。',
-      '「不低于 6」包括正好 6 分，单看 GT 不够。哪一个输出亮，就说明没及格？2 个零件就能拿三颗星。'
+      '「不低于 6」包括正好 6 分，单看 GT 不够。哪一个输出亮，就说明没及格？2 个零件就能拿三颗星。',
+      '把分数接进 CMP4 的 A 端。B2 和 B1 接 VDD，其余留空，门槛就是 0110。把 LT 取反接 OK，正好 6 分也算过。'
     ]
   }));
 
@@ -14183,7 +14227,8 @@ html .title-screen .title-foot {
     hints: [
       'MUL2 把两个两位数相乘。平方就是自己乘自己：两组输入接的是同一个数。',
       '一个开关可以拉好几根导线：A1 既接 MUL2 的 A1，也接 B1。A0 也一样。',
-      '四个输出接同名的灯。1 个零件就能拿三颗星：拨到 A=3，看灯是不是 1001。'
+      '四个输出接同名的灯。1 个零件就能拿三颗星：拨到 A=3，看灯是不是 1001。',
+      '给 MUL2 的两组输入送同一个数。A1 同时接 A1 和 B1，A0 同时接 A0 和 B0。P3 到 P0 分别接同名的灯。'
     ],
     tutorial: [
       { text: '零件栏里多了一块 MUL2：「两位乘法器」那一关的电路，装进了一块芯片。放一个 MUL2。', target: 'palette:MUL2', until: 'placed:MUL2' }
@@ -14226,7 +14271,8 @@ html .title-screen .title-foot {
     hints: [
       '先用 MUL2 算出面积 P3P2P1P0，两盏灯都看这四位。',
       '单数的二进制，最低位是 1。不小于 4 的数呢？把 4、6、9 写成四位二进制看看。',
-      'ODD 直接接一个输出就行；BIG 要看两位，再加一个门。2 个零件就能拿三颗星。'
+      'ODD 直接接一个输出就行；BIG 要看两位，再加一个门。2 个零件就能拿三颗星。',
+      '把长和宽接进 MUL2。P0 直接接 ODD。P3 和 P2 进 OR，输出接 BIG。高两位只要亮了一位，面积就至少是 4。'
     ]
   }));
 
@@ -14401,7 +14447,8 @@ html .title-screen .title-foot {
     hints: [
       'ALU1 就是「一位运算单元」那一关的电路：F1、F0 选算法，A、B 是两个数，CIN 是低位送来的进位。',
       '四个开关接 ALU1 的同名引脚，CIN 空着。Y、COUT 接同名的灯。',
-      '接好后拨 F1F0 = 11、A=0、B=0：0 加上非 0 是 1。1 个零件就能拿三颗星。'
+      '接好后拨 F1F0 = 11、A=0、B=0：0 加上非 0 是 1。1 个零件就能拿三颗星。',
+      '把 A、B、F1、F0 接到 ALU1 的同名脚，CIN 留空。Y 接结果灯，COUT 接进位灯。试着拨 F1、F0，就能换算法。'
     ],
     tutorial: [
       { text: '零件栏里多了一块 ALU1：「一位运算单元」那一关的电路。放一个 ALU1，再拨 F1、F0 试试四种算法。', target: 'palette:ALU1', until: 'placed:ALU1' }
@@ -14447,7 +14494,8 @@ html .title-screen .title-foot {
     hints: [
       '一片 ALU1 管一位：低位一片，高位一片。两片都要做加法，F1F0 该是 10。',
       'F1 一直是 1：接电源 VDD。F0 一直是 0：接地 GND，或者空着。',
-      '低位那一片的 COUT 要送到哪里，高位那一片才算得对？2 个零件就能拿三颗星。'
+      '低位那一片的 COUT 要送到哪里，高位那一片才算得对？2 个零件就能拿三颗星。',
+      '两块 ALU1 的 F1 都接 VDD，F0 都留空。各接一位 A、B，低位的 COUT 接高位的 CIN。两个 Y 分别接 S0、S1，高位 COUT 接 C。'
     ]
   }));
 
@@ -14570,7 +14618,8 @@ html .title-screen .title-foot {
     hints: [
       '两个数一样，它们的差就是 0。ALU4 能做减法：F1F0 = 11。',
       '两个选择引脚都接电源 VDD。暗号接 ALU4 的 A、B 的低两位，高位空着。',
-      '减法做好了，ALU4 的哪一个输出正好说明“差是 0”？1 个零件就能拿三颗星。'
+      '减法做好了，ALU4 的哪一个输出正好说明“差是 0”？1 个零件就能拿三颗星。',
+      '把 ALU4 的 F1、F0 都接到 VDD。两组暗号分别接 A、B 的低两位，Z 接 EQ。两数相减得 0，暗号就对了。'
     ]
   }));
 
@@ -14615,7 +14664,8 @@ html .title-screen .title-foot {
     hints: [
       '−A 就是 0 − A。ALU4 会做减法：F1F0 = 11，两个选择引脚都接电源 VDD。',
       '被减数是 0：那一组输入全空着，或者都接地 GND。Y 的四位接 N 的四位。',
-      'ALU4 算的是 A − B：0 该放在哪一组，开关 A 又该接哪一组？1 个零件就能拿三颗星：A=1 时 N 是不是 1111？'
+      'ALU4 算的是 A − B：0 该放在哪一组，开关 A 又该接哪一组？1 个零件就能拿三颗星：A=1 时 N 是不是 1111？',
+      'ALU4 的 F1、F0 都接 VDD，A 端全留空，开关 A 的四位接到 B 端。这样算的就是 0 减 A。把 Y 的四位依次接到 N。'
     ]
   }));
 
@@ -14665,6 +14715,7 @@ html .title-screen .title-foot {
       '两个电阻从 BAT 串到 GND，流过它们的是同一股电流。电阻大的那个，两端的电压也大：电压按电阻分家。',
       'OUT 接在两个电阻相连的地方，量到的是接 GND 那个电阻两端的电压。点一下电阻，换一档数值，看铅笔线怎么动。',
       'OUT 只拿三分之一，剩下的电压都归接 BAT 的那个电阻。它该是另一个的几倍？比例对了，再看功率：电阻越大，电流越小。',
+      'BAT 和 OUT 之间接 20 kΩ，OUT 和地之间接 10 kΩ。总共 30 kΩ，10 kΩ 那只分到三分之一的电压。电池到 9 V，灯上正好是 3 V。',
     ],
     tutorial: [
       { text: '这一层级不再只有 0 和 1：线上是真实的电压，几伏都行。', target: 'input:BAT', until: 'next' },
@@ -14727,6 +14778,7 @@ html .title-screen .title-foot {
       '灯要从 OUT 拿电流，这股电流也得流过接 BAT 的那个电阻。它两端的电压一变大，OUT 就往下掉。',
       '电阻越小，灯的电流造成的下掉越少。比例照「分压器」那一关，两个电阻一起往小调，铅笔线就慢慢变平。',
       '电阻越小，从电池白白流到 GND 的电流也越大。线不用完全放平：从最小的电阻往回调，调到哪一档还留在带子里？',
+      'BAT 和 OUT 之间接 680 Ω，OUT 和地之间接 330 Ω。把负载推到 1.2 mA，电压仍在要求的范围里。',
     ]
   }));
 
@@ -14776,6 +14828,7 @@ html .title-screen .title-foot {
       '二极管是单行道：A 比 K 高出约 0.7 V，电流才过得去；反过来就堵死。两个电源直接接在一起，会互相顶着短路。',
       '先让 GRID 经过一只二极管通到 OUT：电网高的时候已经对了。电网掉到 0，这只二极管就堵住，OUT 也不会倒流回电网。',
       '电网停了，OUT 跟着掉到 0，得由电池接班。可电池直接接上 OUT，电网再高，OUT 也被按在 6 V。电池和 OUT 之间缺什么？',
+      '两只二极管的 A 分别接 GRID 和 BAT，两个 K 都接到 OUT。哪边电压高，哪边就供电，另一只会挡住回流。',
     ]
   }));
 
@@ -14826,6 +14879,7 @@ html .title-screen .title-foot {
       '稳压管反着用才稳压：K 接电压高的一头，A 接 GND。电压一超过 5.1 V，它就放电流过去，把多出来的压住。',
       '稳压管不能直接跨在电池上，前面要有个电阻：电池多出来的电压都落在电阻两端。OUT 接在电阻和稳压管相连的地方。',
       '最难的是电池只剩 6 V 时：电阻两端只有 0.9 V 可用，收音机照样要吃 5 mA。电阻最大能是多少？再大，稳压管就没电可压了。',
+      'BAT 先经过 150 Ω 的电阻接到 OUT。稳压管反着接，K 接 OUT，A 接地。把电池从 9 V 调到 6 V，看看输出还能不能稳在 5 V 左右。',
     ]
   }));
 
@@ -14975,6 +15029,7 @@ html .title-screen .title-foot {
       '把五个操作码竖着排好，一列一列地看。最前面那一位总是 0，先不管它。',
       '加、减两行的 OP2 是 0，与、或两行是 1；减、或两行的 OP1 都是 1。再看运算器的 F1F0：00 与，01 或，10 加，11 减。',
       'F0 就是 OP1，F1 是 OP2 反过来。剩下 MV：五行里只有 MOV 要它是 1，拿它的后两位和另外四行比一比。',
+      'OP2 过一个 NOT 接 F1，OP1 直接接 F0。再把 OP1 和 OP0 接进 NOR，输出接 MV。低两位都是 0 时就搬运 B。',
     ],
     tutorial: [
       { text: '以前你拨 F1F0 换算法，现在机器只拿到一个操作码。先看看表：0001 是 ADD，0010 是 SUB。', target: 'truth', until: 'next' },
@@ -15035,6 +15090,7 @@ html .title-screen .title-foot {
       '刚上电时，计数器停在哪一行谁也不知道。先让 RST 把它拉回第 0 行，再说往下念。',
       '计数器的 Q 就是行号：用一根总线送到程序存储器的 A，再送到 LINE 灯。D 空着不接，读出来就是 0000。',
       'RST 接 LD。第 3 行的前四位是操作码：ADD 是 0001，要用本行的数，就把最前面一位改成 1。中间四位是 R0，全是 0。后四位呢？',
+      'CNT4 的 CLK 接时钟，LD 接 RST，D 留空。Q 同时接 LINE 和程序存储器的 A。第 3 行拨成 1001 0000 0011，就是 ADD R0,#3。',
     ],
     tutorial: [
       { text: '机器的后半截已经接好：给它一行，它就照着做一次。缺的是翻页的手。放一个 CNT4。', target: 'palette:CNT4', until: 'placed:CNT4' },
@@ -15627,7 +15683,8 @@ html .title-screen .title-foot {
     hints: [
       '与非门：两个输入都是 1 才输出 0。如果两个输入永远一样，会发生什么？',
       '两个输入一样时：1 与非 1 = 0，0 与非 0 = 1，输出总是和输入相反，正好是“非”。所以要让与非门的两个输入永远一样。',
-      '只把开关 A 接到一个输入引脚时，另一个空着，按 0 算：与非门一直输出 1，灯一直亮。要让两个输入永远一样，另一个输入引脚该接到哪里？'
+      '只把开关 A 接到一个输入引脚时，另一个空着，按 0 算：与非门一直输出 1，灯一直亮。要让两个输入永远一样，另一个输入引脚该接到哪里？',
+      '从开关 A 拉两根线，分别接到同一个 NAND 的 A 脚和 B 脚。把输出接 Y。两脚总是同值，正好把输入翻过来。'
     ],
     // The tutorial is a small experiment: wire only input A first and let the player see that the
     // lamp never goes out (an unconnected input reads 0, and anything NAND 0 is 1). Then the second
@@ -15684,7 +15741,8 @@ html .title-screen .title-foot {
     hints: [
       '非门 NOT 只有一个输入，输出总和输入相反。灯 Z 要和 A 相反，灯 Y 要和 A 一样。',
       '灯 Z 交给非门：开关 A 接非门的输入引脚，非门的输出接灯 Z。',
-      '给 Y 也接两个非门（A 经过两次取反又变回 A）能过关，可只有一颗星；三星只用一个零件。灯 Y 真的需要零件吗？'
+      '给 Y 也接两个非门（A 经过两次取反又变回 A）能过关，可只有一颗星；三星只用一个零件。灯 Y 真的需要零件吗？',
+      'A 直接接灯 Y，再从 A 分一路给 NOT，输出接灯 Z。这样两盏灯里总有一盏亮。'
     ],
     // Guides the NOT and lamp Z only; lamp Y is left to the player (not a guided tutorial level).
     tutorial: [
@@ -15720,6 +15778,7 @@ html .title-screen .title-foot {
     layout: ioLayout(['A'], [300], ['Y', 'Z'], [200, 420]),
     locked: [{ id: 'X0', type: 'NOT', x: 720, y: 200, locked: true }],
     lockedWires: wireList('lw', ['X0.Y-OUT:Y.P']),
+    nodes: { 'X0.A': 'X0_A' }, // editable connection to the fixed inverter, even on an empty board
     tests: truthTable(['A'], ['Y', 'Z'], function (v) { return { Y: v.A, Z: 1 - v.A }; }),
     // par: 1 part, cost 1, delay 2 (A → X1 → X0 → Y). A second NOT for Z: cost 2, ★.
     solution: circuit([comp('X1', 'NOT', 420, 300)], ['IN:A.P-X1.A', 'X1.Y-X0.A', 'X1.Y-OUT:Z.P']),
@@ -15735,7 +15794,8 @@ html .title-screen .title-foot {
     hints: [
       '灯 Y 焊死在一个非门的输出上：Y 总是和这个非门的输入相反。',
       '要 Y = A，焊死的非门的输入就得是 非 A。再放一个非门，把 A 变成 非 A，送进焊死的那个非门。',
-      '给灯 Z 再放一个非门也能过关，延迟达标，能拿两颗星；三星只用一个零件。Z 要的 非 A，电路里是不是已经有了？'
+      '给灯 Z 再放一个非门也能过关，延迟达标，能拿两颗星；三星只用一个零件。Z 要的 非 A，电路里是不是已经有了？',
+      '放一个 NOT，把 A 接进去。它的输出分两路，一路接 Z，一路接焊好的 X0 的输入。到灯 Y 时，信号刚好翻了两次。'
     ],
     tutorial: [
       { text: '带小锁的 X0 是关卡自带的非门：能拖动，不能删除，它连到灯 Y 的导线也拆不掉。', target: 'comp:X0', until: 'next' }
@@ -15784,7 +15844,8 @@ html .title-screen .title-foot {
     hints: [
       '与非 = 先“与”、再“非”。多出来的那个“非”，怎么抵消掉？',
       '再“非”一次就抵消了：两次“非”等于没有“非”，就像负负得正。零件栏里正好有非门（NOT）。',
-      '两把钥匙 A、B 都接进与非门，再把它的输出直接接到 Y：真值表四行全都反了。非门接在哪里，才能把四行一起扳回来？'
+      '两把钥匙 A、B 都接进与非门，再把它的输出直接接到 Y：真值表四行全都反了。非门接在哪里，才能把四行一起扳回来？',
+      '先把 A、B 接到 NAND，再把它的输出接到 NOT。NOT 的输出接 Y，只有两个开关都开时灯才亮。'
     ]
   }));
 
@@ -15831,7 +15892,8 @@ html .title-screen .title-foot {
     hints: [
       '与门 AND：两个输入都是 1 才输出 1。所以一个输入是 0 时它输出 0；是 1 时，它的输出和另一个输入一样。',
       '灯 Y 用一个与门：一个输入接开关 A，输出接灯 Y。灯 Z 也照样用一个与门，接开关 B。',
-      '两个与门还各空着一个输入引脚，可放行开关 E 只有一个。两个与门都要听 E 的：怎么接？'
+      '两个与门还各空着一个输入引脚，可放行开关 E 只有一个。两个与门都要听 E 的：怎么接？',
+      '放两块 AND。第一块接 A 和 E，输出接 Y。第二块接 B 和 E，输出接 Z。把 E 一关，两盏灯就都灭了。'
     ],
     tutorial: [
       { text: '与门 AND：两个输入都是 1，才输出 1。E 是放行开关。先从零件栏放一个与门。', target: 'palette:AND', until: 'placed:AND' }
@@ -15880,7 +15942,8 @@ html .title-screen .title-foot {
     hints: [
       '与门只有两个输入，四把钥匙却要合成一路。每块与门把两路合成一路：一共要几块？',
       '三块与门排成一串：A 且 B，再且 C，再且 D，就能过关。可钥匙 A 的信号要穿过三块与门，延迟 6，只有两颗星。',
-      '三星要求延迟 4：每把钥匙最多穿过两块与门。块数不变，只换排法：别让四把钥匙全排成一长串。'
+      '三星要求延迟 4：每把钥匙最多穿过两块与门。块数不变，只换排法：别让四把钥匙全排成一长串。',
+      '用两个 AND 分别检查 A、B 和 C、D。把它们的输出接到第三个 AND，输出接 Y。四把钥匙只要查两轮。'
     ],
     tutorial: [
       { text: '四个开关，真值表有 16 行。点表里任意一行，四个开关就会拨成那一行。', target: 'truth', until: 'next' },
@@ -15931,7 +15994,8 @@ html .title-screen .title-foot {
     hints: [
       '反过来想：集合铃什么时候不响？只有一种情况。',
       '铃不响 = 非A 且 非B，所以铃响 = 非(非A 且 非B)：这就是德·摩根定律。照着它搭，就能过关。',
-      '照着 非(非A 且 非B) 搭，要 NOT、NOT、AND、NOT 四个零件，只有一颗星；三星解法只要三个。得省掉一块：怎么省？'
+      '照着 非(非A 且 非B) 搭，要 NOT、NOT、AND、NOT 四个零件，只有一颗星；三星解法只要三个。得省掉一块：怎么省？',
+      'A、B 各过一个 NOT，再把两路接进 NAND，输出接 Y。只有 A、B 都为 0 时，NAND 才会收到两个 1。'
     ]
   }));
 
@@ -15974,7 +16038,8 @@ html .title-screen .title-foot {
     hints: [
       '或门 OR：至少一个输入是 1，就输出 1。可它只有两个输入，哨兵却有三个。',
       '一块或门输出 1，就说明它的两个输入里至少有一个是 1。它的输出也是一个信号，可以再接进别的零件。',
-      '两块或门就能拿三颗星。三个哨兵、两块或门，每块只有两个输入引脚：怎么接，才能哪个哨兵看到闪电，铃都会响？'
+      '两块或门就能拿三颗星。三个哨兵、两块或门，每块只有两个输入引脚：怎么接，才能哪个哨兵看到闪电，铃都会响？',
+      '先让 A、B 进第一个 OR。把它的输出和 C 接到第二个 OR，输出接 Y。三个哨兵里有一个报信就够了。'
     ]
   }));
 
@@ -16019,7 +16084,8 @@ html .title-screen .title-foot {
     hints: [
       '把真值表分成两半看：E=0 的四行，Y 全是 0；E=1 的四行，Y 只看门 A 和窗 B。',
       '“E=1 且门开着”用一个与门，“E=1 且窗开着”再用一个，两路用或门合起来，就能过关。',
-      '这样要 3 个零件，能拿两颗星；三星只要 2 个。两个与门都在等同一个 E：能不能只让 E 把一次关？'
+      '这样要 3 个零件，能拿两颗星；三星只要 2 个。两个与门都在等同一个 E：能不能只让 E 把一次关？',
+      '把 A、B 接进 OR，输出和布防开关 E 一起接进 AND，最后接 Y。E 关着时，两个探头都点不亮灯。'
     ]
   }));
 
@@ -16071,7 +16137,8 @@ html .title-screen .title-foot {
     hints: [
       '再读一遍目标里的「只有 A=0 且 B=0 时 Y=1」。这里面藏着一个“且”。',
       '先照「或门」那一关，用 NOT、NOT、NAND 搭出“或”，再接一个 NOT 取反：四个零件就能算出 Y，可控制盒只塞得下 3 块，得省掉一块。',
-      'NOT、NOT、NAND、NOT 这四个零件里，有两个相连的合起来，正好是零件栏里的一块芯片。是哪两个？换上它就是三星解法。'
+      'NOT、NOT、NAND、NOT 这四个零件里，有两个相连的合起来，正好是零件栏里的一块芯片。是哪两个？换上它就是三星解法。',
+      '给 A、B 各接一个 NOT，再把两路送进 AND，输出接 Y。两个探头都安静时，AND 才能收到两个 1。'
     ]
   }));
 
@@ -16117,7 +16184,8 @@ html .title-screen .title-foot {
     hints: [
       '或非门 NOR：两个输入都是 0 才输出 1。绿灯 Y 正好就是一块或非门。',
       '两个探头接进或非门，输出接绿灯 Y。红灯 Z 要的是“或”，可零件栏里没有或门，只剩下非门可用。',
-      '2 个零件就能拿三颗星。把非门放在探头和或非门之间，算出来的不是 Z。对照真值表，拿 Z 那一列和电路里已经有的信号比一比：非门该接在哪里？'
+      '2 个零件就能拿三颗星。把非门放在探头和或非门之间，算出来的不是 Z。对照真值表，拿 Z 那一列和电路里已经有的信号比一比：非门该接在哪里？',
+      'A、B 接进 NOR，输出直接点亮绿灯 Y。再从这个输出分一路给 NOT，接到红灯 Z。'
     ],
     tutorial: [
       { text: '或非门 NOR：两个输入都是 0，才输出 1。从零件栏放一个试试。', target: 'palette:NOR', until: 'placed:NOR' }
@@ -16167,7 +16235,8 @@ html .title-screen .title-foot {
     hints: [
       '三个探头都是 0，Y 才是 1。一块或非门一次能管两个探头。',
       '先让或非门管 A 和 B：它输出 1，说明这两个探头都没动静。还剩楼梯口的探头 C，和两块零件的位置。',
-      '最后用一块与门汇总：两个输入都是 1，它才输出 1。三个探头都没动静的那一行，与门的两个输入该是几？它们各从哪儿来？'
+      '最后用一块与门汇总：两个输入都是 1，它才输出 1。三个探头都没动静的那一行，与门的两个输入该是几？它们各从哪儿来？',
+      'A、B 进 NOR，C 进 NOT。两路输出接进 AND，再接 Y。这样三块芯片就能确认三个探头全是 0。'
     ]
   }));
 
@@ -16280,7 +16349,8 @@ html .title-screen .title-foot {
     hints: [
       '按 S 把真值表分成两半看：S=0 的两行，Y 照抄 A；S=1 的两行，Y 和 A 相反。非门只会一直翻，它不看 S。',
       '用异或门：它比的是两个输入一样不一样。1 个零件、3 根导线就够了。',
-      '异或门的一个输入是 0 时，输出总和另一个输入一样吗？是 1 时呢？想好了，再决定它的两个输入各接谁。'
+      '异或门的一个输入是 0 时，输出总和另一个输入一样吗？是 1 时呢？想好了，再决定它的两个输入各接谁。',
+      '把 A、S 分别接到 XOR 的两个输入，输出接 Y。S 为 0 时照原样送出 A，S 为 1 时就把 A 翻过来。'
     ],
     tutorial: [
       { text: '新零件异或门 XOR：两个输入不一样时输出 1。这一关用它做一个翻转开关。', target: 'palette:XOR', until: 'placed:XOR' },
@@ -16338,7 +16408,8 @@ html .title-screen .title-foot {
     hints: [
       '异或门比的正是一对：两个输入不一样时输出 1，一样时输出 0。A、B 一对，C、D 一对，各配一块异或门。',
       '两块异或门各说一句“这一对对不上”。Y 要把两句话合成一路：两块异或门的输出，还得再经过一块门才能接到 Y。',
-      '3 个零件就能拿三颗星。合成一路，顺手再拿一块异或门？先看两对都对不上的那几行：Y 该是几，那块门又会给出几？'
+      '3 个零件就能拿三颗星。合成一路，顺手再拿一块异或门？先看两对都对不上的那几行：Y 该是几，那块门又会给出几？',
+      '两个 XOR 各核对一对，第一块接 A、B，第二块接 C、D。把两路输出接进 OR，再接 Y。'
     ]
   }));
 
@@ -16386,7 +16457,8 @@ html .title-screen .title-foot {
     hints: [
       '与非门只在两个输入都是 1 时输出 0，其余三行都输出 1。只在一行输出 0 的与非门，就是一个“探测器”：Y 正好要这样一个。',
       'A、B 直接接进与非门，它守的是 A=1、B=1 那一行，不是你要的那一行。要换一行，得先改一改送进去的信号。',
-      '2 个零件就能拿三颗星。A=1、B=0 那一行，与非门的两个输入都得是 1：A 已经是 1 了，哪个开关不够格？零件栏里还剩什么能帮它？'
+      '2 个零件就能拿三颗星。A=1、B=0 那一行，与非门的两个输入都得是 1：A 已经是 1 了，哪个开关不够格？零件栏里还剩什么能帮它？',
+      '先用 NOT 把 B 翻过来，再和 A 一起接进 NAND，输出接 Y。只有 A 为 1、B 为 0 时，灯才会灭。'
     ]
   }));
 
@@ -16499,7 +16571,8 @@ html .title-screen .title-foot {
     hints: [
       '分两件事看：先问 A 和 B 一样不一样，得到一个信号；再看这个信号怎么和 M 一起决定 Y 的值。',
       '同或门 XNOR 正好回答第一件事：A、B 一样时输出 1，不一样时输出 0。再用一个门，把它和 M 合成 Y。',
-      '2 个零件就能拿三颗星。按 XNOR 的输出把真值表分成两半：输出 0 的那几行，Y 全是 0；输出 1 的那几行，Y 跟着谁走？哪个门正好这样？'
+      '2 个零件就能拿三颗星。按 XNOR 的输出把真值表分成两半：输出 0 的那几行，Y 全是 0；输出 1 的那几行，Y 跟着谁走？哪个门正好这样？',
+      'A、B 进 XNOR，输出和 M 一起进 AND，最后接 Y。两边暗号相同，M 才能通过。'
     ],
     tutorial: [
       { text: '新零件同或门 XNOR：两个输入一样时输出 1，不一样时输出 0。', target: 'palette:XNOR', until: 'placed:XNOR' }
@@ -16555,7 +16628,8 @@ html .title-screen .title-foot {
     hints: [
       '“三个都一样”可以拆成两两比较：同或门一次只能比两个读数，一样时输出 1。',
       '三对都比：A 和 B、A 和 C、B 和 C 各用一个 XNOR，再用与门把结果合起来，三个都是 1 时 Y 才是 1。这样就能过关。',
-      '三对都比要 5 个零件，只有一颗星；3 个零件就能拿三颗星。这三对里面，真的每一对都非比不可吗？'
+      '三对都比要 5 个零件，只有一颗星；3 个零件就能拿三颗星。这三对里面，真的每一对都非比不可吗？',
+      '用两块 XNOR，一块比 A 和 B，另一块比 B 和 C。把两个结果接进 AND，再接 Y。B 已经替你把三台串起来了。'
     ]
   }));
 
@@ -16676,7 +16750,8 @@ html .title-screen .title-foot {
     hints: [
       '先只管 Y：S=0 时 Y=A，S=1 时 Y=B，正是选择器干的事。Z 和 Y 正好反过来。',
       'Y 用一个 MUX：A 接标着 0 的输入，B 接标着 1 的输入，S 接选择端。Z 也用一个 MUX。',
-      'Z 那个 MUX 加一个非门把 S 反过来，也能过关，可只有一颗星。2 个零件就能拿三颗星：S 照旧接选择端，Z 的 MUX 还能在别处动什么手脚？'
+      'Z 那个 MUX 加一个非门把 S 反过来，也能过关，可只有一颗星。2 个零件就能拿三颗星：S 照旧接选择端，Z 的 MUX 还能在别处动什么手脚？',
+      '两块 MUX 共用 S。接 Y 的那块按 A、B 的顺序接，接 Z 的那块反过来，A 脚接 B，B 脚接 A。'
     ],
     tutorial: [
       { text: '新零件选择器 MUX：两个输入分别标着 0 和 1，选择端 S=0 时送出 0 号输入，S=1 时送出 1 号输入。', target: 'palette:MUX', until: 'placed:MUX' }
@@ -16728,7 +16803,8 @@ html .title-screen .title-foot {
     hints: [
       '先不管 E：S 选 A 还是 B，一个 MUX 就够。再看 E：E=0 时，不管别的开关怎么拨，Y 都必须是 0。',
       '让 E 管住信号要一个“且”：E=1 并且信号是 1，Y 才是 1。A、B 两路各用一个与门管住，再送进 MUX，就能过关。',
-      '两个与门能过关，延迟达标，能拿两颗星；2 个零件就能拿三颗星。E=0 时，不管 S 选中了谁，送出去的都得是 0：一个与门守在哪里就够了？'
+      '两个与门能过关，延迟达标，能拿两颗星；2 个零件就能拿三颗星。E=0 时，不管 S 选中了谁，送出去的都得是 0：一个与门守在哪里就够了？',
+      'MUX 的 A、B、S 分别接同名开关。把选出的那一路和 E 接进 AND，输出接 Y。E 关着，哪一路也发不出去。'
     ]
   }));
 
@@ -16834,7 +16910,8 @@ html .title-screen .title-foot {
     hints: [
       '“都是 1 才行”是“且”，“有一个就行”是“或”。这一关要让同一个零件两样都会，S 说用哪样，它就用哪样。',
       'MAJ 要三个输入里至少两个是 1。A、B 先接上它的两个输入：A、B 都是 1 时它一定输出 1，都是 0 时一定输出 0。',
-      'A、B 一个 1、一个 0 时，表决打成平手，由第三个输入说了算。1 个零件就能拿三颗星：这个输入该接谁？'
+      'A、B 一个 1、一个 0 时，表决打成平手，由第三个输入说了算。1 个零件就能拿三颗星：这个输入该接谁？',
+      '把 A、B、S 分别接到 MAJ 的 A、B、C，输出接 Y。S 为 1，等于先投了一票赞成。'
     ],
     tutorial: [
       { text: '新零件三人表决器 MAJ：三个输入里至少两个是 1，输出就是 1。', target: 'palette:MAJ', until: 'placed:MAJ' }
@@ -16891,7 +16968,8 @@ html .title-screen .title-foot {
     hints: [
       '分两步：先用 MAJ 算出三个小组的表决结果，再让 V 来把关。',
       'V=0 时 Y 就是表决结果；V=1 时 Y 一律是 0。这又要用到“且”：用一块与门，把表决结果和 V 那一路合起来。',
-      '3 个零件就能拿三颗星。与门要两个输入都是 1 才输出 1，可 V=1 的时候恰恰要拦住：第三块零件该用哪一种，放在哪儿？'
+      '3 个零件就能拿三颗星。与门要两个输入都是 1 才输出 1，可 V=1 的时候恰恰要拦住：第三块零件该用哪一种，放在哪儿？',
+      'A、B、C 进 MAJ，否决开关 V 过一个 NOT。把两路结果接到 AND，输出接 Y。有人否决，最后这道门就关了。'
     ]
   }));
 
@@ -17186,7 +17264,8 @@ html .title-screen .title-foot {
     hints: [
       '三家写的是同一个地址。给每家一张自己的页表，同一扇门就能通到不同的屋子。先看谁的本子被谁盖掉了。',
       '0 号门各通一间空屋，读写。1 号门三家通同一间字库，只读。氧气阀只有呼吸机要碰。点中一格，就能看到它干什么用。',
-      '还剩 3 号门。呼吸机在这儿写「让路」，座椅从自己的 3 号门去读。两家要看见同一句话，屋号该怎么填？谁写谁看，权也不一样。'
+      '还剩 3 号门。呼吸机在这儿写「让路」，座椅从自己的 3 号门去读。两家要看见同一句话，屋号该怎么填？谁写谁看，权也不一样。',
+      '座椅、广告和呼吸机的本子分别放在 1、4、5 号屋，各家自己读写。2 号字库都能看，谁也不能改。7 号氧气阀只给呼吸机读写。3 号「让路灯」由呼吸机读写，座椅只读，广告不许进。'
     ],
     // guided (CONTRACT §6): the bubbles lead through rooms, font and valve; door 3 is left to the player (as hint 3 leaves it)
     tutorial: [
@@ -17427,7 +17506,8 @@ html .title-screen .title-foot {
     hints: [
       '灯 Y 没反应？看看开关 A 和灯之间有没有导线。线没接好，开关的 1 和 0 就送不过去，灯会显示悬空（Z）。',
       '开关和灯上各有一个小圆点，叫「引脚」。按住开关的引脚，拖到灯的引脚上再松手。',
-      '也可以先点一下开关的引脚，再点灯的引脚。拨动开关 A，灯 Y 跟着亮灭就接通了。最后点「运行测试」。'
+      '也可以先点一下开关的引脚，再点灯的引脚。拨动开关 A，灯 Y 跟着亮灭就接通了。最后点「运行测试」。',
+      '把 A 的小圆点和 Y 的小圆点连起来。一根线就够了。再拨一下 A，灯跟着变，就可以运行测试了。'
     ],
     tutorial: [
       { text: '这是输入开关 A。点一下，把它拨到 1。', target: 'input:A', until: 'toggled' },
@@ -17477,7 +17557,8 @@ html .title-screen .title-foot {
     hints: [
       'NMOS 像一道闸门：栅极 G=1 时，D 和 S 之间导通；G=0 时断开。电阻只能轻轻地把 Y 拉向 1。',
       '让 NMOS 守在 Y 和 GND 之间：D 接 Y，S 接 GND。它一导通，就把 Y 狠狠拽到 0，电阻拗不过它。那它该在什么时候导通？',
-      '门口有人（A=1）时灯要灭，NMOS 得导通；没人（A=0）时灯要亮，它得断开。照 NMOS 的导通条件，栅极 G 接哪个信号，两行才都对？'
+      '门口有人（A=1）时灯要灭，NMOS 得导通；没人（A=0）时灯要亮，它得断开。照 NMOS 的导通条件，栅极 G 接哪个信号，两行才都对？',
+      '放一只 NMOS。G 接 A，D 接灯 Y，S 接地。A 拨到 1，管子导通，把 Y 拉到 0。'
     ],
     tutorial: [
       { text: '零件栏里有 NMOS（N 管）。点它，放一只到画布上。', target: 'palette:NMOS', until: 'placed:NMOS' },
@@ -17535,7 +17616,8 @@ html .title-screen .title-foot {
     hints: [
       'NMOS 导通时，把 D 所在的节点狠狠拽到 0，电阻拗不过它。这回有两盏灯：门口有人（A=1）时，两盏都要被拽到 0。',
       '每盏灯配一只 NMOS 也能过关，只是零件多了，能拿两颗星。一只 NMOS 就够三颗星。',
-      '一只 NMOS 导通时，能拽到 0 的只有 D 所在的那一个节点。要让 Y、Z 两盏灯一起灭，导线该怎么连？'
+      '一只 NMOS 导通时，能拽到 0 的只有 D 所在的那一个节点。要让 Y、Z 两盏灯一起灭，导线该怎么连？',
+      '一只 NMOS 就能管两盏灯。G 接 A，S 接地，D 接 Z。再从 Z 拉一根线到 Y，两盏灯就一起亮、一起灭了。'
     ],
     tutorial: [
       { text: '这回有两盏灯 Y、Z，各挂着一只电阻，平时都亮着。先放一只 NMOS。', target: 'palette:NMOS', until: 'placed:NMOS' },
@@ -17585,7 +17667,8 @@ html .title-screen .title-foot {
     hints: [
       '先看 A=0 的两行：门口没人，电阻把灯拉亮就行。要动脑筋的是 A=1 的两行：B=0 时灯灭，B=1 时灯亮。',
       'NMOS 导通时，D 和 S 连成同一个节点。像「N 管下拉」那一关，让 A 管着栅极、D 接 Y：A=1 时，Y 就跟着 S 那头走。S 要是接 GND，Y 就是 0。',
-      '照「N 管下拉」那一关把 S 接 GND，A=1、B=1 那行灯也灭了，可暗号对了，灯得亮着。A=1 时 Y 要和 B 一样：S 那头该接一个什么样的节点？'
+      '照「N 管下拉」那一关把 S 接 GND，A=1、B=1 那行灯也灭了，可暗号对了，灯得亮着。A=1 时 Y 要和 B 一样：S 那头该接一个什么样的节点？',
+      'NMOS 的 G 接 A，D 接 Y，S 接暗号开关 B。有人时管子才导通，灯就跟着 B 走。'
     ]
   }));
 
@@ -17626,7 +17709,8 @@ html .title-screen .title-foot {
     hints: [
       'PMOS 和 NMOS 正好相反：栅极 G=0 时导通，G=1 时断开。符号上栅极前的小圆圈，意思就是反过来。',
       '这回电阻把 Y 往 0 拉，要让 PMOS 守在 VDD 和 Y 之间：S 接 VDD，D 接 Y。它一导通，Y 就接上 VDD，灯亮。那它该在什么时候导通？',
-      '电量不足（A=0）时灯要亮，PMOS 得导通；电量正常（A=1）时灯要灭，它得断开。照 PMOS 的导通条件，栅极 G 接哪个信号，两行才都对？'
+      '电量不足（A=0）时灯要亮，PMOS 得导通；电量正常（A=1）时灯要灭，它得断开。照 PMOS 的导通条件，栅极 G 接哪个信号，两行才都对？',
+      'PMOS 的 S 接 VDD，G 接 A，D 接灯 Y。把 A 拨到 0 试试，电源到灯的路就通了。'
     ],
     tutorial: [
       { text: '零件栏里换成了 PMOS（P 管）。它的栅极前多了个小圆圈：G=0 时导通，和 NMOS 正好相反。放一只。', target: 'palette:PMOS', until: 'placed:PMOS' },
@@ -17680,7 +17764,8 @@ html .title-screen .title-foot {
     hints: [
       'PMOS 在栅极 G=0 时导通，把 D 所在的节点接上 VDD，电阻拗不过它。电量不足（A=0）时，两盏灯都要被推上 1。',
       '每盏灯配一只 PMOS 也能过关，只是零件多了，能拿两颗星。一只 PMOS 就够三颗星。',
-      '一只 PMOS 导通时，能推上 1 的只有 D 所在的那一个节点。要让 Y、Z 两盏灯一起亮，导线该怎么连？'
+      '一只 PMOS 导通时，能推上 1 的只有 D 所在的那一个节点。要让 Y、Z 两盏灯一起亮，导线该怎么连？',
+      'PMOS 的 S 接 VDD，G 接 A，D 接 Y。再把 Y 和 Z 连起来。电量一低，两盏警示灯就都亮了。'
     ],
     tutorial: [
       { text: '两盏灯 Y、Z 各挂着一只电阻，平时都被拉成 0。放一只 PMOS。', target: 'palette:PMOS', until: 'placed:PMOS' },
@@ -17745,7 +17830,8 @@ html .title-screen .title-foot {
     hints: [
       '管子断开时，没有谁管灯，灯就「悬空」了。电阻给灯一个默认值；管子一导通，就把这个默认值盖过去。',
       '电阻一头接灯，另一头接一条电源轨：接 VDD，默认就是 1；接 GND，默认就是 0。',
-      'Y 只有 N 管往 0 拽，Z 只有 P 管往 1 推。管子断开的那几行，每盏灯要亮还是灭？两只电阻的另一头，各该接哪条轨？'
+      'Y 只有 N 管往 0 拽，Z 只有 P 管往 1 推。管子断开的那几行，每盏灯要亮还是灭？两只电阻的另一头，各该接哪条轨？',
+      '给 Y 接一只上拉电阻，另一头接 VDD。给 Z 接一只下拉电阻，另一头接地。两只管子关着时，灯的亮灭就由电阻决定。'
     ]
   }));
 
@@ -17791,7 +17877,8 @@ html .title-screen .title-foot {
     hints: [
       '先看 B=1 的两行：电池充满了，灯灭，电阻把灯拉成 0 就行。要动脑筋的是 B=0 的两行：A=0 时灯灭，A=1 时灯亮。',
       'PMOS 导通时，D 和 S 连成同一个节点。让 B 管着栅极、D 接 Y：B=0 时，Y 就跟着 S 那头走。S 接 VDD，Y 就是 1。',
-      '照「P 管上拉」那一关把 S 接 VDD，A=0、B=0 那行灯也亮了，可充电座上没电池，灯得灭着。B=0 时 Y 要和 A 一样：S 那头该接什么样的节点？'
+      '照「P 管上拉」那一关把 S 接 VDD，A=0、B=0 那行灯也亮了，可充电座上没电池，灯得灭着。B=0 时 Y 要和 A 一样：S 那头该接什么样的节点？',
+      '把 PMOS 的 S 接到充电座开关 A，G 接 B，D 接 Y。B 为 0 时管子导通，这时灯才能收到 A 的信号。'
     ]
   }));
 
@@ -17835,7 +17922,8 @@ html .title-screen .title-foot {
     hints: [
       '用电阻会漏电，最多两颗星。想拿三颗星，换成一对管子：PMOS 在 G=0 时导通，负责把 Y 接到 VDD；NMOS 在 G=1 时导通，负责把 Y 接到 GND。',
       '照「N 管下拉」「P 管上拉」两关的接法各放一只：PMOS 的 S 接 VDD、D 接 Y；NMOS 的 D 接 Y、S 接 GND。两只管子的栅极 G 又该接谁？',
-      'A=0 时 Y=1，A=1 时 Y=0。每一行只该有一只管子导通，都通就短路：A=0 时是哪一只？A=1 时呢？照它们的导通条件，两个栅极 G 各该接哪里？'
+      'A=0 时 Y=1，A=1 时 Y=0。每一行只该有一只管子导通，都通就短路：A=0 时是哪一只？A=1 时呢？照它们的导通条件，两个栅极 G 各该接哪里？',
+      'PMOS 的 S 接 VDD，NMOS 的 S 接地。两个 G 都接 A，两个 D 都接 Y。拨动 A，两只管子轮流导通。'
     ],
     tutorial: [
       { text: '电阻能用，但会漏电，最多两颗星。想拿三颗星：PMOS 负责拉高，NMOS 负责拉低。先放一只 PMOS。', target: 'palette:PMOS', until: 'placed:PMOS' },
@@ -17888,7 +17976,8 @@ html .title-screen .title-foot {
     hints: [
       '先搭一盏会漏电的：PMOS 的 S 接 A、栅极 G 接 B、D 接 Y，再用一只电阻把 Y 拉向 0。这样能过关，可电阻会漏电，只有两颗星。',
       '电阻在 A=1、B=0 那行漏电：P 管把 1 送到 Y，电阻另一头却是 0。三颗星的办法和反相器一样：换一只管子，让它只在该把 Y 拉低的时候导通。',
-      '换上的管子接在 Y 和 GND 之间。哪几行它必须导通？哪一行它要是导通，就会和 P 管一起把 A 接到地？照着这些行，选好管子、接好栅极。'
+      '换上的管子接在 Y 和 GND 之间。哪几行它必须导通？哪一行它要是导通，就会和 P 管一起把 A 接到地？照着这些行，选好管子、接好栅极。',
+      '两只管子的 G 都接 B，D 都接 Y。PMOS 的 S 接 A，NMOS 的 S 接地。充满时 B 为 1，灯就灭了。'
     ]
   }));
 
@@ -17940,7 +18029,8 @@ html .title-screen .title-foot {
     hints: [
       '电阻一直把灯 Y 往 1 拉。挑出 Y=0 的三行：A=1 的两行，还有 A=0、B=1 那一行。两个开关，谁是 1 都得能把灯拽灭。',
       '一只 N 管只听它栅极上的一个开关。照「N 管下拉」那一关接一只、栅极接 A，A=1 的两行就对了；A=0、B=1 那行灯还亮着：B 也得有自己的一只。',
-      '2 个零件就能拿三颗星（电阻焊死了，灯灭的三行谁也省不掉那点漏电）。B 那只管子导通时，不管 A 那只通不通，都得把 Y 拽到 0：它的 D 和 S 各该接在哪个节点上？'
+      '2 个零件就能拿三颗星（电阻焊死了，灯灭的三行谁也省不掉那点漏电）。B 那只管子导通时，不管 A 那只通不通，都得把 Y 拽到 0：它的 D 和 S 各该接在哪个节点上？',
+      '两只 NMOS 并排接在 Y 和地之间，D 都接 Y，S 都接地。两个 G 分别接 A、B。哪一只导通都能让灯灭。'
     ]
   }));
 
@@ -18058,7 +18148,8 @@ html .title-screen .title-foot {
     hints: [
       '芯片里就是上一关的 4 只管子，只是封了起来：两个输入、一个输出，电源和地都不用自己再接了。',
       '每个输入引脚接一个开关，输出引脚接灯。芯片的两个输入引脚一模一样，哪个开关接哪个引脚都行。',
-      '三根导线接好后，挨个拨开关，看真值表的「实际」一列是不是和「期望」一样，再点「运行测试」。'
+      '三根导线接好后，挨个拨开关，看真值表的「实际」一列是不是和「期望」一样，再点「运行测试」。',
+      '把 A、B 分别接到 NAND 的两个输入，再把它的输出接到 Y。试试把两个开关都拨到 1，灯就灭了。'
     ],
     tutorial: [
       { text: '与非门封进了芯片：零件栏里多了 NAND。点它，放一块到画布上。', target: 'palette:NAND', until: 'placed:NAND' },
@@ -18112,7 +18203,8 @@ html .title-screen .title-foot {
     hints: [
       '把 Y=0 的三行挑出来：C 都是 1，A、B 都不是全 1。Y 自己也像一块与非门：两个条件都成立，它才输出 0。',
       '两块与非门就够三颗星。Y 那块的一个输入接 C；另一个输入要在暗号不全时为 1、暗号全对时为 0。',
-      '开关 A、B 单独接上去都不行：你要的这个信号，电路里现在还没有。它得从哪儿来？'
+      '开关 A、B 单独接上去都不行：你要的这个信号，电路里现在还没有。它得从哪儿来？',
+      '先把 A、B 接进第一个 NAND，暗号不全时它输出 1。把这个输出和 C 一起接进第二个 NAND，输出接 Y。'
     ]
   }));
 
@@ -18169,7 +18261,8 @@ html .title-screen .title-foot {
     hints: [
       '要记住，输出得绕回来接到输入上，让电路咬住自己的尾巴。或非门只要有一个输入是 1，输出就一定是 0。',
       '用两个或非门：一个出 Q，一个出 QN，各自的输出接到对方的一个输入，围成一个圈。剩下的两个输入，一个给 S，一个给 R。',
-      '圈围好了，可 S 一拨，Q 反而灭了？或非门有一个输入变成 1，它自己的输出就被压成 0。R=1 时该压灭的是哪一盏灯？'
+      '圈围好了，可 S 一拨，Q 反而灭了？或非门有一个输入变成 1，它自己的输出就被压成 0。R=1 时该压灭的是哪一盏灯？',
+      '用两块 NOR。第一块接 R，输出接 Q。第二块接 S，输出接 QN。再把每块的输出接回另一块空着的输入，松开开关就能记住了。'
     ],
     // guided (CONTRACT §6, like alu-1): the bubbles place both NOR and ask for every wire of the reference, then the
     // player sees it remember: S on, S back off (each flip is a 'toggled'), and the last bubble says what happened.
@@ -18248,7 +18341,8 @@ html .title-screen .title-foot {
     hints: [
       '「记住一位」里造好的 SR 正好用得上：S=1 存 1，R=1 存 0。E=0 的时候，S 和 R 都得是 0，它才会保持不变。',
       'E=1 时，D=1 要变成 S=1：用一个与门把 D 和 E 合起来接 S。R 那边也得受 E 管。',
-      '只接好 S，D 从 1 拨到 0 时 Q 还亮着：没人复位它。E=1 时，R 该在 D 是几的时候为 1？4 个零件就能拿三颗星。'
+      '只接好 S，D 从 1 拨到 0 时 Q 还亮着：没人复位它。E=1 时，R 该在 D 是几的时候为 1？4 个零件就能拿三颗星。',
+      '把 D 和 E 送进一个 AND，输出接 SR 的 S。再把 D 取反，和 E 进另一个 AND，输出接 R。Q 接灯。E 为 0 时两路都不动。'
     ]
   }));
 
@@ -18733,6 +18827,7 @@ html .title-screen .title-foot {
       '电容像一只水桶：灌进电流，电压才慢慢升上来。电阻像水管，越大流得越慢。',
       'IN 经过电阻通到 OUT，电容从 OUT 接到 GND。充到一半大约要 0.7 × R × C 这么久，电阻和电容谁大一倍，时间就长一倍。',
       '10 kΩ 配 1 nF，0.7 × R × C 是 7 µs，还不够 10 µs。R × C 该是多少？凑得出来的搭配有好几对，电容越小，充一次电越省。',
+      'IN 经过 47 kΩ 的电阻接到 OUT，再从 OUT 接一只 330 pF 的电容到地。看波形爬到 2.5 V 的位置，约在 10.8 µs。',
     ],
     tutorial: [
       { text: '这一层级，打印纸上往后走的是时间：从通电那一刻起，一行比一行晚。', target: 'truth', until: 'next' },
@@ -18794,6 +18889,7 @@ html .title-screen .title-foot {
       '线圈一会儿正，一会儿负。先用一只二极管，只放正的那一半过来。可是两个波峰之间没人供电，OUT 又掉到 0。',
       '波峰过去以后，得有人接着给收音机供电：电容在波峰存下电，低谷时放出来。它要接在二极管后面，跨在 OUT 和 GND 之间。',
       '电容掉的电压 = 电流 × 时间 ÷ C。收音机吃 8 mA 左右，两个波峰隔 10 µs，OUT 最多只能掉 1.2 V：C 至少要多大？太大也费电。',
+      '二极管的 A 接 AC，K 接 OUT。OUT 和地之间接一只 68 nF 的电容。波峰过去以后，电容会接着给负载供电。',
     ]
   }));
 
@@ -19021,6 +19117,7 @@ html .title-screen .title-foot {
       '先看插口：四只脚里哪只往外送，哪两只要四根线。三个据点的脚名字不同，看它接的是按钮、天线还是灯，就知道对上哪一行。',
       'GO 有三个理由是 1：没人喊话（CODE 是 0000）、暗号对上、按着复位。一张卡只问一件事，否则后面可以写另一个信号，让它接着问。',
       '两句就够：一句写进 S1，另一句写 GO，“否则”接 S1。复位不用专门问，它本身就是 1。想把延迟降下来，看哪一句算得慢，它该先算还是最后算？',
+      'RST 是一位输入，CODE、KEY 是四位输入，GO 是一位输出。让 S1 在 CODE 全为 0 时置 1，其余时候跟着 RST。CODE 与 KEY 相等时 GO 置 1，否则跟着 S1。',
     ],
     tutorial: [
       { text: '三块板子，三个老板，同一只复位脚叫了三个名字。先把插口说死。', target: 'block:port', until: 'next' },
@@ -28489,6 +28586,15 @@ html .title-screen .title-foot {
      *  values looks at the pencil line, not at the next bubble. */
     const say = (kind) => { U.said.add(kind); tell(); };
     const busy = () => !!(U && (U.held || U.play));
+    // A single press can send dozens of value changes. Its identity lasts until release.
+    const valueGesture = () => U && U.held && U.held.value ? U.held : null;
+    const valueFocused = () => !!(U && U.el && U.el.slider === document.activeElement);
+    // A delayed release belongs to the previous step, never to a restored one.
+    function cancelGuideEvents() {
+      if (!U) return;
+      clearTimeout(U.rest);
+      U.said.clear();
+    }
     function tell() {
       if (!U) return;
       clearTimeout(U.rest);
@@ -28778,7 +28884,7 @@ html .title-screen .title-foot {
       result: U.res ? { passed: U.res.passed, stars: U.res.stars, power: U.res.metrics.power, named: U.res.named } : null,
     });
 
-    return { is, open, close, tidy, goalLines, sheet, tools, placed, mounted, goalChip, insets, status, live, render, onSupply, print, failed, resultRows, partInfo, target, sheetInMain, guide, guideRoom, peekRect, busy, debug, nb };
+    return { is, open, close, tidy, goalLines, sheet, tools, placed, mounted, goalChip, insets, status, live, render, onSupply, print, failed, resultRows, partInfo, target, sheetInMain, guide, guideRoom, peekRect, busy, valueGesture, valueFocused, cancelGuideEvents, debug, nb };
   }
 
   SPICE.UIAnalog = { create };
@@ -31674,11 +31780,13 @@ html .title-screen .title-foot {
   // hints the player has revealed on a level: kept in the save, so they are still on the card after
   // leaving the level or reloading (清除进度 starts from none again)
   function savedHints(level) {
-    return Math.min(hintCount(obj(S.save.hints)[level.id]), (level.hints || []).length);
+    const saved = hintCount(obj(S.save.hints)[level.id]), n = (level.hints || []).length;
+    // An out-of-range count in a damaged save is not consent to reveal the solution.
+    return saved > n && hasAnswer(level) ? n - 1 : Math.min(saved, n);
   }
   // A reveal is permanent until progress is cleared. Reopening a card, switching tabs
   // and copying the same answer are reads, not additional reveals.
-  const hasAnswer = level => (level.hints || []).length === 6 && level.solution != null;
+  const hasAnswer = level => (level.hints || []).length > 3 && level.solution != null;
   function countHints() {
     const zero = () => ({ hints: 0, answers: 0 });
     const totals = { total: zero(), tiers: {} };
@@ -31687,7 +31795,7 @@ html .title-screen .title-foot {
       const n = savedHints(level);
       for (const group of [tier, totals.total]) {
         group.hints += n;
-        if (hasAnswer(level) && n === 6) group.answers++;
+        if (hasAnswer(level) && n === level.hints.length) group.answers++;
       }
     }
     S.save.hintStats = totals;
@@ -32284,7 +32392,7 @@ html .title-screen .title-foot {
     leaveNet: () => {
       const ta = S.ref.nlInput;
       if (!ta || document.activeElement !== ta) return;
-      if (S.ref.nlStatus.classList.contains('busy')) { clearTimeout(S.nl.timer); parseNetlistNow(); }
+      if (S.ref.nlStatus.classList.contains('busy')) flushNetlistEdit();
       ta.blur();
     },
   });
@@ -33213,9 +33321,12 @@ html .title-screen .title-foot {
         PartTip.hide();
         const before = S.circuit; // the player circuit before this edit
         const wasOk = !(S.sim && S.sim.ok === false);
-        onCircuitChanged({ edit: true, merge: p.reason === 'move' ? 'move' : null });
-        if (p.reason === 'delete' && before) offerDeleteUndo(before);
-        else if (p.reason === 'wire' && p.id && wasOk && S.sim && S.sim.ok === false) offerWireUndo(p.id);
+        const guide = p.reason === 'delete' || p.reason === 'wire' ? tutCheckpoint() : null;
+        const merge = p.reason === 'value' ? UA.valueGesture() : p.reason === 'move' ? 'move' : null;
+        onCircuitChanged({ edit: true, merge,
+          guide: p.reason === 'clear' ? tutCheckpoint(true) : null });
+        if (p.reason === 'delete' && before) offerDeleteUndo(before, guide);
+        else if (p.reason === 'wire' && p.id && wasOk && S.sim && S.sim.ok === false) offerWireUndo(p.id, guide);
         break;
       }
       case 'toggleInput': toggleInput(p.name); break;
@@ -33252,7 +33363,7 @@ html .title-screen .title-foot {
     const p = footOf(a), q = footOf(b);
     return p[0] < q[2] && q[0] < p[2] && p[1] < q[3] && q[1] < p[3];
   }
-  function restoreGone(lvl, gone) {
+  function restoreGone(lvl, gone, guide) {
     const cur = getCircuit();
     const rename = {};
     gone.comps.forEach(g => {
@@ -33282,59 +33393,82 @@ html .title-screen .title-foot {
       cur.wires.splice(Math.min(g.at, cur.wires.length), 0, w);
     });
     edCall('load', lvl, cur);
-    onCircuitChanged({ force: true });
+    onCircuitChanged({ force: true, guide });
   }
   // stay (清空, v1.5: a board has up to 41 wires by now): the offer has no time limit until the player changes the
   // board again; from that change on it has the usual 5 s (undoGuard)
-  function offerUndo(msg, before, stay) {
+  function offerUndo(msg, before, stay, guide) {
     const lvl = S.level;
     const gone = circuitDiff(before, S.circuit || emptyCircuit());
     if (!gone.comps.length && !gone.wires.length) return;
     const el = toast(msg, {
       action: tx('ui.undo'), deleted: !stay, ms: stay ? Infinity : UNDO_MS,
-      fn: () => { S.undo = null; if (S.level !== lvl || !S.ed || modalOpen()) return; restoreGone(lvl, gone); },
+      fn: () => { S.undo = null; if (S.level !== lvl || !S.ed || modalOpen()) return; restoreGone(lvl, gone, guide); },
     });
     S.undo = el ? { el, lvl, gone, stay: !!stay } : null;
   }
   const UNDO_MS = 5000;
   // v1.5 play test (phone): the wire that turned a sound board into a broken one (two outputs on one net: half the
   // board goes red) is selected, so it can be seen among thirty others and 删除 takes it away; 撤销 does it at once
-  function offerWireUndo(id) {
+  function offerWireUndo(id, guide) {
     const lvl = S.level;
     if (!edCall('selectWire', id)) return;
     const el = toast(tx('ui.toast.badWire'), {
       action: tx('ui.undo'), ms: 8000,
-      fn: () => { S.undo = null; if (S.level !== lvl || !S.ed || modalOpen()) return; if (edCall('removeWire', id)) Sound.play('delete'); },
+      fn: () => {
+        S.undo = null;
+        if (S.level !== lvl || !S.ed || modalOpen()) return;
+        if (edCall('removeWire', id)) { tutRestore(guide); Sound.play('delete'); }
+      },
     });
     S.undo = el ? { el, lvl, gone: { comps: [], wires: [] }, wire: id } : null;
   }
   // ---- v1.5: Ctrl+Z, Ctrl+Y (Ctrl+Shift+Z)
   // The boards the player had in this level since it was opened: 「撤销」 of a toast is gone after some seconds, and one
   // wrong Delete on a board of tier 5 takes 18 of its 41 wires with it (desktop play test). S.hist = { past, next }
-  // holds circuits, the latest last. Steps of the arrow keys and letters typed into the 网表 that follow each other
+  // holds the circuit and the step that was on screen before each edit. Arrow keys and letters in the 网表 that follow each other
   // closely count as one change (`key`). The memory of a sequence level goes on as after any other edit.
   const HIST_MAX = 120, HIST_MERGE_MS = 1000;
-  function histNote(was, key) {
+  function histEntry(circuit, text, guideOnly) { return { circuit: clone(circuit), guide: tutCheckpoint(), text, guideOnly }; }
+  function histNote(was, key, guideOnly) {
     const H = S.hist; if (!H || !was) return;
-    if (JSON.stringify(was) === JSON.stringify(S.circuit)) return;
-    const now = Date.now(), same = !!key && key === H.key && now - H.at < HIST_MERGE_MS && H.past.length > 0;
+    if (!guideOnly && JSON.stringify(was) === JSON.stringify(S.circuit)) return;
+    const now = Date.now(), last = H.past[H.past.length - 1];
+    const same = !!key && key === H.key && (typeof key === 'object' || now - H.at < HIST_MERGE_MS) && last &&
+      (!last.guide || last.guide.i === (tutCheckpoint() || {}).i);
     H.key = key || null; H.at = now;
     H.next.length = 0;
     if (same) return;
-    H.past.push(clone(was));
+    H.past.push(histEntry(was, key === 'net', guideOnly));
     if (H.past.length > HIST_MAX) H.past.shift();
   }
+  // A textarea owns its Ctrl+Z. A native undo can group several edits. Reuse the matching
+  // step only if the browser took us back through text edits to that exact board.
+  function histMove(back, parsed) {
+    const H = S.hist, from = back ? H.past : H.next, to = back ? H.next : H.past;
+    let i = from.length - 1;
+    if (parsed) {
+      if (!S.tut && !H.finishedGuide) return null;
+      const body = c => SPICE.toNetlist(S.level, c).body.trimEnd(), target = body(parsed);
+      while (i >= 0 && from[i].text && body(from[i].circuit) !== target) i--;
+      if (i < 0 || !from[i].text) return null;
+    }
+    if (i < 0) return null;
+    const entry = from[i];
+    to.push(histEntry(S.circuit || emptyCircuit(), entry.text, entry.guideOnly));
+    from.length = i;
+    H.key = null;
+    return entry;
+  }
   function histGo(back) {
-    const H = S.hist;
-    if (!H || !S.level || !S.ed) return;
-    const from = back ? H.past : H.next, to = back ? H.next : H.past;
-    if (!from.length) { toast(tx(back ? 'ui.toast.noUndo' : 'ui.toast.noRedo')); return; }
+    if (!S.hist || !S.level || !S.ed) return;
+    flushNetlistEdit();
+    const entry = histMove(back);
+    if (!entry) { toast(tx(back ? 'ui.toast.noUndo' : 'ui.toast.noRedo')); return; }
     if (S.running) abortRun();
     withdrawUndo();
-    to.push(clone(S.circuit || emptyCircuit()));
-    H.key = null;
-    edCall('load', S.level, clone(from.pop()));
-    onCircuitChanged({ force: true, hist: true });
+    edCall('load', S.level, entry.circuit);
+    onCircuitChanged({ force: true, hist: true, guide: entry.guide });
     Sound.play('click');
   }
   function withdrawUndo() {
@@ -33345,16 +33479,17 @@ html .title-screen .title-foot {
   function undoGuard(opts) {
     const u = S.undo; if (!u) return;
     if (u.el !== toastEl) { S.undo = null; return; }       // the toast timed out or was replaced
+    if (u.history) { withdrawUndo(); return; }  // a later edit has taken the top history slot
     const max = u.lvl.maxParts, n = ((S.circuit && S.circuit.comps) || []).length;
     if (!opts.edit || u.lvl !== S.level || (max != null && n + u.gone.comps.length > max)) { withdrawUndo(); return; }
     if (u.wire && !((S.circuit && S.circuit.wires) || []).some(w => w.id === u.wire)) { withdrawUndo(); return; }   // it is gone already
     if (u.stay) { u.stay = false; toastFor(UNDO_MS); }   // the first change after 清空: from now on the usual time
   }
-  function offerDeleteUndo(before) {
+  function offerDeleteUndo(before, guide) {
     Sound.play('delete');
     const now = S.circuit || emptyCircuit();
     const gone = (before.comps || []).filter(c => !(now.comps || []).some(x => x.id === c.id));
-    offerUndo(gone.length ? tx('ui.toast.deleted', { list: txList(gone.map(c => c.id)) }) : tx('ui.toast.deletedWire'), before);
+    offerUndo(gone.length ? tx('ui.toast.deleted', { list: txList(gone.map(c => c.id)) }) : tx('ui.toast.deletedWire'), before, false, guide);
   }
   function handlePlaced(p) {
     const now = Date.now();
@@ -33390,20 +33525,22 @@ html .title-screen .title-foot {
   }
   function onClear() {
     if (!S.ed) return;
-    const before = getCircuit();
-    if (isStage(S.level)) {
-      edCall('clear');
-      if (JSON.stringify(getCircuit()) === JSON.stringify(before)) { toast(tx('ui.toast.nothingToClear')); return; }
-      onCircuitChanged({ edit: true });
+    flushNetlistEdit();
+    const before = getCircuit(), guide = tutCheckpoint(), stage = isStage(S.level);
+    if (stage) edCall('clear');  // stages restore their starting work without emitting a change
+    const empty = stage ? JSON.stringify(getCircuit()) === JSON.stringify(before) : !before.comps.length && !before.wires.length;
+    if (empty && !(guide && guide.i)) { toast(tx('ui.toast.nothingToClear')); return; }
+    if (stage || empty) {
+      // The introductory pages can be several steps in before the first edit.
+      onCircuitChanged({ edit: true, guide: tutCheckpoint(true), guideOnly: empty });
       Sound.play('delete');
-      toast(tx('ui.toast.cleared'), { action: tx('ui.undo'), fn: () => histGo(true) });
+      const el = toast(tx('ui.toast.cleared'), { action: tx('ui.undo'), fn: () => histGo(true) });
+      S.undo = el ? { el, history: true } : null;
       return;
     }
-    if (!before.comps.length && !before.wires.length) { toast(tx('ui.toast.nothingToClear')); return; }
-    edCall('clear');
-    onCircuitChanged({ edit: true });
-    edCall('fit');   // an empty board: back to the view that shows its switches and lamps
-    offerUndo(tx('ui.toast.cleared'), before, true);
+    edCall('clear');  // editor emits 'clear' synchronously, recording the old board and step together
+    edCall('fit');
+    offerUndo(tx('ui.toast.cleared'), before, true, guide);
   }
   function updateDeleteBtn() {
     const b = S.ref.del; if (!b || isStage(S.level)) return;
@@ -33418,11 +33555,11 @@ html .title-screen .title-foot {
     hideFail();
     const was = S.circuit;
     S.circuit = getCircuit();
-    if (!opts.hist) histNote(was, opts.merge || (opts.fromNetlist ? 'net' : null));
+    if (!opts.hist) histNote(was, opts.merge || (opts.fromNetlist ? 'net' : null), opts.guideOnly);
     simulateLive();
     if (!opts.fromNetlist) refreshNetlist(!!opts.force);
     scheduleCircuitSave();
-    tutSync();
+    if (!tutRestore(opts.guide)) tutSync();
     undoGuard(opts);
   }
   function simulateLive() {
@@ -33448,6 +33585,7 @@ html .title-screen .title-foot {
       return;
     }
     if (!S.level || S.running || !(name in S.inputs)) return;
+    tutSwitchEdit();
     S.inputs[name] = S.inputs[name] ? 0 : 1;
     Sound.play('toggle');
     simulateLive();
@@ -33563,8 +33701,9 @@ html .title-screen .title-foot {
     if (isSeq(S.level)) return seqShowStep(i);   // v1.5: a step is replayed, not just set
     if (!S.level || S.running) return;
     const t = (S.level.tests || [])[i]; if (!t) return;
-    let changed = false;
-    (S.level.inputs || []).forEach(n => { const v = (t.inputs || {})[n] ? 1 : 0; if (S.inputs[n] !== v) changed = true; S.inputs[n] = v; });
+    const changed = (S.level.inputs || []).some(n => S.inputs[n] !== ((t.inputs || {})[n] ? 1 : 0));
+    if (changed) tutSwitchEdit();
+    (S.level.inputs || []).forEach(n => { S.inputs[n] = (t.inputs || {})[n] ? 1 : 0; });
     Sound.play('toggle');
     simulateLive();
     if (changed) tutEvent('toggled', {});
@@ -33753,8 +33892,10 @@ html .title-screen .title-foot {
     st.replaceChildren();
     append(st, content);
   }
-  function onNetlistInput() {
+  function onNetlistInput(e) {
     if (!S.level) return;
+    if (S.undo && S.undo.history) withdrawUndo();
+    S.nl.history = e && (e.inputType === 'historyUndo' || e.inputType === 'historyRedo') ? e.inputType : null;
     S.nl.dirty = true;
     renderGutter();
     setNlStatus('busy', tx('ui.net.editing'));
@@ -33762,12 +33903,20 @@ html .title-screen .title-foot {
     clearTimeout(S.nl.timer);
     S.nl.timer = setTimeout(parseNetlistNow, 400);
   }
+  // A button can beat the 400 ms text timer. Do not let a late parse undo a clear
+  // or leave the newest edit out of the history used by the toolbar.
+  function flushNetlistEdit() {
+    if (!S.nl.dirty) return;
+    clearTimeout(S.nl.timer);
+    parseNetlistNow();
+  }
   // 「第 3 行：…」 for a netlist error or warning that has a line
   function lineMsg(e) { return e.line != null ? tx('ui.net.line', { n: e.line, msg: e.message }) : e.message; }
   function parseNetlistNow() {
     const R = S.ref, lvl = S.level;
     if (!lvl || !R.nlInput) return;
-    const text = R.nlInput.value;
+    const text = R.nlInput.value, history = S.nl.history;
+    S.nl.history = null;
     let res = null;
     try { res = SPICE.parseNetlist(lvl, text, S.circuit || emptyCircuit()); } catch (e) {
       warn('parseNetlist failed', e);
@@ -33785,9 +33934,10 @@ html .title-screen .title-foot {
     S.nl.errLines = []; S.nl.errors = [];
     renderGutter();
     if (S.running) abortRun();
-    if (S.ed) { try { S.ed.load(lvl, res.circuit); } catch (e) { warn('Editor.load failed', e); } }
+    const entry = history && histMove(history === 'historyUndo', res.circuit);
+    if (S.ed) { try { S.ed.load(lvl, entry ? entry.circuit : res.circuit); } catch (e) { warn('Editor.load failed', e); } }
     S.nl.dirty = false;
-    onCircuitChanged({ fromNetlist: !!S.nl.focused, force: !S.nl.focused });
+    onCircuitChanged({ fromNetlist: !!S.nl.focused, force: !S.nl.focused, hist: !!entry, guide: entry && entry.guide });
     const items = [h('li', { text: tx('ui.net.synced') })];
     warnings.forEach(w => items.push(h('li', { class: 'w', text: lineMsg(w) })));
     setNlStatus('ok', h('ul', null, items));
@@ -34277,7 +34427,7 @@ html .title-screen .title-foot {
   }
   function renderHintCard(fresh) {
     const card = S.ref.hintCard, hints = S.level.hints || [];
-    const k = S.hintsShown, n = hints.length, answer = hasAnswer(S.level);
+    const k = S.hintsShown, n = hints.length, answer = hasAnswer(S.level), beforeAnswer = answer && k === n - 1;
     if (!card.hasAttribute('tabindex')) {
       card.tabIndex = -1; card.setAttribute('aria-label', tx('ui.tool.hint'));
       card.addEventListener('keydown', hintNextKey);
@@ -34289,15 +34439,15 @@ html .title-screen .title-foot {
       h('div', { class: 'hh' }, h('span', { html: icon('bulb'), style: { width: '18px', height: '18px', display: 'inline-flex' } }), tx('ui.hint.head', { k: k, n: n }), h('span', { class: 'grow' }),
         h('button', { class: 'x', testid: 'hint-close', 'aria-label': tx('ui.hint.close'), html: icon('close'), onclick: closeHintCard })),
       k === 0 ? h('p', { class: 'hint-intro', text: tx('ui.hint.intro', { n: n }) })
-        : h('ol', null, hints.slice(0, k).map((t, i) => h('li', { class: ((fresh && i === k - 1 ? 'new ' : '') + (answer && i === 5 ? 'answer' : '')).trim() }, hintTextNodes(t)))),
-      answer && k === 5 ? h('p', { class: 'hint-warn', text: tx('ui.hint.spoiler') }) : null,
+        : h('ol', null, hints.slice(0, k).map((t, i) => h('li', { class: ((fresh && i === k - 1 ? 'new ' : '') + (answer && i === n - 1 ? 'answer' : '')).trim() }, hintTextNodes(t)))),
+      beforeAnswer ? h('p', { class: 'hint-warn', text: tx('ui.hint.spoiler') }) : null,
       k < n ? h('button', { class: 'btn btn-amber btn-sm hint-next', testid: 'hint-next',
-        text: answer && k === 5 ? tx('ui.hint.reveal') : tx('ui.hint.next', { n: k + 1 }), onclick: revealHint })
+        text: beforeAnswer ? tx('ui.hint.reveal', { n }) : tx('ui.hint.next', { n: k + 1 }), onclick: revealHint })
         : answer ? answerPanel(S.level) : h('p', { class: 'hint-end', text: tx('ui.hint.end') })]);
   }
 
   // Serialize the actual three-star reference through the same editor as the player.
-  // The answer stays read-only and is only created after an explicit sixth reveal.
+  // The answer stays read-only and is only created when the player explicitly reveals the last entry.
   function answerPanel(lvl) {
     const circuit = isStage(lvl) ? SPICE.Stage.circuitOf(lvl.solution) : lvl.solution;
     const body = SPICE.toNetlist(lvl, circuit).body.trimEnd();
@@ -34427,8 +34577,7 @@ html .title-screen .title-foot {
     // the level transition is still playing over the next board: nothing runs behind it
     try { if (SPICE.Transition && typeof SPICE.Transition.active === 'function' && SPICE.Transition.active()) return Promise.resolve(null); } catch (e) { /* ignore */ }
     if (S.nl.dirty) {
-      clearTimeout(S.nl.timer);
-      parseNetlistNow();
+      flushNetlistEdit();
       // still dirty = the typed netlist does not parse: testing the canvas instead would pass or fail a
       // circuit the player is not looking at, so refuse and say why
       if (S.nl.dirty) { refuseRunNetlist(); return Promise.resolve(null); }
@@ -35640,10 +35789,46 @@ html .title-screen .title-foot {
     if (!Array.isArray(steps) || !steps.length || S.save.seen['tut:' + level.id]) return;
     startTutorial(level, steps);
   }
-  function startTutorial(level, steps) {
+  // A requested toggle can be the very first action, with no component or wire to undo.
+  // The clocks and momentary buttons of sequential levels keep their own live state.
+  function tutSwitchEdit() {
+    const T = S.tut;
+    if (T && !T.advancing && !isSeq(S.level) && T.steps[T.i].until === 'toggled') histNote(S.circuit, null, true);
+  }
+  // A board alone cannot tell us which explanation was read or skipped, or which
+  // intermediate edit a stage was asking for. Keep those details in this visit's
+  // undo stack only. A naturally finished guide can still be rewound until the
+  // player leaves, passes the level or closes the guide explicitly.
+  function tutCheckpoint(first) {
+    const T = S.tut, done = S.hist && S.hist.finishedGuide;
+    if (!T && !done) return null;
+    // An advance may be waiting for its 450 ms pause. The action already happened.
+    const i = first ? 0 : T ? T.i + (T.advancing ? 1 : 0) : done.i;
+    const skipped = first ? {} : Object.assign({}, (T || done).skipped);
+    const frame = { i, skipped };
+    if (!isSeq(S.level) && S.level.tutorial.some(step => step.until === 'toggled')) {
+      frame.inputs = Object.assign({}, S.inputs);
+      if (first) for (const name of Object.keys(frame.inputs)) frame.inputs[name] = 0;
+    }
+    return frame;
+  }
+  function tutRestore(frame) {
+    if (!frame || (!S.tut && !S.hist.finishedGuide)) return false;
+    if (frame.inputs && Object.keys(frame.inputs).some(k => frame.inputs[k] !== S.inputs[k])) {
+      S.inputs = Object.assign({}, frame.inputs);
+      simulateLive();
+    }
+    const level = S.level, steps = level.tutorial;
+    if (frame.i >= steps.length) { endTutorial(true, frame); return true; }
+    const key = 'tut:' + level.id;
+    if (S.save.seen[key]) { delete S.save.seen[key]; persist(); }
+    startTutorial(level, steps, frame);
+    return true;
+  }
+  function startTutorial(level, steps, frame) {
     endTutorial(false);
-    // resume where the (restored) circuit already is, instead of asking for parts that are on the board
-    const i0 = tutResumeIndex(steps);
+    // A new visit resumes from the board. Undo/redo has the exact previous step.
+    const i0 = frame ? frame.i : tutResumeIndex(steps);
     if (i0 >= steps.length) { S.save.seen['tut:' + level.id] = true; persist(); return; }
     const layer = h('div', { class: 'tut-layer' + (isAnalog(level) ? ' analog' : '') });
     const ring = h('div', { class: 'tut-ring', hidden: true });
@@ -35651,7 +35836,7 @@ html .title-screen .title-foot {
     const bubble = h('div', { class: 'tut-bubble', testid: 'tutorial', role: 'dialog', 'aria-label': tx('ui.tut.aria') });
     layer.append(ring, arrow, bubble);
     S.overlays.appendChild(layer);
-    S.tut = { level, steps, i: i0, layer, ring, arrow, bubble, advancing: false, poll: 0, hl: null, view: 'ok', pos: null, skipped: {} };
+    S.tut = { level, steps, i: i0, layer, ring, arrow, bubble, advancing: false, poll: 0, hl: null, view: 'ok', pos: null, skipped: Object.assign({}, frame && frame.skipped) };
     S.tut.poll = setInterval(placeTutorial, 120);
     showStep();
   }
@@ -35813,7 +35998,7 @@ html .title-screen .title-foot {
   // first earlier circuit step that no longer holds (part deleted, wire removed, netlist edit), or -1;
   // steps the player skipped on purpose (跳过这一步) stay skipped
   function tutBrokenBefore(T) {
-    for (let i = 0; i < T.i; i++) if (!T.skipped[i] && tutStepState(T.steps[i]) === false) return i;
+    for (let i = 0; i < T.i; i++) if (!T.skipped[i] && tutStepState(T.steps[i], T.steps) === false) return i;
     return -1;
   }
   function showStep() {
@@ -36312,9 +36497,9 @@ html .title-screen .title-foot {
           sc += 12 * onTools + 12 * onBans + soft.reduce((a, p) => a + p.k * area(c[0], c[1], p), 0);
           sc += readCost(c);
           sc += (room ? room.side : 0.3) * side.reduce((a, p) => a + area(c[0], c[1], p), 0);
-          // 「运行测试」 step with a side column on screen: the player may still be wiring (mos-3 leaves two wires
-          // to them), so the board counts more than the star goals, less than the brief, the goal or the table
-          if (board && reads.length && step.until === 'ran') sc += 0.5 * area(c[0], c[1], board);
+          // Keep a board that still needs wiring clear (e.g. mos-3). Once live simulation works,
+          // use the empty space above Run so the pointer can reach it, including after an undo.
+          if (board && reads.length && step.until === 'ran' && !(S.sim && S.sim.ok)) sc += 0.5 * area(c[0], c[1], board);
           else if (roomy) sc += 0.05 * area(c[0], c[1], board);
           sc += (S.sim && S.sim.ok === false ? 12 : 0.01) * chips.reduce((a, p) => a + area(c[0], c[1], p), 0);
           // (not where every place lies on the tools anyway, a 320 px phone: there the least of 「提示」 and 「运行测试」 counts)
@@ -36447,7 +36632,18 @@ html .title-screen .title-foot {
   }
   // after every circuit change: step back if an earlier step was undone, else advance if this one is done
   function tutSync() {
-    const T = S.tut; if (!T || T.advancing) return;
+    const T = S.tut;
+    if (!T) {
+      // Some side lessons end as soon as their one component lands. Deleting
+      // that component on the same visit should point back to the palette.
+      const done = S.hist.finishedGuide;
+      if (done) {
+        const i = tutBrokenBefore({ ...done, steps: S.level.tutorial });
+        if (i >= 0) tutRestore({ ...done, i });
+      }
+      return;
+    }
+    if (T.advancing) return;
     const back = tutBrokenBefore(T);
     if (back >= 0) { T.i = back; showStep(); return; }
     tutCheckState();
@@ -36473,7 +36669,7 @@ html .title-screen .title-foot {
     const T = S.tut; if (!T || T.advancing) return;
     T.advancing = true;
     if (manual) T.skipped[T.i] = true;
-    setTimeout(() => {
+    T.advanceTimer = setTimeout(() => {
       if (S.tut !== T) return;
       T.advancing = false;
       T.i++;
@@ -36481,13 +36677,25 @@ html .title-screen .title-foot {
       // steps at once (a line typed in the 网表 places a part and its wires) used to show them one by one, 0.45 s
       // each, and looked stuck on a step that was done.
       while (T.i < T.steps.length - 1 && tutStepState(T.steps[T.i]) === true) T.i++;
-      if (T.i >= T.steps.length) endTutorial(true);
+      const back = tutBrokenBefore(T);
+      if (back >= 0) T.i = back;
+      if (T.i >= T.steps.length) endTutorial(true, { i: T.i, skipped: T.skipped });
       else showStep();
     }, manual || FAST ? 0 : 450);
   }
-  function endTutorial(markSeen) {
+  function endTutorial(markSeen, finished) {
+    const H = S.hist;
+    if (H && markSeen && !finished && (S.tut || H.finishedGuide)) {
+      // Dismissing the guide should not leave invisible steps in the board's undo stack.
+      if (S.undo && S.undo.history && H.past.length && H.past[H.past.length - 1].guideOnly) withdrawUndo();
+      H.past = H.past.filter(e => !e.guideOnly);
+      H.next = H.next.filter(e => !e.guideOnly);
+    }
+    if (H) H.finishedGuide = finished || null;
     const T = S.tut; if (!T) return;
+    clearTimeout(T.advanceTimer);
     clearInterval(T.poll);
+    UA.cancelGuideEvents();
     tutDockOff(T);
     tutPadInfo(null);
     UA.guide(null);
@@ -36823,9 +37031,9 @@ html .title-screen .title-foot {
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && S.screen === 'level' && !modalOpen() && !transitionActive()) {
       e.preventDefault(); doRun(); return;
     }
-    // Ctrl+Z / Ctrl+Y / Ctrl+Shift+Z: the board. In the 网表 (and any other field) they belong to the text there
+    // Native text editing keeps Ctrl+Z / Ctrl+Y. The selected part's value slider edits the board.
     const k = e.key && e.key.length === 1 ? e.key.toLowerCase() : '';
-    if ((k === 'z' || k === 'y') && (e.ctrlKey || e.metaKey) && !e.altKey && !(k === 'y' && e.shiftKey) && S.screen === 'level' && !modalOpen() && !transitionActive() && !typing()) {
+    if ((k === 'z' || k === 'y') && (e.ctrlKey || e.metaKey) && !e.altKey && !(k === 'y' && e.shiftKey) && S.screen === 'level' && !modalOpen() && !transitionActive() && (!typing() || UA.valueFocused())) {
       e.preventDefault(); histGo(k === 'z' && !e.shiftKey);
     }
   }
