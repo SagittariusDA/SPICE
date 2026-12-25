@@ -49,7 +49,7 @@ const GLOSSARY = [
   { zh: '半加器', note: 'half adder（HA）；全加器 full adder（FA）' },
   { zh: '运算器', note: 'arithmetic logic unit（ALU）；第四层级的名字' },
   { zh: '历史档案', note: '过关卡片上的史实小注（history file / archive）' },
-  { zh: '静电纪元', note: '游戏副标题（The Static Era）。全篇统一' },
+  { zh: '静电纪元', note: '剧情中指故事发生的时代。游戏名始终写作 SPICE' },
   { zh: '全知电网', note: '反派掌管的监控一切的电网（the all-seeing Grid）。专有名词，全篇统一' },
 ];
 
@@ -58,7 +58,6 @@ const SPEAKER = { delta: 'Δ', xiaofu: '小伏', rewop: 'Rewop', latot: 'Latot',
 
 // Where the strings of the table show, by key prefix (the first match wins).
 const WHERE = [
-  ['ui.doc.', '浏览器标签页上的标题'],
   ['ui.hud.', '右上角三个图标按钮的悬停文字（说明、设置、声音）'],
   ['ui.title.', '标题画面'],
   ['ui.select.', '选择关卡画面'],
@@ -107,7 +106,6 @@ const NOTES = {
   'list.comma': '并列的短句之间的分隔符，如 “A=0，B=1”。西文一般写成 “, ”',
   'list.semi': '并列的句子之间的分隔符。西文一般写成 “; ”',
   'ui.boss': '很小的角标，意思是“这一层级的最后一关”。越短越好（如 BOSS / FINAL）',
-  'ui.title.subtitle': '游戏副标题，显示在 SPICE 标志下面',
   'ui.title.tagline2': '<b>…</b> 里的半句会加粗，标记要保留',
   'ui.title.foot': '{ver} 是版本号（如 v1.3），{main} 是主线关数',
   'ui.title.footSide': '{ver} 是版本号，{main} 是主线关数，{side} 是支线关数',
@@ -149,7 +147,8 @@ const NOTES = {
   'ui.result.retry': '按钮：留在这一关继续改电路。游戏说明里用「再优化一次」引用它',
   'ui.result.moreListEtc': '{list} 是两个板块名，后面的“等”表示还有别的',
   'ui.result.moreShort': '手机上卡片底部的小按钮，很窄',
-  'ui.end.kicker': '{ver} 是版本号',
+  'ui.end.kicker': '{ver} 是版本号。前面已固定显示 SPICE，不再加游戏名',
+  'ui.settings.resolutionDesc': '{w} 和 {h} 是适配窗口后的渲染像素宽度和高度',
   'ui.end.allPassed': '{n} 关卡总数，{full} 拿到三星的关数',
   'ui.end.allStars': '接在上一句后面',
   'ui.end.starsLeft': '接在上一句后面',
@@ -174,7 +173,7 @@ const NOTES = {
   'manual.hints': '「接通」是第一关的名字（level.mos-1.title）；「看第 1 条提示」见 ui.hint.next',
   'manual.spice.form': '网表一行的格式示意，词之间用空格对齐：名字、节点 1、节点 2、…、型号',
   'manual.parts.desc': '{desc} 是零件说明，{extra} 是括号里的补充',
-  'netlist.title': '网表第一行注释：{tier} 层级名，{num} 关卡编号，{title} 关卡名',
+  'netlist.title': '网表第一行注释，前面已固定显示 SPICE。{tier} 层级名，{num} 关卡编号，{title} 关卡名',
   'logic.counted': '{cn} 是中文数词（两、三…），{n} 是同一个数的阿拉伯数字，{noun} 是下面的 logic.noun.*。别的语言请用 {n}，如 “{n} {noun}”',
   'logic.noun.outputs': '复数。代入 “{n} {noun}”，如 “2 outputs”',
   'logic.noun.inputs': '复数。代入 “{n} {noun}”',
@@ -221,8 +220,6 @@ function describe(e, game) {
     else if (/Title$/.test(e.key) && e.key !== 'ui.truth.rowTitle') out.where += '（鼠标停在按钮上时的悬停文字）';
     if (NOTES[e.key]) out.note = NOTES[e.key];
     if (MAX[e.key]) out.max = MAX[e.key];
-  } else if (e.kind === 'game') {
-    out.where = '游戏副标题'; out.max = 26;
   } else if (e.kind === 'char') {
     out.where = /\.name$/.test(e.key) ? '角色的名字（对话框、剧情回顾、任务面板）' : '角色的头衔（对话框里名字后面的小字）';
     out.who = SPEAKER[e.who] || e.who;

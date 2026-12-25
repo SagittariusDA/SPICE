@@ -5,7 +5,6 @@
   "lang": "en",
   "name": "English",
   "glossary": {
-    "静电纪元": "Static Age",
     "晶体管": "transistor",
     "支线": "Side",
     "提示": "Hint",
@@ -13,9 +12,6 @@
     "运行测试": "Run tests"
   },
   "strings": {
-    "ui.doc.title": "SPICE: Static Age",
-    "ui.title.subtitle": "Static Age",
-    "game.subtitle": "Static Age",
     "ui.title.tagline2": "<b>Start from a single transistor</b> and build a computer it cannot see.",
     "ui.title.start": "Start game",
     "ui.title.continue": "Continue",
@@ -41,6 +37,6 @@
     "char.delta.title": "Former general",
     "level.mos-1.title": "Switch on",
     "level.mos-1.goal": "Y = A: the lamp is on when the switch is at 1, off at 0.",
-    "story.prologue.1": "The Static Age. The air always carries a little charge, and every head on the street is a ball of frizz."
+    "story.prologue.1": "The air always carries a little charge, and every head on the street is a ball of frizz."
   }
 }

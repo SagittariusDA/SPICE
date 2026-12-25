@@ -1,4 +1,4 @@
-/* SPICE：静电纪元 — the interface strings, in Chinese: the source text of every word the game's code prints
+/* SPICE — the interface strings, in Chinese: the source text of every word the game's code prints
  * (screens, buttons, messages of the simulator and of the netlist reader). docs/CONTRACT.md §14.
  *
  * key → text. {name} is a placeholder the code fills in; [Tab] in a 说明 line is a key cap; <b>…</b> is bold.
@@ -14,7 +14,6 @@
     'list.sep': '、',
     'list.comma': '，',
     'list.semi': '；',
-    'ui.doc.title': 'SPICE：静电纪元',
     'ui.close': '关闭',
     'ui.undo': '撤销',
     'ui.switch.on': '开',
@@ -29,7 +28,6 @@
     'ui.hud.soundToggle': '声音开关',
 
     // ---------------------------------------------------------------- title screen
-    'ui.title.subtitle': '静电纪元',
     'ui.title.tagline1': '空气里全是静电，全知电网看得见每一块芯片。',
     'ui.title.tagline2': '<b>从一颗晶体管开始，</b>造一台它看不见的计算机。',
     'ui.title.start': '开始游戏',
@@ -37,8 +35,8 @@
     'ui.title.levels': '选择关卡',
     'ui.title.reset': '清除进度',
     'ui.title.resetDone': '进度已清除。',
-    'ui.title.foot': '试玩版 {ver}：晶体管、门电路、半加器、运算器，共 {main} 关主线。鼠标和触屏都能玩。',
-    'ui.title.footSide': '试玩版 {ver}：晶体管、门电路、半加器、运算器，共 {main} 关主线、{side} 关支线练习。鼠标和触屏都能玩。',
+    'ui.title.foot': '试玩版 {ver}　·　从晶体管到运算器　·　主线 {main} 关',
+    'ui.title.footSide': '试玩版 {ver}　·　从晶体管到运算器　·　主线 {main} 关，支线 {side} 关',
 
     // ---------------------------------------------------------------- level list
     'ui.select.back': '标题',
@@ -46,8 +44,8 @@
     'ui.select.title': '关卡',
     'ui.select.sideTotal': '支线 ★ {got} / {total}',
     'ui.select.sideTotalAria': '支线练习关 {got} 颗星，满分 {total} 颗',
-    'ui.select.intro': '每一层都建立在上一层之上：先用电子做开关，再用开关搭逻辑门，再用逻辑门学会数数。通过一关，解锁下一关。',
-    'ui.select.introSide': '带「支线」的小关是练习：用来熟悉刚到手的零件，不影响主线。',
+    'ui.select.intro': '从一个开关开始，搭出能算数的电路。每通过一关，就能解锁下一关。',
+    'ui.select.introSide': '支线用来练习新零件，不影响主线进度。',
     'ui.select.levelAria': '{tier} 第 {num} 关 {title}',
     'ui.select.levelAriaDone': '{tier} 第 {num} 关 {title}，{stars} 星',
     'ui.select.levelAriaLocked': '{tier} 第 {num} 关 {title}，未解锁',
@@ -216,7 +214,7 @@
 
     // ---------------------------------------------------------------- end card
     'ui.end.title': '试玩版到此结束',
-    'ui.end.kicker': 'SPICE：静电纪元 · 试玩版 {ver}',
+    'ui.end.kicker': '试玩版 {ver}',
     'ui.end.totalAria': '一共 {got} 颗星，满分 {total} 颗',
     'ui.end.allPassed': '{n} 关全部通过，其中 {full} 关三星。',
     'ui.end.somePassed': '已通过 {passed} / {n} 关，其中 {full} 关三星。',
@@ -241,10 +239,10 @@
     'ui.settings.title': '设置',
     'ui.settings.close': '关闭设置',
     'ui.settings.lang': '语言',
-    'ui.settings.langDesc': '界面、关卡和剧情的文字。选好马上生效，没翻译到的地方会显示中文。',
-    'ui.settings.langOnly': '现在只有简体中文，其他语言还在翻译。',
+    'ui.settings.langDesc': '立即切换界面、关卡和剧情文字。',
+    'ui.settings.langOnly': '现在只有简体中文。',
     'ui.settings.speed': '文字速度',
-    'ui.settings.speedDesc': '对话文字一个字一个字出现的快慢。打字途中点一下，整句会立刻显示。',
+    'ui.settings.speedDesc': '对话逐字显示时，轻点即可读完整句。',
     'ui.settings.speed.slow': '慢',
     'ui.settings.speed.normal': '中',
     'ui.settings.speed.fast': '快',
@@ -253,7 +251,13 @@
     'ui.settings.speedFast': '快速模式下，对话文字会直接整句显示。',
     'ui.settings.motto': '兵力不足，士气尚可。',
     'ui.settings.sound': '声音',
-    'ui.settings.soundDesc': '放零件、连导线、运行测试时的提示音。',
+    'ui.settings.soundDesc': '音乐音量先保存，配乐将在后续版本启用。',
+    'ui.settings.master': '主音量',
+    'ui.settings.music': '音乐',
+    'ui.settings.effects': '音效',
+    'ui.settings.resolution': '渲染分辨率',
+    'ui.settings.auto': '自动',
+    'ui.settings.resolutionDesc': '当前画面 {w} × {h}，界面大小不变。',
     'ui.settings.storyLogDesc': '重看已经看过的对话。',
 
     // ---------------------------------------------------------------- 剧情回顾
@@ -361,7 +365,7 @@
     'manual.spice.errors': '写错了也没关系：状态栏会用红字告诉你第几行出了什么问题，画布保持不变，直到网表能正确解析。',
 
     // ---------------------------------------------------------------- the netlist the game writes (its comments)
-    'netlist.title': 'SPICE：静电纪元 —— {tier} {num} · {title}',
+    'netlist.title': '{tier} {num} · {title}',
     'netlist.switch': '晶体管级网表（开关模型），由画布自动生成',
     'netlist.gate': '门级网表：每个 X 实例调用一个已造好的子电路',
     'netlist.gateRails': 'vdd = 常量 1，0 = 常量 0',

@@ -32,8 +32,6 @@ html:lang(th) .btn, html:lang(hi) .btn, html:lang(th) .tab, html:lang(hi) .tab {
 html:not(:lang(zh)):not(:lang(ja)) body { overflow-wrap:break-word; }
 html:not(:lang(zh)):not(:lang(ja)):not(:lang(ko)):not(:lang(th)) :is(p, li, .txt, .dlg-text, .said, .pt-desc, .ds, .d, .set-desc, .tt-tip span, .pal-empty) { hyphens:auto; -webkit-hyphens:auto; }
 html:lang(ko) body { word-break:keep-all; }
-/* the wide tracking of the Chinese subtitle and headings is for square characters */
-html:not(:lang(zh)):not(:lang(ja)):not(:lang(ko)) .subtitle .zh { letter-spacing:.12em; }
 
 /* ---- 设置: the 语言 list */
 .set-lang-sec h3 { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }

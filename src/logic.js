@@ -1,4 +1,4 @@
-/* SPICE：静电纪元 — logic.js
+/* SPICE — logic.js
  * Component library, circuit helpers, SPICE netlist <-> circuit, simulation, level runner.
  * Pure data + functions: never touches document/window (runs under Node tests too).
  * See docs/CONTRACT.md sections 1–5.
@@ -658,7 +658,7 @@
     const inputs = level.inputs || [];
     const outputs = level.outputs || [];
 
-    const header = ['* ' + T('netlist.title', { tier: tierName(level), num: levelNum(level), title: level.title || level.id || '' })];
+    const header = ['* SPICE —— ' + T('netlist.title', { tier: tierName(level), num: levelNum(level), title: level.title || level.id || '' })];
     if (an.mode === 'switch') {
       header.push('* ' + T('netlist.switch'));
       if (level.rails === true) header.push('VDD vdd 0 DC 5');

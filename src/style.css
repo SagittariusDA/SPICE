@@ -1,4 +1,4 @@
-/* SPICE：静电纪元 — UI styles (ui agent). Tokens are read by the editor: keep names stable. */
+/* SPICE — UI styles (ui agent). Tokens are read by the editor: keep names stable. */
 :root {
   --bg:#070b18; --panel:rgba(13,20,42,.86); --line:#22305a; --text:#e3ebff; --muted:#8b97bd;
   --cyan:#39e6ff; --magenta:#ff4fd8; --amber:#ffb627; --good:#3dff9a; --bad:#ff4d6d; --warn:#ffd166; --wire0:#2b3963;
@@ -114,6 +114,7 @@ button { cursor:pointer; }
 }
 .title-left { position:relative; z-index:2; max-width:760px; }
 .logo { width:100%; max-width:720px; display:block; overflow:visible; }
+.logo .trace-base { fill:none; stroke:#4289af; stroke-width:10; opacity:.78; }
 .logo .trace-glow { fill:none; stroke:var(--cyan); stroke-width:22; opacity:.16; stroke-linecap:round; stroke-linejoin:round; filter:url(#logoBlur); }
 .logo .trace { fill:none; stroke:url(#traceGrad); stroke-width:11; stroke-linecap:butt; stroke-linejoin:miter; }
 .logo .trace-core { fill:none; stroke:#e9fdff; stroke-width:2.2; opacity:.85; stroke-linejoin:miter; }
@@ -129,16 +130,6 @@ button { cursor:pointer; }
 @keyframes flow { to { stroke-dashoffset:-47; } }
 @keyframes arc { 0% { opacity:0; } 12% { opacity:1; } 40% { opacity:.25; } 55% { opacity:.9; } 100% { opacity:0; } }
 
-.subtitle {
-  display:flex; align-items:baseline; gap:18px; flex-wrap:wrap;
-  margin:18px 0 0 6px;
-}
-.subtitle .zh {
-  font-size:clamp(30px,4.6vw,54px); font-weight:800; letter-spacing:.42em; line-height:1.1;
-  color:var(--text);
-  text-shadow:0 0 22px rgba(57,230,255,.35);
-}
-.subtitle .era { font-family:var(--font-mono); font-size:13px; color:var(--muted); letter-spacing:.06em; }
 .tagline { margin:20px 0 0 6px; max-width:34em; color:var(--muted); font-size:16px; line-height:1.75; }
 .tagline b { color:var(--text); font-weight:600; }
 .title-actions { display:flex; flex-wrap:wrap; gap:12px; margin:34px 0 0 6px; }
@@ -700,7 +691,6 @@ button { cursor:pointer; }
   .title-screen { grid-template-columns:1fr; padding:72px 20px 48px; gap:8px; align-content:start; }
   .title-art { order:-1; }
   .title-art svg { width:min(62vw, 240px); }
-  .subtitle .zh { letter-spacing:.3em; }
   .title-actions .btn { flex:1 1 auto; }
   /* the whole portrait stands above the card: an imported picture is never covered (CONTRACT §12) */
   .dlg-portrait { width:96px; height:96px; position:absolute; top:-96px; left:8px; }
@@ -749,10 +739,12 @@ button { cursor:pointer; }
   .tut-bubble { padding:7px 12px 7px; font-size:14px; line-height:1.5; }
   .tut-bubble .txt { margin-top:2px; }
   .tut-bubble .acts { margin-top:4px; gap:6px; }
-  /* the buttons keep the 40 px of every upright phone (f5 OR-3): the bubble is still clear of the tools …
-     except on the narrowest phones (320×568), where the text takes a line more and the taller bubble would
-     reach the toolbar on two steps (f5 repair NP-4) */
-  @media (max-width:339px) { .tut-bubble .btn-sm { min-height:34px; } }
+  /* Keep the two actions and the status on one row above the tool bar on narrow phones. */
+  @media (max-width:359px) {
+    .tut-bubble { padding-block:5px; line-height:1.45; }
+    .tut-bubble .acts { gap:4px; }
+    .tut-bubble .btn-sm { padding-inline:5px; font-size:13px; }
+  }
 }
 
 /* short screens (a phone on its side): the result card reaches the top of the screen, where the HUD buttons

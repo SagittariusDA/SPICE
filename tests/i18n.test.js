@@ -54,7 +54,7 @@ test('I18N: a language file translates its keys; every other key falls back to C
   assert.equal(G.TIERS.find((t) => t.id === 'mos').name, 'Transistors');
   assert.equal(G.LIB.NMOS.name, 'N-type transistor');
   assert.equal(G.CHARACTERS.delta.title, 'Former general');
-  assert.match(G.STORY.prologue[0].text, /^The Static Age/);
+  assert.match(G.STORY.prologue[0].text, /^The air always carries/);
   assert.match(G.STORY.prologue[1].text, /Latot la Noitcif 搞出/);
   // and back: the Chinese text is the one the game started with
   G.I18N.setLang('zh-CN');
@@ -350,7 +350,7 @@ test('export --lang: what a language still lacks; nothing when it is whole', () 
   assert.equal(todo.count, SRC.list.length - Object.keys(EN.en.strings).length);
   const first = JSON.parse(todo.files[Object.keys(todo.files)[0]]);
   assert.equal(first.for, 'en');
-  assert.ok(first.glossary_so_far && first.glossary_so_far['静电纪元'] === 'Static Age', 'the glossary so far goes with the rest');
+  assert.ok(first.glossary_so_far && first.glossary_so_far['晶体管'] === 'transistor', 'the glossary so far goes with the rest');
   assert.ok(!Object.keys(first.strings).some((k) => /^ui\.title\.start#/.test(k)));
   // a new language: everything
   assert.equal(I.exportTodo('ja', SRC, { dir }).count, SRC.list.length);
@@ -404,9 +404,13 @@ test('round trip: export → an answer for every key → check → merge → bui
 });
 
 // ------------------------------------------------------------------------------------------ the build
-test('build: without a language file the game has Chinese alone; the repository ships none', () => {
-  assert.deepEqual(I.langFiles(), [], 'text/i18n/ holds no translation yet (a real one comes from the owner)');
-  assert.deepEqual(B.i18nPacks(B.assemble(), { quiet: true }), {});
+test('build: without a language file the game has Chinese alone', () => {
+  assert.deepEqual(B.i18nPacks(B.assemble(), { quiet: true, i18nDir: tmp() }), {});
+});
+
+test('i18n: display and audio settings are exported for language packs', () => {
+  const keys = ['master', 'music', 'effects', 'resolution', 'auto', 'resolutionDesc'].map(k => 'ui.settings.' + k);
+  keys.forEach(k => assert.ok(SRC.byKey[k] && SRC.byKey[k].zh, k));
 });
 
 test('build: a file with errors stops the build and says which file; warnings do not', () => {

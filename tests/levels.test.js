@@ -575,7 +575,7 @@ test('dialogue and story lines: known speakers, short lines', () => {
   for (const lv of L().filter(isSide)) assert.ok(!lv.dialogueBefore.length && !lv.dialogueAfter.length, lv.id + ': a side level plays no dialogue');
   const S = SPICE.STORY;
   assert.equal(S.title, 'SPICE');
-  assert.equal(S.subtitle, '静电纪元');
+  assert.equal(S.subtitle, undefined);
   checkLines(S.prologue, 'prologue');
   for (const t of ['mos', 'gate', 'adder']) {
     checkLines(S.tierIntro[t], 'tierIntro.' + t);

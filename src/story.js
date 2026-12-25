@@ -1,9 +1,9 @@
-/* SPICE：静电纪元 — story adapter. All narrative text lives in text/story.zh-CN.json (format: docs/CONTRACT.md §10);
+/* SPICE — story adapter. All narrative text lives in text/story.zh-CN.json (format: docs/CONTRACT.md §10);
  * this file only turns that text pack into the shapes the game uses:
  *   SPICE.TIERS       [{ id, name, era, mode, blurb }]          (tier order and modes are code, kept here)
  *   SPICE.CHARACTERS  { key: { name, title, color } }            (colors are code, kept here)
  *   SPICE.LEVEL_STORY { [levelId]: { client, brief, dialogueBefore, dialogueAfter, fact } }   (side levels: no dialogue)
- *   SPICE.STORY       { title, subtitle, prologue, tierIntro, tierOutro, epilogue }
+ *   SPICE.STORY       { title, prologue, tierIntro, tierOutro, epilogue }
  * src/levels.js merges LEVEL_STORY into SPICE.LEVELS.
  * Where the text comes from: the browser build inlines the JSON as SPICE.STORY_TEXT (build.js) before this file;
  * under Node this file requires it. That file is the only text the game shows: nothing stored in the browser
@@ -67,8 +67,7 @@
     tierOutro[tm[0]] = lines(t.outro);
   });
   SPICE.STORY = {
-    title: str(pack.game && pack.game.title),
-    subtitle: str(pack.game && pack.game.subtitle),
+    title: 'SPICE',
     prologue: lines(pack.prologue),
     tierIntro: tierIntro,
     tierOutro: tierOutro,

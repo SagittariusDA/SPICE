@@ -1,4 +1,4 @@
-/* SPICE：静电纪元 — transition.js (v1.1)
+/* SPICE — transition.js (v1.1)
  * SPICE.Transition: the little scene between two levels. The solved board (a canvas copy from
  * ed.snapshot()) shrinks into a chip, turns into the part the player has just built and lands on that
  * part's button in the next level's 零件栏.
@@ -295,7 +295,7 @@
       const arc = Math.min(46, dist * 0.12);
 
       const cv = document.createElement('canvas');
-      let k = clamp(window.devicePixelRatio || 1, 1, 3);
+      let k = SPICE.Display ? SPICE.Display.scale() : clamp(window.devicePixelRatio || 1, 1, 3);
       if (vw * vh * k * k > MAX_PIXELS) k = Math.max(1, Math.sqrt(MAX_PIXELS / (vw * vh)));
       cv.width = Math.max(1, Math.round(vw * k)); cv.height = Math.max(1, Math.round(vh * k));
       layer.appendChild(cv);

@@ -769,7 +769,7 @@ describe('toNetlist', () => {
   it('switch mode matches the contract example (mos-4)', () => {
     const n = SPICE.toNetlist(LV_INV, CMOS_INV);
     assert.equal(n.header, [
-      '* SPICE：静电纪元 —— 晶体管 04 · CMOS 反相器',
+      '* SPICE —— 晶体管 04 · CMOS 反相器',
       '* 晶体管级网表（开关模型），由画布自动生成',
       'VDD vdd 0 DC 5',
       'VA A 0 DC 0            ; 输入 A：测试时在 0V / 5V 之间切换',
@@ -783,7 +783,7 @@ describe('toNetlist', () => {
   it('gate mode matches the contract example (gate-5)', () => {
     const n = SPICE.toNetlist(LV_XOR, XOR4);
     assert.equal(n.header, [
-      '* SPICE：静电纪元 —— 门电路 05 · 异或门',
+      '* SPICE —— 门电路 05 · 异或门',
       '* 门级网表：每个 X 实例调用一个已造好的子电路',
       '.SUBCKT GATE5 A B Y',
     ].join('\n'));
@@ -853,15 +853,15 @@ describe('toNetlist', () => {
     assert.equal(n.footer, '.PRINT DC V(Y) V(Z)\n.END');
     const ha = mkLevel({ id: 'add-1', tier: 'adder', num: 1, title: '一加一等于十', outputs: ['S', 'C'], palette: ['HA'] });
     const h = SPICE.toNetlist(ha, circuit([{ id: 'X1', type: 'HA' }], [['IN:A.P', 'X1.A'], ['IN:B.P', 'X1.B'], ['X1.S', 'OUT:S.P'], ['X1.C', 'OUT:C.P']]));
-    assert.equal(h.header.split('\n')[0], '* SPICE：静电纪元 —— 半加器 01 · 一加一等于十');
+    assert.equal(h.header.split('\n')[0], '* SPICE —— 半加器 01 · 一加一等于十');
     assert.equal(h.header.split('\n')[2], '.SUBCKT ADD1 A B S C');
     // v1.3 U4: a side level's number reads like its header (「02 · 支线 1」), never 2.1; the .SUBCKT name stays an identifier
     const side = mkLevel({ id: 'gate-7s1', tier: 'gate', num: 7.1, side: 1, parent: 'gate-7', title: '换道', palette: ['MUX'] });
     const sh = SPICE.toNetlist(side, circuit([], [])).header.split('\n');
-    assert.equal(sh[0], '* SPICE：静电纪元 —— 门电路 07 · 支线 1 · 换道');
+    assert.equal(sh[0], '* SPICE —— 门电路 07 · 支线 1 · 换道');
     assert.equal(sh[2].split(' ').slice(0, 2).join(' '), '.SUBCKT GATE7S1');
     const side3 = mkLevel({ id: 'mos-3s3', tier: 'mos', num: 3.3, side: 3, parent: 'mos-3', title: '往哪边拉' });
-    assert.equal(SPICE.toNetlist(side3, circuit([], [])).header.split('\n')[0], '* SPICE：静电纪元 —— 晶体管 03 · 支线 3 · 往哪边拉');
+    assert.equal(SPICE.toNetlist(side3, circuit([], [])).header.split('\n')[0], '* SPICE —— 晶体管 03 · 支线 3 · 往哪边拉');
     assert.equal(h.body, 'X1 A B S C HA');
   });
 

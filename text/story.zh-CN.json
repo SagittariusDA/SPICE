@@ -1,11 +1,10 @@
 {
-  "_readme": "《SPICE：静电纪元》的全部剧情文本。改写方法见 text/README.md；格式说明见 docs/CONTRACT.md §10。",
+  "_readme": "《SPICE》的全部剧情文本。改写方法见 text/README.md，格式说明见 docs/CONTRACT.md §10。",
   "format": "spice-story-text",
   "version": 1,
   "lang": "zh-CN",
   "game": {
-    "title": "SPICE",
-    "subtitle": "静电纪元"
+    "title": "SPICE"
   },
   "characters": {
     "delta": {
@@ -112,7 +111,7 @@
     }
   },
   "prologue": [
-    { "who": "narrator", "text": "静电纪元。空气里总带点电，街上放眼过去全是爆炸头。" },
+    { "who": "narrator", "text": "空气里总带点电，街上放眼过去全是爆炸头。" },
     { "who": "narrator", "text": "Latot la Noitcif 搞出量子无线充电以后，墙上的插头全拆光了。" },
     { "who": "narrator", "text": "路灯、牙刷、泡泡座椅全隔空取电。用了多少，上面全记着。" },
     { "who": "narrator", "text": "Δ 曾替 Rewop 当将军，倒戈护着老百姓，硬把计划拖了好几年。" },

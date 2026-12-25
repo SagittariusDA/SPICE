@@ -219,7 +219,7 @@ async function u4(browser) {
     const foot = await page.textContent('[data-testid=title-foot]');
     const n = await dbg(page, () => ({ main: SPICE.MAIN_LEVELS.length, side: SPICE.LEVELS.length - SPICE.MAIN_LEVELS.length, v: SPICE.UI.version }));
     check(n.v === '1.4.0' && /v1\.4(?!\d)/.test(foot), 'V: SPICE.UI.version is 1.4.0 and the title footer says v1.4 (v1.4: the version moved on)', [n.v, foot]);
-    check(foot.indexOf('共 ' + n.main + ' 关主线') >= 0 && (n.side ? foot.indexOf(n.side + ' 关支线练习') >= 0 : !/支线/.test(foot)), 'V: the footer counts the levels of the build (' + n.main + ' + ' + n.side + ')', foot);
+    check(foot.endsWith('主线 ' + n.main + ' 关' + (n.side ? '，支线 ' + n.side + ' 关' : '')) && (n.side || !/支线/.test(foot)), 'V: the footer counts the levels of the build (' + n.main + ' + ' + n.side + ')', foot);
   } catch (e) { check(false, 'U4 / V threw', String(e && e.stack || e)); }
   await o.done();
 }

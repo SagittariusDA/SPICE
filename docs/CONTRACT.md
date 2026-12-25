@@ -1,4 +1,4 @@
-# SPICE：静电纪元 — MVP interface contract (v1)
+# SPICE — MVP interface contract (v1)
 
 This file is the single source of truth shared by every module. If you need something the
 contract does not define, choose the simplest thing that keeps every other module working,
@@ -42,7 +42,7 @@ alu-1 … alu-7, gate mode: 4-bit adder, subtractor, comparator, 2-bit multiplie
 
 Browser load order (build.js): `i18n/zh-CN.js`, the language files (`text/i18n/<lang>.json`, inlined as `SPICE.I18N_PACKS`, §14), `i18n.js`, `logic.js`, `levels/_lib.js`, every `levels/<id>.js` (any order: the
 assembler sorts them), the story text (`text/story.zh-CN.json`, inlined as `SPICE.STORY_TEXT`), `textpack.js`,
-`story.js`, `levels.js`, `editor.js`, `portraits.js`, the art data (`art/<slot>.<ext>` inlined as `SPICE.ART`, `art/mirror.txt` as `SPICE.ART_FLIP`, §12), `artpack.js`, `transition.js`, `ui.js` (v1.1 files: §11).
+`story.js`, `levels.js`, the optional panorama and dialogue backgrounds (`SPICE.MEDIA`), `media.js`, `editor.js`, `portraits.js`, the art data (`art/<slot>.<ext>` inlined as `SPICE.ART`, `art/mirror.txt` as `SPICE.ART_FLIP`, §12), `artpack.js`, `transition.js`, `ui.js` (v1.1 files: §11).
 CSS: `style.css`, then every `src/styles/*.css` in name order (one file per feature). Level designers and the story writer
 can work in parallel because each owns separate files. No ES modules, no
 external libraries, no network requests, no external fonts. Everything is plain ES2020 scripts.
@@ -191,7 +191,7 @@ the body gets a **zero-volt source** line (the standard SPICE way to short two n
 
 Switch-mode example (`mos-4`):
 ```
-* SPICE：静电纪元 —— 晶体管 04 · CMOS 反相器
+* SPICE —— 晶体管 04 · CMOS 反相器
 * 晶体管级网表（开关模型），由画布自动生成
 VDD vdd 0 DC 5
 VA A 0 DC 0            ; 输入 A：测试时在 0V / 5V 之间切换
@@ -209,7 +209,7 @@ and `vdd` for PMOS. Resistors: `R<n> n1 n2 10k`. Locked components are printed i
 
 Gate-mode example (`gate-5` XOR):
 ```
-* SPICE：静电纪元 —— 门电路 05 · 异或门
+* SPICE —— 门电路 05 · 异或门
 * 门级网表：每个 X 实例调用一个已造好的子电路
 .SUBCKT GATE5 A B Y
 ```
@@ -230,7 +230,7 @@ its `X` line: inputs, `→`, outputs); `.SUBCKT …`; locked parts. Rule for "bi
 MAJ, HA and FA have at most three, so the headers of tiers 1–3 are what they were in v1.3.
 Example (`alu-2`, rails, one ADD4 and four NOT):
 ```
-* SPICE：静电纪元 —— 运算器 02 · 减法器
+* SPICE —— 运算器 02 · 减法器
 * 门级网表：每个 X 实例调用一个已造好的子电路
 * vdd = 常量 1，0 = 常量 0
 * ADD4: A3 A2 A1 A0 B3 B2 B1 B0 CIN → COUT S3 S2 S1 S0
@@ -379,7 +379,7 @@ SPICE.LEVELS = [ {
   fact: '…'                                    // short real-history note shown on the result screen
 } ];
 SPICE.CHARACTERS = { delta:{name:'Δ', title:'前将军', color:'#ffb627'}, xiaofu:{…}, rewop:{…}, latot:{…}, narrator:{name:'', title:'旁白', color:'#8b97bd'} };
-SPICE.STORY = { title:'SPICE', subtitle:'静电纪元', prologue:[…], tierIntro:{mos:[…],gate:[…],adder:[…]}, tierOutro:{…}, epilogue:[…] };
+SPICE.STORY = { title:'SPICE', prologue:[…], tierIntro:{mos:[…],gate:[…],adder:[…]}, tierOutro:{…}, epilogue:[…] };
 ```
 
 **Hints (v1.1):**
@@ -593,12 +593,12 @@ Must degrade silently to a CSS gradient if WebGL is unavailable, and respect `pr
 ## 8. UI (ui.js, style.css, index.html)
 
 `src/index.html` is a template: `<!doctype html>`, `<meta charset="utf-8">`, viewport meta, title
-`SPICE：静电纪元`, the placeholders `<!--@STYLE-->` (in head) and `<!--@SCRIPTS-->` (end of body),
+`SPICE`, the placeholders `<!--@STYLE-->` (in head) and `<!--@SCRIPTS-->` (end of body),
 and `<canvas id="fx-bg"></canvas><div id="app"></div><canvas id="fx-top"></canvas>`. ui.js boots on
 `DOMContentLoaded` via `SPICE.UI.start(document.getElementById('app'))`.
 
 Stable test ids (`data-testid`), required:
-- title screen `title-screen`; buttons `start`, `open-levels`, `reset-progress` (only when the save holds something to
+- title screen `title-screen`; buttons `start`, `open-levels`, `title-settings`, `reset-progress` (only when the save holds something to
   clear: a passed level, a seen scene, a saved board or a revealed hint; since v1.1 round 4, r4-result)
 - level select `level-select`; one button per level `level-<id>` (disabled when locked), side levels too (v1.2: a
   main level with side levels is a `.lvl-cell` holding its `.lvl-btn` chip and a `.side-row` of `.side-btn` nodes);
@@ -670,7 +670,7 @@ Behaviour:
     alu-7, 18 after a failure on a row that was not shown).
   - A run on a long table: see §11 'Run pacing' (the shown rows are played, the summary row is marked
     「其余 n 行全部通过」, a failing row that the table did not show is added as `truth-row-<i>` before the summary row).
-- Persistence: `localStorage['spice.save.v1']` = `{version:1, done:{[id]:{stars, metrics}}, circuits:{[id]: playerCircuit}, seen:{[key]:true}, hints:{[id]: revealedCount}, settings:{sound:true, textSpeed:'normal'}}` (settings since v1.1: see §11). The player's language is `localStorage['spice.lang.v1']` (§14), not part of the save: 清除进度 keeps it. Two sibling keys are not part of the save and survive 清除进度: `spice.text.v1` (an imported story text, §10) and `spice.art.v1` (imported art, §12).
+- Persistence: `localStorage['spice.save.v1']` = `{version:1, done:{[id]:{stars, metrics}}, circuits:{[id]: playerCircuit}, seen:{[key]:true}, hints:{[id]: revealedCount}, settings:{sound:true, textSpeed:'normal', master:85, music:55, effects:85, resolution:'auto'}}` (settings since v1.1: see §11). The player's language is `localStorage['spice.lang.v1']` (§14), not part of the save: 清除进度 keeps it. Two sibling keys are not part of the save and survive 清除进度: `spice.text.v1` (an imported story text, §10) and `spice.art.v1` (imported art, §12).
   `hints` (since the v1.1 fixes) = how many hints the player has revealed on each level; a save without it loads as `{}`,
   and a count is read as 0…the level's number of hints (only a finite number counts; any other value reads as 0). `loadSave` normalises what it reads: `done` keeps only entries
   that are objects, with `stars` cut to 0–3 (so the totals never pass 3 a level), anything else is dropped.
@@ -733,7 +733,7 @@ is `{ "who": <character key>, "text": <string> }`):
 {
   "_readme": "…",                       // keys starting with _ are notes: ignored by the game
   "format": "spice-story-text", "version": 1, "lang": "zh-CN",
-  "game": { "title": "SPICE", "subtitle": "静电纪元" },
+  "game": { "title": "SPICE" },
   "characters": { "delta": { "name": "Δ", "title": "前将军" }, "xiaofu": {…}, "rewop": {…}, "latot": {…}, "narrator": { "name": "", "title": "旁白" } },
   "tiers": { "mos": { "name", "era", "blurb", "intro": [lines], "outro": [lines] }, "gate": {…}, "adder": {…} },
   "prologue": [lines],
@@ -743,7 +743,7 @@ is `{ "who": <character key>, "text": <string> }`):
 ```
 
 - `src/story.js` maps it to the runtime shapes: `levels[id].before/after` → `dialogueBefore/dialogueAfter`,
-  `tiers[id].intro/outro` → `STORY.tierIntro/tierOutro`, `game` → `STORY.title/subtitle`.
+  `tiers[id].intro/outro` → `STORY.tierIntro/tierOutro`, `game` → `STORY.title`.
 - Fixed keys: character keys `delta xiaofu rewop latot narrator`; tier keys `mos gate adder alu` (v1.4: `alu`). **Level ids (v1.2) are
   not a fixed list**: they are the ids of the built-in text, `TextPack.levelIds(base?, opts?)`, in play order
   (`TextPack.LEVEL_IDS`; `MAIN_LEVEL_IDS` for the main path). An id is `<mos|gate|add|alu>-<n>` for a main level and
@@ -920,11 +920,15 @@ built-in text and writes `text/story.zh-CN.json`, pretty-printed; nothing is wri
 
 ## 11. v1.1 interfaces between modules
 
-- **Settings** (ui.js): HUD gear button `open-settings` next to `open-manual` and `mute`; overlay `settings`
+- **Settings** (ui.js) open from `title-settings` or the HUD gear button `open-settings` next to `open-manual` and `mute`; overlay `settings`
   (✕, Esc, backdrop close). Sections: 文字速度 (`text-speed-slow|normal|fast|instant`), 声音 (mirrors `mute`),
   剧情回顾 (not while a dialogue is open). v1.2: the sections 剧情文本 and 立绘 of v1.1 are gone (§10, §12): 设置 changes
   nothing about the text or the pictures, the 说明 names neither, and `UI.start()` calls `SPICE.TextPack.dropStored()`
   and `SPICE.ArtPack.dropStored()` (what v1.1 stored is removed, no toast).
+  The three sliders `volume-master`, `volume-music`, `volume-effects` store 0–100. The first and third control sound effects.
+  The music slider stores a preference for future releases. The build excludes the soundtrack.
+  `resolution` selects auto, 720, 1080, 1440 or 2160 by short edge. `SPICE.Display.scale()` controls canvas pixels
+  independently from pointer coordinates and CSS layout. The limit is 10 MP per surface, with a 5760 px maximum edge.
   `save.settings.textSpeed` ∈ `slow|normal|fast|instant`, default `normal` (= the v1.0 timing: 26 ms a character,
   150 ms after punctuation; slow ×1.8, fast ×0.45, instant = the whole line at once). 清除进度 keeps settings.
 - **Dialogue review** (ui.js): button 「回看」 `dialogue-log` in the dialogue overlay (this scene's lines so far);
@@ -1357,7 +1361,7 @@ the part library of logic.js. New: every string of the interface and of the logi
 | --- | --- |
 | `ui.*`, `manual.*`, `editor.*` | interface (ui.js, editor.js), from the table |
 | `logic.*`, `net.*`, `sim.*`, `run.*`, `netlist.*`, `list.*` | messages of logic.js (netlist errors, simulation, test rows), the comment lines of the generated netlist, separators |
-| `game.subtitle`, `char.<who>.name|title`, `tier.<id>.name|era|blurb` | story.js data |
+| `char.<who>.name|title`, `tier.<id>.name|era|blurb` | story.js data |
 | `part.<TYPE>.name|tip` | `SPICE.LIB[TYPE].name|desc` |
 | `level.<id>.title|client|brief|goal|fact`, `level.<id>.hints.<n>`, `level.<id>.tutorial.<n>` | level data (n from 1) |
 | `story.<scene>.<n>` | a dialogue line; scene = `prologue`, `epilogue`, `tier.<id>.intro|outro`, `<levelId>.before|after` |

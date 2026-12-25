@@ -1,5 +1,5 @@
 {
-  "_readme": "《SPICE：静电纪元》要翻译的全部文字。\"strings\" 里每一条：键（# 后面是校验码，连同键原样抄回）→ { \"zh\": 中文原文, \"where\": 显示在哪, \"who\": 谁说的, \"max\": 建议的最大宽度（汉字算 2 格，字母算 1 格）, \"note\": 给译者的话 }。翻译方法见 text/i18n/PROMPT-translate.md；交回的格式：{ \"format\": \"spice-i18n\", \"version\": 1, \"lang\": \"…\", \"strings\": { \"键#校验码\": \"译文\" } }。",
+  "_readme": "《SPICE》要翻译的全部文字。\"strings\" 里每一条：键（# 后面是校验码，连同键原样抄回）→ { \"zh\": 中文原文, \"where\": 显示在哪, \"who\": 谁说的, \"max\": 建议的最大宽度（汉字算 2 格，字母算 1 格）, \"note\": 给译者的话 }。翻译方法见 text/i18n/PROMPT-translate.md；交回的格式：{ \"format\": \"spice-i18n\", \"version\": 1, \"lang\": \"…\", \"strings\": { \"键#校验码\": \"译文\" } }。",
   "format": "spice-i18n-source",
   "version": 1,
   "lang": "zh-CN",

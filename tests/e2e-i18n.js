@@ -89,7 +89,7 @@ async function chineseOnly(browser) {
     if (only) {
       check((await state(page)).lang === 'zh-CN', 'an English browser gets Chinese when the build has nothing else');
       check(await htmlLang(page) === 'zh-CN', '<html lang> is zh-CN', await htmlLang(page));
-      check(await page.title() === 'SPICE：静电纪元', 'the page title is the Chinese one', await page.title());
+      check(await page.title() === 'SPICE', 'the page title is SPICE', await page.title());
       check(await text(page, T('start')) === '开始游戏', 'the title screen is Chinese', await text(page, T('start')));
       check(await stored(page) === null, 'nothing is stored about the language');
       await page.click(T('open-settings'));
@@ -101,7 +101,7 @@ async function chineseOnly(browser) {
       check(sec && sec.first, '设置 has the 语言 section, first', sec);
       check(sec && sec.opts.join() === 'zh-CN=简体中文' && sec.value === 'zh-CN', 'its list holds 简体中文 alone', sec && sec.opts);
       check(sec && /语言/.test(sec.text) && /Language/.test(sec.text), 'the section is named 语言 and Language', sec && sec.text);
-      check(sec && /现在只有简体中文/.test(sec.text), 'it says the other languages are being translated', sec && sec.text);
+      check(sec && /现在只有简体中文/.test(sec.text), 'it shows the language currently available', sec && sec.text);
       await shot(page, 'zh-settings');
       await page.click(T('settings-close'));
       await page.click(T('open-manual'));
@@ -169,7 +169,7 @@ async function sample(browser) {
     check(opts.every(o => o.lang === o.v), 'each name carries its lang attribute', opts);
     check(opts[0].sel, 'the current language is selected');
     check(!opts.some(o => /pseudo/i.test(o.v + o.t)), 'the test language is not in the list');
-    check(/选好马上生效/.test(await text(page, T('settings-lang-sec'))), 'the section explains what the choice does');
+    check(/立即切换/.test(await text(page, T('settings-lang-sec'))), 'the section explains what the choice does');
     check(await page.evaluate(() => !document.querySelector('[data-testid=settings] input[type=file], [data-testid=settings] textarea, [data-testid=settings] [contenteditable]')), '设置 has no way to type or load a text');
 
     // --- switch: at once, 设置 stays open, in English where the sample has it
@@ -185,16 +185,16 @@ async function sample(browser) {
     const secText = await text(page, T('settings-lang-sec'));
     check(/^Language/.test(secText) && !/Language\s*Language/.test(secText), 'the section is named “Language” once', secText);
     check(/文字速度|Text speed/.test(await text(page, T('settings'))), 'the rest of 设置 is there');
-    check(await text(page, T('settings') + ' .set-sec:nth-child(2) h3') === EN['ui.settings.speed'], '“Text speed” is English');
-    check(HAN.test(await text(page, T('settings') + ' .set-sec:nth-child(2) .set-desc')), 'what the sample lacks is Chinese (the description under it)');
+    check(await text(page, T('settings') + ' .set-sec:has([data-testid=text-speed-normal]) h3') === EN['ui.settings.speed'], '“Text speed” is English');
+    check(HAN.test(await text(page, T('settings') + ' .set-sec:has([data-testid=text-speed-normal]) .set-desc')), 'what the sample lacks is Chinese (the description under it)');
     check(await htmlLang(page) === 'en', '<html lang> is en', await htmlLang(page));
-    check(await page.title() === EN['ui.doc.title'], 'the page title is English', await page.title());
+    check(await page.title() === 'SPICE', 'switching languages preserves the title SPICE', await page.title());
     check(await stored(page) === 'en', 'the choice is stored as spice.lang.v1');
     check(await page.evaluate(() => localStorage.getItem('spice.save.v1')) === saveBefore, 'the save is not touched');
     await shot(page, 'en-settings');
     await page.click(T('settings-close'));
     check(await text(page, T('start')) === EN['ui.title.start'], 'the title screen behind is English: “Start game”', await text(page, T('start')));
-    check(await text(page, '.subtitle .zh') === EN['ui.title.subtitle'], 'the subtitle is English', await text(page, '.subtitle .zh'));
+    check(!await page.$('.subtitle') && await page.getAttribute('.logo', 'aria-label') === 'SPICE', 'the game logo stands alone in every language');
     check(/^Start from a single transistor/.test(await text(page, '.tagline b')), 'the bold half of the tagline is bold and English', await text(page, '.tagline b'));
     check(HAN.test(await text(page, '.tagline')), 'the other half of the tagline (not in the sample) is Chinese');
     check(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--font-ui').indexOf('system-ui') === 0 || /^\s*system-ui/.test(getComputedStyle(document.documentElement).getPropertyValue('--font-ui'))), 'the font stack is the one for Latin text');
@@ -285,7 +285,7 @@ async function sample(browser) {
     await sleep(300);
     let d = (await state(page)).dialogue;
     check(d && d.index === 0, 'a switch during a dialogue keeps the line', d);
-    check(/^The Static Age\./.test(await text(page, '.dlg-text')), 'the line is now English', await text(page, '.dlg-text'));
+    check(/^The air always carries/.test(await text(page, '.dlg-text')), 'the line is now English', await text(page, '.dlg-text'));
     check(await text(page, T('dialogue-next')) === EN['ui.dlg.next'] && await text(page, T('dialogue-skip')) === EN['ui.dlg.skip'], 'its buttons are “Next” and “Skip”');
     await page.click(T('dialogue-next'));
     await sleep(200);
@@ -405,7 +405,8 @@ async function pseudo(browser) {
       await page.click(T('story-log-close'));
       await page.click(T('open-settings')); await page.waitForSelector(T('settings'));
       await look('settings');
-      check(await page.evaluate(() => [...document.querySelector('[data-testid=settings-lang]').options].map(o => o.value).join()) === 'xx-pseudo,zh-CN', sname + ': while it is on, the test language is in the list (so the list shows the truth)');
+      check(await page.evaluate(() => [...document.querySelector('[data-testid=settings-lang]').options].map(o => o.value).join() ===
+        ['xx-pseudo', ...SPICE.I18N.languages().map(l => l.id)].join()), sname + ': the test language appears before every bundled language');
       await page.click(T('settings-close'));
       await page.click(T('open-manual')); await page.waitForSelector(T('manual'));
       await look('manual-play');

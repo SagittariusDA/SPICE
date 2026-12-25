@@ -1,4 +1,4 @@
-/* SPICE：静电纪元 — i18n.js: the game's languages (v1.3, docs/CONTRACT.md §14).
+/* SPICE — i18n.js: the game's languages (v1.3, docs/CONTRACT.md §14).
  *
  * Chinese is the source. It stays where it is written: the interface strings in src/i18n/zh-CN.js (a keyed
  * table), the level texts in src/levels/<id>.js, the story in text/story.zh-CN.json and text/side-*.json, the
@@ -13,7 +13,7 @@
  *   SPICE.I18N.localize()       write the current language into SPICE.LEVELS / TIERS / CHARACTERS / STORY / LIB
  *   SPICE.I18N.entries(SPICE)   every translatable string of the game: [{ key, zh, kind, ... }] (the export tool)
  *
- * Keys: ui.* manual.* logic.* net.* sim.* run.* netlist.* list.* (the table), game.* char.<who>.* tier.<id>.*
+ * Keys: ui.* manual.* logic.* net.* sim.* run.* netlist.* list.* (the table), char.<who>.* tier.<id>.*
  * part.<TYPE>.name|tip, level.<id>.title|goal|client|brief|fact|hints.<n>|tutorial.<n>,
  * story.<scene>.<n> (scene: prologue, epilogue, tier.<id>.intro|outro, <level id>.before|after; n counts from 1).
  *
@@ -148,7 +148,6 @@
       out.push(e);
     };
     const st = S.STORY || {};
-    add('game.subtitle', st, 'subtitle', { kind: 'game' });
     Object.keys(S.CHARACTERS || {}).forEach(function (k) {
       add('char.' + k + '.name', S.CHARACTERS[k], 'name', { kind: 'char', who: k });
       add('char.' + k + '.title', S.CHARACTERS[k], 'title', { kind: 'char', who: k });

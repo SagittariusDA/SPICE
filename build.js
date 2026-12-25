@@ -32,7 +32,22 @@ function levelFiles(opts) {
     .forEach(f => extra.push('@file:' + path.join(dir, f))));
   return own.concat(extra);
 }
-const scripts = (opts) => ['i18n/zh-CN.js', '@i18n-packs', 'i18n.js', 'logic.js', 'levels/_lib.js', ...levelFiles(opts), '@story-text', 'textpack.js', 'story.js', 'levels.js', 'editor.js', 'portraits.js', '@art', 'artpack.js', 'transition.js', 'ui.js'];
+const scripts = (opts) => ['i18n/zh-CN.js', '@i18n-packs', 'i18n.js', 'logic.js', 'levels/_lib.js', ...levelFiles(opts), '@story-text', 'textpack.js', 'story.js', 'levels.js', '@media', 'media.js', 'editor.js', 'portraits.js', '@art', 'artpack.js', 'transition.js', 'ui.js'];
+
+// Keep file:// play fully offline. Only compressed backgrounds go into the release.
+function mediaData(opts) {
+  const url = (file, mime) => 'data:' + mime + ';base64,' + fs.readFileSync(file).toString('base64');
+  const art = opts.artDir || ART_DIR;
+  const picture = (file) => {
+    const p = path.join(art, file);
+    return fs.existsSync(p) ? url(p, 'image/webp') : '';
+  };
+  return {
+    title: picture('posters/SPICE-Title-16x9.webp'),
+    skyline: picture('scenes/skyline.webp'),
+    workshop: picture('scenes/workshop.webp')
+  };
+}
 
 // The built-in story text: text/story.zh-CN.json with the side levels' text (text/side-*.json, partial packs with
 // client / brief / fact per side level, CONTRACT §13) merged over it in name order; opts.extraText adds more such
@@ -163,6 +178,7 @@ function assemble(opts) {
 
 const GENERATED = { '@art': 'art/<slot>.<ext>', '@story-text': 'text/story.zh-CN.json (+ text/side-*.json)', '@i18n-packs': 'text/i18n/<lang>.json' };
 function read(name, opts) {
+  if (name === '@media') return dataScript('MEDIA', mediaData(opts));
   if (name.indexOf('@file:') === 0) return fs.readFileSync(name.slice(6), 'utf8'); // a fixture level file
   if (name === '@story-text') return dataScript('STORY_TEXT', opts.text);
   if (name === '@i18n-packs') return dataScript('I18N_PACKS', opts.i18n);
@@ -206,6 +222,7 @@ function build(opts) {
   html = html.replace('<!--@STYLE-->', () => '<style>\n' + css + '\n</style>')
              .replace('<!--@SCRIPTS-->', () => js);
   fs.mkdirSync(path.dirname(out), { recursive: true });
+  html = html.replace(/\r\n/g, '\n');
   fs.writeFileSync(out, html);
   if (!opts.quiet) console.log('built ' + path.relative(__dirname, out) + ' (' + (Buffer.byteLength(html) / 1024).toFixed(1) + ' KiB)');
   return out;

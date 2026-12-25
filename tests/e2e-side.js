@@ -287,7 +287,8 @@ async function main() {
       old.hints[game.main[1].id] = 2;
       const { ctx, page } = await open(browser, 1280, 800, false, 'fast=1', 'C-old', old);
       const st = await state(page);
-      check(JSON.stringify(st.save) === JSON.stringify(old), 'the save loads as it was: done, stars, metrics, saved boards, hints, seen scenes, settings', { got: st.save, want: old });
+      const migrated = { ...old, settings: { ...old.settings, master: 85, music: 55, effects: 85, resolution: 'auto' } };
+      check(JSON.stringify(st.save) === JSON.stringify(migrated), 'v1 progress and preferences survive with only the new settings defaulted', { got: st.save, want: migrated });
       check(await page.evaluate(() => /继续游戏/.test(document.querySelector('[data-testid=start]').textContent)), 'the title offers 「继续游戏」');
       const wantOpen = game.all.filter(l => (l.side == null ? mainIdx(l.id) <= mainIdx(through) + 1 : mainIdx(l.parent) <= mainIdx(through))).map(l => l.id);
       check(st.unlocked.join() === wantOpen.join(), 'open levels: the main path as before, plus the side levels of the homes already passed', { got: st.unlocked, want: wantOpen });

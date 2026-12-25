@@ -1,4 +1,4 @@
-/* SPICE：静电纪元 — ui.js (ui agent)
+/* SPICE — ui.js (ui agent)
  * Screens, panels, netlist panel, truth table, tutorial overlay, dialogue, result, manual, saves, sound.
  * Talks to logic.js / levels.js / editor.js only through the contract (docs/CONTRACT.md).
  */
@@ -178,16 +178,24 @@
 
   // ------------------------------------------------------------------ sound
   const Sound = {
+    mix() {
+      const p = S.save.settings;
+      if (this.master) this.master.gain.setTargetAtTime(p.sound ? .55 * p.master * p.effects / 10000 : 0, this.ctx.currentTime, .012);
+    },
     ctx: null, master: null,
     unlock() {
-      if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {}); return; }
+      if (this.ctx) {
+        if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+        return;
+      }
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return;
       try {
         this.ctx = new AC();
         this.master = this.ctx.createGain();
-        this.master.gain.value = 0.55;
+        this.master.gain.value = 0;
         this.master.connect(this.ctx.destination);
+        this.mix();
       } catch (e) { this.ctx = null; }
     },
     ok() { return S.save && S.save.settings.sound && this.ctx && this.ctx.state === 'running'; },
@@ -239,8 +247,11 @@
 
   // ------------------------------------------------------------------ icons
   const IC = {
+    grid: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
+    monitor: '<rect x="2" y="4" width="20" height="13" rx="2"/><path d="M12 17v3M7 21h10"/>',
     back: '<path d="M15 5l-7 7 7 7"/>',
     play: '<path d="M7 4.5v15l12-7.5z" fill="currentColor" stroke="none"/>',
+    textSpeed: '<path d="M3 7V5h14v2m-7-2v14m-4 0h8m2-8 4 3-4 3"/>',
     trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/>',
     eraser: '<path d="M4 20h9M9.6 16.4 4.6 11.4a1.6 1.6 0 0 1 0-2.2l5.8-5.8a1.6 1.6 0 0 1 2.2 0l6.8 6.8a1.6 1.6 0 0 1 0 2.2L14 17.8M8 8l7 7"/>',
     fit: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
@@ -391,12 +402,13 @@
     { x: 340, d: 'M80 14H18V110H80M18 62H66', pads: [[80, 14], [80, 110], [66, 62]], anchors: [[18, 14], [18, 62], [18, 110]] },
   ];
   function logoSvg() {
-    let s = '<svg class="logo" viewBox="-8 -4 448 132" role="img" aria-label="SPICE">' +
+    let s = '<svg class="logo" translate="no" viewBox="-8 -4 448 132" role="img" aria-label="SPICE">' +
       '<defs><linearGradient id="traceGrad" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="124"><stop offset="0" stop-color="#9ff6ff"/><stop offset=".5" stop-color="#39e6ff"/><stop offset="1" stop-color="#1a86c8"/></linearGradient>' +
       '<filter id="logoBlur" filterUnits="userSpaceOnUse" x="-60" y="-60" width="600" height="260"><feGaussianBlur stdDeviation="6"/></filter>' +
       '<filter id="logoGlow" filterUnits="userSpaceOnUse" x="-60" y="-60" width="600" height="260"><feGaussianBlur stdDeviation="2.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>';
     LOGO.forEach(L => {
       s += '<g transform="translate(' + L.x + ' 0)">' +
+        '<path class="trace-base" d="' + L.d + '"/>' +
         '<path class="trace-glow" d="' + L.d + '"/>' +
         '<path class="trace" d="' + L.d + '"/>' +
         '<path class="trace-core" d="' + L.d + '"/>' +
@@ -489,7 +501,7 @@
   }
   function toggleMute() {
     S.save.settings.sound = !S.save.settings.sound;
-    persist(); updateMute();
+    persist(); updateMute(); Sound.mix();
     Sound.unlock(); Sound.play('click');
   }
 
@@ -505,7 +517,7 @@
     resetBtn.addEventListener('click', () => {
       // one tap clears at once (no blocking confirm); the toast offers an undo for a few seconds
       const before = clone(S.save);
-      S.save = defaultSave(); S.save.settings.sound = before.settings.sound; S.save.settings.textSpeed = before.settings.textSpeed; persist();
+      S.save = defaultSave(); S.save.settings = before.settings; persist();
       Sound.play('delete');
       showTitle();
       toast(tx('ui.title.resetDone'), { action: tx('ui.undo'), ms: 6000, fn: () => {
@@ -519,17 +531,18 @@
     const el = h('section', { class: 'title-screen', testid: 'title-screen' },
       h('div', { class: 'title-left' },
         h('div', { html: logoSvg() }),
-        h('div', { class: 'subtitle' }, h('span', { class: 'zh', text: tx('ui.title.subtitle') })),
         h('p', { class: 'tagline' },
           rich(tx('ui.title.tagline1')), h('br'), rich(tx('ui.title.tagline2'))),
         h('div', { class: 'title-actions' },
           h('button', { class: 'btn btn-primary btn-lg', testid: 'start', html: icon('play') + '<span>' + esc(tx(anyProgress ? 'ui.title.continue' : 'ui.title.start')) + '</span>', onclick: onStart }),
-          h('button', { class: 'btn btn-lg', testid: 'open-levels', text: tx('ui.title.levels'), onclick: () => { Sound.play('click'); showSelect(); } }),
+          h('button', { class: 'btn btn-lg', testid: 'open-levels', onclick: () => { Sound.play('click'); showSelect(); } }, iconEl('grid'), tx('ui.title.levels')),
+          h('button', { class: 'btn btn-lg', testid: 'title-settings', 'aria-haspopup': 'dialog', onclick: e => { Sound.play('click'); openSettings(e.currentTarget); } }, iconEl('gear'), tx('ui.settings.title')),
           canClear ? h('div', { class: 'reset-row' }, resetBtn) : null)),
       h('div', { class: 'title-art', 'aria-hidden': 'true', html: deltaArt() }),
       h('div', { class: 'title-foot', testid: 'title-foot', text: tx(sideLevels().length ? 'ui.title.footSide' : 'ui.title.foot', { ver: VERSION_LABEL, main: mainLevels().length, side: sideLevels().length }) }));
     mount(el);
     fx('setMood', 'calm');
+    SPICE.Display.attach(el);
     startLogoFx(el);
   }
   function onStart() {
@@ -556,7 +569,7 @@
         SL.length ? h('span', { class: 'total side-total', testid: 'side-total', 'aria-label': tx('ui.select.sideTotalAria', { got: sideGot, total: SL.length * 3 }), text: tx('ui.select.sideTotal', { got: sideGot, total: SL.length * 3 }) }) : null,
         h('button', { class: 'btn btn-sm sel-story', testid: 'open-story-log', html: icon('scroll') + '<span>' + esc(tx('ui.storyLog.title')) + '</span>', onclick: e => { Sound.play('click'); openStoryLog(e.currentTarget); } })),
       h('p', { class: 'sel-intro', text: tx('ui.select.intro') + (SL.length ? tx('ui.select.introSide') : '') }));
-    tiers().forEach(t => {
+    tiers().forEach((t, index) => {
       const ls = L.filter(l => l.tier === t.id);
       if (!ls.length) return;
       const tierLocked = !isOpen(ls[0]);
@@ -594,12 +607,14 @@
         cell.appendChild(list);
         row.appendChild(cell);
       });
-      el.appendChild(h('div', { class: 'tier' + (tierLocked ? ' locked' : '') },
+      el.appendChild(h('div', { class: 'tier' + (tierLocked ? ' locked' : ''), 'data-tier': t.id },
         h('div', { class: 'tier-info' },
+          h('div', { class: 'tier-index', 'aria-hidden': 'true', text: pad2(index + 1) + '  /  ' + t.id.toUpperCase() }),
           h('h2', null, h('span', { class: 'pad' + (tierLocked ? '' : ' amber') }), t.name),
           h('div', { class: 'era', text: t.era || '' }),
           t.blurb ? h('p', { text: t.blurb }) : null,
-          h('div', { class: 'tier-stars', text: '★ ' + tg + ' / ' + ls.length * 3 })),
+          h('div', { class: 'tier-stars' }, '★ ' + tg + ' / ' + ls.length * 3,
+            h('span', { class: 'tier-meter', 'aria-hidden': 'true' }, h('i', { style: { width: tg / (ls.length * 3) * 100 + '%' } })))),
         row));
     });
     if (S.save.seen.epilogue) {
@@ -736,7 +751,7 @@
     const de = document.documentElement;
     de.lang = I18N.htmlLang();
     de.setAttribute('data-lang', I18N.lang);
-    document.title = tx('ui.doc.title');
+    document.title = 'SPICE';
     de.style.setProperty('--t-boss', JSON.stringify(tx('ui.boss')));
   }
   // The player picked a language in 设置: the game's data is written in that language (I18N.setLang), then
@@ -747,6 +762,7 @@
     I18N.setLang(id, { save: true });
     applyDocLang();
     const settingsOpen = !!S.setEl;
+    const fromTitle = settingsOpen && S.setOpener !== S.gearBtn;
     closeSettings(true); closeManual(true); closeStoryLog(true);
     if (S.dlg && S.dlg.logEl) closeDialogueLog();
     dismissToast(); PartTip.hide();
@@ -769,7 +785,7 @@
       showDialogueLine();
     }
     if (settingsOpen) {
-      openSettings();
+      openSettings(fromTitle ? S.host.querySelector('[data-testid="title-settings"]') : null);
       const sel = S.setEl && S.setEl.querySelector('[data-testid="settings-lang"]');
       if (sel) { try { sel.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
     }
@@ -2667,7 +2683,7 @@
     const okBtn = h('button', { class: 'btn btn-primary btn-lg', testid: 'end-levels', text: tx('ui.title.levels'), onclick: () => { Sound.play('click'); close(); } });
     const card = h('div', { class: 'res-card end-card', role: 'dialog', 'aria-modal': 'true', 'aria-label': tx('ui.end.title') },
       h('div', { class: 'res-top' },
-        h('div', { class: 'k', text: tx('ui.end.kicker', { ver: VERSION_LABEL }) }),
+        h('div', { class: 'k', text: 'SPICE · ' + tx('ui.end.kicker', { ver: VERSION_LABEL }) }),
         h('h2', { text: tx('ui.end.title') })),
       h('div', { class: 'end-total', testid: 'end-total', 'aria-label': tx('ui.end.totalAria', { got: got, total: total }) },
         h('span', { class: 'st', 'aria-hidden': 'true', html: starSvg(true) }), h('b', { text: String(got) }), h('span', { class: 'of', text: '/ ' + total })),
@@ -2863,7 +2879,14 @@
       if (!seg || !Array.isArray(seg.lines) || !seg.lines.length) return;
       if (!replay && seg.key && S.save.seen[seg.key]) return;
       if (!replay && seg.key) keys.push(seg.key);
-      seg.lines.forEach(ln => queue.push(Object.assign(normLine(ln), { src: ln })));
+      // The prologue moves underground once the first broadcast is over.
+      let city = seg.key === 'prologue';
+      seg.lines.forEach((ln, i) => {
+        const line = normLine(ln);
+        const skyline = city || line.who === 'rewop' || (seg.key === 'epilogue' && i === seg.lines.length - 1);
+        queue.push(Object.assign(line, { src: ln, scene: seg.key, artwork: skyline ? 'skyline' : 'workshop' }));
+        if (line.who === 'rewop') city = false;
+      });
     });
     if (!queue.length) return Promise.resolve();
     closeDialogue();
@@ -2908,6 +2931,7 @@
   }
   function showDialogueLine() {
     const D = S.dlg, ln = D.queue[D.i];
+    SPICE.Display.attach(D.el.firstElementChild, ln.artwork);
     const C = obj(SPICE.CHARACTERS)[ln.who] || null;
     // a speaker's portrait is built once per scene and put back when that speaker talks again (showFace)
     let narr = ln.who === 'narrator' || !C;
@@ -3060,8 +3084,13 @@
     const fit = all.filter(t => t.length >= 8 && t.length <= 26);
     return fit[0] || all[0] || motto;
   }
-  function openSettings() {
+  function resolutionDescription() {
+    const scale = SPICE.Display.scale();
+    return tx('ui.settings.resolutionDesc', { w: Math.round(innerWidth * scale), h: Math.round(innerHeight * scale) });
+  }
+  function openSettings(opener) {
     if (S.setEl) { closeSettings(); return; }
+    S.setOpener = opener || S.gearBtn;
     dismissToast();
     const P = { timer: 0, text: previewLine() };
     const delta = obj(SPICE.CHARACTERS).delta || { name: 'Δ', color: '#ffb627' };
@@ -3101,6 +3130,35 @@
       h('span', { class: 'sw-track' }, h('span', { class: 'sw-knob' })), h('span', { class: 'sw-label', text: tx(S.save.settings.sound ? 'ui.switch.on' : 'ui.switch.off') }));
     S.soundSwitch = sw;
 
+    const settings = S.save.settings;
+    const volumes = ['master', 'music', 'effects'].map(key => {
+      const value = h('span', { class: 'volume-value', 'aria-hidden': 'true' });
+      const slider = h('input', { type: 'range', min: 0, max: 100, step: 1, value: settings[key],
+        testid: 'volume-' + key, 'aria-label': tx('ui.settings.' + key) });
+      function paint() {
+        value.textContent = slider.value + '%';
+        slider.style.setProperty('--fill', value.textContent);
+        slider.setAttribute('aria-valuetext', value.textContent);
+      }
+      slider.addEventListener('input', () => {
+        settings[key] = slider.valueAsNumber;
+        paint(); Sound.mix(); persist();
+      });
+      slider.addEventListener('change', () => { if (key !== 'music') Sound.play('wire'); });
+      paint();
+      return h('label', { class: 'volume-line' }, h('span', { text: tx('ui.settings.' + key) }), slider, value);
+    });
+    const resolutionInfo = h('p', { class: 'set-desc', testid: 'resolution-info', text: resolutionDescription() });
+    const resolution = h('select', { class: 'set-lang', testid: 'resolution', 'aria-label': tx('ui.settings.resolution') },
+      SPICE.Display.modes.map(mode => h('option', { value: mode, selected: settings.resolution === mode,
+        text: mode === 'auto' ? tx('ui.settings.auto') : (Number(mode) * 16 / 9) + ' × ' + mode })));
+    resolution.addEventListener('change', () => {
+      settings.resolution = resolution.value;
+      SPICE.Display.set(settings.resolution);
+      resolutionInfo.textContent = resolutionDescription();
+      fx('resize'); edCall('resize'); persist(); Sound.play('click');
+    });
+
     // 剧情回顾 is not offered while a dialogue is on screen (回看 is there; a replay would cut the scene short)
     const logBtn = S.dlg ? null : h('button', { class: 'btn btn-sm', testid: 'settings-story-log', html: icon('scroll') + '<span>' + esc(tx('ui.storyLog.title')) + '</span>', onclick: () => { Sound.play('click'); closeSettings(true); openStoryLog(S.gearBtn); } });
 
@@ -3120,18 +3178,22 @@
 
     const close = h('button', { class: 'icon-btn', testid: 'settings-close', 'aria-label': tx('ui.settings.close'), html: icon('close'), onclick: () => { Sound.play('click'); closeSettings(); } });
     const card = h('div', { class: 'set-card' },
-      h('div', { class: 'man-head' }, h('h2', { text: tx('ui.settings.title') }), close),
+      h('div', { class: 'man-head' }, h('h2', null, iconEl('gear'), tx('ui.settings.title')), close),
       h('div', { class: 'set-body' },
         langSec,
+        h('section', { class: 'set-sec set-row' },
+          h('div', null, h('h3', null, iconEl('monitor'), tx('ui.settings.resolution')),
+            resolutionInfo), resolution),
+        h('section', { class: 'set-sec mixer' },
+          h('div', { class: 'set-row' }, h('div', null, h('h3', null, iconEl('sound'), tx('ui.settings.sound')),
+            h('p', { class: 'set-desc', text: tx('ui.settings.soundDesc') })), sw),
+          volumes),
         h('section', { class: 'set-sec' },
-          h('h3', { text: tx('ui.settings.speed') }),
+          h('h3', null, iconEl('textSpeed'), tx('ui.settings.speed')),
           h('p', { class: 'set-desc', text: tx('ui.settings.speedDesc') }),
           seg, preview, speedNote),
-        h('section', { class: 'set-sec set-row' },
-          h('div', null, h('h3', { text: tx('ui.settings.sound') }), h('p', { class: 'set-desc', text: tx('ui.settings.soundDesc') })),
-          sw),
         logBtn ? h('section', { class: 'set-sec set-row' },
-          h('div', null, h('h3', { text: tx('ui.storyLog.title') }), h('p', { class: 'set-desc', text: tx('ui.settings.storyLogDesc') })),
+          h('div', null, h('h3', null, iconEl('scroll'), tx('ui.storyLog.title')), h('p', { class: 'set-desc', text: tx('ui.settings.storyLogDesc') })),
           logBtn) : null));
     const el = h('div', { class: 'overlay set', testid: 'settings', role: 'dialog', 'aria-modal': 'true', 'aria-label': tx('ui.settings.title') }, h('div', { class: 'backdrop', onclick: () => closeSettings() }), card);
     S.overlays.appendChild(el);
@@ -3147,7 +3209,7 @@
     if (noFocus) return;
     // back to what is on top now: the dialogue (Space / Enter must carry on with it, not reopen 设置), else the gear
     const D = S.dlg;
-    const back = D ? (D.logEl ? D.logEl.querySelector('[data-testid="dialogue-log-close"]') : D.next) : S.gearBtn;
+    const back = D ? (D.logEl ? D.logEl.querySelector('[data-testid="dialogue-log-close"]') : D.next) : S.setOpener;
     if (back) { try { back.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
   }
 
@@ -3229,7 +3291,7 @@
     const el = S.logEl;
     if (!el || S.dlg) return;
     el.hidden = true;
-    await playDialogue([{ lines: sc.lines }], { replay: true });
+    await playDialogue([{ key: sc.key, lines: sc.lines }], { replay: true });
     if (S.logEl !== el) return; // closed meanwhile (the player left the screen)
     el.hidden = false;
     if (btn && btn.isConnected) { try { btn.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
@@ -4222,6 +4284,7 @@
   }
   let resizeTimer = 0;
   function onResize() {
+    if (S.setEl) S.setEl.querySelector('[data-testid=resolution-info]').textContent = resolutionDescription();
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(() => { updateTabs(); edCall('resize'); placeTutorial(); markRowEnds(); placeFail(); layoutCards(); }, 80);
   }
@@ -4232,6 +4295,7 @@
     S.started = true;
     S.app = appEl || document.getElementById('app');
     S.save = loadSave();
+    SPICE.Display.configure(S.save.settings);
     // the language: ?lang= (tests), the player's choice, the browser's languages, Chinese (I18N.init)
     try { I18N.init({ query: params.get('lang'), languages: navigator.languages && navigator.languages.length ? [].slice.call(navigator.languages) : [navigator.language] }); } catch (e) { warn('I18N.init failed', e); }
     applyDocLang();
@@ -4242,8 +4306,9 @@
     try {
       if (SPICE.FX && typeof SPICE.FX.init === 'function') SPICE.FX.init(document.getElementById('fx-bg'), document.getElementById('fx-top'));
     } catch (e) { warn('FX.init failed', e); }
-    document.addEventListener('pointerdown', () => Sound.unlock(), true);
-    document.addEventListener('keydown', () => Sound.unlock(), true);
+    const unlockAudio = () => Sound.unlock();
+    document.addEventListener('pointerdown', unlockAudio, true);
+    document.addEventListener('keydown', unlockAudio, true);
     document.addEventListener('keydown', onKey);
     window.addEventListener('resize', onResize);
     window.addEventListener('scroll', selectScrolled, { passive: true });

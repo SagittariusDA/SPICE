@@ -1,4 +1,4 @@
-/* SPICE：静电纪元 — story text packs (docs/CONTRACT.md §10).
+/* SPICE — story text packs (docs/CONTRACT.md §10).
  * SPICE.TextPack: validate / merge / stringify / parseLoose / summarize a text pack (the format of
  * text/story.zh-CN.json). The game shows only the built-in text (build.js inlines the file); these functions
  * serve the build and tools/check-text.js, which check a text, read a model's raw answer and merge a partial
@@ -312,7 +312,8 @@
         Object.keys(pack.game).forEach((k) => { if (GAME_FIELDS.indexOf(k) < 0) unknownKey('game.' + k, k, GAME_FIELDS); });
         GAME_FIELDS.forEach((f) => {
           if (has(pack.game, f)) checkText('game.' + f, pack.game[f], '游戏' + (f === 'title' ? '标题' : '副标题'));
-          else missing('game.' + f, '游戏' + (f === 'title' ? '标题' : '副标题'));
+          // Old packs may still contain a subtitle. It is no longer required or displayed.
+          else if (f === 'title') missing('game.title', '游戏标题');
         });
       }
     } else missing('game', ' "game"');

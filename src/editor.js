@@ -1,4 +1,4 @@
-/* SPICE：静电纪元 — editor.js (editor agent)
+/* SPICE — editor.js (editor agent)
  *
  *   SPICE.Editor : Canvas 2D schematic editor            (docs/CONTRACT.md §7)
  *   SPICE.FX     : WebGL background + top effects layer  (docs/CONTRACT.md §7)
@@ -728,7 +728,7 @@
       const c = this.canvas;
       const W = Math.max(0, Math.round(c.clientWidth || this.container.clientWidth || 0));
       const H = Math.max(0, Math.round(c.clientHeight || this.container.clientHeight || 0));
-      const dpr = clamp(window.devicePixelRatio || 1, 1, 3);
+      const dpr = SPICE.Display ? SPICE.Display.scale() : clamp(window.devicePixelRatio || 1, 1, 3);
       if (W !== this.W || H !== this.H || dpr !== this.dpr) {
         this.W = W; this.H = H; this.dpr = dpr;
         c.width = Math.max(1, Math.round(W * dpr));
@@ -3061,7 +3061,7 @@
     function resize() {
       if (!S) return;
       const vw = Math.max(1, window.innerWidth || 1), vh = Math.max(1, window.innerHeight || 1);
-      const dpr = window.devicePixelRatio || 1;
+      const dpr = SPICE.Display ? SPICE.Display.scale() : window.devicePixelRatio || 1;
       if (S.bg) {
         let sc = 0.5 * Math.min(dpr, 2);
         const maxPx = 1.4e6;
@@ -3083,6 +3083,7 @@
     }
 
     const api = {
+      resize,
       init(bgCanvas, topCanvas, opts) {
         if (!HAS_DOM) return false;
         if (S) api.destroy();

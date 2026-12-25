@@ -101,11 +101,14 @@ const faceInfo = page => page.evaluate(() => {
 });
 const titleInfo = page => page.evaluate(() => {
   const t = document.querySelector('.title-art');
+  const cv = document.querySelector('.panorama .cityscape');
+  const panorama = cv && { w: cv.clientWidth, h: cv.clientHeight,
+    painted: cv.getContext('2d').getImageData(Math.floor(cv.width / 2), Math.floor(cv.height / 2), 1, 1).data[3] > 0 };
   if (!t) return null;
   const w = t.querySelector('.ap-title'), img = t.querySelector('.ap-title .ap-img'), back = t.querySelector('.ap-title > svg');
   const r = w ? w.getBoundingClientRect() : null, cs = img ? getComputedStyle(img) : null;
   return {
-    builtin: !!t.querySelector('svg[data-portrait=title]'), pack: !!w, w: r ? Math.round(r.width) : 0, h: r ? Math.round(r.height) : 0,
+    panorama, builtin: !!t.querySelector('svg[data-portrait=title]'), pack: !!w, w: r ? Math.round(r.width) : 0, h: r ? Math.round(r.height) : 0,
     backdrop: back ? back.getAttribute('data-portrait') : null, bolts: back ? back.querySelectorAll('.bolt').length : 0, figureInBackdrop: back ? !!back.querySelector('.delta-idle') : null,
     loaded: img ? img.complete && img.naturalWidth > 0 : false, nw: img ? img.naturalWidth : 0, nh: img ? img.naturalHeight : 0, fit: cs ? cs.objectFit : null, pos: cs ? cs.objectPosition : null,
     flip: cs ? cs.transform : null, breathing: !!t.querySelector('.ap-title-fig.delta-idle'),
@@ -189,7 +192,9 @@ async function desktop(browser) {
     const ti = await titleInfo(page);
     check(ti.pack && ti.loaded && ti.nw === 1024 && ti.nh === 1280 && !ti.builtin, 'title: art/title.webp as it is (1024×1280), not the drawn figure', ti);
     check(ti.backdrop === 'title-backdrop' && ti.bolts === 2 && ti.figureInBackdrop === false, 'in front of the drawn backdrop: the Δ of traces and both arcs, no drawn figure', ti);
-    check(ti.w === 440 && ti.h === Math.round(440 * 380 / 320) && ti.fit === 'contain' && /100%$/.test(ti.pos), 'title box 440 px wide, the picture fitted inside and standing on the bottom edge', ti);
+    check(ti.panorama && ti.panorama.painted && ti.panorama.w === 1440 && ti.panorama.h === 900 && ti.w === 0 && ti.h === 0,
+      'the full canvas replaces the fallback title figure at 1440×900', ti);
+    check(ti.fit === 'contain' && /100%$/.test(ti.pos), 'the fallback fits the whole figure and anchors it to the bottom', ti);
     check(ti.breathing && ti.flip === 'none', 'the figure breathes (.delta-idle) and is not mirrored', ti.flip);
     await shot(page, 'desktop-1-title');
 
@@ -199,7 +204,7 @@ async function desktop(browser) {
       await page.waitForFunction(() => { const i = document.querySelector('.dlg-portrait .ap-img'); return i && i.complete; });
       const pi = await portraitInfo(page);
       check(pi.art === who && pi.src === 'build' && pi.kind === 'webp' && pi.loaded && pi.nw === 1024 && pi.nh === 1024, who + ': the dialogue box shows art/' + who + '.webp', pi);
-      check(pi.w === 168 && pi.h === 168 && pi.fit === 'contain' && /100%$/.test(pi.pos) && pi.iw === 168 && pi.ih === 168, who + ': 168×168 box, fitted inside, bottom-anchored', pi);
+      check(pi.w === 432 && pi.h === pi.w && pi.fit === 'contain' && /100%$/.test(pi.pos) && pi.iw === pi.w && pi.ih === pi.h, who + ': at 900 px tall the portrait fits its 48vh square, bottom-anchored', pi);
       check(!pi.svg && pi.inlineSvgInArt === 0, who + ': no drawn figure under or over the picture', pi);
       check(who === 'delta' ? pi.flip === MIRROR : pi.flip === 'none', who + (who === 'delta' ? ': mirrored (art/mirror.txt), so the figure faces the text' : ': not mirrored'), pi.flip);
       check(pi.lines === (who === 'rewop' || who === 'latot') && pi.hud === (who === 'rewop') && pi.rec === (who === 'rewop') && pi.holo === (who === 'latot'), who + ': ' + (who === 'rewop' ? 'scan lines, corner marks and the REC dot' : who === 'latot' ? 'scan lines and the hologram tint' : 'no broadcast or hologram effect'), pi);
@@ -376,7 +381,9 @@ async function noArt(browser) {
       await endDialogue(page);
     }
     check((await page.evaluate(() => document.querySelectorAll('img.ap-img').length)) === 0, 'no picture element anywhere');
-    check(fs.statSync(dist).size < fs.statSync(DIST).size / 2, 'and the page is less than half the size of the one with pictures (' + Math.round(fs.statSync(dist).size / 1024) + ' KiB)');
+    const compressedBytes = SLOTS.reduce((n, slot) => n + fs.statSync(path.join(ART, slot + '.webp')).size, 0);
+    check(fs.statSync(DIST).size - fs.statSync(dist).size >= compressedBytes * 4 / 3,
+      'the no-art build omits all base64 image bytes even when it still includes music');
     check(problems.length === 0, 'no art: no console errors, dialogs or network requests', problems);
   } finally { await ctx.close(); }
 }
@@ -392,7 +399,7 @@ async function phone(browser) {
     await ready(page);
     await page.waitForFunction(() => { const i = document.querySelector('.title-art .ap-title .ap-img'); return !!i && i.complete && i.naturalWidth > 0; }, null, { timeout: 10000 }).catch(() => {});
     const ti = await titleInfo(page);
-    check(ti.pack && ti.loaded && ti.w === 240 && ti.h === 285, 'the title figure box is 240×285 on the phone', ti);
+    check(ti.pack && ti.loaded && ti.w === 0 && ti.panorama && ti.panorama.painted && ti.panorama.w === 390 && ti.panorama.h >= 390, 'a full-width portrait crop replaces the title figure on the phone', ti);
     check(!(await sideScroll(page)), 'the title has no sideways scrolling');
     await shot(page, 'phone-1-title');
     for (const [level, who] of [['mos-1', 'xiaofu'], ['mos-1', 'delta'], ['add-2', 'rewop'], ['mos-5', 'latot']]) {
@@ -400,7 +407,7 @@ async function phone(browser) {
       await page.waitForFunction(() => { const i = document.querySelector('.dlg-portrait .ap-img'); return i && i.complete; });
       const pi = await portraitInfo(page);
       const b = await box(page, '.dlg-portrait'), card = await box(page, '.dlg-card');
-      check(pi.art === who && pi.src === 'build' && pi.w === 96 && pi.h === 96 && pi.loaded, who + ': 96×96 portrait on the phone', pi);
+      check(pi.art === who && pi.src === 'build' && pi.w === 304 && pi.h === pi.w && pi.loaded, who + ': the portrait uses 78vw on the phone', pi);
       check(b.y < card.y && b.y + b.h <= card.y + 20 && b.x >= 0 && b.x + b.w <= 390, who + ': the portrait sits above the dialogue card, not under it', { b, cardY: card.y });
       await shot(page, 'phone-2-dialogue-' + who);
       await endDialogue(page);
@@ -430,8 +437,8 @@ async function phone(browser) {
     await page.evaluate(() => SPICE.UI.debug.showTitle());
     await sleep(200);
     const tl = await titleInfo(page);
-    const tb = await box(page, '.title-art .ap-title');
-    check(tl.pack && tl.loaded && tb && tb.w > 60 && Math.abs(tb.w / tb.h - 320 / 380) < 0.02, 'landscape: the title figure box keeps 320:380', tb);
+    check(tl.pack && tl.loaded && tl.panorama && tl.panorama.painted && tl.panorama.w === 780 && tl.panorama.h === 390,
+      'landscape: the painting uses the full height and up to 2:1 width', tl);
     check(!(await sideScroll(page)), 'landscape: the title has no sideways scrolling');
     await shot(page, 'phone-5-landscape-title');
     check(problems.length === 0, 'phone: no console errors or network requests', problems);

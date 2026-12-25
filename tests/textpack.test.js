@@ -55,10 +55,10 @@ test('a full file must be complete: every missing piece is an error', () => {
   const p = clone(BASE);
   delete p.levels['gate-4']; delete p.levels['mos-1'].fact; delete p.levels['mos-2'].after;
   delete p.tiers.adder; delete p.tiers.mos.blurb; delete p.tiers.gate.outro;
-  delete p.characters.latot; delete p.characters.delta.title; delete p.prologue; delete p.game.subtitle;
+  delete p.characters.latot; delete p.characters.delta.title; delete p.prologue; delete p.game.title;
   const e = paths(TP.validate(p).errors);
   for (const want of ['levels.gate-4', 'levels.mos-1.fact', 'levels.mos-2.after', 'tiers.adder', 'tiers.mos.blurb',
-    'tiers.gate.outro', 'characters.latot', 'characters.delta.title', 'prologue', 'game.subtitle']) {
+    'tiers.gate.outro', 'characters.latot', 'characters.delta.title', 'prologue', 'game.title']) {
     assert.ok(e.includes(want), 'missing ' + want + ' is reported: ' + e.join(' | '));
   }
   // the same holes are fine in a partial pack

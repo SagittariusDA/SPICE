@@ -719,12 +719,12 @@ const noHScroll = page => page.evaluate(() => document.documentElement.scrollWid
 
     // ================================================================= dialogue text layout (K-X2), long names (phone-play-4)
     {
-      // a story whose prologue holds every line length from 14 to 44 characters: at any box width some of them
+      // a story whose prologue holds every line length from 14 to 60 characters: at any box width some of them
       // would end with one or two characters alone on the last row
       const pack = JSON.parse(fs.readFileSync(path.join(ROOT, 'text', 'story.zh-CN.json'), 'utf8'));
-      const filler = '静电纪元的空气里永远带着电所以人人都顶着一头蓬蓬的爆炸头走在街上谁也不觉得奇怪';
+      const filler = '静电纪元的空气里永远带着电所以人人都顶着一头蓬蓬的爆炸头走在街上谁也不觉得奇怪'.repeat(2);
       pack.prologue = [];
-      for (let n = 14; n <= 44; n++) pack.prologue.push({ who: n % 3 === 0 ? 'narrator' : n % 3 === 1 ? 'delta' : 'latot', text: filler.slice(0, n - 1) + '。' });
+      for (let n = 14; n <= 60; n++) pack.prologue.push({ who: n % 3 === 0 ? 'narrator' : n % 3 === 1 ? 'delta' : 'latot', text: filler.slice(0, n - 1) + '。' });
       const ORPHANS = () => {
         const P = /[，。！？：；、…—“”‘’（）()\s,.!?:;"']/;
         const rowsOf = el => { // the text of el, row by row
