@@ -28,6 +28,16 @@
   let context = null, bus = null, unlocked = false, volume = 0;
   let wanted = null, intensity = 1, movie = null, hidden = document.hidden;
   const players = [], positions = new Map(), failed = new Set();
+  // A rejected media play and a suspended audio context are independent gates.
+  // An explicit play action is only useful when the user actually wants sound.
+  let onBlocked = null;
+  function reportPlayback() {
+    if (!onBlocked) return;
+    const s = players.find(p => p.id && p.id === wanted);
+    onBlocked(!!(s && !movie && !hidden && volume && (s.blocked ||
+      (s.gain && (context.state === 'suspended' || context.state === 'interrupted')))));
+  }
+
   // One gain for master × music, then an independent envelope for each stream.
   // No decoded full-length AudioBuffers. Browsers without Web Audio use element volume.
   function route(el) {
@@ -73,6 +83,7 @@
     s.el.load();
     if (s.url) URL.revokeObjectURL(s.url);
     s.id = s.url = s.pending = null;
+    s.blocked = false;
     put(s, 0);
     if (s.gain) s.gain.gain.setValueAtTime(0, context.currentTime);
   }
@@ -90,11 +101,16 @@
   function play(s) {
     if (!s.el.paused || s.pending || !s.id) return;
     const ticket = s.pending = {};
-    const clear = () => { if (s.pending === ticket) s.pending = null; };
+    const settle = error => {
+      if (s.pending !== ticket) return;
+      s.pending = null;
+      s.blocked = !!(error && error.name === 'NotAllowedError');
+      reportPlayback();
+    };
     try {
       // A mobile browser may only accept play() on touchend. Retry on the next gesture.
-      Promise.resolve(s.el.play()).then(clear, clear);
-    } catch (_) { clear(); }
+      Promise.resolve(s.el.play()).then(() => settle(), settle);
+    } catch (error) { settle(error); }
   }
   function reconcile() {
     if (!unlocked || movie || hidden || !volume) return;
@@ -141,6 +157,7 @@
           bus = ctx.createGain();
           bus.gain.value = volume;
           bus.connect(ctx.destination);
+          ctx.addEventListener('statechange', reportPlayback);
         } catch (_) { bus = null; }
       }
       reconcile();
@@ -163,6 +180,7 @@
     for (const s of players) if (s.id) put(s, s.level);
     if (!volume) pauseSongs();
     else if (!old) reconcile();
+    reportPlayback();
   }
   // The movie's existing, sample-synchronised AAC soundtrack owns the bus exclusively.
   function beginFilm(video, id) {
@@ -189,9 +207,12 @@
     hidden = value;
     if (hidden) pauseSongs();
     else reconcile();
+    reportPlayback();
   }
   document.addEventListener('visibilitychange', () => visibility(document.hidden));
   window.addEventListener('pagehide', () => visibility(true));
   window.addEventListener('pageshow', () => visibility(document.hidden));
-  S.Music = { set, unlock, mix, beginFilm, endFilm, sourceURL };
+  S.Music = { set, unlock, mix, beginFilm, endFilm, sourceURL,
+    onBlocked(fn) { onBlocked = fn; reportPlayback(); }
+  };
 })(typeof window === 'undefined' ? null : window.SPICE);

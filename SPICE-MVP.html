@@ -3180,6 +3180,17 @@ body { background:radial-gradient(ellipse at 14% 0,#11284288,transparent 58%),ra
   background:#070f24;
 }
 .panorama .title-art { display:none; }
+/* Shown only when the browser needs input to start the title music. */
+.title-screen .music-enable {
+  position:absolute; z-index:3; top:max(10px, env(safe-area-inset-top));
+  right:calc(var(--hud-w) + 8px + env(safe-area-inset-right)); min-height:40px;
+  max-width:calc(100% - var(--hud-w) - 24px); color:var(--cyan);
+  background:rgba(7,18,38,.88); border-color:rgba(88,237,255,.46);
+}
+.title-screen .music-enable svg { width:16px; height:16px; }
+@media (min-width:820px) {
+  .title-screen .music-enable { min-height:44px; }
+}
 .panorama::before {
   content:''; position:absolute; z-index:1; inset:0; pointer-events:none;
   background:linear-gradient(0deg,#030819dc,transparent 19%),
@@ -3337,6 +3348,7 @@ html .title-screen .title-foot {
     // ---------------------------------------------------------------- title screen
     'ui.title.tagline1': '空气里全是静电，全知电网看得见每一块芯片。',
     'ui.title.tagline2': '<b>从一颗晶体管开始，</b>造一台它看不见的计算机。',
+    'ui.title.playMusic': '播放音乐',
     'ui.title.start': '开始游戏',
     'ui.title.continue': '继续游戏',
     'ui.title.levels': '选择关卡',
@@ -20886,6 +20898,16 @@ html .title-screen .title-foot {
   let context = null, bus = null, unlocked = false, volume = 0;
   let wanted = null, intensity = 1, movie = null, hidden = document.hidden;
   const players = [], positions = new Map(), failed = new Set();
+  // A rejected media play and a suspended audio context are independent gates.
+  // An explicit play action is only useful when the user actually wants sound.
+  let onBlocked = null;
+  function reportPlayback() {
+    if (!onBlocked) return;
+    const s = players.find(p => p.id && p.id === wanted);
+    onBlocked(!!(s && !movie && !hidden && volume && (s.blocked ||
+      (s.gain && (context.state === 'suspended' || context.state === 'interrupted')))));
+  }
+
   // One gain for master × music, then an independent envelope for each stream.
   // No decoded full-length AudioBuffers. Browsers without Web Audio use element volume.
   function route(el) {
@@ -20931,6 +20953,7 @@ html .title-screen .title-foot {
     s.el.load();
     if (s.url) URL.revokeObjectURL(s.url);
     s.id = s.url = s.pending = null;
+    s.blocked = false;
     put(s, 0);
     if (s.gain) s.gain.gain.setValueAtTime(0, context.currentTime);
   }
@@ -20948,11 +20971,16 @@ html .title-screen .title-foot {
   function play(s) {
     if (!s.el.paused || s.pending || !s.id) return;
     const ticket = s.pending = {};
-    const clear = () => { if (s.pending === ticket) s.pending = null; };
+    const settle = error => {
+      if (s.pending !== ticket) return;
+      s.pending = null;
+      s.blocked = !!(error && error.name === 'NotAllowedError');
+      reportPlayback();
+    };
     try {
       // A mobile browser may only accept play() on touchend. Retry on the next gesture.
-      Promise.resolve(s.el.play()).then(clear, clear);
-    } catch (_) { clear(); }
+      Promise.resolve(s.el.play()).then(() => settle(), settle);
+    } catch (error) { settle(error); }
   }
   function reconcile() {
     if (!unlocked || movie || hidden || !volume) return;
@@ -20999,6 +21027,7 @@ html .title-screen .title-foot {
           bus = ctx.createGain();
           bus.gain.value = volume;
           bus.connect(ctx.destination);
+          ctx.addEventListener('statechange', reportPlayback);
         } catch (_) { bus = null; }
       }
       reconcile();
@@ -21021,6 +21050,7 @@ html .title-screen .title-foot {
     for (const s of players) if (s.id) put(s, s.level);
     if (!volume) pauseSongs();
     else if (!old) reconcile();
+    reportPlayback();
   }
   // The movie's existing, sample-synchronised AAC soundtrack owns the bus exclusively.
   function beginFilm(video, id) {
@@ -21047,11 +21077,14 @@ html .title-screen .title-foot {
     hidden = value;
     if (hidden) pauseSongs();
     else reconcile();
+    reportPlayback();
   }
   document.addEventListener('visibilitychange', () => visibility(document.hidden));
   window.addEventListener('pagehide', () => visibility(true));
   window.addEventListener('pageshow', () => visibility(document.hidden));
-  S.Music = { set, unlock, mix, beginFilm, endFilm, sourceURL };
+  S.Music = { set, unlock, mix, beginFilm, endFilm, sourceURL,
+    onBlocked(fn) { onBlocked = fn; reportPlayback(); }
+  };
 })(typeof window === 'undefined' ? null : window.SPICE);
 
 </script>
@@ -31683,9 +31716,18 @@ html .title-screen .title-foot {
         if (S.resultEl) level = .48;
       } else if (S.screen === 'title') {
         track = 'opening'; level = 1;
+        const p = S.save.settings;
+        // Ask on the very first title frame. A browser can grant playback before
+        // any input. Muted saves and zero-volume music remain dormant.
+        if (p.sound && p.master && p.music) unlockAudio();
       } else track = 'theme';
       SPICE.Music.set(track, level);
     });
+  }
+
+  function unlockAudio() {
+    Sound.unlock();
+    SPICE.Music.unlock(Sound.ctx);
   }
 
   const Sound = {
@@ -31697,7 +31739,7 @@ html .title-screen .title-foot {
     ctx: null, master: null,
     unlock() {
       if (this.ctx) {
-        if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+        if (this.ctx.state === 'suspended' || this.ctx.state === 'interrupted') this.ctx.resume().catch(() => {});
         return;
       }
       const AC = window.AudioContext || window.webkitAudioContext;
@@ -32074,6 +32116,8 @@ html .title-screen .title-foot {
           h('button', { class: 'btn btn-lg', testid: 'title-settings', 'aria-haspopup': 'dialog', onclick: e => { Sound.play('click'); openSettings(e.currentTarget); } }, iconEl('gear'), tx('ui.settings.title')),
           canClear ? h('div', { class: 'reset-row' }, resetBtn) : null)),
       h('div', { class: 'title-art', 'aria-hidden': 'true', html: deltaArt() }),
+      h('button', { class: 'btn btn-sm music-enable', testid: 'music-enable', hidden: true, onclick: unlockAudio },
+        iconEl('play'), tx('ui.title.playMusic')),
       h('div', { class: 'title-foot', testid: 'title-foot', text: tx(sideLevels().length ? 'ui.title.footSide' : 'ui.title.foot', { ver: VERSION_LABEL, first: played[0].name, last: played[played.length - 1].name, main: mainLevels().length, side: sideLevels().length })
         .replace(/(\s)·/g, '$1\u2060·') }));   // (a row of the footer never begins with the dot between two parts)
     mount(el);
@@ -36800,9 +36844,16 @@ html .title-screen .title-foot {
     try {
       if (SPICE.FX && typeof SPICE.FX.init === 'function') SPICE.FX.init(document.getElementById('fx-bg'), document.getElementById('fx-top'));
     } catch (e) { warn('FX.init failed', e); }
-    const unlockAudio = () => { Sound.unlock(); SPICE.Music.unlock(Sound.ctx); };
+    SPICE.Music.onBlocked(blocked => {
+      const play = S.host.querySelector('[data-testid="music-enable"]');
+      if (play) play.hidden = !blocked;
+    });
     document.addEventListener('click', unlockAudio, true);
     document.addEventListener('pointerdown', unlockAudio, true);
+    // Touch browsers may only grant activation on release, even on a tap that
+    // does not synthesize a click. Keep the retry in the input event itself.
+    document.addEventListener('pointerup', unlockAudio, true);
+    document.addEventListener('touchend', unlockAudio, { capture: true, passive: true });
     document.addEventListener('keydown', unlockAudio, true);
     document.addEventListener('pointerdown', () => { byTab = false; }, true);
     document.addEventListener('keydown', clockKey, true);

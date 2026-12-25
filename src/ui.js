@@ -256,9 +256,18 @@
         if (S.resultEl) level = .48;
       } else if (S.screen === 'title') {
         track = 'opening'; level = 1;
+        const p = S.save.settings;
+        // Ask on the very first title frame. A browser can grant playback before
+        // any input. Muted saves and zero-volume music remain dormant.
+        if (p.sound && p.master && p.music) unlockAudio();
       } else track = 'theme';
       SPICE.Music.set(track, level);
     });
+  }
+
+  function unlockAudio() {
+    Sound.unlock();
+    SPICE.Music.unlock(Sound.ctx);
   }
 
   const Sound = {
@@ -270,7 +279,7 @@
     ctx: null, master: null,
     unlock() {
       if (this.ctx) {
-        if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+        if (this.ctx.state === 'suspended' || this.ctx.state === 'interrupted') this.ctx.resume().catch(() => {});
         return;
       }
       const AC = window.AudioContext || window.webkitAudioContext;
@@ -647,6 +656,8 @@
           h('button', { class: 'btn btn-lg', testid: 'title-settings', 'aria-haspopup': 'dialog', onclick: e => { Sound.play('click'); openSettings(e.currentTarget); } }, iconEl('gear'), tx('ui.settings.title')),
           canClear ? h('div', { class: 'reset-row' }, resetBtn) : null)),
       h('div', { class: 'title-art', 'aria-hidden': 'true', html: deltaArt() }),
+      h('button', { class: 'btn btn-sm music-enable', testid: 'music-enable', hidden: true, onclick: unlockAudio },
+        iconEl('play'), tx('ui.title.playMusic')),
       h('div', { class: 'title-foot', testid: 'title-foot', text: tx(sideLevels().length ? 'ui.title.footSide' : 'ui.title.foot', { ver: VERSION_LABEL, first: played[0].name, last: played[played.length - 1].name, main: mainLevels().length, side: sideLevels().length })
         .replace(/(\s)·/g, '$1\u2060·') }));   // (a row of the footer never begins with the dot between two parts)
     mount(el);
@@ -5373,9 +5384,16 @@
     try {
       if (SPICE.FX && typeof SPICE.FX.init === 'function') SPICE.FX.init(document.getElementById('fx-bg'), document.getElementById('fx-top'));
     } catch (e) { warn('FX.init failed', e); }
-    const unlockAudio = () => { Sound.unlock(); SPICE.Music.unlock(Sound.ctx); };
+    SPICE.Music.onBlocked(blocked => {
+      const play = S.host.querySelector('[data-testid="music-enable"]');
+      if (play) play.hidden = !blocked;
+    });
     document.addEventListener('click', unlockAudio, true);
     document.addEventListener('pointerdown', unlockAudio, true);
+    // Touch browsers may only grant activation on release, even on a tap that
+    // does not synthesize a click. Keep the retry in the input event itself.
+    document.addEventListener('pointerup', unlockAudio, true);
+    document.addEventListener('touchend', unlockAudio, { capture: true, passive: true });
     document.addEventListener('keydown', unlockAudio, true);
     document.addEventListener('pointerdown', () => { byTab = false; }, true);
     document.addEventListener('keydown', clockKey, true);

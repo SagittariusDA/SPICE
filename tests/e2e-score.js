@@ -14,7 +14,12 @@ const problems = [];
 
 function listen() {
   // Check the actual audio graph, not the name of the song the UI *wanted* to play.
-  const streams = new Set(), blobs = new Map(), buses = [];
+  const streams = new Set(), blobs = new Map(), buses = [], attempts = [];
+  const play = HTMLMediaElement.prototype.play;
+  HTMLMediaElement.prototype.play = function (...args) {
+    if (this instanceof HTMLAudioElement) attempts.push(navigator.userActivation.hasBeenActive);
+    return play.apply(this, args);
+  };
   const make = URL.createObjectURL, remove = URL.revokeObjectURL, connect = AudioNode.prototype.connect;
   URL.createObjectURL = function (blob) { const url = make.call(this, blob); blobs.set(url, blob.size); return url; };
   URL.revokeObjectURL = function (url) { blobs.delete(url); remove.call(this, url); };
@@ -28,6 +33,7 @@ function listen() {
     return connect.call(this, to, ...args);
   };
   window.soundTest = {
+    attempts,
     get streams() { return [...streams].filter(e => !e.paused && !e.muted && e.currentTime > 0); },
     get gain() { return buses[1]?.gain.value; },
     get live() { return blobs.size; },
@@ -40,12 +46,13 @@ function listen() {
     },
   };
 }
-async function page(browser, w = 1366, h = 768) {
+async function page(browser, w = 1366, h = 768, settings = null) {
   const p = await browser.newPage({ viewport: { width: w, height: h }, isMobile: w < 800, hasTouch: w < 800, locale: 'zh-CN' });
   p.setDefaultTimeout(8000);
   p.on('pageerror', e => problems.push(e.message.slice(0, 190)));
   p.on('request', r => { if (!/^(file|blob|data):/.test(r.url())) problems.push(r.url().slice(0, 110)); });
   await p.addInitScript(listen);
+  if (settings) await p.addInitScript(s => localStorage.setItem('spice.save.v1', JSON.stringify({ version: 1, settings: s })), settings);
   await p.goto(href + '?fast=1&unlockall=1');
   return p;
 }
@@ -57,6 +64,63 @@ async function hear(p, key, video = false) {
     return a.length === 1 && a[0] === bytes && soundTest.peak() > .0005;
   }, size);
 }
+async function startup() {
+  // Test both browser permissions in fresh profiles. Changing autoplay policy
+  // only in this test keeps the game subject to the player's normal settings.
+  const allowed = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
+  try {
+    const p = await page(allowed);
+    await hear(p, 'opening');
+    assert.deepEqual(await p.evaluate(() => soundTest.attempts), [false], 'opening should start without a gesture');
+    assert.ok(await p.getByTestId('music-enable').isHidden());
+    const first = await p.evaluate(() => soundTest.streams[0].currentTime);
+    await p.mouse.click(980, 375);
+    await p.waitForFunction(t => soundTest.streams[0]?.currentTime > t + .1, first);
+    assert.deepEqual(await p.evaluate(() => soundTest.attempts), [false], 'first input must not restart the track');
+    await p.close();
+
+    for (const settings of [{ sound: false }, { master: 0 }, { music: 0 }]) {
+      const q = await page(allowed, 1366, 768, settings);
+      await q.waitForTimeout(400);
+      await q.mouse.click(980, 375);
+      assert.deepEqual(await q.evaluate(() => [soundTest.attempts.length, soundTest.live, soundTest.peak()]), [0, 0, 0]);
+      assert.ok(await q.getByTestId('music-enable').isHidden());
+      if (settings.sound === false) await q.getByTestId('mute').click();
+      else {
+        await q.getByTestId('title-settings').click();
+        await q.getByTestId('volume-' + Object.keys(settings)[0]).fill('60');
+      }
+      await hear(q, 'opening');
+      await q.close();
+    }
+  } finally { await allowed.close(); }
+
+  const blocked = await chromium.launch({ args: ['--autoplay-policy=document-user-activation-required'] });
+  try {
+    for (const [w, h, input] of [[1366, 768, 'background'], [390, 844, 'touch'], [568, 320, 'button'], [1024, 768, 'key'], [320, 568, 'start']]) {
+      const p = await page(blocked, w, h), button = p.getByTestId('music-enable');
+      await button.waitFor();
+      assert.deepEqual(await p.evaluate(() => soundTest.attempts), [false]);
+      const area = await button.boundingBox(), hud = await p.locator('.hud').boundingBox();
+      assert.ok(area.x >= 0 && area.x + area.width <= hud.x && area.height >= 40, input + ' activation control fits');
+      if (input === 'button') await button.tap();
+      if (input === 'background') await p.mouse.click(980, 375);
+      if (input === 'touch') await p.touchscreen.tap(180, 185);
+      if (input === 'key') await p.keyboard.press('a');
+      if (input === 'start') {
+        await p.getByTestId('start').tap();
+        await p.getByTestId('dialogue').waitFor();
+      }
+      await hear(p, 'opening');
+      assert.ok(await button.isHidden());
+      assert.equal(await p.evaluate(() => soundTest.live), 1, input + ' reuses a single title track');
+      assert.ok(await p.evaluate(() => SPICE.UI.debug.state().save.settings.sound), input + ' did not toggle mute');
+      await p.close();
+    }
+  } finally { await blocked.close(); }
+  console.log('Title starts automatically where allowed. When restricted, first mouse, touch, keyboard, Play Music or Start input works. Quiet saves stay quiet.');
+}
+
 async function music(browser) {
   const p = await page(browser), get = id => p.getByTestId(id);
   const board = id => p.evaluate(id => SPICE.UI.debug.gotoLevel(id), id);
@@ -182,6 +246,9 @@ async function films(browser) {
   console.log('Esc and missing movie returned to the log without a stalled screen.');
 }
 (async () => {
+  await startup();
+  assert.deepEqual(problems, []);
+  if (process.argv.includes('--startup')) return;
   const browser = await chromium.launch();
   try {
     await music(browser);

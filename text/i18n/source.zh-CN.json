@@ -31,6 +31,7 @@
     "ui.hud.soundToggle#91ae8d": { "zh": "声音开关", "where": "右上角三个图标按钮的悬停文字（说明、设置、声音）" },
     "ui.title.tagline1#99fb4c": { "zh": "空气里全是静电，全知电网看得见每一块芯片。", "where": "标题画面" },
     "ui.title.tagline2#66e5a7": { "zh": "<b>从一颗晶体管开始，</b>造一台它看不见的计算机。", "where": "标题画面", "note": "<b>…</b> 里的半句会加粗，标记要保留" },
+    "ui.title.playMusic#d4d3a6": { "zh": "播放音乐", "where": "标题画面" },
     "ui.title.start#2857a3": { "zh": "开始游戏", "where": "标题画面" },
     "ui.title.continue#0f3f4d": { "zh": "继续游戏", "where": "标题画面" },
     "ui.title.levels#24b1cc": { "zh": "选择关卡", "where": "标题画面" },

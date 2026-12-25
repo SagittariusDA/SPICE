@@ -25,6 +25,17 @@ body { background:radial-gradient(ellipse at 14% 0,#11284288,transparent 58%),ra
   background:#070f24;
 }
 .panorama .title-art { display:none; }
+/* Shown only when the browser needs input to start the title music. */
+.title-screen .music-enable {
+  position:absolute; z-index:3; top:max(10px, env(safe-area-inset-top));
+  right:calc(var(--hud-w) + 8px + env(safe-area-inset-right)); min-height:40px;
+  max-width:calc(100% - var(--hud-w) - 24px); color:var(--cyan);
+  background:rgba(7,18,38,.88); border-color:rgba(88,237,255,.46);
+}
+.title-screen .music-enable svg { width:16px; height:16px; }
+@media (min-width:820px) {
+  .title-screen .music-enable { min-height:44px; }
+}
 .panorama::before {
   content:''; position:absolute; z-index:1; inset:0; pointer-events:none;
   background:linear-gradient(0deg,#030819dc,transparent 19%),

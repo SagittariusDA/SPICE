@@ -43,6 +43,7 @@
     // ---------------------------------------------------------------- title screen
     'ui.title.tagline1': '空气里全是静电，全知电网看得见每一块芯片。',
     'ui.title.tagline2': '<b>从一颗晶体管开始，</b>造一台它看不见的计算机。',
+    'ui.title.playMusic': '播放音乐',
     'ui.title.start': '开始游戏',
     'ui.title.continue': '继续游戏',
     'ui.title.levels': '选择关卡',
