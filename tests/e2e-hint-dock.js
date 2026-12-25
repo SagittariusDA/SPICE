@@ -39,31 +39,41 @@ async function answers(p) {
       const before = JSON.stringify(ui.getCircuit());
       get('hint').click();
       const n = l.hints.length, beforeAnswers = ui.state().save.hintStats.total.answers;
-      for (let i = 0; i < n - 1; i++) {
+      const side = !SPICE.MAIN_LEVELS.some(m => m.id === id);
+      const onlyClues = () => !get('hint-answer') && !get('hint-copy') && !get('hint-card').querySelector('.hint-warn, li.answer');
+      if (side && n !== 3) throw Error(id + ' must have just three clues');
+      for (let i = 0; i < (side ? n : n - 1); i++) {
+        if (side && (!onlyClues() || get('hint-next').textContent.includes('答案'))) throw Error(id + ' offered an answer');
         get('hint-next').click();
         if (get('hint-answer') || ui.state().hintsShown !== i + 1) throw Error(id + ' leaked or skipped a clue');
       }
-      const button = get('hint-next').textContent;
-      if (!button.includes('第 ' + n + ' 条') || !button.includes('正确答案') || !document.querySelector('.hint-warn')) throw Error(id + ' must warn before reveal');
       if (ui.state().save.hintStats.total.answers !== beforeAnswers) throw Error(id + ' counted a spoiler too early');
-      get('hint-next').click();
-      const body = get('hint-answer').querySelector('pre').textContent;
-      const parsed = SPICE.parseNetlist(l, body);
-      if (parsed.errors.length) throw Error(id + JSON.stringify(parsed.errors));
-      const r = SPICE.runLevel(l, parsed.circuit);
+      let body;
+      if (side) {
+        if (!onlyClues() || get('hint-next') || !get('hint-card').querySelector('.hint-end')) throw Error(id + ' must end after clue three');
+      } else {
+        const button = get('hint-next').textContent;
+        if (!button.includes('第 ' + n + ' 条') || !button.includes('正确答案') || !document.querySelector('.hint-warn')) throw Error(id + ' must warn before reveal');
+        get('hint-next').click();
+        body = get('hint-answer').querySelector('pre').textContent;
+        const parsed = SPICE.parseNetlist(l, body);
+        if (parsed.errors.length) throw Error(id + JSON.stringify(parsed.errors));
+        const r = SPICE.runLevel(l, parsed.circuit);
+        if (!r.passed || r.stars !== 3) throw Error(id + ' invalid main answer');
+      }
       get('hint-tab-net').click();
       get('hint-tab-hint').click();
       get('hint-close').click();
       get('hint').click();
-      return { tier: l.tier, count: n, same: JSON.stringify(ui.getCircuit()) === before, stars: r.stars, pass: r.passed,
-        retained: get('hint-answer').querySelector('pre').textContent === body,
+      return { tier: l.tier, count: n, side, same: JSON.stringify(ui.getCircuit()) === before,
+        retained: side ? onlyClues() && !!get('hint-card').querySelector('.hint-end') : get('hint-answer').querySelector('pre').textContent === body,
         stats: JSON.parse(localStorage.getItem('spice.save.v1')).hintStats,
         next: !!get('hint-next'), width: get('hint-card').scrollWidth - get('hint-card').clientWidth };
     }, id);
-    assert.ok(result.same && result.retained && result.stars === 3 && result.pass && !result.next, id + ' must show a working reference without editing the board');
+    assert.ok(result.same && result.retained && !result.next, id + ' must retain the last entry without editing the board');
     assert.ok(result.width <= 1, id + ' overflowed the sidebar by ' + result.width);
     const tier = totals[result.tier] ||= { hints: 0, answers: 0 };
-    for (const t of [tier, total]) { t.hints += result.count; t.answers++; }
+    for (const t of [tier, total]) { t.hints += result.count; if (!result.side) t.answers++; }
     assert.deepEqual(result.stats.tiers[result.tier], tier);
     assert.deepEqual(result.stats.total, total);
     if (['cpu-7', 'vhdl-4', 'fpga-1', 'mod-5', 'gate-1s2', 'cpu-2'].includes(id)) await shot(p, id);
@@ -71,9 +81,11 @@ async function answers(p) {
   await p.reload();
   await enter(p, 'gate-1s1');
   await elem(p, 'hint').click();
-  await elem(p, 'hint-answer').waitFor();
+  await p.locator('.hint-end').waitFor();
+  assert.equal(await elem(p, 'hint-answer').count(), 0);
+  assert.equal(await elem(p, 'hint-copy').count(), 0);
   const saved = (await state(p)).save;
-  assert.equal(total.answers, ids.length);
+  assert.equal(total.answers, await p.evaluate(() => SPICE.MAIN_LEVELS.length));
   assert.deepEqual(saved.hintStats.total, total);
   assert.deepEqual(saved.hintStats.tiers.gate, totals.gate);
   await elem(p, 'back').click();
@@ -86,20 +98,32 @@ async function answers(p) {
   }
   await p.evaluate(() => scrollTo(0, 0));
   await shot(p, 'totals');
-  console.log(total.hints + ' hints. ' + ids.length + ' explicit answers passed with three stars. No changes to work, no double-count on re-read. Tier, side, total and reload counts match.');
+  console.log(total.hints + ' hints. ' + (ids.length - total.answers) + ' side levels with clues only. ' + total.answers + ' main answers passed with three stars. No changes to work, no double-count on re-read. Tier, side, total and reload counts match.');
 }
 
 async function oldAnswers(p) {
-  // A former last clue is still only a clue. A previously unlocked sixth answer stays unlocked.
-  await p.evaluate(() => localStorage.setItem('spice.save.v1', JSON.stringify({
-    version: 1, hints: { 'gate-1s2': 3, 'cpu-2': 3, 'gate-5': 6 }
-  })));
+  // Drop only the retired fourth side entry and its counters. Preserve the player's work.
+  const work = await p.evaluate(() => SPICE.LEVELS.find(l => l.id === 'gate-1s2').solution);
+  await p.evaluate(work => localStorage.setItem('spice.save.v1', JSON.stringify({
+    version: 1, hints: { 'gate-1s2': 4, 'gate-1': 3, 'cpu-2': 3, 'gate-5': 6 },
+    hintStats: { total: { hints: 16, answers: 2 } },
+    done: { 'gate-1s2': { stars: 3 } }, circuits: { 'gate-1s2': work }
+  })), work);
   await p.reload();
-  assert.deepEqual((await state(p)).save.hintStats.total, { hints: 12, answers: 1 });
+  const migrated = await p.evaluate(() => JSON.parse(localStorage.getItem('spice.save.v1')));
+  assert.deepEqual((await state(p)).save.hintStats.total, { hints: 15, answers: 1 });
+  assert.deepEqual(migrated.hintStats.tiers.gate, { hints: 12, answers: 1 });
+  assert.equal(migrated.hints['gate-1s2'], 3);
+  assert.equal(migrated.done['gate-1s2'].stars, 3);
+  assert.deepEqual(migrated.circuits['gate-1s2'], work);
+  await enter(p, 'gate-1s2');
+  await elem(p, 'hint').click();
+  await p.locator('.hint-end').waitFor();
+  assert.equal(await p.locator('[data-testid=hint-next], [data-testid=hint-answer], [data-testid=hint-copy], .hint-warn').count(), 0);
   await enter(p, 'gate-5');
   await elem(p, 'hint').click();
   await elem(p, 'hint-answer').waitFor();
-  for (const id of ['gate-1s2', 'cpu-2']) {
+  for (const id of ['gate-1', 'cpu-2']) {
     await p.reload();
     await enter(p, id);
     await p.evaluate(() => Object.defineProperty(navigator, 'clipboard', {
@@ -119,8 +143,8 @@ async function oldAnswers(p) {
     assert.equal((await state(p)).lastResult.stars, 3, id);
   }
   await p.reload();
-  assert.deepEqual((await state(p)).save.hintStats.total, { hints: 14, answers: 3 });
-  console.log('Legacy three-clue saves, old sixth answers and pasting fixed-pin / ROM references OK');
+  assert.deepEqual((await state(p)).save.hintStats.total, { hints: 17, answers: 3 });
+  console.log('Retired side answers, preserved saves, main fourth / sixth answers and pasting main references OK');
 }
 
 async function savedProgress(p) {

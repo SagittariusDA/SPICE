@@ -2,7 +2,7 @@
 // mos-3s3 (PMOS), mos-4s1 (a CMOS pair on a new job), mos-4s2 (two NMOS side by side, v1.3), mos-5s1, mos-5s2 (the NAND
 // chip). See docs/NOTES-v12-side-mos.md and docs/NOTES-v13-fix-content.md (v1.3: mos-3s2 and mos-3s3 swapped, mos-4s2 new).
 // Checks: ids and fields, the palette holds only parts owned by then, the references pass with ★★★ and the designed
-// par, every wrong circuit fails, a sloppy but correct circuit passes with fewer stars, the hints (4, ≤ 100 characters,
+// par, every wrong circuit fails, a sloppy but correct circuit passes with fewer stars, the hints (3, ≤ 100 characters,
 // the §6 typography) and their claims in the simulator, the hint steps of tests/steps/mos.js, the text fragment
 // text/side-mos.json, and no spoilers (no later main level's function, reference or hint step).
 // Run: node --test tests/side-mos.test.js
@@ -168,13 +168,13 @@ test('side mos: a sloppy but correct circuit still passes, with fewer stars', ()
 });
 
 // ---------------------------------------------------------------- hints, goals, tutorials: §6 rules
-test('side mos: 3 clues and an answer of at most 100 characters; §6 typography for hints, goals and tutorial bubbles', () => {
+test('side mos: 3 hints of at most 100 characters; §6 typography for hints, goals and tutorial bubbles', () => {
   const position = /左边|右边|左侧|右侧|左面|右面|上面|下面|上方|下方|上边|下边|左上|右上|左下|右下|顶部|底部|顶端|底端|旁边|中间的/;
   const UI = ['零件', '零件栏', '引脚', '导线', '节点', '画布', '运行测试', '真值表', '网表', '提示', '目标', '任务', '电路',
     '期望', '实际', '撤销', '清空', '删除', '设置', '说明', '关卡', '下一步', '跳过这一步', '剧情回顾', '回看', '悬空'];
   for (const id of MINE) {
     const lv = L(id);
-    assert.equal(lv.hints.length, 4, id + ' has three clues and an explicit answer');
+    assert.equal(lv.hints.length, 3, id + ' has 3 hints');
     lv.hints.forEach((h, i) => {
       assert.ok([...h].length <= 100, id + ' hint ' + (i + 1) + ' is ' + [...h].length + ' characters');
       assert.ok(!/答案/.test(h), id + ' hint ' + (i + 1) + ' announces the answer');
@@ -324,7 +324,7 @@ test('side mos: every level is in STEPS or EXCEPTIONS, and the exception\'s reas
 
 for (const [id, s] of Object.entries(STEPS)) {
   test('side mos: ' + id + ' leaves the player the step (' + s.step + ')', () => {
-    L(id).hints.slice(0, -1).forEach((h, i) => {
+    L(id).hints.forEach((h, i) => {
       for (const re of s.give.concat(s.hintsOnly || [])) assert.ok(!re.test(h), id + ' hint ' + (i + 1) + ' prints the step (' + re + '): ' + h);
     });
     for (const t of shownText(id, !guided(L(id)))) {
@@ -592,12 +592,12 @@ function mainSteps() {
   return vm.runInNewContext('(' + src.slice(i + 'const STEPS = '.length, j + 2) + ')');
 }
 
-test('side mos: ordinary clues and story text do not reveal a later main level step', () => {
+test('side mos: no side text prints the hint step of a main level', () => {
   const steps = mainSteps();
   assert.ok(Object.keys(steps).length >= 15, 'the main STEPS were read');
   for (const id of MINE) {
     const lv = L(id), t = textOf(id);
-    const texts = [lv.title, lv.goal, t.client, t.brief, t.fact].concat(lv.hints.slice(0, -1), lv.tutorial.map(s => s.text));
+    const texts = [lv.title, lv.goal, t.client, t.brief, t.fact].concat(lv.hints, lv.tutorial.map(s => s.text));
     for (const [mid, s] of Object.entries(steps)) {
       if (MAIN.indexOf(L(mid)) <= MAIN.indexOf(L(lv.parent))) continue; // the home and earlier levels are solved by then
       for (const re of s.give) for (const x of texts) assert.ok(!re.test(x), id + ' prints ' + mid + '\'s step (' + re + '): ' + x);

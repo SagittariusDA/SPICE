@@ -290,7 +290,8 @@ test('hint steps: the manual distinguishes wiring lessons and the fourth and six
   const manual = zh['manual.hints'];
   assert.match(manual, /前三条.*思路/);
   assert.match(manual, /「接通」和「验货」.*接线/);
-  assert.match(manual, /第四条.*第六条.*完整解法/);
+  assert.match(manual, /支线只有三条提示，不提供参考答案/);
+  assert.match(manual, /主线.*第四条.*第六条.*完整解法/);
   assert.match(zh['ui.hint.reveal'], /\{n\}.*正确答案/);
   for (const id of Object.keys(EXCEPTIONS)) assert.ok(id === 'mos-1' || L(id).side === 1, id);
 });

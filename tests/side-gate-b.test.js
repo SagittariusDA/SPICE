@@ -207,10 +207,10 @@ const UI = ['零件', '零件栏', '引脚', '导线', '节点', '画布', '运�
 const POSITION = /左边|右边|左侧|右侧|左面|右面|上面|下面|上方|下方|上边|下边|左上|右上|左下|右下|顶部|底部|顶端|底端|旁边|中间的/;
 const BANNED = [/调色板/, /「运行」|^运行，/, /元件/, /网络/, /(A、B|A 和 B) ?不同时/, /泡泡座(?!椅)/, /\d0s\b/];
 
-test('gate-b side levels: 3 clues and an answer of at most 100 characters; goals, hints and bubbles follow the §6 text rules', () => {
+test('gate-b side levels: 3 hints of at most 100 characters; goals, hints and bubbles follow the §6 text rules', () => {
   for (const id of IDS) {
     const lv = L(id);
-    assert.equal(lv.hints.length, 4, id + ' has three clues and an explicit answer');
+    assert.equal(lv.hints.length, 3, id + ' has 3 hints');
     lv.hints.forEach((h, i) => {
       assert.ok([...h].length <= 100, `${id} hint ${i + 1} is ${[...h].length} characters`);
       assert.ok(!/答案/.test(h), `${id} hint ${i + 1} announces the answer`);
@@ -292,7 +292,7 @@ test('gate-b steps: every level is in STEPS or a listed s1 exception, and the st
 for (const id of IDS.filter(x => !EXC.includes(x))) {
   test('gate-b steps: ' + id + ' leaves the player the step (' + STEPS[id].step + ')', () => {
     const s = STEPS[id];
-    L(id).hints.slice(0, -1).forEach((h, i) => {
+    L(id).hints.forEach((h, i) => {
       for (const re of s.give.concat(s.hintsOnly || [])) assert.ok(!re.test(h), `${id} hint ${i + 1} prints the step (${re}): ${h}`);
     });
     for (const t of shownText(id)) for (const re of s.give) assert.ok(!re.test(t), `${id}: shown text prints the step (${re}): ${t}`);
