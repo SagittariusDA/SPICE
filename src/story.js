@@ -19,15 +19,22 @@
   const COLORS = { delta: '#ffb627', xiaofu: '#39e6ff', rewop: '#ff4fd8', latot: '#3dff9a', narrator: '#8b97bd' };
 
   // ---------------------------------------------------------------- the text pack
-  let base = SPICE.STORY_TEXT;
-  if (!base && typeof module !== 'undefined' && module.exports && typeof require === 'function') {
-    // text/story.zh-CN.json with the side levels' text (text/side-*.json) merged in, as build.js inlines it
-    base = require(require('path').join(__dirname, 'textpack.js')).TextPack.loadBuiltin();
+  let TP = SPICE.TextPack;
+  if (!TP && typeof module !== 'undefined' && module.exports && typeof require === 'function') {
+    TP = require('./textpack.js').TextPack;
   }
-  if (!base || typeof base !== 'object' || !base.levels) {
+  // Both Node and the browser can supply STORY_TEXT before this script runs.
+  const pack = SPICE.STORY_TEXT || (TP && TP.loadBuiltin());
+  if (!pack || typeof pack !== 'object' || !pack.levels) {
     throw new Error('story text missing: text/story.zh-CN.json was not loaded before src/story.js');
   }
-  const pack = base;
+  // Optional text for later tiers. The puzzle definitions own their simulation mode.
+  // An offline story check can read a whole act before any of its puzzles exist.
+  for (const id of (TP && TP.NEXT_TIERS) || []) {
+    if (!pack.tiers || !pack.tiers[id]) continue;
+    const level = (SPICE._levelDefs || []).find(l => l.tier === id);
+    TIER_MODES.push([id, level ? level.mode : null]);
+  }
 
   const lines = (arr) => (Array.isArray(arr) ? arr : []).map((l) => ({ who: String(l.who), text: String(l.text) }));
   const str = (v) => (v == null ? '' : String(v));

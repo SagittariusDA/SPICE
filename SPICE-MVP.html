@@ -7641,7 +7641,11 @@ html .title-screen .title-foot {
   const TIER_KEYS = ['mos', 'gate', 'adder', 'alu'];
   // Level ids are not listed here: they are the ids of the built-in text (v1.2; levelIds below). An id is
   // <tier prefix>-<n> for a main level and <main id>s<n> for a side level (支线练习关, CONTRACT §13).
-  const LEVEL_PREFIXES = ['mos', 'gate', 'add', 'alu']; // id prefix per tier, in tier order
+  // The continuation is checked against its own level list. An ordinary rewrite of
+  // the four-tier demo still cannot introduce a tier or a level by misspelling a key.
+  const NEXT_TIERS = ['seq', 'can', 'spi', 'cpu', 'vhdl', 'fpga', 'mc', 'mod'];
+  const LEVEL_PREFIXES = ['mos', 'gate', 'add', 'alu'].concat(NEXT_TIERS);
+  const tierKeysFor = ids => TIER_KEYS.concat(NEXT_TIERS.filter(k => ids.some(id => id.startsWith(k + '-'))));
   const LEVEL_ID_RE = /^([a-z]+)-(\d+)(?:s(\d+))?$/;
   const TOP_KEYS = ['format', 'version', 'lang', 'game', 'characters', 'tiers', 'prologue', 'levels', 'epilogue'];
   const GAME_FIELDS = ['title', 'subtitle'];
@@ -7771,6 +7775,14 @@ html .title-screen .title-foot {
     if (opts && Array.isArray(opts.levelIds)) return sortLevelIds(opts.levelIds.slice());
     return sortLevelIds(idsIn(base).concat(idsIn(builtinText())));
   }
+  // A complete set of continuation tiers can be checked and merged offline before
+  // the puzzles exist. The build supplies the real ids, which always take priority.
+  function storyIds(base, pack, opts) {
+    const ids = levelIds(base, opts);
+    if ((opts && Array.isArray(opts.levelIds)) || !isObj(pack) || !isObj(pack.tiers)
+        || !NEXT_TIERS.every(k => has(pack.tiers, k))) return ids;
+    return sortLevelIds(ids.concat(idsIn(pack).filter(id => NEXT_TIERS.includes(parseLevelId(id).prefix))));
+  }
   // Node only: the built-in text as the build makes it: text/story.zh-CN.json with every text/side-*.json (the side
   // levels' text, one partial pack per group) merged over it in name order. opts: { dir, extra: [files] }.
   // Throws when a file cannot be read as JSON; the caller validates the result.
@@ -7855,9 +7867,11 @@ html .title-screen .title-foot {
   // not have yet (a new side level's text) must bring its client and brief.
   function validate(pack, base, opts) {
     const errors = [], warnings = [];
-    let LEVEL_IDS = levelIds(base, opts);
+    let LEVEL_IDS = storyIds(base, pack, opts);
     if (!LEVEL_IDS.length) LEVEL_IDS = sortLevelIds(idsIn(pack)); // no reference at all (a sandbox): the pack's own ids
     const MAIN_IDS = LEVEL_IDS.filter((id) => !isSideId(id));
+    const tierKeys = tierKeysFor(MAIN_IDS);
+    const finale = MAIN_IDS.includes('mod-5');
     const strictNew = !!(opts && Array.isArray(opts.levelIds));
     const err = (path, message) => errors.push({ path: path, message: message });
     const warn = (path, message) => warnings.push({ path: path, message: message });
@@ -7970,7 +7984,7 @@ html .title-screen .title-foot {
         Object.keys(pack.tiers).forEach((k) => {
           if (noteKey(k)) return;
           const p = 'tiers.' + k, t = pack.tiers[k];
-          if (TIER_KEYS.indexOf(k) < 0) { err(p, '没有 "' + k + '" 这个层级。层级键固定为：' + TIER_KEYS.join('、') + '。'); return; }
+          if (tierKeys.indexOf(k) < 0) { err(p, '没有 "' + k + '" 这个层级。层级键固定为：' + tierKeys.join('、') + '。'); return; }
           if (!isObj(t)) { err(p, '层级必须是对象，现在是' + typeName(t) + '。'); return; }
           const allowed = TIER_TEXT_FIELDS.concat(TIER_LINE_FIELDS);
           Object.keys(t).forEach((f) => { if (allowed.indexOf(f) < 0) unknownKey(p + '.' + f, f, allowed); });
@@ -7979,11 +7993,13 @@ html .title-screen .title-foot {
             if (has(t, f)) checkText(p + '.' + f, t[f], label); else missing(p + '.' + f, label + ' "' + f + '"');
           });
           TIER_LINE_FIELDS.forEach((f) => {
+            // The final puzzle goes straight into the epilogue. Do not repeat it as an outro.
+            if (finale && k === 'mod' && f === 'outro' && !has(t, f)) return;
             const label = f === 'intro' ? '层级开场对话' : '层级收尾对话';
             if (has(t, f)) checkLines(p + '.' + f, t[f], label); else missing(p + '.' + f, label + ' "' + f + '"');
           });
         });
-        TIER_KEYS.forEach((k) => { if (!has(pack.tiers, k)) missing('tiers.' + k, '层级 "' + k + '"'); });
+        tierKeys.forEach((k) => { if (!has(pack.tiers, k)) missing('tiers.' + k, '层级 "' + k + '"'); });
       }
     } else missing('tiers', ' "tiers"');
 
@@ -7993,7 +8009,7 @@ html .title-screen .title-foot {
       checkLines('epilogue', pack.epilogue, '尾声');
       if (Array.isArray(pack.epilogue) && pack.epilogue.length) {
         const last = pack.epilogue[pack.epilogue.length - 1];
-        if (isObj(last) && typeof last.text === 'string' && last.text !== LAST_EPILOGUE_LINE) {
+        if (!finale && isObj(last) && typeof last.text === 'string' && last.text !== LAST_EPILOGUE_LINE) {
           warn('epilogue[' + (pack.epilogue.length - 1) + ']', '尾声的最后一句应保持为「' + LAST_EPILOGUE_LINE + '」（下一层级的预告），现在是「' + clip(last.text, 30) + '」。');
         }
       }
@@ -8025,8 +8041,10 @@ html .title-screen .title-foot {
           let sound = true;
           LEVEL_TEXT_FIELDS.forEach((f) => {
             const label = { client: '委托人', brief: '任务说明', fact: '小知识' }[f];
-            const mayBeEmpty = side && f === 'fact';
-            if (has(lv, f)) sound = checkText(p + '.' + f, lv[f], label, mayBeEmpty) && sound; else if (!mayBeEmpty) needed(p + '.' + f, label + ' "' + f + '"');
+            // Later main puzzles without a history note explicitly carry fact: "".
+            const optional = side && f === 'fact';
+            const allowEmpty = optional || (f === 'fact' && NEXT_TIERS.includes(parseLevelId(id).prefix));
+            if (has(lv, f)) sound = checkText(p + '.' + f, lv[f], label, allowEmpty) && sound; else if (!optional) needed(p + '.' + f, label + ' "' + f + '"');
           });
           lineFields.forEach((f) => {
             const label = f === 'before' ? '关前对话' : '过关对话';
@@ -8083,7 +8101,7 @@ html .title-screen .title-foot {
     };
     spoilLines('prologue', pack.prologue);
     if (isObj(pack.tiers)) {
-      TIER_KEYS.forEach((k) => {
+      tierKeys.forEach((k) => {
         const tr = pack.tiers[k];
         if (!isObj(tr)) return;
         TIER_TEXT_FIELDS.forEach((f) => spoil('tiers.' + k + '.' + f, tr[f]));   // on the level select from the start
@@ -8119,6 +8137,7 @@ html .title-screen .title-foot {
   function merge(base, partial, opts) {
     const out = clone(base);
     if (!isObj(out) || !isObj(partial)) return out;
+    const ids = storyIds(base, partial, opts);
     const text = (dst, src, fields) => fields.forEach((f) => { if (has(src, f) && typeof src[f] === 'string') dst[f] = src[f]; });
     const lines = (dst, src, fields) => fields.forEach((f) => { if (has(src, f) && usableLines(src[f])) dst[f] = cleanLines(src[f]); });
     if (isObj(partial.game)) { out.game = isObj(out.game) ? out.game : {}; text(out.game, partial.game, GAME_FIELDS); }
@@ -8132,7 +8151,15 @@ html .title-screen .title-foot {
     }
     if (isObj(partial.tiers)) {
       out.tiers = isObj(out.tiers) ? out.tiers : {};
-      TIER_KEYS.forEach((k) => {
+      // Move the demo's radio scene to the end of alu once. A full pack already
+      // contains this bridge and must not acquire a second copy.
+      if (ids.includes('seq-1') && partial.tiers.seq && !out.tiers.seq && !partial.tiers.alu
+          && usableLines(partial.epilogue)
+          && out.tiers.alu && usableLines(out.tiers.alu.outro) && usableLines(out.epilogue)
+          && out.epilogue[out.epilogue.length - 1].text === LAST_EPILOGUE_LINE) {
+        out.tiers.alu.outro.push(...out.epilogue.slice(0, -1));
+      }
+      tierKeysFor(ids).forEach((k) => {
         if (!isObj(partial.tiers[k])) return;
         out.tiers[k] = isObj(out.tiers[k]) ? out.tiers[k] : {};
         text(out.tiers[k], partial.tiers[k], TIER_TEXT_FIELDS);
@@ -8143,7 +8170,7 @@ html .title-screen .title-foot {
     if (isObj(partial.levels)) {
       out.levels = isObj(out.levels) ? out.levels : {};
       let added = false;
-      levelIds(base, opts).forEach((id) => {
+      ids.forEach((id) => {
         if (!isObj(partial.levels[id])) return;
         const had = isObj(out.levels[id]);
         const lv = had ? out.levels[id] : {};
@@ -8761,7 +8788,7 @@ html .title-screen .title-foot {
       prologueLines: 0, tierLines: 0, epilogueLines: 0, otherLines: 0, names: 0, lines: 0, others: 0, total: 0 };
     const al = a.levels || {}, bl = b.levels || {};
     const str = (v) => (typeof v === 'string' ? v : '');
-    levelIds(a).forEach((id) => {
+    levelIds(b).forEach((id) => {
       const x = al[id] || {}, y = bl[id] || {};
       let changed = false;
       (isSideId(id) ? NO_LINE_FIELDS : LEVEL_LINE_FIELDS).forEach((f) => { const n = lineDiff(x[f], y[f]); if (n) { s.levelLines += n; changed = true; } });
@@ -8772,7 +8799,7 @@ html .title-screen .title-foot {
     });
     s.prologueLines = lineDiff(a.prologue, b.prologue);
     s.epilogueLines = lineDiff(a.epilogue, b.epilogue);
-    TIER_KEYS.forEach((k) => {
+    tierKeysFor(levelIds(b)).forEach((k) => {
       const x = (a.tiers || {})[k] || {}, y = (b.tiers || {})[k] || {};
       TIER_LINE_FIELDS.forEach((f) => { s.tierLines += lineDiff(x[f], y[f]); });
       TIER_TEXT_FIELDS.forEach((f) => { if (x[f] !== y[f]) s.names++; });
@@ -8854,7 +8881,7 @@ html .title-screen .title-foot {
 
   // ---------------------------------------------------------------- exports
   SPICE.TextPack = {
-    STORE_KEY: STORE_KEY, FILE_NAME: FILE_NAME, CHARACTER_KEYS: CHARACTER_KEYS, TIER_KEYS: TIER_KEYS,
+    STORE_KEY: STORE_KEY, FILE_NAME: FILE_NAME, CHARACTER_KEYS: CHARACTER_KEYS, TIER_KEYS: TIER_KEYS, NEXT_TIERS: NEXT_TIERS,
     // the ids of the built-in text, in play order (v1.2: read from the text, side levels included)
     get LEVEL_IDS() { return levelIds(null); },
     get MAIN_LEVEL_IDS() { return levelIds(null).filter((id) => !isSideId(id)); },
@@ -8893,15 +8920,22 @@ html .title-screen .title-foot {
   const COLORS = { delta: '#ffb627', xiaofu: '#39e6ff', rewop: '#ff4fd8', latot: '#3dff9a', narrator: '#8b97bd' };
 
   // ---------------------------------------------------------------- the text pack
-  let base = SPICE.STORY_TEXT;
-  if (!base && typeof module !== 'undefined' && module.exports && typeof require === 'function') {
-    // text/story.zh-CN.json with the side levels' text (text/side-*.json) merged in, as build.js inlines it
-    base = require(require('path').join(__dirname, 'textpack.js')).TextPack.loadBuiltin();
+  let TP = SPICE.TextPack;
+  if (!TP && typeof module !== 'undefined' && module.exports && typeof require === 'function') {
+    TP = require('./textpack.js').TextPack;
   }
-  if (!base || typeof base !== 'object' || !base.levels) {
+  // Both Node and the browser can supply STORY_TEXT before this script runs.
+  const pack = SPICE.STORY_TEXT || (TP && TP.loadBuiltin());
+  if (!pack || typeof pack !== 'object' || !pack.levels) {
     throw new Error('story text missing: text/story.zh-CN.json was not loaded before src/story.js');
   }
-  const pack = base;
+  // Optional text for later tiers. The puzzle definitions own their simulation mode.
+  // An offline story check can read a whole act before any of its puzzles exist.
+  for (const id of (TP && TP.NEXT_TIERS) || []) {
+    if (!pack.tiers || !pack.tiers[id]) continue;
+    const level = (SPICE._levelDefs || []).find(l => l.tier === id);
+    TIER_MODES.push([id, level ? level.mode : null]);
+  }
 
   const lines = (arr) => (Array.isArray(arr) ? arr : []).map((l) => ({ who: String(l.who), text: String(l.text) }));
   const str = (v) => (v == null ? '' : String(v));

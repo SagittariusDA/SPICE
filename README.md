@@ -38,7 +38,7 @@ node tests/e2e.js      # 浏览器测试（需要 Playwright 和 Chromium），�
 | 目录 | 内容 |
 |---|---|
 | `src/` | 游戏代码；每关一个文件在 `src/levels/` |
-| `text/` | 全部剧情文本（`story.zh-CN.json`、`side-*.json`），以及请其他 AI 改写文本的提示词 |
+| [`text/`](text/README.md) | 试玩版剧情与支线、[第 5–12 层剧情包](text/story.t5-t12.zh-CN.json)和[四幕合并版](text/story.full.zh-CN.json)。后两份含结局，供关卡开发使用。 |
 | `text/i18n/` | 多语言：中文原文导出、翻译提示词、操作说明（见 `text/i18n/README.md`） |
 | `art/` | 立绘、剧情背景、[竖版宣传海报](art/posters/SPICE-Poster.png)、[横版标题画面](art/posters/SPICE-Title-16x9.png) |
 | `music/Masters/` | 六首纯器乐精修母带及 MP3 试听文件 |

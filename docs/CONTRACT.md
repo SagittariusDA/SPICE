@@ -754,10 +754,13 @@ is `{ "who": <character key>, "text": <string> }`):
 
 - `src/story.js` maps it to the runtime shapes: `levels[id].before/after` → `dialogueBefore/dialogueAfter`,
   `tiers[id].intro/outro` → `STORY.tierIntro/tierOutro`, `game` → `STORY.title`.
-- Fixed keys: character keys `delta xiaofu rewop latot narrator`; tier keys `mos gate adder alu` (v1.4: `alu`). **Level ids (v1.2) are
+- The demo uses character keys `delta xiaofu rewop latot narrator` and tier keys `mos gate adder alu`.
+  The separate continuation adds `seq can spi cpu vhdl fpga mc mod` in that order.
+  **Level ids (v1.2) are
   not a fixed list**: they are the ids of the built-in text, `TextPack.levelIds(base?, opts?)`, in play order
   (`TextPack.LEVEL_IDS`; `MAIN_LEVEL_IDS` for the main path). An id is `<mos|gate|add|alu>-<n>` for a main level and
-  `<main id>s<n>` for a side level (`parseLevelId`, `isSideId`); play order is tier, n, then the main level before its
+  `<main id>s<n>` for a side level (`parseLevelId`, `isSideId`). The continuation uses its tier keys as prefixes.
+  Play order is tier, n, then the main level before its
   side levels (`sortLevelIds`), the order of `SPICE.LEVELS`.
 - **The built-in text (v1.2)** is `text/story.zh-CN.json` with every `text/side-*.json` merged over it in name order
   (`TextPack.loadBuiltin()`, Node only; `build.js` inlines the result as `SPICE.STORY_TEXT`, `src/story.js` reads it
@@ -765,6 +768,13 @@ is `{ "who": <character key>, "text": <string> }`):
   "keep"? } } }`. `build.js` and `tools/check-text.js` validate the result with `opts.levelIds` = the ids of the
   level files (`TextPack.levelFileIds()`): a level file without text is an error, text without a level file a
   warning. `tools/check-text.js --merge` writes a changed side level back to the side file that holds it.
+- **Acts II–IV** are opt-in story data. `node tools/story-from-markdown.js` regenerates
+  `text/story.t5-t12.zh-CN.json` (36 mains) and `text/story.full.zh-CN.json` (all four acts including side text).
+  Both use version 1. The compiler checks every planned id. With all eight continuation tiers present,
+  `TextPack.validate` and `merge` can use their ids offline. The build still passes the actual puzzle ids.
+  The demo radio scene moves to `alu.outro` without its teaser. After `mod-5.after` the game plays
+  `epilogue` directly, so `mod.outro` is absent. Later main levels with no history note use an empty
+  `fact` string. See [the story authoring guide](../text/README.md) for the activation and test workflow.
 - **Side entries**: `client`, `brief`, `fact` (may be empty or left out: the result card then has no 历史档案 block),
   `keep`. `before`/`after` on a side level is a warning and is ignored by `merge` and `story.js`. The gate-4 check
   reads every side level that comes before gate-4 in play order (the side levels of mos-2 … gate-3).

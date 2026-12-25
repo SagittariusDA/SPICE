@@ -44,6 +44,11 @@ function show(kind, list) {
 function check(file, base) {
   const parsed = TextPack.parseLoose(read(file));
   if (parsed.error) return { pack: null, errors: [{ path: '', message: parsed.error }], warnings: [] };
+  // Future scenes have a separate id list. Never apply their ending to the demo.
+  if (base && !base.tiers.seq && parsed.pack.tiers?.seq && parsed.pack.tiers?.mod) {
+    const result = require('./story-from-markdown.js').check(parsed.pack, base);
+    return { ...result, expanded: true };
+  }
   const res = TextPack.validate(parsed.pack, base || undefined);
   const copies = base && !res.errors.length ? TextPack.copyWarnings(TextPack.summarize(base, parsed.pack)) : [];
   return { pack: parsed.pack, errors: res.errors, warnings: res.warnings.concat(copies) };
@@ -86,7 +91,8 @@ const builtinRes = (() => {
 })();
 const sideFiles = (() => { try { return TextPack.sideFiles(); } catch (e) { return []; } })();
 const builtinName = rel(BUILTIN) + (sideFiles.length ? '（连同 ' + sideFiles.length + ' 份支线文本 text/side-*.json）' : '');
-const isBuiltin = (f) => path.resolve(f) === BUILTIN;
+const isBuiltin = (f) => path.relative(BUILTIN, f) === '';
+const isSideFile = (f) => path.relative(path.dirname(BUILTIN), path.dirname(f)) === '' && /^side-.*\.json$/i.test(path.basename(f));
 
 if (!merge) {
   const file = files[0] || BUILTIN;
@@ -102,7 +108,7 @@ if (!merge) {
     if (parsed.error) return { pack: null, errors: [{ path: '', message: parsed.error }], warnings: [] };
     return Object.assign({ pack: parsed.pack }, TextPack.validate(parsed.pack, {}));
   })();
-  report(file, res, res.pack && base ? changes(base, res.pack) : '');
+  report(file, res, res.expanded ? '四幕剧情校验' : res.pack && base ? changes(base, res.pack) : '');
   process.exit(res.errors.length ? 1 : 0);
 }
 
@@ -116,6 +122,17 @@ const base = builtinRes.pack;
 let merged = base, bad = 0;
 for (const file of files) {
   const res = check(file, base);
+  if (res.expanded) {
+    report(file, res, '四幕剧情校验');
+    if (res.errors.length) process.exit(1);
+    if (files.length !== 1 || !out || isBuiltin(out) || isSideFile(out)) {
+      console.error('第 5–12 层尚未开放。合并这份剧情时，请单独指定它并用 --out 写到独立文件。');
+      process.exit(1);
+    }
+    fs.writeFileSync(out, TextPack.stringify(res.pack));
+    console.log('已写入 ' + rel(out));
+    process.exit(0);
+  }
   report(file, res, res.pack ? changes(base, res.pack) : '');
   if (res.errors.length) { bad++; continue; }
   merged = TextPack.merge(merged, res.pack);

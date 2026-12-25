@@ -1,12 +1,13 @@
 # text：剧情文本
 
-游戏里的剧情文字（序章、对话、委托说明、史实小注、尾声）都在这个文件夹的 JSON 文件里，和代码分开放：23 关主线和全部剧情在 `story.zh-CN.json`，42 关支线练习关的委托人、委托说明和史实小注在五个 `side-*.json`。`node build.js` 把它打包进游戏。想换文本，只有一条路：改这个文件（自己改，或者交给别的模型重写），再打包一次。游戏里没有换文本的地方。
+当前试玩版使用 `story.zh-CN.json` 中的第 1–4 层和 23 个主线关，以及五个 `side-*.json` 中的 42 关支线练习关。`node build.js` 将它们打入游戏。第 5–12 层保存在独立的剧情包里，供后续关卡接入。
 
 ## 这里有什么
 
 | 文件 | 用途 |
 | --- | --- |
-| `story.zh-CN.json` | 全部剧情文本和 23 关主线的题面，游戏里显示的就是它。格式的正式说明在 `docs/CONTRACT.md` §10。 |
+| `story.zh-CN.json` | 试玩版剧情文本和 23 关主线的题面。格式见 `docs/CONTRACT.md` §10。 |
+| `story.t5-t12.zh-CN.json`、`story.full.zh-CN.json` | 从三幕 Markdown 原稿生成的后续剧情和四幕合并版。 |
 | `side-mos.json` `side-gate-a.json` `side-gate-b.json` `side-add.json` `side-alu.json` | 支线练习关的文本：晶体管 9 关、门电路 8 + 9 关、半加器 4 关、运算器 12 关。每关只有 `client`、`brief`、`fact`（可以没有）和 `keep`；支线不演剧情，没有对话。打包时它们会合并进 `story.zh-CN.json` 的 `levels` 里。见下面「支线练习关的文本」。 |
 | `PROMPT-rewrite-story.md` | 改写提示。和 JSON 一起交给模型，它会重写台词，交回一份能直接放回这里的 JSON。 |
 | `i18n/` | 游戏的其他语言：导出的全部中文、翻译提示、每门语言的翻译文件。说明在 `i18n/README.md`。 |
@@ -29,6 +30,41 @@ JSON 里各部分在游戏里的位置：
 每句台词是 `{ "who": "说话的人", "text": "台词" }`。`who` 只能是 `delta`（Δ）、`xiaofu`（小伏）、`rewop`（Rewop）、`latot`（Latot）、`narrator`（旁白）。
 
 这里的 JSON 是中文原文。要把游戏翻成别的语言，不要改这里的文件，去看 `i18n/README.md`：那边的工具会把这里的剧情连同界面、关卡、提示一起导出来交给翻译。改了这里的中文以后，记得跑一次 `node tools/i18n.js export`，各门语言里对应的句子会先退回中文，等补翻。
+
+## 第 5–12 层剧情
+
+[第 5–12 层增量包](story.t5-t12.zh-CN.json)供关卡作者按编号取用。[四幕合并版](story.full.zh-CN.json)包含序章、59 个主线关、现有 42 个支线关和最终尾声。两份文件都含结局，请留意剧透。
+
+| 原稿 | 层级 | 关卡编号 | 主线关 | 对白与旁白 |
+| --- | --- | --- | ---: | ---: |
+| [第二幕](story-act2-t5-to-t7.md) | 5–7 | `seq-1…5`、`can-1…4`、`spi-1…5` | 14 | 221 句 |
+| [第三幕](story-act3-t8-to-t10.md) | 8–10 | `cpu-1…5`、`vhdl-1…4`、`fpga-1…4` | 13 | 115 句 |
+| [第四幕与结局](story-act4-t11-to-t12.md) | 11–12 | `mc-1…4`、`mod-1…5` | 9 | 92 句 |
+
+先改原稿，再从仓库根目录生成两份 JSON。修改第一幕或支线后也要更新合并版。
+
+```sh
+node tools/story-from-markdown.js
+node tools/story-from-markdown.js --check
+```
+
+`--check` 只比对文件。也可用 `node tools/check-text.js text/story.full.zh-CN.json` 单独检查。原稿中的「接地隔离网络」「理想元件」「琥珀色网络」会触发三条用词提醒。这里保留原文。转换时去掉 Markdown 标记，片尾沿用游戏名 SPICE。
+
+### 接入关卡
+
+- 每个关卡文件的 `id`、`tier` 和 `num` 对应剧本编号。例如 `seq-1` 属于 `seq` 层，序号是 1。玩法、模拟模式和判题由关卡代码提供。关卡标题可取自 `levels[id]._title`，幕次和剧情时间保存在 `tiers[tier]._act`、`_time`。
+- 游戏按 `intro → before → 关卡 → after` 读取场景，一层的末关之后播放 `outro`。第 4 层收尾保留了原试玩版尾声里的五句广播与批注。第 12 层的 `mod-5.after` 直接接 `epilogue`，没有重复的 `mod.outro`。
+- 原稿没写历史档案的 21 关使用 `fact: ""`，结算页自动隐藏这块内容。磁带中的 Latot 使用现有角色键 `latot`。
+- 试玩版仍读取原来的四层剧情。两份新增 JSON 都不会随普通构建提前发布。用下面的代码可以在不改动试玩版和存档的情况下读取后续对白。此时 `LEVEL_STORY` 包含全部剧情，`LEVELS` 仍只包含已实现的关卡。
+
+```js
+const { assemble } = require('./build.js');
+const text = require('./text/story.full.zh-CN.json');
+const game = assemble({ text });
+console.log(game.STORY.tierIntro.seq, game.LEVEL_STORY['seq-1'].dialogueBefore);
+```
+
+也可以用 `TextPack.merge(TextPack.loadBuiltin(), 增量包)` 得到相同的游戏对白。正式打包时，校验器以实际关卡文件的编号为准。浏览器回归测试 `node tests/e2e-story-continuation.js` 只在测试会话中补入关卡编号，逐句重播后续 88 个场景。
 
 ## 换一套文本
 
