@@ -1,0 +1,411 @@
+diff --git a/src/i18n/zh-CN/cpu.js b/src/i18n/zh-CN/cpu.js
+index 9d4bea1..28a9280 100644
+--- a/src/i18n/zh-CN/cpu.js
++++ b/src/i18n/zh-CN/cpu.js
+@@ -53,15 +53,13 @@
+     'ui.prog.up': '往前挪',
+     'ui.prog.down': '往后挪',
+     'ui.prog.delete': '删掉这一条',
+-    'ui.prog.byName': '按名字',
+-    'ui.prog.byBit': '按位',
+     'ui.prog.stop': '走到第 {n} 行先停一下',
+     'ui.prog.stopOff': '第 {n} 行不停了',
+     'ui.prog.tip': '点行号，走到那一行先停。点卡片，改寄存器和数。',
+     'ui.prog.edit': '改程序',
+     'ui.prog.watch': '看机器',
+ 
+-    // ---------------------------------------------------------------- the twelve switches (cpu-2, and 「按位」 later)
++    // ---------------------------------------------------------------- the twelve switches (cpu-2)
+     'ui.rom.title': '程序存储器',
+     'ui.rom.line': '第 {n} 行',
+     'ui.rom.op': '做什么',
+@@ -77,6 +75,8 @@
+     'ui.rom.unused': '用不着',
+     'ui.rom.bitAria': '{field}，第 {k} 位，现在是 {v}',
+     'ui.rom.open': '等你来填',
++    'ui.rom.wants': '要写 {text}',
++    'ui.rom.switches': '第 {n} 行的十二个开关',
+ 
+     // ---------------------------------------------------------------- the table of codes (cpu-1)
+     'ui.codes.title': '操作码表',
+@@ -194,7 +194,8 @@
+     'manual.bus': '总线',
+     'manual.bus.1': '粗线是总线，一根顶四根，专门走四位的数；细线一根管一位。粗的只能接粗的。',
+     'manual.bus.2': '几家可以接在同一条总线上，但一次只许一家说话。两家一起说，总线变红，谁的数都听不清。',
+-    'manual.bus.3': '总线上的数写成十进制。点「按位」就换成四位二进制。',
++    'manual.bus.3': '总线上的数写成十进制。',
++    'manual.bus.4': '点表格上的「按位」，总线上的数就换成四位二进制。',
+     'manual.asm': '写程序',
+     'manual.asm.1': '点一张指令卡，它就放到选中的那一行后面。点程序里的一行，可以改寄存器、改数，跳转就去点它要跳到的那一行。',
+     'manual.asm.2': '一拍念一行。点「走一拍」，亮起来的线就是这条指令走的路；「连着走」会一直走下去。点行号，走到那一行会先停一下。',
+diff --git a/src/levels/cpu-1.js b/src/levels/cpu-1.js
+index 7cceebc..6a96a46 100644
+--- a/src/levels/cpu-1.js
++++ b/src/levels/cpu-1.js
+@@ -15,10 +15,10 @@
+   SPICE._levelDefs.push(level({
+     id: 'cpu-1', tier: 'cpu', num: 1, title: '给操作码起外号', mode: 'gate', bus: true,
+     goal: '看操作码 OP，给出 F1、F0 和 MV，让 Y 等于这条指令的结果。MV = 1 是搬运：Y = B。只考表里的五个操作码。',
+-    codes: [['0001', 'ADD', '加', 'Y = A + B'], ['0010', 'SUB', '减', 'Y = A − B'], ['0100', 'MOV', '搬', 'Y = B'], ['0101', 'AND', '与', '每一位都是 1 才得 1'], ['0110', 'OR', '或', '有一个 1 就得 1']],
++    codes: [['0001', 'ADD', '加', 'Y = A + B'], ['0010', 'SUB', '减', 'Y = A − B'], ['0100', 'MOV', '搬', 'Y = B'], ['0101', 'AND', '与', '同一位都是 1 才得 1'], ['0110', 'OR', '或', '同一位有 1 就得 1']],
+     inputs: four('OP').concat(four('A'), four('B')), outputs: four('Y'),
+     groups: [Object.assign(bus('OP'), { split: true, labels: { 1: 'ADD', 2: 'SUB', 4: 'MOV', 5: 'AND', 6: 'OR' } }), bus('A'), bus('B'), bus('Y')],
+-    palette: ['NOT', 'NAND', 'AND', 'OR', 'NOR', 'XOR', 'MUX'],
++    palette: ['NOT', 'NAND', 'AND', 'OR', 'NOR', 'XOR'],
+     layout: ioLayout(['OP3', 'OP2', 'OP1', 'OP0', 'A', 'B'], [60, 120, 180, 240, 400, 480], ['Y'], [340]),
+     locked: fixed, lockedWires: locked(['IN:A.P-XALU.A', 'IN:B.P-XALU.B', 'IN:B.P-XSEL.B', 'XALU.Y-XSEL.A', 'XSEL.Y-OUT:Y.P']), nodes: { 'XSEL.S': 'MV' },
+     rows: OPS.flatMap(([say, op, f]) => [[9, 5], [12, 10], [3, 13]].map(([a, b]) => ({ in: { OP: op, A: a, B: b }, out: { Y: f(a, b) & 15 }, say }))),
+@@ -37,11 +37,11 @@
+       'F0 就是 OP1，F1 是 OP2 反过来。剩下 MV：五行里只有 MOV 要它是 1，拿它的后两位和另外四行比一比。',
+     ],
+     tutorial: [
+-      { text: '以前你拨 F1F0 换算法，现在机器只拿到一个操作码。先看看表：0001 是 ADD，0010 是 SUB。', target: 'truth', until: 'next' },
++      { text: '以前你拨 F1F0 换算法，现在机器只拿到一个操作码。先看看表：0001 是 ADD，0010 是 SUB。', target: 'codes', until: 'next' },
+       { text: '粗线是总线：一根顶四根，A、B、Y 这种四位数都走它。细线还是一根管一位。', target: 'comp:XALU', until: 'next' },
+       { text: '减和或都要 F0 = 1，它们的 OP1 也都是 1。把 OP1 接到 F0。', target: 'input:OP1', until: 'wire:IN:OP1.P-XALU.F0' },
+       { text: 'F1 和 OP2 正好相反。放一个 NOT。', target: 'palette:NOT', until: 'placed:NOT' },
+-      { text: 'OP2 接进 NOT，再从 NOT 接到 F1。', target: 'pin:XALU.F1', until: 'wired' },
++      { text: 'OP2 接进 NOT，再从 NOT 接到 F1。', target: 'pin:XALU.F1', until: 'wire:X1.Y-XALU.F1' },
+       { text: '还差 MV，它管选择器的 S：1 就搬 B。哪些行该是 1？接好按「运行测试」。', target: 'pin:XSEL.S', until: 'ran' },
+     ],
+   }));
+diff --git a/src/levels/cpu-2.js b/src/levels/cpu-2.js
+index 109a858..b3c6ff3 100644
+--- a/src/levels/cpu-2.js
++++ b/src/levels/cpu-2.js
+@@ -45,8 +45,9 @@
+     tutorial: [
+       { text: '机器的后半截已经接好：给它一行，它就照着做一次。缺的是翻页的手。放一个 CNT4。', target: 'palette:CNT4', until: 'placed:CNT4' },
+       { text: '从 Q 拖到程序存储器的 A。粗线一次就接好四根。', target: 'pin:XROM.A', until: 'wire:X1.Q-XROM.A' },
+-      { text: 'LINE 灯也接上 Q，CLK 接上时钟。每来一次 CLK，行号加 1。', target: 'output:LINE', until: 'wired' },
+-      { text: '第 3 行是空的。十二个开关一位一位拨：前四位说做什么，后四位是数。', target: 'rom:XROM.3', until: 'data:XROM.3' },
++      { text: 'LINE 灯也接上 Q，它会亮出行号。', target: 'output:LINE', until: 'wire:X1.Q-OUT:LINE.P' },
++      { text: 'CLK 接上时钟。每来一次 CLK，行号加 1。', target: 'input:CLK', until: 'wire:IN:CLK.P-X1.CLK' },
++      { text: '第 3 行要写 ADD R0,#3。ADD 是 0001，要用本行的数，最前面一位就拨成 1。后四位是这个数。', target: 'rom:XROM.3', until: 'data:XROM.3' },
+       { text: '上电时停在哪一行，谁也不知道。RST = 1 时要回到第 0 行，它该接哪只脚？接好按「运行测试」。', target: 'input:RST', until: 'ran' },
+     ],
+   }));
+diff --git a/src/levels/cpu-3.js b/src/levels/cpu-3.js
+index 20adce6..b79a48f 100644
+--- a/src/levels/cpu-3.js
++++ b/src/levels/cpu-3.js
+@@ -2,8 +2,9 @@
+  * Its story text (client, brief, dialogueBefore, dialogueAfter, fact) is in text/story.zh-CN.json,
+  * levels['cpu-3']. Helpers come from src/levels/_lib.js. Data only, safe under Node.
+  * Design: docs/DESIGN-v18-cpu.md §3, level by level. One idea: many parts share one bus because all but one hold
+- * their tongues. Par 30 / 9: a two-to-four decoder for who speaks, six gates for who listens, a three-state buffer
+- * for N. The step hint 3 leaves: NUM also goes to OFF of the decoder of the speakers. */
++ * their tongues. Par 33 / 9: a two-to-four decoder for who speaks, one for who listens, a three-state buffer for N,
++ * as the hints say. (Six gates in the place of the second decoder cost 30: three stars as well.) The step hint 3
++ * leaves: NUM also goes to OFF of the decoder of the speakers. */
+ (function (root) {
+   'use strict';
+   const SPICE = root.SPICE = root.SPICE || {};
+@@ -20,21 +21,18 @@
+   const speak = ['IN:S1.P-X2.A1', 'IN:S0.P-X2.A0', 'X2.Y0-XR0.EN', 'X2.Y1-XR1.EN', 'X2.Y2-XR2.EN', 'X2.Y3-XR3.EN'], off = ['IN:NUM.P-X2.OFF'];
+   const hear = ['IN:D1.P-X3.A1', 'IN:D0.P-X3.A0', 'X3.Y0-XR0.LD', 'X3.Y1-XR1.LD', 'X3.Y2-XR2.LD', 'X3.Y3-XR3.LD'], nIn = ['IN:N.P-X1.A', 'IN:NUM.P-X1.EN', 'X1.Y-OUT:BUS.P'];
+   const parts = [comp('X1', 'BUF4', 240, 500), comp('X2', 'DEC24', 240, 120), comp('X3', 'DEC24', 240, 340)];
+-  // the listening decoder needs no OFF: six gates do
+-  const gates = [comp('X3', 'NOT', 240, 260), comp('X4', 'NOT', 240, 360), comp('X5', 'AND', 400, 220), comp('X6', 'AND', 400, 300), comp('X7', 'AND', 400, 380), comp('X8', 'AND', 400, 460)];
+-  const hearG = ['IN:D1.P-X3.A', 'IN:D0.P-X4.A', 'X3.Y-X5.A', 'X4.Y-X5.B', 'X3.Y-X6.A', 'IN:D0.P-X6.B', 'IN:D1.P-X7.A', 'X4.Y-X7.B', 'IN:D1.P-X8.A', 'IN:D0.P-X8.B', 'X5.Y-XR0.LD', 'X6.Y-XR1.LD', 'X7.Y-XR2.LD', 'X8.Y-XR3.LD'];
+   const swap = (l, a, b) => l.map((x) => x.replace(a, '§').replace(b, a).replace('§', b));
+   SPICE._levelDefs.push(level({
+     id: 'cpu-3', tier: 'cpu', num: 3, title: '数据搬家公司', mode: 'gate', bus: true, sequence: true, clocks: ['CLK'],
+     goal: '四个寄存器共用一条总线：S 指的那个说话，D 指的那个收下。NUM = 1 时寄存器都闭嘴，让 N 来说。',
+     inputs: ['S1', 'S0', 'NUM', 'D1', 'D0'].concat(four('N'), ['CLK']), outputs: four('BUS'),
+     groups: [{ name: 'S', bits: ['S1', 'S0'], split: true, labels: { 0: 'R0', 1: 'R1', 2: 'R2', 3: 'R3' } }, { name: 'D', bits: ['D1', 'D0'], split: true, labels: { 0: 'R0', 1: 'R1', 2: 'R2', 3: 'R3' } }, bus('N'), bus('BUS')],
+-    palette: ['BUF4', 'DEC24', 'NOT', 'NAND', 'AND', 'OR', 'NOR'],
++    palette: ['BUF4', 'DEC24', 'NOT', 'NAND', 'AND', 'NOR'],
+     layout: ioLayout(['S1', 'S0', 'NUM', 'D1', 'D0', 'N', 'CLK'], [60, 120, 200, 280, 340, 440, 540], ['BUS'], [300]),
+     locked: [comp('XR0', 'TREG4', 560, 140), comp('XR1', 'TREG4', 760, 140), comp('XR2', 'TREG4', 560, 440), comp('XR3', 'TREG4', 760, 440)],
+     lockedWires: locked([0, 1, 2, 3].flatMap((k) => ['XR' + k + '.Q-OUT:BUS.P', 'OUT:BUS.P-XR' + k + '.D', 'IN:CLK.P-XR' + k + '.CLK'])),
+-    beats, par: { cost: 30, delay: 9 }, unlocks: 'RF',
+-    solution: board(parts.slice(0, 2).concat(gates), nIn.concat(speak, off, hearG)),
++    beats, par: { cost: 33, delay: 9 }, unlocks: 'RF',
++    solution: board(parts, nIn.concat(speak, off, hear)),
+     wrong: [
+       { why: 'NUM = 1 时寄存器没闭嘴：两家一起往外倒，撞车', circuit: board(parts, nIn.concat(speak, hear)) },
+       { why: 'N 没过三态门，直接接上总线：它一直在说', circuit: board(parts.slice(1), ['IN:N.P-OUT:BUS.P'].concat(speak, off, hear)) },
+@@ -51,6 +49,8 @@
+     tutorial: [
+       { text: '这四个是三态寄存器：LD = 1 就收，EN = 1 就说。它们的出口都接在同一条总线上。', target: 'comp:XR0', until: 'next' },
+       { text: '两家一起说，就撞车：总线变红，谁的数都听不清。自己排好谁先说。', target: 'output:BUS', until: 'next' },
++      { text: '二四译码器：A1A0 是几，第几根 Y 就是 1。四个里只点一个名，正好用它。', target: 'palette:DEC24', until: 'next' },
++      { text: 'N 会一直说。三态门管住它：EN = 1 才放它上总线。', target: 'palette:BUF4', until: 'next' },
+     ],
+   }));
+ 
+diff --git a/src/levels/cpu-4.js b/src/levels/cpu-4.js
+index ad5d7be..3ce8ee7 100644
+--- a/src/levels/cpu-4.js
++++ b/src/levels/cpu-4.js
+@@ -20,7 +20,7 @@
+     id: 'cpu-4', tier: 'cpu', num: 4, title: '学会看脸色拐弯', mode: 'gate', bus: true, sequence: true, clocks: ['CLK'], boss: true,
+     goal: '让机器会拐弯：JMP 一定跳到第 N 行；JZ 只有最近一次算出来是 0 才跳，中间隔着别的指令也不能忘。',
+     inputs: ['RST', 'CLK'].concat(four('IN')), outputs: four('LINE').concat(four('OUT'), ['WR', 'RD']), groups: [bus('IN'), bus('LINE'), bus('OUT')],
+-    palette: ['DLATCH', 'DFF', 'MUX', 'NOT', 'NAND', 'AND', 'OR', 'NOR', 'XOR'],
++    palette: ['DLATCH', 'DFF', 'NOT', 'NAND', 'AND', 'OR'],
+     layout: ioLayout(['RST', 'CLK', 'IN'], [180, 240, 340], ['LINE', 'OUT', 'WR', 'RD'], [60, 180, 260, 320]),
+     locked: [comp('XPC', 'PC', 240, 180), comp('XROM', 'ROM', 420, 200), comp('XEX', 'EX', 660, 220)],
+     lockedWires: locked(['IN:RST.P-XPC.R', 'IN:CLK.P-XPC.CLK', 'IN:CLK.P-XEX.CLK', 'XPC.Q-XROM.A', 'XPC.Q-OUT:LINE.P', 'XROM.OP3-XEX.OP3', 'XROM.OP2-XEX.OP2', 'XROM.OP1-XEX.OP1', 'XROM.OP0-XEX.OP0', 'XROM.R-XEX.R', 'XROM.N-XEX.N', 'IN:IN.P-XEX.IN', 'XEX.OUT-OUT:OUT.P', 'XEX.WR-OUT:WR.P', 'XEX.RD-OUT:RD.P']),
+@@ -42,7 +42,10 @@
+       '只有 CAL = 1 的那一拍才算过数，才该存 Z，别的时候要守住。N 接到 PC 的 D，让 LD = 1 就是跳。',
+       '后三位都是 1 才是跳转指令：最前面一位是 1 就是 JMP，一定跳；是 0 就是 JZ，要看存着的 Z。把这两种“该跳”合成一根线，接到 LD。',
+     ],
+-    tutorial: [],
++    tutorial: [
++      { text: 'EX 把前几关的零件装在了一起。点一下它，看 Z 和 CAL 说的是什么。', target: 'comp:XEX', until: 'next' },
++      { text: '按「走一拍」，走到第 7 行的 JZ，看看它会去哪里。', target: 'step', until: 'stepped:7' },
++    ],
+   }));
+ 
+   if (typeof module !== 'undefined' && module.exports) module.exports = SPICE;
+diff --git a/src/styles/cpu.css b/src/styles/cpu.css
+index e6f60e9..6b7119b 100644
+--- a/src/styles/cpu.css
++++ b/src/styles/cpu.css
+@@ -27,22 +27,25 @@
+ .pg-rom-l.open b { color:var(--amber); }
+ .pg-rom-l.now, .pg-pl.now { background:rgba(57,230,255,.15); box-shadow:inset 3px 0 0 var(--cyan); }
+ .pg-rom-l.open.now { box-shadow:inset 3px 0 0 var(--cyan), inset 0 0 0 1px rgba(255,182,39,.75); }
+-.pg-pl { display:grid; grid-template-columns:20px 84px 1fr; align-items:center; gap:8px; height:22px; padding:0 8px 0 4px; font:12.5px/1 var(--font-mono); border-bottom:1px solid rgba(34,48,90,.55); }
++.pg-pl { display:grid; grid-template-columns:20px 34px 78px 1fr; align-items:center; gap:8px; height:22px; padding:0 8px 0 4px; font:12.5px/1 var(--font-mono); border-bottom:1px solid rgba(34,48,90,.55); }
++.pg-pl .code { color:var(--muted); }
+ .pg-pl b { font-weight:600; white-space:nowrap; padding-left:7px; border-left:3px solid var(--k, #44507a); }
+ .pg-pl .note { font:12px/1.2 var(--font-ui); color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+ .mv { --k:var(--good); } .op { --k:var(--cyan); } .io { --k:var(--amber); } .go { --k:var(--magenta); } .no { --k:#44507a; }
+ 
+-/* ---------- twelve switches (cpu-2): one row of three groups; on a narrow screen three rows ---------- */
++/* ---------- twelve switches (cpu-2): one row of three groups, the switches as narrow as the column asks for; on a narrow screen three rows ---------- */
+ .pg-mid { position:relative; display:flex; flex-direction:column; flex:1; min-width:0; min-height:0; }
+-.pg-switches { flex:none; display:flex; align-items:flex-start; gap:8px 16px; padding:9px 12px 8px; border-top:1px solid var(--line); background:rgba(9,17,37,.6); }
+-.pg-switches .cap { flex:1 1 90px; min-width:86px; display:flex; flex-direction:column; gap:5px; font-size:12.5px; line-height:1.4; color:var(--muted); }
++.pg-switches { flex:none; display:grid; grid-template-columns:minmax(132px,1fr) repeat(3,auto); align-items:start; gap:8px 12px; padding:9px 12px 8px; border-top:1px solid var(--line); background:rgba(9,17,37,.6); }
++.pg-switches .cap { min-width:0; display:flex; flex-direction:column; gap:5px; font-size:12.5px; line-height:1.4; color:var(--muted); }
+ .pg-switches .cap strong { color:var(--amber); font-weight:600; font-size:13px; }
+ .pg-switches .cap b { color:#fff; font:600 13px/1.4 var(--font-mono); }
++.pg-switches .cap .wants { color:var(--amber); }
++.pg-switches .cap .wants[hidden], .pg-fold { display:none; }
+ .pg-switches .grp { flex:none; display:grid; grid-template-columns:auto 1fr; gap:4px 8px; font-size:12px; line-height:18px; }
+-.pg-switches .four { grid-column:1 / -1; grid-row:1; display:flex; gap:4px; }
++.pg-switches .four { grid-column:1 / -1; grid-row:1; display:grid; grid-template-columns:repeat(4,minmax(30px,44px)); gap:4px; }
+ .pg-switches .grp .n { color:var(--muted); white-space:nowrap; }
+ .pg-switches .grp em { font-style:normal; white-space:nowrap; color:var(--text); }
+-.pg-bit { width:44px; height:42px; display:grid; place-items:center; border:1px solid var(--line-2); border-radius:6px; background:#0b1430; font:800 17px/1 var(--font-mono); color:#8494bf; }
++.pg-bit { min-width:0; height:42px; padding:0; display:grid; place-items:center; border:1px solid var(--line-2); border-radius:6px; background:#0b1430; font:800 17px/1 var(--font-mono); color:#8494bf; }
+ .pg-bit.on { border-color:var(--cyan); background:rgba(57,230,255,.2); color:#fff; box-shadow:0 0 10px rgba(57,230,255,.28); }
+ @media (hover:hover) { .pg-bit:hover { border-color:var(--cyan); } }
+ 
+@@ -118,8 +121,8 @@
+   .pg-say { padding:6px 10px; font-size:13px; }
+ }
+ @media (max-width:640px) {
+-  .pg-switches { flex-direction:column; gap:4px; padding:6px 10px 7px; }
+-  .pg-switches .cap { flex:none; flex-direction:row; gap:10px; align-items:center; min-height:22px; }
++  .pg-switches { display:flex; flex-direction:column; align-items:flex-start; gap:4px; padding:6px 10px 7px; }
++  .pg-switches .cap { flex:none; flex-direction:row; gap:2px 10px; flex-wrap:wrap; align-items:center; min-height:22px; }
+   .pg-switches .grp { display:flex; align-items:center; gap:6px; width:100%; }
+   .pg-switches .grp .n { order:-1; width:70px; flex:none; font-size:13px; }
+   .pg-switches .grp em { font-size:12.5px; margin-left:4px; }
+@@ -130,14 +133,26 @@
+   .pg-regs { order:0; }
+   .pg-tape { order:2; }
+ }
++@media (max-width:374px) { .pg-switches .four { grid-template-columns:repeat(4,40px); } }
++/* held upright the board needs the room: the switches fold to their caption, which is the button (ui-program.js fold()) */
++@media (max-width:640px) and (orientation:portrait) {
++  .pg-switches { padding:0 10px 7px; }
++  .pg-switches .cap { position:relative; align-self:stretch; box-sizing:border-box; min-height:44px; padding-right:30px; }
++  .pg-switches .pg-fold { position:absolute; inset:0 -10px; display:flex; align-items:center; justify-content:flex-end; padding:0 12px; border:0; background:none; color:var(--cyan); cursor:pointer; -webkit-tap-highlight-color:transparent; touch-action:manipulation; }
++  .pg-switches .pg-fold svg { transition:transform .15s; transform:rotate(180deg); }
++  .pg-switches.shut { padding-bottom:0; }
++  .pg-switches.shut .grp { display:none; }
++  .pg-switches.shut .pg-fold svg { transform:none; }
++}
+ /* a phone on its side: the board keeps the height, the bar is one row */
+ @media (max-height:500px) and (orientation:landscape) {
+   .pg-mid { flex-direction:row; }
+   .pg-switches, .pg-foot { width:252px; border-top:0; border-left:1px solid var(--line); overflow-y:auto; }
+-  .pg-switches { flex-direction:column; gap:5px; padding:6px 8px; }
++  .pg-switches { display:flex; flex-direction:column; align-items:flex-start; gap:5px; padding:6px 8px; }
+   .pg-switches .cap { flex:none; gap:2px; }
+   .pg-switches .grp { display:grid; }
+-  .pg-bit { width:50px; height:40px; }
++  .pg-switches .four { grid-template-columns:repeat(4,50px); }
++  .pg-bit { height:40px; }
+   .pg-bar { flex-wrap:wrap; padding:6px 8px; }
+   .pg-btn span { font-size:13px; }
+   .pg-foot .pg-buttons { flex:1 1 100%; gap:6px; }
+diff --git a/src/ui-program.js b/src/ui-program.js
+index aaadd75..b03b25c 100644
+--- a/src/ui-program.js
++++ b/src/ui-program.js
+@@ -26,7 +26,7 @@
+     return e;
+   }
+   const svg = (d) => '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + d + '"/></svg>';
+-  const ICON = { reset: svg('M6 5v14M19 6l-9 6 9 6z'), step: svg('M6 6l9 6-9 6zM19 5v14'), play: svg('M4 6l8 6-8 6zM12 6l8 6-8 6z'), pause: svg('M8 5v14M16 5v14'), up: svg('M12 19V5M6 11l6-6 6 6'), down: svg('M12 5v14M6 13l6 6 6-6'), bin: svg('M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13'), aim: svg('M12 3v4M12 17v4M3 12h4M17 12h4M12 8a4 4 0 100 8 4 4 0 000-8') };
++  const ICON = { reset: svg('M6 5v14M19 6l-9 6 9 6z'), step: svg('M6 6l9 6-9 6zM19 5v14'), play: svg('M4 6l8 6-8 6zM12 6l8 6-8 6z'), pause: svg('M8 5v14M16 5v14'), up: svg('M12 19V5M6 11l6-6 6 6'), down: svg('M12 5v14M6 13l6 6 6-6'), bin: svg('M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13'), aim: svg('M12 3v4M12 17v4M3 12h4M17 12h4M12 8a4 4 0 100 8 4 4 0 000-8'), fold: svg('M6 9l6 6 6-6') };
+   const num = (v) => (typeof v === 'number' ? String(v) : '?');
+   // the colour family of an instruction (styles/cpu.css): what it does with the numbers
+   const KIND = { MOV: 'mv', ADD: 'op', SUB: 'op', AND: 'op', OR: 'op', IN: 'io', OUT: 'io', JZ: 'go', JMP: 'go' };
+@@ -215,7 +215,7 @@
+    * 3. The board levels (ui.js)
+    * ==================================================================== */
+ 
+-  /** ctx: S (the state of ui.js), Sound, redraw() (simulateLive), tutEvent, setInputs(values) */
++  /** ctx: S (the state of ui.js), Sound, redraw() (simulateLive), tutEvent(name): something the guide waits for ('stepped:7') */
+   function create(ctx) {
+     const { S, Sound } = ctx;
+     const is = (lv) => !!(lv && lv.bus), walks = (lv) => is(lv) && !!lv.tapes;
+@@ -225,7 +225,7 @@
+     // ---- cpu-1: the table of codes. A tap sets OP
+     function codes(level) {
+       const op = level.groups.find((g) => g.name === 'OP').bits;
+-      return el('div', { class: 'pg-sec', testid: 'codes' }, el('div', { class: 'sec-h' }, el('span', { class: 'pad amber' }), t('ui.codes.title')),
++      return P.codes = el('div', { class: 'pg-sec', testid: 'codes' }, el('div', { class: 'sec-h' }, el('span', { class: 'pad amber' }), t('ui.codes.title')),
+         el('div', { class: 'pg-codes' }, level.codes.map(([code, name, nick, does], i) => el('button', { type: 'button', class: 'pg-code ' + KIND[name], testid: 'codes-row-' + i, onclick: () => { if (S.running) return; op.forEach((b, k) => { S.inputs[b] = +code[k]; }); Sound.play('toggle'); ctx.redraw(); } }, el('b', { text: code }), el('strong', { text: name }), el('i', { text: nick }), el('span', { text: does })))));
+     }
+ 
+@@ -247,12 +247,18 @@
+         Sound.play('toggle'); S.ed.setData(data);
+       };
+       P.bits = Array.from({ length: 12 }, (_, i) => el('button', { type: 'button', class: 'pg-bit', testid: 'rom-bit-' + i, onclick: () => flip(i) }));
++      P.wants = el('span', { class: 'wants', testid: 'rom-wants', text: t('ui.rom.wants', { text: I.show(level.solution.data.XROM[line]) }) });
+       P.reads = el('span', { testid: 'rom-reads' });
+       P.fields = F.map(() => el('em'));
+       P.line = line;
+-      return el('div', { class: 'pg-switches', testid: 'rom-switches' }, el('div', { class: 'cap' }, el('strong', { text: t('ui.rom.line', { n: line }) }), P.reads),
++      // on a phone held upright the three rows take half of the board: they fold to the caption, and the caption is the button (cpu.css)
++      P.fold = el('button', { type: 'button', class: 'pg-fold', testid: 'rom-fold', 'aria-label': t('ui.rom.switches', { n: line }), html: ICON.fold, onclick: () => { Sound.play('click'); fold(!P.shut); } });
++      P.switches = el('div', { class: 'pg-switches', testid: 'rom-switches' }, el('div', { class: 'cap' }, el('strong', { text: t('ui.rom.line', { n: line }) }), P.wants, P.reads, P.fold),
+         F.map((f, k) => el('div', { class: 'grp' }, el('span', { class: 'n', text: t(f) }), el('div', { class: 'four' }, P.bits.slice(4 * k, 4 * k + 4)), P.fields[k])));
++      fold(true);
++      return P.switches;
+     }
++    function fold(shut) { P.shut = shut; P.switches.classList.toggle('shut', shut); P.fold.setAttribute('aria-expanded', String(!shut)); }
+     function renderStore() {
+       const w = words(), at = S.sim && S.sim.bus && S.sim.bus.inside.XROM ? S.sim.bus.inside.XROM.line : null;
+       (P.rom || []).forEach(({ k, row }) => {
+@@ -264,7 +270,8 @@
+         const x = w[P.line] || 0, said = B.say.fields(x), F = ['ui.rom.op', 'ui.rom.reg', 'ui.rom.num'];
+         P.bits.forEach((b, i) => { const v = (x >> (11 - i)) & 1; b.textContent = v; b.classList.toggle('on', !!v); b.setAttribute('aria-pressed', String(!!v)); b.setAttribute('aria-label', t('ui.rom.bitAria', { field: t(F[i >> 2]), k: (i & 3) + 1, v })); });
+         const said2 = t('ui.rom.reads', { text: '|' }).split('|');
+-        P.reads.replaceChildren(...(x ? [said2[0], el('b', { text: I.show(x) }), said2[1] || ''] : [t('ui.rom.open')]));
++        P.wants.hidden = x === S.level.solution.data.XROM[P.line];   // said until it is done
++        P.reads.replaceChildren(...(x ? [said2[0], el('b', { text: I.show(x) }), said2[1] || ''] : []));
+         P.fields.forEach((f, k) => { f.textContent = x ? said[k] : ''; });
+       }
+     }
+@@ -273,11 +280,11 @@
+     function sheet(level) {
+       P.tapes = tapes(level, { pick: (i) => { if (S.running) return; Sound.play('click'); P.lit = true; P.result = null; P.walk.choose(i); } });
+       const w = level.data.XROM;
+-      P.lines = w.map((x, k) => el('div', { class: 'pg-pl ' + kindOf(x), testid: 'rom-line-' + k }, el('span', { class: 'no', text: k }), el('b', { text: I.show(x) }), el('span', { class: 'note', text: level.notes[k] })));
++      P.lines = w.map((x, k) => el('div', { class: 'pg-pl ' + kindOf(x), testid: 'rom-line-' + k }, el('span', { class: 'no', text: k }), el('span', { class: 'code', text: I.bits(x).slice(0, 4) }), el('b', { text: I.show(x) }), el('span', { class: 'note', text: level.notes[k] })));
+       return el('div', { class: 'truth pg-sheet', testid: 'truth' }, P.tapes.node, el('div', { class: 'pg-sec' }, el('div', { class: 'sec-h' }, el('span', { class: 'pad' }), t('ui.prog.title')), el('div', { class: 'pg-prog' }, P.lines)));
+     }
+     function bar(level) {
+-      const W = P.walk = walker({ level, z: false, sound: (n) => Sound.play(n), moved: () => { if (!P.quiet) { P.lit = true; ctx.redraw(); } } });
++      const W = P.walk = walker({ level, z: false, sound: (n) => Sound.play(n), moved: () => { if (!P.quiet) { P.lit = true; ctx.redraw(); if (P.walk.k) ctx.tutEvent('stepped:' + P.walk.k); } } });
+       return el('div', { class: 'pg-foot' }, W.say, el('div', { class: 'pg-bar' }, W.buttons, el('span', { class: 'grow' }), W.regs, W.tapeBox));
+     }
+     /** The live board of cpu-4: the machine of the player on the chosen tape, at the beat the bar has walked to. An edit keeps the
+@@ -335,10 +342,18 @@
+       /** A clock button, a switch of cpu-4: they do what the bar does. */
+       press(name) { const W = P.walk; W.pause(); if (name === 'CLK') W.step(); else if (name === 'RST') { W.reset(); Sound.play('toggle'); } else { W.choose((S.level.tapes.indexOf(W.tape) + 1) % S.level.tapes.length); Sound.play('toggle'); } },
+       pause() { if (P.walk) P.walk.pause(); },
+-      /** An element for the guide's target. */
+-      target: (name) => (/^rom:/.test(name) && P.bits ? P.bits[0].closest('.pg-switches') : null),
+-      /** What 说明 says on the levels of this tier: [{ name, n }], the strings manual.<name>, manual.<name>.1 … n. */
+-      manual: (level) => (level && level.tier === 'cpu' ? [{ name: 'bus', n: 3 }, { name: 'asm', n: 6 }] : []),
++      /** An element for the guide's target: 'codes', 'rom:XROM.3' (the switches), 'step' (the whole bar: the bubble keeps off the
++       * sentence it asks the player to read). */
++      target: (name) => (name === 'codes' ? P.codes : name === 'step' ? P.walk && P.walk.stepButton.closest('.pg-foot') : /^rom:/.test(name) ? P.switches : null) || null,
++      /** The guide comes to a step. It opens the folded switches when it asks for them, and folds them when it goes on: the last
++       * wire needs the whole board. In between, and without a guide, the player opens and shuts them. */
++      guide(step) {
++        const on = /^rom:/.test(step.target || '');
++        if (P.switches && on !== !!P.asked) { P.asked = on; fold(!on); }
++      },
++      /** What 说明 says on the levels of this tier: [{ name, n }], the strings manual.<name>, manual.<name>.1 … n. The last line about
++       * the bus speaks of 「按位」, a button of the tables of cpu-1 … cpu-3. */
++      manual: (level) => (level && level.tier === 'cpu' ? [{ name: 'bus', n: is(level) && !level.tapes ? 4 : 3 }, { name: 'asm', n: 6 }] : []),
+       /** Is the line filled in as the level wants it? ('data:XROM.3') */
+       filled(what) { const m = /^data:(\w+)\.(\d+)$/.exec(what); if (!m) return null; const want = ((S.level.solution.data || {})[m[1]] || [])[+m[2]], c = S.circuit && S.circuit.data; return want !== undefined && !!c && ((c[m[1]] || [])[+m[2]] || 0) === want; },
+       get walk() { return P.walk || null; },
+diff --git a/src/ui.js b/src/ui.js
+index 7de8f9a..8a6e629 100644
+--- a/src/ui.js
++++ b/src/ui.js
+@@ -766,7 +766,7 @@
+ 
+   // v1.8 (CONTRACT §16): a board with bus wires (tier 微处理器). Its engine is SPICE.bus, with the names of SPICE.seq; what stands
+   // beside and under such a board is ui-program.js (UP). UP.walks: a given program runs on the player's machine (cpu-4)
+-  const UP = SPICE.UIProgram.create({ S, Sound, redraw: () => simulateLive() });
++  const UP = SPICE.UIProgram.create({ S, Sound, redraw: () => simulateLive(), tutEvent });
+   const isBus = (lvl) => UP.is(lvl);
+   const stepNo = (lvl, k) => (isBus(lvl) ? k + 1 : k);   // there a step is one whole beat, and the first one has the number 1
+ 
+@@ -1635,7 +1635,7 @@
+   }
+   // the panel (tab) a tutorial target lives in
+   // (v1.6: an analog level has its sheet a second time under the board on a phone)
+-  function tabForTarget(target) { return target === 'netlist' ? 'net' : target === 'truth' && !(isAnalog(S.level) && UA.sheetInMain()) ? 'info' : 'main'; }
++  function tabForTarget(target) { return target === 'netlist' ? 'net' : target === 'codes' || (target === 'truth' && !(isAnalog(S.level) && UA.sheetInMain())) ? 'info' : 'main'; }
+   // is that panel on screen in the current layout?
+   function tabShown(want) {
+     const mode = layoutMode();
+@@ -4350,6 +4350,7 @@
+     T.hl = hl;
+     T.at = target;
+     if (isAnalog(S.level)) UA.guide(step);
++    if (isBus(S.level)) UP.guide(step);   // cpu-2: the switches it asks for open
+   }
+   function renderTutBubble() {
+     const T = S.tut; if (!T) return;
+diff --git a/tests/e2e-cpu.js b/tests/e2e-cpu.js
+index 05d7a0b..7b6be09 100644
+--- a/tests/e2e-cpu.js
++++ b/tests/e2e-cpu.js
+@@ -1,7 +1,8 @@
+ #!/usr/bin/env node
+ // SPICE — tier 8 「微处理器（汇编）」 (cpu-1 … cpu-7) played by hand in the built game (docs/CONTRACT.md §16).
+-//   node build.js && NODE_PATH=$(npm root -g) node tests/e2e-cpu.js [cpu-1 cpu-5 …] [--size=phone|desktop] [--shots=<folder>] [-v]
+-// Every press is a real pointer: the mouse at 1440×900, one finger at 390×844 (tests/fixtures/board-driver.js). For each level:
++//   node build.js && NODE_PATH=$(npm root -g) node tests/e2e-cpu.js [cpu-1 cpu-5 …] [--size=desktop,laptop,phone,phone664,phone553] [--shots=<folder>] [-v]
++// Every press is a real pointer: the mouse at 1440×900 and 1366×650, one finger at 390×844, 390×664 and 375×553
++// (tests/fixtures/board-driver.js). For each level:
+ //   its guide followed as the bubbles say; a run of what stands there then, or of an empty board: the red card says why;
+ //   from 清空 to the result card with ★★★ by hand; the verdict within 2 s; no errors in the console.
+ 'use strict';
+@@ -15,7 +16,8 @@ const BASE = pathToFileURL(process.env.SPICE_DIST || path.join(__dirname, '..',
+ const ARG = process.argv.slice(2), VERBOSE = ARG.includes('-v'), opt = (n) => (ARG.find((a) => a.startsWith('--' + n + '=')) || '').split('=')[1];
+ const ONLY = ARG.filter((a) => /^cpu-/.test(a)), SHOTS = opt('shots');
+ const LEVELS = SPICE.LEVELS.filter((l) => l.tier === 'cpu' && (!ONLY.length || ONLY.includes(l.id)));
+-const SIZES = [{ tag: 'desktop', w: 1440, h: 900 }, { tag: 'phone', w: 390, h: 844, touch: true }].filter((s) => !opt('size') || opt('size') === s.tag);
++const SIZES = [{ tag: 'desktop', w: 1440, h: 900 }, { tag: 'laptop', w: 1366, h: 650 }, { tag: 'phone', w: 390, h: 844, touch: true }, { tag: 'phone664', w: 390, h: 664, touch: true }, { tag: 'phone553', w: 375, h: 553, touch: true }]
++  .filter((s) => !opt('size') || opt('size').split(',').includes(s.tag));
+ const T = (id) => '[data-testid="' + id + '"]', I = SPICE.isa;
+ 
+ let passed = 0; const failures = [];
+@@ -71,7 +73,8 @@ async function program(o, words) {
+ 
+ // ---------------------------------------------------------------- the guide: what each bubble asks for
+ const WIRES = { 'cpu-1': [['IN:OP2.P', 'X1.A'], ['X1.Y', 'XALU.F1']], 'cpu-2': [['X1.Q', 'OUT:LINE.P'], ['IN:CLK.P', 'X1.CLK']] };
+-async function bits(o, id, line) {   // the twelve switches of the program store
++async function bits(o, id, line) {   // the twelve switches of the program store; on a phone they may be folded to their caption
++  if (await visible(o.page, T('rom-fold')) && (await o.page.locator(T('rom-fold')).getAttribute('aria-expanded')) === 'false') await press(o, T('rom-fold'));
+   const lv = LEVELS.find((l) => l.id === id), want = lv.solution.data.XROM[line], now = await dbg(o.page, (k) => (SPICE.UI.debug.getCircuit().data || { XROM: SPICE.LEVELS.find((l) => l.id === 'cpu-2').data.XROM }).XROM[k], line);
+   for (let b = 0; b < 12; b++) if (((want ^ now) >> (11 - b)) & 1) await press(o, T('rom-bit-' + b));
+ }
+@@ -95,7 +98,8 @@ async function follow(o, lv) {
+     else if (m[1] === 'stepped') for (let k = 0; k < +m[2]; k++) { await press(o, T('beat-step')); await sleep(120); }
+     else if (step.until === 'work:line:0:MOV') await press(o, T('asm-card-MOV'));
+     else if (step.until === 'work:word:0:MOV R2,#3') { await press(o, T('asm-d-R2')); await count(o, 3); }
+-    else if (step.until === 'work:line:2:SUB') { await press(o, T('asm-card-OUT')); await count(o, 5); await press(o, T('asm-card-SUB')); await press(o, T('asm-d-R2')); await count(o, 1); }
++    else if (step.until === 'work:word:1:OUT #5') { await press(o, T('asm-card-OUT')); await count(o, 5); }
++    else if (step.until === 'work:word:2:SUB R2,#1') { await press(o, T('asm-card-SUB')); await press(o, T('asm-d-R2')); await count(o, 1); }
+     else if (step.until === 'work:word:3:JZ 5') { await press(o, T('asm-card-JZ')); await count(o, 5); }
+     else if (step.until === 'work:word:4:JMP 1') { await press(o, T('asm-card-JMP')); await press(o, T('asm-line-1')); }
+     else check(false, at + ': unknown kind of step', step.until);

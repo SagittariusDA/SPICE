@@ -1,0 +1,11 @@
+/* verify1: switches and beats side by side on wide low windows, both kept above the strip; nothing sticky on a phone on its side */
+@media (max-height:800px) and (min-height:501px) {
+  .fb-slices.wide { display:grid; grid-template-columns:minmax(0,5fr) minmax(0,6fr); grid-template-rows:auto auto minmax(236px,1fr) auto auto; }
+  .fb-slices.wide > .fb-top, .fb-slices.wide > .fb-job, .fb-slices.wide > .fb-map, .fb-slices.wide > .fb-strip { grid-column:1 / -1; }
+  .fb-slices.wide > .fb-probe { position:sticky; bottom:164px; z-index:2; background:#0a1730; box-shadow:0 0 0 5px #0a1730; }
+  .fb-slices.wide .fb-sw { flex-direction:column; gap:0; font-size:14px; }
+  .fb-slices.wide .fb-sw small { font-size:12px; }
+  .fb-slices.wide .fb-beat { gap:8px; } .fb-slices.wide .fb-scope { gap:5px; }
+}
+@media (max-height:500px) { .fb-slices .fb-strip, .fb-slices.wide .fb-scope, .fb-slices:not(.wide) .fb-scope { position:static; } }
+@media (max-width:760px) and (min-height:600px) { .fb-slices:not(.wide) > .fb-probe { position:sticky; bottom:205px; z-index:2; background:#0a1730; box-shadow:0 0 0 3px #0a1730; } }

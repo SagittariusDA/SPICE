@@ -1,0 +1,282 @@
+diff --git a/src/i18n/zh-CN/fpga.js b/src/i18n/zh-CN/fpga.js
+index f601d65..1102a18 100644
+--- a/src/i18n/zh-CN/fpga.js
++++ b/src/i18n/zh-CN/fpga.js
+@@ -9,11 +9,12 @@
+     'fpga.tab.main': '芯片',
+     'fpga.tab.net': '配置',
+     'fpga.title.net': '配置文件',
+-    'fpga.manual.1': '查找表：几根线拼成一个号码，号码是几就读第几格。格子里填什么，这块芯片就做什么。',
+-    'fpga.manual.2': '换线：点一层的线，再点另一层的线，两根对调，填好的格子跟着走。',
+-    'fpga.manual.3': '两张图：夜里的图只存和白天不一样的片。不一样的片要重写，每片 1.4 秒；没动过的片一拍不停。',
+-    'fpga.manual.4': '时间表：一行一拍，点一格就在那一拍打开。延迟档让整列一起晚几纳秒。',
+-    'fpga.manual.5': '脉宽：先选宽度，再点格子。同样的宽度再点一次就收回。',
++    // (one or two notes for each machine, 1–2 fpga-1, 3 fpga-2, 4 fpga-3, 5 fpga-4: what it is, how it is edited, what the stars count)
++    'fpga.manual.1': '查找表：几根线拼成一个号码，号码是几就读第几格。格子里填什么，这块芯片就做什么。点一格，0 和 1 互换。',
++    'fpga.manual.2': '换线：点一层的线，再点另一层的线，两根对调，填好的格子跟着走。信号每过一层选择器慢 1 ns。',
++    'fpga.manual.3': '两张图：点一片，换它听的线，改它的四个格子。夜里的图只存和白天不一样的片，每片重写 1.4 秒；没动过的片一拍不停。白天的图也归你改：灯照样亮就行，改它不算时间。补丁数的是两张图不一样的地方：线、格子、引脚各算一处。',
++    'fpga.manual.4': '时间表：一行一拍，点一格就在那一拍打开，再点一下关上。每点一下「延迟」，整列晚 1 ns，过了 3 ns 又回到 0。',
++    'fpga.manual.5': '脉宽：先选宽度，再点格子，那一拍就给那节电池充这么多。同样的宽度再点一次就收回。每给一次电，保护闸跳一下。',
+ 
+     // ---------------------------------------------------------------- names
+     'fpga.sep': '、',
+@@ -87,25 +88,25 @@
+     'fpga.star.table.size': '挪动的线 ≤ {n} 根',
+     'fpga.star.table.speed': '最慢的线 ≤ {n} ns',
+     'fpga.star.slices.size': '补丁 ≤ {n} 处',
+-    'fpga.star.slices.speed': '补丁只换线，改写的格子 ≤ {n} 个',
+-    'fpga.star.gates.size': '延迟档合计 ≤ {n}',
+-    'fpga.star.gates.speed': '最满的电容 ≤ {n}',
++    'fpga.star.slices.speed': '补丁里改写的格子 ≤ {n} 个',
++    'fpga.star.gates.size': '延迟合计 ≤ {n} 档',
++    'fpga.star.gates.speed': '最满的电容 ≤ {n} 格',
+     'fpga.star.boards.size': '保护闸 ≤ {n} 下',
+     'fpga.star.boards.speed': '缓冲最高 ≤ {n} 格',
+-    'fpga.metric.table.size': '挪动的线',
++    'fpga.metric.table.size': '挪动的线（根）',
+     'fpga.metric.table.speed': '最慢的线（ns）',
+     'fpga.metric.slices.size': '补丁（处）',
+     'fpga.metric.slices.speed': '改写的格子（个）',
+-    'fpga.metric.gates.size': '延迟档合计',
+-    'fpga.metric.gates.speed': '最满的电容',
++    'fpga.metric.gates.size': '延迟合计（档）',
++    'fpga.metric.gates.speed': '最满的电容（格）',
+     'fpga.metric.boards.size': '保护闸（下）',
+     'fpga.metric.boards.speed': '缓冲最高（格）',
+ 
+     // ---------------------------------------------------------------- the verdict of a run
+-    'fpga.table.wrong.vote': '{pic}：ABCD = {code}，{votes} 票赞成，Y 该是 {want}，格 {cell} 里填的是 {got}。',
+-    'fpga.table.wrong.cmp': '{pic}：ABCD = {code}，也就是 {n}，Y 该是 {want}，格 {cell} 里填的是 {got}。',
+-    'fpga.table.burnt': '{pic}：ABCD = {code}（{n}）时 Y 该是 {want}，可它落在格 {cell}。那一格烧坏了，读出来总是 {got}。',
+-    'fpga.slices.wrong': '{pic}，{say}，第 {beat} 拍：{pin} 该是 {want}，实际是 {got}。',
++    'fpga.table.wrong.vote': '{pic}：ABCD = {code}，{votes} 票赞成，Y 应为 {want}，实际是 {got}，读的是格 {cell}。',
++    'fpga.table.wrong.cmp': '{pic}：ABCD = {code}，也就是 {n}，Y 应为 {want}，实际是 {got}，读的是格 {cell}。',
++    'fpga.table.burnt': '{pic}：ABCD = {code}（{n}）时 Y 应为 {want}，实际是 {got}。它读的是格 {cell}，那一格烧坏了，读出来总是 {got}。',
++    'fpga.slices.wrong': '{pic}，{say}，第 {beat} 拍：{pin} 应为 {want}，实际是 {got}。',
+     'fpga.slices.quiet.LAMP': '夜里灯得一直灭着。{say}，第 {beat} 拍，灯亮了。',
+     'fpga.slices.quiet.TX': '白天不能往外发。{say}，第 {beat} 拍，TX 有了信号，巡检会听见。',
+     'fpga.slices.late': '夜里和白天差 {n} 片（{slices}），重写要 {time} 秒。五秒一过，巡逻机器人就拐回来了。',
+@@ -114,7 +115,7 @@
+     'fpga.gates.both': '第 {no} 次（{name}）：{t} ns 时 {pins} 还同时开着，两个电容互相倒电。交接最多重叠 1 ns。',
+     'fpga.gates.early': '第 {no} 次（{name}，{at} ns 才到）：{pin} 开得太早，空等超过 {idle} ns，电容漏电。',
+     'fpga.gates.late': '第 {no} 次（{name}）：雷已经过去，{pin} 还开着，到 {t} ns 空开超过 {idle} ns，电容漏电。',
+-    'fpga.gates.full': '第 {no} 次（{name}）：{t} ns 时 {pin} 的电容超过 {cap}，鼓包了。它分到的这一段太重。',
++    'fpga.gates.full': '第 {no} 次（{name}）：{t} ns 时 {pin} 的电容超过 {cap} 格，鼓包了。它分到的这一段太重。',
+     'fpga.boards.reload': '第 {beat} 拍：三号板还在从灯板改写成充电板，{cell}这时接不上。',
+     'fpga.boards.sip': '第 {beat} 拍：{cell}空得太久，头两口每口只能给 1 格。',
+     'fpga.boards.share': '第 {beat} 拍：{board}一拍里接了两节电池，换挡要歇 1 格，合计 {sum} 格，超过了 {wide} 格。',
+@@ -160,13 +161,15 @@
+     'fpga.view.slowest': '最慢 {n} ns',
+     'fpga.view.crosses': '还有 {n} 个叉',
+     'fpga.view.probeAt': '格 {i}，Y = {v}',
++    'fpga.view.probeBurnt': '坏格 {i}，总是 {v}',
+     'fpga.view.lineAria': '第 {layer} 层的线：{name}，{ns} ns',
+     'fpga.view.cellAria': '格 {i}，ABCD = {code}，现在是 {v}',
+     // ---------------------------------------------------------------- fabric view, slices (fpga-2)
+-    'fpga.view.job.day': '光线暗（DARK = 1）才亮。有人：第 1、2、3 拍亮；没人：第 0、3 拍亮。TX 一直是 0。',
++    'fpga.view.job.day': '光线暗（DARK = 1）才亮。有人：第 1、2、3 拍亮；没人：第 0、3 拍亮。TX 一直是 0。里面怎么接都行。',
+     'fpga.view.job.night': '灯一直灭。没人：TX = RX 异或 T1 异或 T0；有人（MOVE = 1）：TX 是 0。',
+     'fpga.view.counter': '计数器',
+     'fpga.view.counterSub': '不停',
++    'fpga.view.counterFixed': '计数器全程在跑，它不能动',
+     'fpga.view.first': '甲',
+     'fpga.view.second': '乙',
+     'fpga.view.none': '不接',
+@@ -190,8 +193,8 @@
+     'fpga.view.cap': '{n} / {cap}',
+     'fpga.view.strike': '第 {no} 次 · {name}',
+     'fpga.view.allStrikes': '十次叠在一起',
+-    'fpga.view.delays': '延迟档 {n}',
+-    'fpga.view.fullest': '最满 {n}',
++    'fpga.view.delays': '延迟共 {n} 档',
++    'fpga.view.fullest': '最满 {n} 格',
+     'fpga.view.prevStrike': '前一次',
+     'fpga.view.nextStrike': '后一次',
+     'fpga.view.gateAria': '{pin}，第 {beat} 拍',
+@@ -199,7 +202,7 @@
+     'fpga.view.mark.both': '重叠',
+     'fpga.view.mark.idle': '空开',
+     'fpga.view.mark.full': '装满了',
+-    'fpga.view.rules.gates': '开关接到命令后 1 ns 才接通。雷在时总得有一路接着；交接时两路最多同开 1 ns；没雷时最多空开 2 ns；每个电容最多装 32。',
++    'fpga.view.rules.gates': '开关接到命令后 1 ns 才接通。雷在时总得有一路接着；交接时两路最多同开 1 ns；没雷时最多空开 2 ns；每个电容最多装 32 格。',
+     // ---------------------------------------------------------------- storm view, boards (fpga-4)
+     'fpga.view.come': '来电',
+     'fpga.view.buffer': '缓冲',
+@@ -214,7 +217,7 @@
+     'fpga.view.peak': '缓冲最高 {n}',
+     'fpga.view.brushAria': '脉宽 {n} 格',
+     'fpga.view.pulseAria': '{cell}，第 {beat} 拍，{n} 格',
+-    'fpga.view.rules.boards': '每拍用掉的不能多过来电加缓冲；没用完的进缓冲，最多存 4 格。一块板一拍 4 格，两节都接要歇 1 格换挡。每节正好充满 10 格。',
++    'fpga.view.rules.boards': '每拍用掉的不能多过来电加缓冲；没用完的进缓冲，最多存 4 格。一块板一拍最多 4 格，两节都接要歇 1 格换挡。设计费电池头两口每口只能 1 格。每给一次电，闸跳一下。每节正好充满 10 格。',
+     // ---------------------------------------------------------------- added with the views
+     'fpga.view.layer': '第 {n} 层',
+     'fpga.view.cellNo': '格 {i}',
+@@ -229,6 +232,7 @@
+     'fpga.sheet.slices': '四拍一行',
+     'fpga.sheet.gates': '先测十遍',
+     'fpga.sheet.boards': '充电单',
++    'fpga.sheet.beats': '来电和缓冲',
+     'fpga.sheet.want': '期望',
+     'fpga.sheet.got': '实际',
+     'fpga.sheet.load': '重写',
+diff --git a/src/levels/fpga-2.js b/src/levels/fpga-2.js
+index 0018545..2c65a0e 100644
+--- a/src/levels/fpga-2.js
++++ b/src/levels/fpga-2.js
+@@ -4,8 +4,8 @@
+  * that has to turn into another one while it runs; only what differs is written, 1.4 s for a slice. The lamp that is in the chip
+  * at the start is right, but of all lamps of five tables it is the one that no night in time can grow from (tools/design-v20/
+  * search.js tries all). The insight: K2 may be T1 XOR T0 instead of T1 OR T0, and that is the key of the night. Every plan in
+- * time writes exactly 3 slices = 4.2 s. Par: a patch of 6 / no cell of a table in it: day and night differ in wires alone.
+- * Hint 3 leaves the table that takes the place of OR. */
++ * time writes exactly 3 slices = 4.2 s. Par: a patch of 8 (one table written anew at night) / no cell of a table in it: day and
++ * night differ in wires alone. Hint 3 leaves the two slices of the day that are stored the other way round. */
+ (function (root) {
+   'use strict';
+   const SPICE = root.SPICE = root.SPICE || {};
+@@ -39,9 +39,11 @@
+       day: day(put(LAMP, { 2: KEY, 4: cell('K1', 'K3', '1000'), 5: cell('DARK', 'K4', '0010') })),
+       night: night({ 3: cell('RX', 'K2', '1001'), 4: cell('MOVE', 'K3', '1000') }, TX('K4'))
+     },
+-    par: { size: 6, speed: 0 },    // everything the reload changes: pickers, cells, pins; of that the cells of tables
++    par: { size: 8, speed: 0 },    // everything the reload changes: pickers, cells, pins; of that the cells of tables
+     also: [
+       { why: '只把 K2 的“或”换成“异或”，夜里重写 K3、K4 和引脚：换得完，补丁大一些', stars: 1, work: { day: day(EASY), night: night(RELAY, TX('K4')) } },
++      { why: '同一盏灯，夜里 K3 只换一根线，K4 换成“或非”：补丁 8 处，动了四个格子', stars: 2,
++        work: { day: day(EASY), night: night({ 3: cell('RX', 'K2', '1001'), 4: cell('MOVE', 'K3', '1000') }, TX('K4')) } },
+       { why: '夜里让 K1 照抄 MOVE，K3 改听 RX：补丁 5 处，还动了一个格子', stars: 2,
+         work: { day: day(put(LAMP, { 2: KEY, 3: cell('MOVE', 'K2', '0110'), 4: cell('K1', 'K3', '0100'), 5: cell('DARK', 'K4', '0010') })), night: night({ 1: cell('MOVE', 'T0', '0011'), 3: cell('RX', 'K2', '0110') }, TX('K4')) } }
+     ],
+@@ -55,13 +57,15 @@
+       { why: '两片互相等', work: { day: day(put(LAMP, { 2: cell('T1', 'K3', '0111') })), night: night({}, null) }, says: 'slices.loop' }
+     ],
+     hints: [
+-      '先把两张图各自做对，再数要重写几片。变黄的就是两张图不一样的片，引脚那一片也算。',
+-      '官方的灯照原样留着，夜里至少要重写四片，来不及。夜里的钥匙是 T1 和 T0 相异：让白天的灯里先有一片算这个，夜里就省下这一片。',
+-      'K2 现在是“T1 或 T0”。T1、T0 都是 1 的那一拍，K1 已经管住了，K2 填什么，灯都一样亮。把 K2 换成哪一种，正好就是钥匙？'
++      '白天的图也归你改：灯照样亮就行，改它不算时间。官方的灯原样留着，夜里至少要重写四片，来不及。',
++      '夜里的钥匙是 T1 和 T0 相异。让白天的 K2 先算好它，夜里就省下一片：K2 现在是“T1 或 T0”，两根都是 1 的那一拍有 K1 管着，灯照样亮。',
++      '三颗星，夜里只换线，格子和白天一样：K3 改听 RX，K4 改听 MOVE，K4 出来的正好和 TX 相反。白天哪两片一起反过来写，灯照样亮，夜里 TX 也就对了？'
+     ],
++    // the target 'pins' goes ahead of the player: the tab 「夜里」, the slice of the pins, the picker of LAMP, the open list
+     tutorial: [
+-      { text: '芯片里是官方的节能灯，已经接好。每一片都是一张小表：听两根线，填四个格子。点一片就能改。', target: 'slice:1', until: 'next' },
+-      { text: '「夜里」只存和白天不一样的片。改过的片变黄，重写一片 1.4 秒。', target: 'pic:night', until: 'next' },
++      { text: '芯片里是官方的节能灯。一片是一张小表：听两根线，填四个格子。点一片，它的表就在这里，点一下就改。', target: 'strip', until: 'next' },
++      { text: '白天的图也归你改：灯照样亮就行，改它不算时间。', target: 'pic:day', until: 'next' },
++      { text: '打开「夜里」，点写着 LAMP 的那一片，把 LAMP 换成「不接」。改过的片变黄，一片重写 1.4 秒。', target: 'pins', until: 'work:differs' },
+       { text: '重写的时候，没动过的片一拍不停。计数器全程在跑，它不能动。', target: 'counter', until: 'next' }
+     ]
+   }));
+diff --git a/src/levels/fpga-3.js b/src/levels/fpga-3.js
+index bc58b64..16ffc38 100644
+--- a/src/levels/fpga-3.js
++++ b/src/levels/fpga-3.js
+@@ -24,7 +24,7 @@
+   SPICE._levelDefs.push(level({
+     id: 'fpga-3', tier: 'fpga', num: 3,
+     title: '把暴躁的闪电驯顺',
+-    goal: '四路开关轮流接住闪电：雷在时总有一路接着，交接不留缝、不重叠过久，没雷时不空开。十次都要过。',
++    goal: '四路开关轮流接闪电：雷在时总有一路接着，最多同开 1 ns，没雷时最多空开 2 ns。十次都要过。',
+     mode: 'stage', stage: 'storm',
+     storm: {
+       type: 'gates', beats: 6, ns: 4, delays: 4,   // a beat is 4 ns; a pin's delay is 0 to 3 ns
+diff --git a/src/levels/fpga-4.js b/src/levels/fpga-4.js
+index ca6fe52..d0aa275 100644
+--- a/src/levels/fpga-4.js
++++ b/src/levels/fpga-4.js
+@@ -4,7 +4,8 @@
+  * fpga-1 now holds pulse widths, the third board is still being rewritten from the lamp of fpga-2 in the first beat, one
+  * capacitor stands between storm and batteries like in fpga-3. New idea: the pulse width, energy that is counted beat by beat.
+  * Par 15 pulses / buffer 2: 15 is the least that fills the six (tools/design-v20/check.js: every plan), the buffer below 2 is
+- * impossible. Hint 3 leaves the battery that takes the 3 of the first beat; the rest then falls into place. */
++ * impossible. The breaker stands 16, one more than the least: who nibbles does not pass, who follows hint 2 does. Hint 3 leaves the
++ * battery that takes the 3 of the first beat; the rest then falls into place. */
+ (function (root) {
+   'use strict';
+   const SPICE = root.SPICE = root.SPICE || {};
+@@ -16,10 +17,10 @@
+   SPICE._levelDefs.push(level({
+     id: 'fpga-4', tier: 'fpga', num: 4,
+     title: '闪电不听谁指挥',
+-    goal: '八拍雷暴，每拍来电不一样多。排好每拍给谁充几格：电要够分，缓冲不能撑爆，六节都正好充满，闸最多跳十九下。',
++    goal: '八拍雷暴，每拍来电不一样多。排好每拍给谁充几格：电要够分，缓冲不能撑爆，六节都正好充满，闸最多跳十六下。',
+     mode: 'stage', stage: 'storm',
+     storm: {
+-      type: 'boards', beats: 8, wide: 4, gap: 1, cap: 4, clicks: 19,   // widest pulse of a board per beat; what switching over costs; the buffer; what the breaker stands
++      type: 'boards', beats: 8, wide: 4, gap: 1, cap: 4, clicks: 16,   // widest pulse of a board per beat; what switching over costs; the buffer; what the breaker stands
+       boards: [{ id: 'P1', from: 0, cells: ['B1', 'B2'] }, { id: 'P2', from: 0, cells: ['B3', 'B4'] }, { id: 'P3', from: 1, cells: ['B5', 'B6'] }],   // from: the first beat it can charge
+       cells: [{ id: 'B1', size: 10, has: 2 }, { id: 'B2', size: 10, has: 3 }, { id: 'B3', size: 10, has: 1 }, { id: 'B4', size: 10, has: 4 }, { id: 'B5', size: 10, has: 2 },
+         { id: 'B6', size: 10, has: 0, sips: 2 }]                       // sips: a battery that was never charged takes 1 at most in its first two pulses
+@@ -30,7 +31,7 @@
+     par: { size: 15, speed: 2 },                                       // pulses; the fullest the buffer gets
+     also: [
+       { why: '也是十五下，缓冲顶到过 3 格', stars: 2, work: plan('00040400', '00400003', '00440010', '03003000', '04040000', '00101440') },
+-      { why: '十八下也充得满，缓冲一直顶到 4 格', stars: 1, work: plan('30302000', '02040100', '00003420', '00240000', '04400000', '00011341') }
++      { why: '十六下，闸刚好经得起，缓冲顶到 4 格', stars: 1, work: plan('00440000', '04003000', '00044100', '32100000', '00400400', '00011044') }
+     ],
+     wrong: [
+       { why: '第 0 拍就给三号板派活', work: plan('04400000', '30040000', '00440010', '00000420', '10004300', '01140040'), says: 'boards.reload' },
+@@ -50,7 +51,8 @@
+     tutorial: [
+       { text: '先选脉宽，再点表里的一拍：那一拍就给那节电池充这么多。同样的宽度再点一次，收回。', target: 'brush', until: 'work:pulse' },
+       { text: '一块板带两节电池。一拍只接一节，最宽 4 格；两节都接，换挡要歇 1 格。', target: 'board:P1', until: 'next' },
+-      { text: '来电没用完，先进缓冲，最多存 4 格。不够用，电压就塌；存不下，缓冲就爆。', target: 'buffer', until: 'next' }
++      { text: '来电没用完，先进缓冲，最多存 4 格。不够用，电压就塌；存不下，缓冲就爆。', target: 'buffer', until: 'next' },
++      { text: '设计费电池从没充过电，头两口每口只能给 1 格。', target: 'cell:5:1', until: 'next' }
+     ]
+   }));
+ 
+diff --git a/tests/steps/later.js b/tests/steps/later.js
+index e4c1234..808edb9 100644
+--- a/tests/steps/later.js
++++ b/tests/steps/later.js
+@@ -15,7 +15,7 @@ module.exports.STEPS = {
+   'vhdl-3': { step: 'time the outage and jitter', give: [/断网.{0,2}(?:六|6)\s*拍.{0,4}抖/] },
+   'vhdl-4': { step: 'take the light before the register', give: [/灯.{0,3}接在?寄存器前(?:头|面)(?!还是)/] },
+   'fpga-1': { step: 'get the late selector C close to the output', give: [/C\s*[,，和与跟]\s*A\s*(?:对调|互换)|C\s*接(?:到|在)?(?:第?一层|最靠近\s*Y)|CBAD/] },
+-  'fpga-2': { step: 'reuse the unused input case in K2', give: [/K2\s*(?:=|改成|换成|填)\s*(?:0110|异或|XOR)/] },
++  'fpga-2': { step: 'store K4 and K5 of the day the other way round, so that the night only changes wires', give: [/K4.{0,2}(?:和|跟|与|、).{0,2}K5.{0,8}反|K4\s*(?:=|改成|换成|填|存成)\s*(?:1000|或非|NOR)|K5\s*(?:=|改成|换成|填|存成)\s*(?:0010|DARK\s*且\s*非)/] },
+   'fpga-3': { step: 'choose the final channel delay', give: [/G3.{0,5}延迟\s*(?:2|两)\s*档/] },
+   'fpga-4': { step: 'place the first pulse on B2', give: [/第\s*0\s*拍.{0,8}(?:给|选|用)\s*B2|B2.{0,6}第\s*0\s*拍.{0,3}3/] },
+   'mc-1': { step: 'interleave the two instruction streams', give: [/两块板.{0,6}(?:穿插|交替)(?:着|执行|排)|0[,， ]4[,， ]1[,， ]5[,， ]2[,， ]6/] },
+diff --git a/tools/design-v20/check.js b/tools/design-v20/check.js
+index 4f42b95..27eaf63 100644
+--- a/tools/design-v20/check.js
++++ b/tools/design-v20/check.js
+@@ -111,8 +111,14 @@ refuses('fpga-4', [['B7 = 0 0 0 0 0 0 0 0', 'parse.boards'], ['B1 = 0 0 0', 'par
+   lamps.list.forEach((x) => X.patches(x, night).forEach((p) => { ways++; hist[p.patch] = (hist[p.patch] || 0) + 1; if (p.patch <= l.par.size) { if (p.bits <= l.par.speed) three++; else two++; } }));
+   say('\nfpga-2: ' + lamps.list.length + ' lamps of ' + lamps.cells + ' tables, one of them without a night in time; ' + ways + ' ways to have both: ★ ' + (ways - two - three) + '  ★★ ' + two + '  ★★★ ' + three + '; size of the patch ' + JSON.stringify(hist));
+   ok(Math.min(...Object.keys(hist).map(Number)) === E.measures(l, l.solution).patch && E.measures(l, l.solution).patch === 4, 'fpga-2: no patch is smaller than the reference'); ok(three > 100 && three < ways / 10 && two > three / 2, 'fpga-2: the pars are reachable and not trivial');
+-  // hint 3: OR or XOR in K2, the lamp is the same
+-  ok(E.reached(l, l.start, 'day') && E.reached(l, l.also[0].work, 'day') && same(l.also[0].work.day.cells.map((c, k) => (same(c, l.start.day.cells[k]) ? 0 : 1)), [0, 1, 0, 0, 0]), 'fpga-2: hint 3, only K2 is another table'); ok(!E.reached(l, l.start, 'night') && E.reached(l, l.also[0].work, 'intime'), 'fpga-2: what bubbles may wait for');
++  // hint 2: OR or XOR in K2, the lamp is the same
++  ok(E.reached(l, l.start, 'day') && E.reached(l, l.also[0].work, 'day') && same(l.also[0].work.day.cells.map((c, k) => (same(c, l.start.day.cells[k]) ? 0 : 1)), [0, 1, 0, 0, 0]), 'fpga-2: hint 2, only K2 is another table'); ok(!E.reached(l, l.start, 'night') && E.reached(l, l.also[0].work, 'intime'), 'fpga-2: what bubbles may wait for');
++  ok(!E.reached(l, l.start, 'differs') && E.reached(l, E.edit.pin(l, l.start, 'night', 'LAMP', ''), 'differs') && E.measures(l, E.edit.pin(l, l.start, 'night', 'LAMP', '')).time === 1.4, 'fpga-2: bubble work:differs, the lamp off at night is one slice');
++  // hint 3: a night that only changes wires (K3 to RX, K4 to MOVE, the pins) has TX the other way round on the lamp of hint 2, and right on one whose K4 and K5 are stored the other way round
++  const wires = (day) => { let w = { day, night: l.start.night }; [['LAMP', ''], ['TX', 'K4']].forEach(([p, from]) => { w = E.edit.pin(l, w, 'night', p, from); }); w = E.edit.pick(l, w, 'night', 2, 0, 'RX'); return E.edit.pick(l, w, 'night', 3, 0, 'MOVE'); };
++  const nights = l.tests.filter((t) => t.pic === 'night'), sent = (w) => nights.map((t) => [0, 1, 2, 3].map((b) => E.probe(l, w, 'night', Object.assign({ DARK: 0, T1: b >> 1, T0: b & 1 }, t.in)).pins.TX).join('')), turned = (t, k) => t.split('').map((_, i) => (k == null ? 1 - t[i] : t[i ^ k])).join('');
++  const K = l.also[0].work.day, R = l.solution.day; ok(same(sent(wires(K)), nights.map((t) => turned(t.out.TX))) && E.measures(l, wires(K)).bits === 0, 'fpga-2: hint 3, K4 comes out the other way round');
++  ok(same(wires(R), l.solution) && E.reached(l, wires(R), 'day') && same(R.cells.map((c, k) => c.t), [K.cells[0].t, K.cells[1].t, K.cells[2].t, turned(K.cells[3].t), turned(K.cells[4].t, 1)]), 'fpga-2: hint 3, two slices of the day are the other way round, that is the reference');
+   // editing the night back to the day leaves nothing to write; the counter is no choice of the player
+   let w = E.edit.flip(l, l.start, 'night', 0, 0); ok(E.measures(l, w).slices === 1 && E.look(l, w).night.cells[0].same === false, 'fpga-2: a slice that differs'); w = E.edit.flip(l, w, 'night', 0, 0); ok(same(w, l.start), 'fpga-2: back to the same');
+   w = E.edit.pin(l, l.start, 'night', 'TX', 'K1'); ok(E.measures(l, w).slices === 1, 'fpga-2: pins differ'); ok(same(E.edit.same(l, w, -1), l.start), 'fpga-2: pins as by day'); ok(E.sources(l).length === 10, 'fpga-2: ten lines to listen to');
+@@ -137,6 +143,7 @@ refuses('fpga-4', [['B7 = 0 0 0 0 0 0 0 0', 'parse.boards'], ['B1 = 0 0 0', 'par
+   const h = [0, 1, 2, 3].filter((d) => E.judge(l, E.edit.delay(l, l.solution, 2, d)).stars === 3); ok(same(h, [1, 2]), 'fpga-3: hint 3, delays of G3 that work: ' + h);
+   // the text of the rules has the numbers of the level
+   const rules = SPICE.I18N.t('fpga.view.rules.gates'); ok(rules.includes('后 ' + s.lag + ' ns') && rules.includes('同开 ' + s.both + ' ns') && rules.includes('空开 ' + s.idle + ' ns') && rules.includes('最多装 ' + s.cap), 'fpga-3: the rules in words');
++  ok(l.goal.includes('同开 ' + s.both + ' ns') && l.goal.includes('空开 ' + s.idle + ' ns'), 'fpga-3: the numbers in the goal');
+   ok(E.reached(l, E.edit.toggle(l, l.start, 0, 2), 'opened') && !E.reached(l, l.start, 'opened') && E.reached(l, l.solution, 'covered') && E.reached(l, l.solution, 'first') && E.reached(l, l.solution, 'delayed'), 'fpga-3: what bubbles may wait for');
+ }
+ 
+@@ -155,8 +162,8 @@ refuses('fpga-4', [['B7 = 0 0 0 0 0 0 0 0', 'parse.boards'], ['B1 = 0 0 0', 'par
+   const B6 = [0, 1, 1, 4, 0, 0, 4, 0], B5 = [0, 0, 0, 0, 4, 4, 0, 0], told = (first) => (k, beat, w) => (k === 5 ? w === B6[beat] : k === 4 ? w === B5[beat] : beat === 2 || beat === 3 ? w === 0 || w === 4 : beat === 0 && first != null ? w === 0 || w === first : true);
+   const h3 = [null, 1, 2, 3].map((w) => X.pulses(s, l.tests, l.par.speed, told(w))); say('  hint 3 leaves ' + h3[0].plans + ' plans of ' + h3[0].pulses + ' pulses; with a pulse of 1, 2, 3 in beat 0: ' + h3.slice(1).map((r) => (r.pulses === l.par.size ? r.plans : 0)).join(', '));
+   ok(h3[0].pulses === l.par.size && h3[3].pulses === l.par.size && h3[3].plans > h3[0].plans / 2, 'fpga-4: hint 3, the pulse of 3 in beat 0 is the way'); ok(E.judge(l, { cells: h3[3].plan }).stars === 3, 'fpga-4: hint 3 leads to three stars');
+-  const rules = SPICE.I18N.t('fpga.view.rules.boards'); ok(rules.includes('最多存 ' + s.cap + ' 格') && rules.includes('一拍 ' + s.wide + ' 格') && rules.includes('歇 ' + s.gap + ' 格') && rules.includes('充满 ' + s.cells[0].size + ' 格'), 'fpga-4: the rules in words');
+-  ok(l.goal.includes('十九') && s.clicks === 19, 'fpga-4: the limit in the goal');
++  const rules = SPICE.I18N.t('fpga.view.rules.boards'); ok(rules.includes('最多存 ' + s.cap + ' 格') && rules.includes('一拍最多 ' + s.wide + ' 格') && rules.includes('歇 ' + s.gap + ' 格') && rules.includes('充满 ' + s.cells[0].size + ' 格') && rules.includes('设计费电池头两口每口只能 1 格') && s.cells[5].sips === 2 && rules.includes('每给一次电，闸跳一下'), 'fpga-4: the rules in words');
++  ok(l.goal.includes('最多跳十六下') && s.clicks === 16, 'fpga-4: the limit in the goal');
+   let w = E.edit.put(l, l.start, 0, 1, 4); ok(w.cells[0][1] === 4 && E.reached(l, w, 'pulse')); w = E.edit.put(l, w, 0, 1, 2); ok(w.cells[0][1] === 2); ok(same(E.edit.put(l, w, 0, 1, 2), l.start), 'fpga-4: the same width again takes the pulse away');
+   ok(E.reached(l, l.solution, 'full') && E.reached(l, l.solution, 'B6') && !E.reached(l, l.start, 'B6'), 'fpga-4: what bubbles may wait for');
+ }

@@ -1,0 +1,17 @@
+@media (orientation:portrait) and (max-height:760px) {
+.canvas-wrap:has(.asm:not([data-fit="wide"])) > .goal-chip { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:block; }
+}
+@media (max-height:760px) {
+.asm[data-fit="tall"] .asm-board { max-height:34vh; }
+.asm:not([data-fit="wide"])[data-mode="edit"] .asm-strip:not(.none) { display:flex; flex-wrap:wrap; align-items:center; gap:5px 4px; padding-left:3px; padding-right:3px; }
+.asm:not([data-fit="wide"])[data-mode="edit"] .asm-strip:not(.none) .asm-part { gap:4px; }
+.asm:not([data-fit="wide"])[data-mode="edit"] .asm-strip:not(.none) .asm-row { display:contents; }
+.asm:not([data-fit="wide"])[data-mode="edit"] .asm-strip:not(.none) :is(.asm-name, .asm-bits:not(.bad)) { display:none; }
+.asm:not([data-fit="wide"])[data-mode="edit"] .asm-strip:not(.none) .asm-seg.edit { order:1; }
+.asm:not([data-fit="wide"])[data-mode="edit"] .asm-strip:not(.none) .asm-part:nth-child(n+2) { order:2; }
+}
+@media (max-width:400px) {
+.asm[data-fit="low"] .asm-strip .asm-seg button { min-width:42px; }
+.asm[data-fit="low"] .asm-modes button { padding:0 10px; white-space:nowrap; }
+.asm[data-fit="low"] .asm-count { display:none; }
+}
