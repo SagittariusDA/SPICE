@@ -1,0 +1,459 @@
+《SPICE》待润色的文字　14-messages　报错和界面提示语
+（〔〕是标签，要原样留着。「参考」和「====」开头的行是给你看的，不用改，也不用交回来。）
+
+
+==== 运行测试没通过时的说明 ====
+参考：花括号里的内容由游戏填进去，例如 {name} 会换成零件的名字。
+
+〔sim.conflict〕
+{what}接在了一起：{list} 接到了同一个节点 {node}
+
+〔sim.oscGate〕
+电路振荡，无法稳定：信号绕回来改变了自己
+
+〔sim.oscSwitch〕
+电路振荡，无法稳定：晶体管的输出绕回来又改变了自己的栅极
+
+〔sim.warn.switchPartInGate〕
+{id}（{name}）不能用在门电路关卡，已忽略
+
+〔sim.warn.gatePartInSwitch〕
+{id}（{name}）不能用在晶体管关卡，已忽略
+
+〔sim.warn.inputOpen〕
+{id} 的输入 {pin} 没有连接，按 0 处理
+
+〔sim.warn.inputUndriven〕
+{id} 的输入 {pin} 没有接到信号源，按 0 处理
+
+〔sim.warn.inputsOpen〕
+{id} 有 {n} 个输入没接，按 0 处理
+
+〔sim.warn.loop〕
+电路里的回路会“记住”状态：{list} 的输出取决于上电时的情况，不只取决于输入
+
+〔sim.warn.seqOsc〕
+电路在振荡：{list} 一直在变，按未知处理。
+
+〔sim.warn.seqNarrow〕
+{id} 的时钟脉冲太窄，来不及存，结果未知。
+
+〔sim.warn.seqUnstable〕
+{id} 的输入没稳住就又变了，结果未知。
+
+〔sim.warn.seqUncertain〕
+{id} 的时钟不确定（?），存的数按未知处理。
+
+〔sim.analog.shortTwo〕
+{a} 和 {b} 直接接在一起：两个电源顶着，短路
+
+〔sim.analog.burn〕
+{id} 里的电流超过 10 A，等于短路：这条路上没有电阻挡着
+
+〔sim.analog.noConv〕
+算不出稳定的电压：这个电路自己跟自己打架，检查绕回来的线
+
+〔sim.analog.tooFast〕
+电路翻得太快，打印纸画不下：检查没有电容拖住的圈
+
+〔run.outFloating〕
+输出 {out} 悬空：没有接到任何信号
+
+〔run.outLoop〕
+输出 {out} 不确定：电路里的回路会“记住”状态，结果取决于上电时的情况，不只取决于输入
+
+〔run.outX〕
+输出 {out} 是不确定值 X：上拉和下拉同时在拉它
+
+〔run.why.osc〕
+{when}，圈里的信号乱了，停不下来，值没存住。
+
+〔run.err.idLocked〕
+零件编号 {id} 和关卡自带的零件重复了
+
+〔run.err.tooMany〕
+零件太多了：本关最多 {max} 个，现在有 {n} 个
+
+〔run.analog.floating〕
+{out} 悬空：没有一条能走电流的路通到它
+
+〔run.analog.still〕
+{out} 停在 {v} V 不动：没有一直翻下去
+
+〔run.analog.slow〕
+{out} 在 {span} 里没翻满两个来回：太慢了，或者正在停下来
+
+
+==== 在网表里写电路时的报错 ====
+参考：花括号里的内容由游戏填进去，例如 {name} 会换成零件的名字。
+参考：M、R、V、X 这些字母和「例如」后面的代码不能改。
+
+〔logic.notAllowed〕
+本关不能使用 {type}（还没解锁，或本关不允许）
+
+〔net.err.nameLocked〕
+零件名 {name} 已被关卡自带的零件占用，请换一个名字
+
+〔net.err.nameVdd〕
+名字 VDD 已被电源占用，请换一个名字
+
+〔net.err.nameInput〕
+名字 {name} 已被输入 {input} 的电压源占用（写在上方的只读部分），请换一个名字
+
+〔net.err.continuation〕
+不支持以 + 开头的续行：请把一个零件完整地写在同一行里
+
+〔net.err.letterSwitch〕
+看不懂 “{name}”：晶体管关卡的正文只能写 M（晶体管）、R（电阻）或 V（0 伏导线）开头的行
+
+〔net.err.letterGate〕
+看不懂 “{name}”：门电路关卡的正文只能写 X（门电路实例）或 V（0 伏导线）开头的行
+
+〔net.err.letterAnalog〕
+看不懂 “{name}”：本关的正文只能写 {list}或 V（0 伏导线）开头的行
+
+〔net.err.xInSwitch〕
+本关是晶体管关卡，还不能用门电路实例 {name}：请用 M 开头的晶体管行，例如 M1 Y A 0 0 NMOS
+
+〔net.err.mInGate〕
+本关是门电路关卡，不能直接放晶体管 {name}：请用 X 开头的门实例，例如 X1 A B Y NAND
+
+〔net.err.rInGate〕
+本关是门电路关卡，不能放电阻 {name}：请用 X 开头的门实例，例如 X1 A B Y NAND
+
+〔net.err.nameChars〕
+零件名 “{name}” 只能由字母、数字和下划线组成
+
+〔net.err.nameTwice〕
+零件名 {name} 重复了：第 {line} 行已经用过这个名字
+
+〔net.err.fetNodes〕
+{name} 的节点数不对：晶体管要写漏极 D、栅极 G、源极 S（可再加衬底 B）三个节点，最后写型号，例如 {name} Y A 0 0 NMOS
+
+〔net.err.fetModel〕
+{name} 的最后一项应该是型号 NMOS 或 PMOS，这里写的是 “{word}”
+
+〔net.err.resNodes〕
+{name} 的节点数不对：电阻要写两个节点，可再加阻值，例如 {name} vdd Y 10k
+
+〔net.err.resValue〕
+电阻 {name} 的阻值 “{word}” 看不懂：请写成 10k、4.7k、1meg 或 470 这样的形式
+
+〔net.err.capNodes〕
+{name} 的节点数不对：电容要写两个节点，可再加容量，例如 {name} OUT 0 10n
+
+〔net.err.capValue〕
+电容 {name} 的容量 “{word}” 看不懂：请写成 10n、4.7n、330p 或 1u 这样的形式
+
+〔net.err.diodeNodes〕
+{name} 的节点数不对：二极管要写正极 A、负极 K 两个节点，最后写型号，例如 {name} IN OUT D
+
+〔net.err.diodeModel〕
+{name} 的最后一项应该是型号 D 或 DZ（稳压管），这里写的是 “{word}”
+
+〔net.err.bjtNodes〕
+{name} 的节点数不对：三极管要写集电极 C、基极 B、发射极 E 三个节点，最后写型号，例如 {name} BAT N1 OUT NPN
+
+〔net.err.bjtModel〕
+{name} 的最后一项应该是型号 NPN，这里写的是 “{word}”
+
+〔net.err.width〕
+{name} 的宽度 “{word}” 看不懂：请写成 W=25u 这样的形式
+
+〔net.err.gateType〕
+{name} 少了门的类型：最后一项要写门的名字，例如 {name} A B Y NAND
+
+〔net.err.notGate〕
+X 实例只能调用门电路，{type} 不是门（{name} 的最后一项要写门的名字，例如 NAND）
+
+〔net.err.unknownGateList〕
+不认识的门类型 “{word}”：本关可用的有 {list}
+
+〔net.err.gateNodes〕
+{name} 是 {type}，需要 {want} 个节点（{pins}），这里写了 {got} 个
+
+〔net.usage.wire〕
+0 伏导线要写成 {name} A Y DC 0（把节点 A 和 Y 接在一起）
+
+〔net.err.wireNoValue〕
+{name} 少了电压值：DC 后面要写 0。{usage}
+
+〔net.err.wireZero〕
+{name} 的电压必须是 0：正文里的 V 只能当导线用（把两个节点接在一起），输入和电源已经写在上方了
+
+〔net.err.tooMany〕
+零件太多了：本关最多 {max} 个，网表里有 {n} 个
+
+〔net.err.joinDrive〕
+{name} 把节点 {a} 和 {b} 接在了一起，结果{what}同时驱动它们（{list}）
+
+〔net.warn.directive〕
+已忽略指令 {word}：正文里只写零件，指令已经在上下方的只读部分里了
+
+〔net.warn.params〕
+已忽略参数 {params}：开关模型用不到它们
+
+〔net.warn.wireSame〕
+{name} 两端是同一个节点，已忽略
+
+〔net.warn.wireZero〕
+{name} 的一端是节点 0：门电路关卡里节点 0 表示“不连接”，这根导线接不上任何东西，已忽略
+
+〔net.warn.noRailVdd〕
+本关没有电源轨，节点 vdd 只是一个普通节点
+
+〔net.warn.noRail0〕
+本关没有电源轨，节点 0 只是一个普通节点
+
+〔net.warn.outOn0〕
+{name} 的输出 {pin} 写在了节点 0 上：门电路关卡里节点 0 表示“不连接”，这个输出不会接到任何地方
+
+〔net.warn.step〕
+{name}：没有 {value} 这一档，改用最近的 {used}
+
+〔net.warn.bulk〕
+{name}：衬底固定接 {node}，已经替你改好
+
+〔net.warn.paramsAnalog〕
+已忽略参数 {params}：这里只用得到宽度 W
+
+〔net.err.rom〕
+只能填关卡开放的存储行。每行写一次，格式为 .ROM 存储器名 行号 十二位二进制数。
+
+〔net.err.bus〕
+{node} 和 {id} 的这只脚粗细不一样：四根一组的节点要写 [3:0]，单根的不写
+
+〔net.err.busWire〕
+{id} 两头的节点粗细不一样：四根一组的节点要写 [3:0]，单根的不写
+
+
+==== 界面上的句子 ====
+参考：花括号里的内容由游戏填进去，例如 {name} 会换成零件的名字。
+
+〔ui.select.intro〕
+先接亮一盏灯，再一步步搭出一台计算机。每过一关，就能解锁下一关。
+
+〔ui.select.introSide〕
+想试试刚拿到的零件？去支线练练手，不影响主线进度。
+
+〔ui.select.ending〕
+十二个层级走完了，从一个晶体管到一台现代计算机。
+
+〔ui.select.endingAll〕
+全部 {total} 颗星都到手了，干得漂亮。
+
+〔ui.select.endingLeft〕
+还差 {n} 颗星：回头把每一关都拿满三星吧。
+
+〔ui.truth.rowTitle〕
+点一下：把输入设成这一行
+
+〔ui.truth.restTitle〕
+表里只列出一部分行；「运行测试」会把每一行都检查一遍
+
+〔ui.truth.tip〕
+点表里的一行，输入开关就拨成那一行，马上能看到实际输出。
+
+〔ui.steps.tip〕
+点一行：从上电开始重放到这一步
+
+〔ui.paper.legend〕
+绿带是目标，铅笔线是现在的电路，* 是打印结果
+
+〔ui.paper.tip〕
+按住纸上下拖：板子就停在那一行，每一处的电压都看得见
+
+〔ui.paper.cut〕
+后面翻得太快，没有印
+
+〔ui.value.empty〕
+点一下带数值的零件，在这里换档
+
+〔ui.palette.empty〕
+这一关不需要零件：从一个引脚按住拖到另一个引脚，就能连线。
+
+〔ui.tool.hintTitle〕
+提示（打开提示卡：看过的可以再看，要不要看新的由你决定）
+
+〔ui.tool.repowerTitle〕
+重新上电：存着的值全部变回未知（?）
+
+〔ui.toast.badWire〕
+这根导线一接上就出错了。
+
+〔ui.toast.repowered〕
+重新上电了：存着的值都没了。
+
+〔ui.toast.noUndo〕
+没有可以撤销的改动了。
+
+〔ui.toast.noRedo〕
+没有可以重做的改动了。
+
+〔ui.toast.maxParts〕
+零件放不下了：本关最多 {n} 个零件。
+
+〔ui.toast.noRoom〕
+这里放不下新零件了。
+
+〔ui.toast.selectFirst〕
+先点选一个零件或一根导线，再按删除。
+
+〔ui.toast.nothingToClear〕
+画布上没有可以清空的东西。
+
+〔editor.lockedPart〕
+关卡自带的零件不能删除（可以拖动）
+
+〔ui.net.inSync〕
+网表与画布同步。改动正文后会自动同步回画布。
+
+〔ui.net.copied〕
+已复制。存成 .cir 文件，真正的 SPICE 也能跑。
+
+〔ui.net.copyFailed〕
+没能复制。请选中网表里的文字，再手动复制。
+
+〔ui.hint.countRule〕
+每条提示只计一次。只有主线提供参考答案，查看时同时计入提示和答案。
+
+〔ui.hint.spoiler〕
+下一条会给出完整解法。查看后会记入答案数，不影响得星。
+
+〔ui.hint.note〕
+可以对照着做，也可以复制到「{net}」的编辑区。查看不会改动你的作品。
+
+〔ui.hint.copyFailed〕
+请选中参考解，手动复制。
+
+〔ui.hint.intro〕
+提示一共 {n} 条，从浅到深。先自己想想，卡住了再看。
+
+〔ui.hint.end〕
+这是最后一条提示了。
+
+〔ui.fail.netDetail〕
+改好网表再运行，或者放弃网表里的改动，测试画布上的电路。
+
+〔ui.result.ruleSwitch〕
+通过测试得一星。零件数和漏电行数各算一星，哪项达标就加哪颗。
+
+〔ui.result.ruleBuiltinR〕
+（这一关自带的电阻免不了漏电，标准答案也一样。）
+
+〔ui.result.ruleGate〕
+通过测试得一星。成本和延迟各算一星，哪项达标就加哪颗。
+
+〔ui.result.ruleAnalog〕
+通过测试得一星。零件数和平均功率各算一星，哪项达标就加哪颗。
+
+〔ui.result.partLater〕
+这一层级用不上它，后面的层级会用到。
+
+〔ui.result.practiceDone〕
+这组练习全过了，随时可以回来再试。
+
+〔ui.result.practiceOffer〕
+这关还有 {n} 个小练习。要不要顺手试试？不影响主线。
+
+〔ui.end.toCome〕
+下一层级还在制作中：{tier}。
+
+〔ui.end.allPassed〕
+{n} 关全部通过，其中 {full} 关三星。
+
+〔ui.end.somePassed〕
+已通过 {passed} / {n} 关，其中 {full} 关三星。
+
+〔ui.end.allStars〕
+每一颗星都拿到手了。
+
+〔ui.end.starsLeft〕
+还有 {n} 颗星没拿到，随时可以回去试试。
+
+〔ui.end.sideAll〕
+支线 {passed} / {n}，练习也全做完了。
+
+〔ui.end.sideSome〕
+支线 {passed} / {n}，余下的练习可以慢慢做，不影响通关。
+
+〔ui.end.next〕
+还记得开头那盏灯吗？你从一个开关起步，搭出了一台计算机。
+
+〔ui.settings.langDesc〕
+立即切换界面、关卡和剧情文字。
+
+〔ui.settings.speedDesc〕
+对话逐字出现时，轻点一下就能看完整句。
+
+〔ui.settings.speedReduced〕
+系统开着「减少动态效果」，对话文字会直接整句显示。
+
+〔ui.settings.speedFast〕
+快速模式下，对话文字会直接整句显示。
+
+〔ui.settings.soundDesc〕
+「音乐」也管幕间动画的配乐。想只听电路声，把音乐调到零就行。
+
+〔ui.settings.resolutionDesc〕
+当前画面 {w} × {h}，界面大小不变。
+
+〔ui.settings.storyLogDesc〕
+选一场戏，从头再看一遍。
+
+〔ui.storyLog.empty〕
+还没有可以回顾的剧情。
+
+〔ui.storyLog.emptyDesc〕
+看过的对话和幕间动画会收在这里。先去见见 Δ 和小伏吧。
+
+〔ui.tut.offscreen〕
+要找的东西移出视野了。
+
+〔ui.prog.start〕
+点一张指令卡，放进第 0 行
+
+〔ui.prog.full〕
+十六行都用满了，先删掉一条
+
+〔ui.prog.where〕
+跳到第 {n} 行，或在程序里点它
+
+〔ui.prog.tip〕
+点行号，走到那一行先停。点卡片，改寄存器和数。
+
+〔ui.beat.resetTitle〕
+从头来：重新上电，回到第 0 行，纸带也倒回开头
+
+〔ui.beat.stepTitle〕
+走一拍：念一行，做一件事
+
+〔ui.beat.waits〕
+纸带空了，机器停在这里等
+
+〔ui.beat.lost〕
+行号是未知，机器不知道该念哪一行
+
+〔ui.trace.tip〕
+点一行，机器退回到那一拍
+
+〔ui.tape.tip〕
+点一条，走一拍就用它
+
+〔ui.tape.every〕
+纸带全对了，还要抽查：{what}
+
+〔ui.result.partFixed〕
+后面的关卡里，它已经装在板上。
+
+〔ui.result.ruleProgram〕
+通过测试得一星。指令数和拍数分别达标，各加一星。
+
+〔editor.bus.width〕
+粗线接粗线，细线接细线：{a} 是四根一组，{b} 只有一根
+
+〔editor.bus.clash〕
+撞车：{list} 一起在总线上说话
+
+〔editor.bus.silent〕
+没有人说话，读出来是 0

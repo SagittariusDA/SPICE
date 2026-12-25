@@ -10,6 +10,7 @@
 | `story.t5-t12.zh-CN.json`、`story.t8-t12.zh-CN.json`、`story.full.zh-CN.json` | 依次为第二至四幕原稿（42 关）、第三至四幕原稿（24 关）、四幕合并版（含支线共 107 关）。 |
 | `side-mos.json` `side-gate-a.json` `side-gate-b.json` `side-add.json` `side-alu.json` | 支线练习关的文本：晶体管 9 关、门电路 8 + 9 关、半加器 4 关、运算器 12 关。每关只有 `client`、`brief`、`fact`（可以没有）和 `keep`；支线不演剧情，没有对话。打包时它们会合并进 `story.zh-CN.json` 的 `levels` 里。见下面「支线练习关的文本」。 |
 | `PROMPT-rewrite-story.md` | 改写提示。和 JSON 一起交给模型，它会重写台词，交回一份能直接放回这里的 JSON。 |
+| `polish/` | 润色：给 Gemini 的 Prompt 和按层分好的 18 份文字，对白、题面、目标、教程、提示、报错都在里面。只想把现有的文字改得更自然、更清楚，就用它，不要用上面的改写提示。说明在 `polish/README.md`。 |
 | `i18n/` | 游戏的其他语言：导出的全部中文、翻译提示、每门语言的翻译文件。说明在 `i18n/README.md`。 |
 | `README.md` | 这份说明。 |
 
