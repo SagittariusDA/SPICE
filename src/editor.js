@@ -12,6 +12,7 @@
   const HAS_DOM = typeof window !== 'undefined' && typeof document !== 'undefined';
   // the editor's few words are keyed strings (src/i18n/zh-CN.js, CONTRACT §14)
   if (!SPICE.I18N && typeof module !== 'undefined' && module.exports && typeof require === 'function') require('./i18n.js');
+  if (!SPICE.WireRouter && typeof module !== 'undefined' && module.exports && typeof require === 'function') require('./wire-routing.js');
   const tx = (key, p) => (SPICE.I18N ? SPICE.I18N.t(key, p) : key);
 
   // =====================================================================
@@ -125,7 +126,7 @@
     T.label = T.muted;
     T.idc = rgba(T.text, 0.66);
     T.wireIdle = mix(T.line, T.text, 0.38);
-    T.wireLow = mix(T.wire0, T.muted, 0.32);
+    T.wireLow = mix(T.wire0, T.muted, 0.52);
     T.board0 = mix(T.bg, T.line, 0.30, 0.96);
     T.board1 = mix(T.bg, T.line, 0.10, 0.96);
     T.gridDot = mix(T.line, T.muted, 0.22);
@@ -270,57 +271,6 @@
     ctx.lineTo(x, y + r);
     ctx.arcTo(x, y, x + r, y, r);
     ctx.closePath();
-  }
-
-  // cubic Bézier with an arc-length table (for electron dots and hit tests)
-  function makeCurve(p0x, p0y, c0x, c0y, c1x, c1y, p1x, p1y) {
-    const N = 24;
-    const pts = new Float32Array((N + 1) * 2), cum = new Float32Array(N + 1);
-    let len = 0, px = p0x, py = p0y;
-    for (let i = 0; i <= N; i++) {
-      const t = i / N, u = 1 - t;
-      const a = u * u * u, b = 3 * u * u * t, c = 3 * u * t * t, d = t * t * t;
-      const x = a * p0x + b * c0x + c * c1x + d * p1x, y = a * p0y + b * c0y + c * c1y + d * p1y;
-      if (i > 0) len += Math.hypot(x - px, y - py);
-      pts[i * 2] = x; pts[i * 2 + 1] = y; cum[i] = len; px = x; py = y;
-    }
-    return {
-      p0x, p0y, c0x, c0y, c1x, c1y, p1x, p1y, pts, cum, len,
-      at(dist) {
-        if (dist <= 0) return [pts[0], pts[1]];
-        if (dist >= len) return [pts[N * 2], pts[N * 2 + 1]];
-        let i = 1;
-        while (i < N && cum[i] < dist) i++;
-        const seg = cum[i] - cum[i - 1] || 1, f = (dist - cum[i - 1]) / seg;
-        return [pts[i * 2 - 2] + (pts[i * 2] - pts[i * 2 - 2]) * f, pts[i * 2 - 1] + (pts[i * 2 + 1] - pts[i * 2 - 1]) * f];
-      },
-      dist2(x, y) {
-        let best = Infinity;
-        for (let i = 0; i < N; i++) {
-          const ax = pts[i * 2], ay = pts[i * 2 + 1], bx = pts[i * 2 + 2], by = pts[i * 2 + 3];
-          const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy || 1;
-          const t = clamp(((x - ax) * dx + (y - ay) * dy) / l2, 0, 1);
-          const ex = ax + dx * t - x, ey = ay + dy * t - y, d = ex * ex + ey * ey;
-          if (d < best) best = d;
-        }
-        return best;
-      },
-    };
-  }
-
-  // Bézier handle length for a pin: follow the pin's direction about half-way towards the other
-  // end (never overshooting it), or loop out a little when the other end is behind the pin.
-  function handleLen(p, qx, qy) {
-    if (!p.dx && !p.dy) return 0;
-    const vx = qx - p.x, vy = qy - p.y;
-    const proj = vx * p.dx + vy * p.dy;
-    const perp = Math.abs(vx * p.dy - vy * p.dx);
-    if (proj > 0) return Math.max(clamp(proj * 0.55, 6, 160), Math.min(perp * 0.2, 40));
-    return clamp(Math.hypot(vx, vy) * 0.3, 26, 90);
-  }
-  function wireCurve(pa, pb) {
-    const ka = handleLen(pa, pb.x, pb.y), kb = handleLen(pb, pa.x, pa.y);
-    return makeCurve(pa.x, pa.y, pa.x + pa.dx * ka, pa.y + pa.dy * ka, pb.x + pb.dx * kb, pb.y + pb.dy * kb, pb.x, pb.y);
   }
 
   function safeCall(fn) {
@@ -683,6 +633,13 @@
         const f = [c.x + r[0] - 2 * GRID, c.y + r[1], c.x + r[2] + 2 * GRID, c.y + r[3]];
         b = b ? [Math.min(b[0], f[0]), Math.min(b[1], f[1]), Math.max(b[2], f[2]), Math.max(b[3], f[3])] : f;
       }
+      if (b) for (const w of this.wires) {
+        if (w.a.comp !== w.b.comp) continue;
+        const cv = this._curveFor(w.a, w.b);
+        if (cv) for (const [x] of cv.points) {
+          b[0] = Math.min(b[0], x - 14); b[2] = Math.max(b[2], x + 14);
+        }
+      }
       const one = this._focusId != null ? this.compById.get(this._focusId) : null;
       let s = sMax, cx = one ? one.x : BOARD_W / 2, edge = 0;   // edge: -1 = left-aligned, 1 = right-aligned
       if (b) {
@@ -859,6 +816,7 @@
     // scene
     // ------------------------------------------------------------------
     _buildScene(level, circuit) {
+      this._wirePlan = null;
       this.comps = []; this.compById.clear(); this.kindOf.clear();
       this.wires = []; this.wireKind.clear();
       if (!level) return;
@@ -920,17 +878,20 @@
       return m;
     }
     _addComp(c, kind) {
+      this._wirePlan = null;
       this.comps.push(c); this.compById.set(c.id, c); this.kindOf.set(c.id, kind);
     }
     _removeComp(id) {
       const c = this.compById.get(id);
       if (!c) return;
+      this._wirePlan = null;
       this.comps = this.comps.filter((x) => x.id !== id);
       this.compById.delete(id); this.kindOf.delete(id); this.pops.delete(id);
       this.wires.filter((w) => w.a.comp === id || w.b.comp === id).forEach((w) => this._removeWire(w.id));
       if (this.pending && this.pending.comp === id) this.pending = null;
     }
     _removeWire(id) {
+      this._wirePlan = null;
       this.wires = this.wires.filter((w) => w.id !== id);
       this.wireKind.delete(id);
     }
@@ -1012,11 +973,33 @@
       const s = splitKey(k);
       return s ? this._pinWorld(s[0], s[1]) : null;
     }
-    _curveFor(a, b) {
-      const pa = this._pinWorld(a.comp, a.pin), pb = this._pinWorld(b.comp, b.pin);
-      if (!pa || !pb) return null;
-      return wireCurve(pa, pb);
+    _movePart(c, pos) {
+      if (c.x === pos.x && c.y === pos.y) return;
+      c.x = pos.x; c.y = pos.y;
+      this._wirePlan = null; // even an unconnected part can obstruct a wire
     }
+    _routes() {
+      // Geometry changes invalidate the whole board, but pan, animation and live inputs don't.
+      if (this._wirePlan) return this._wirePlan;
+      const pins = [], boxes = [];
+      for (const c of this.comps) {
+        if (!Number.isFinite(c.x) || !Number.isFinite(c.y)) continue;
+        const g = geom(c.type), world = r => [c.x + r[0], c.y + r[1], c.x + r[2], c.y + r[3]];
+        for (const pin of g.pinList) pins.push({ comp: c.id, pin, ...this._pinWorld(c.id, pin) });
+        const foot = footRect(c.type), keep = IO_KEEP[c.type] || RAIL_KEEP[c.type];
+        const rect = keep ? [Math.min(keep[0], foot[0]), Math.min(keep[1], foot[1]),
+          Math.max(keep[2], foot[2]), Math.max(keep[3], foot[3])] : foot;
+        boxes.push({ body: world(g.box), foot: world(rect), fixed: !!keep });
+        // Leave space for the symbol text too, without closing narrow gaps between rows.
+        if (c.type === 'R') boxes.push({ label: world([14, -18, 58, 17]) });
+        else if (c.type === 'NMOS' || c.type === 'PMOS') boxes.push({ label: world([26, -40, 70, 40]) });
+        else if (!keep) boxes.push({ label: world([g.box[0], g.box[1] - 25, 14, g.box[1] - 6]) });
+      }
+      for (const m of this._groupMarks()) boxes.push({ label: m.rect });
+      this._wirePlan = new SPICE.WireRouter({ pins, boxes, wires: this.wires, width: BOARD_W, height: BOARD_H });
+      return this._wirePlan;
+    }
+    _curveFor(a, b) { return this._routes().get(a, b); }
     _isMovable(id) { const k = this.kindOf.get(id); return k === 'player' || k === 'locked'; }
 
     // ---------- live values ----------
@@ -1257,26 +1240,45 @@
         const bx = geom(comp.type).box, bc = this.worldToScreen(comp.x + (bx[0] + bx[2]) / 2, comp.y + (bx[1] + bx[3]) / 2);
         pinWins = !!this.pending || pin.d < Math.hypot(bc[0] - sx, bc[1] - sy);
       }
+      // On a phone both 24 px pin targets can cover the entire return loop. Keep the centre
+      // of each pin and two-tap wiring reliable, but allow a direct press on the exposed line.
+      if (pinWins && !comp && !this.pending && pin.d > 11) {
+        const wire = this._wireAt(w, (touch ? 5 : 3) / s);
+        if (wire) return wire;
+      }
       if (pinWins) return { kind: 'pin', pin: { comp: pin.comp, pin: pin.pin } };
       if (comp) {
         const proxy = this._proxyPin(comp);
         if (proxy) return { kind: 'pin', pin: proxy, proxy: true };
         return { kind: 'comp', id: comp.id };
       }
-      const tol = (touch ? 14 : 8) / s;
+      return this._wireAt(w, (touch ? 14 : 8) / s) || { kind: 'empty' };
+    }
+    _wireAt(w, tol) {
       let bestW = null, bd = tol * tol;
       for (const wire of this.wires) {
         const cv = this._curveFor(wire.a, wire.b);
         if (!cv) continue;
         const d = cv.dist2(w[0], w[1]);
+        // At the crown of a bridge two centrelines coincide. The visible, upper one wins.
+        if (d <= tol * tol && cv.jumps.some(j => Math.hypot(w[0] - j.x, w[1] - j.y) <= j.r * 1.25
+            && d <= (j.r * .38) ** 2)) return { kind: 'wire', id: wire.id };
         if (d <= bd) { bd = d; bestW = wire; }
       }
-      if (bestW) return { kind: 'wire', id: bestW.id };
-      return { kind: 'empty' };
+      return bestW ? { kind: 'wire', id: bestW.id } : null;
     }
     _snapTarget(sx, sy, from) {
       const pin = this._nearestPin(sx, sy, SNAP_PX, from);
-      if (pin) return { comp: pin.comp, pin: pin.pin };
+      if (pin) {
+        // A release back on the source isn't a request to snap to its neighbouring pin.
+        if (pin.comp === from.comp) {
+          const src = this._pinWorld(from.comp, from.pin);
+          if (!src) return null;
+          const [x, y] = this.worldToScreen(src.x, src.y);
+          if (Math.hypot(sx - x, sy - y) <= pin.d) return null;
+        }
+        return { comp: pin.comp, pin: pin.pin };
+      }
       const w = this.screenToWorld(sx, sy);
       const c = this._compAt(w[0], w[1], 0);
       const proxy = this._proxyPin(c);
@@ -1385,7 +1387,7 @@
         // dropped on a switch or a lamp: it moves to the nearest spot that is clear of them
         if (c && !this._ioClear(c.type, c.x, c.y)) {
           const q = this._settle(c.type, c.x, c.y);
-          if (q) { c.x = q.x; c.y = q.y; }
+          if (q) this._movePart(c, q);
         }
         if (c && (c.x !== g.orig.x || c.y !== g.orig.y)) {
           if (this.kindOf.get(c.id) === 'locked') this._lockedPos[c.id] = { x: c.x, y: c.y };
@@ -1409,7 +1411,7 @@
           const w = this.screenToWorld(sx, sy);
           // the footprint stays on the board: no pin can be dragged past the edge
           const q = this._clampPos(c.type, w[0] - g.off.x, w[1] - g.off.y);
-          if (q.x !== c.x || q.y !== c.y) { c.x = q.x; c.y = q.y; }
+          this._movePart(c, q);
         }
         this.canvas.style.cursor = 'grabbing';
       }
@@ -1439,7 +1441,7 @@
 
     _revertMove(g) {
       const c = g && g.hit && this.compById.get(g.hit.id);
-      if (c && g.orig) { c.x = g.orig.x; c.y = g.orig.y; }
+      if (c && g.orig) this._movePart(c, g.orig);
     }
 
     _tap(hit) {
@@ -1484,8 +1486,10 @@
         (w.a.comp === b.comp && w.a.pin === b.pin && w.b.comp === a.comp && w.b.pin === a.pin));
       if (dup) { this._emit('invalid', { message: tx('editor.sameWire') }); return false; }
       const wire = { id: this._nextWireId(), a: { comp: a.comp, pin: a.pin }, b: { comp: b.comp, pin: b.pin } };
+      this._wirePlan = null;
       this.wires.push(wire);
       this.wireKind.set(wire.id, 'player');
+      if (a.comp === b.comp && this._autoView && this._focused && !this._panned) this._applyFocus();
       const t = nowMs();
       [a, b].forEach((q) => { const p = this._pinWorld(q.comp, q.pin); if (p) this.rings.push({ x: p.x, y: p.y, t0: t }); });
       this.requestDraw();
@@ -1588,7 +1592,7 @@
           // one grid step, footprint on the board; a step onto a switch or a lamp is not taken
           const q = this._clampPos(c.type, c.x + dx, c.y + dy);
           if ((q.x !== c.x || q.y !== c.y) && this._ioClear(c.type, q.x, q.y)) {
-            c.x = q.x; c.y = q.y;
+            this._movePart(c, q);
             if (this.kindOf.get(c.id) === 'locked') this._lockedPos[c.id] = { x: c.x, y: c.y };
             else this._emit('change', { reason: 'move' });
           }
@@ -1795,9 +1799,12 @@
         this._pinWireCount.set(kb, (this._pinWireCount.get(kb) || 0) + 1);
       }
 
+      const drag = this._wirePreview();
+      let plan = this.wires.length || drag ? this._routes() : null;
+      if (drag && drag.target) plan = plan.withWire(drag.from, drag.target);
       this._drawBoard(ctx, t);
       this._drawShortGlow(ctx, t);
-      this._drawWires(ctx, t);
+      this._drawWires(ctx, t, plan, drag);
       this._drawGroups(ctx);
       for (const comp of this.comps) this._drawComp(ctx, comp, t);
       this._drawPins(ctx, t);
@@ -1900,18 +1907,36 @@
     }
 
     _strokeCurve(ctx, cv) {
-      ctx.beginPath();
-      ctx.moveTo(cv.p0x, cv.p0y);
-      ctx.bezierCurveTo(cv.c0x, cv.c0y, cv.c1x, cv.c1y, cv.p1x, cv.p1y);
-      ctx.stroke();
+      if (!cv) return;
+      if (!cv.path) {
+        cv.path = new Path2D();
+        cv.path.moveTo(...cv.pts[0]);
+        for (let i = 1; i < cv.pts.length; i++) cv.path.lineTo(...cv.pts[i]);
+      }
+      ctx.stroke(cv.path);
     }
 
-    _drawWires(ctx, t) {
+    _drawBridges(ctx, cv, color, width) {
+      if (!cv || !cv.jumps.length) return;
+      if (!cv.bridges) {
+        cv.bridges = new Path2D();
+        for (const j of cv.jumps) {
+          cv.bridges.moveTo(...cv.pts[j.start]);
+          for (let i = j.start + 1; i <= j.end; i++) cv.bridges.lineTo(...cv.pts[i]);
+        }
+      }
+      // Separate the two levels of the crossing even if both wires have the same color.
+      ctx.lineWidth = width + this._lw(4.2, 2.7);
+      ctx.strokeStyle = this.theme.fillDeep; ctx.stroke(cv.bridges);
+      ctx.lineWidth = width; ctx.strokeStyle = color; ctx.stroke(cv.bridges);
+    }
+
+    _drawWires(ctx, t, plan, drag) {
       const T = this.theme;
       const items = [];
       let anim = false;
       this.wires.forEach((w, i) => {
-        const cv = this._curveFor(w.a, w.b);
+        const cv = plan.get(w.a, w.b);
         if (!cv) return;
         const pv = this._pinVal(pk(w.a.comp, w.a.pin)) || this._pinVal(pk(w.b.comp, w.b.pin));
         const v = pv ? pv.v : null;
@@ -1940,7 +1965,7 @@
           ctx.strokeStyle = T.wireLow; ctx.lineWidth = this._lw(2.4, 1.2); this._strokeCurve(ctx, cv);
         } else if (v === 'Z') {
           ctx.setLineDash([7, 6]);
-          ctx.strokeStyle = rgba(T.muted, 0.6); ctx.lineWidth = this._lw(2, 1.1); this._strokeCurve(ctx, cv);
+          ctx.strokeStyle = rgba(T.muted, 0.77); ctx.lineWidth = this._lw(2, 1.25); this._strokeCurve(ctx, cv);
           ctx.setLineDash([]);
         } else if (v === 'X') {
           const fl = this.reducedMotion ? 0.8 : 0.35 + 0.65 * hash2(it.i, Math.floor(t / 70));
@@ -1949,10 +1974,10 @@
         } else {
           ctx.strokeStyle = T.wireIdle; ctx.lineWidth = this._lw(2.3, 1.2); this._strokeCurve(ctx, cv);
         }
+        it.color = ctx.strokeStyle; it.width = ctx.lineWidth;
       }
-
-      // electrons on live wires
-      const halo = new Path2D(), core = new Path2D();
+      // Keep charges on the lower trace behind the bridge, even when both wires are live.
+      const dots = [new Path2D(), new Path2D()], over = [new Path2D(), new Path2D()];
       const rh = this._lw(4.2, 2.6), rc = this._lw(1.9, 1.3);
       for (const it of items) {
         if (it.v !== '1') continue;
@@ -1962,13 +1987,28 @@
         const dir = this._flowDir(it.w);
         const off = this.reducedMotion ? spacing / 2 : ((t / 1000) * speed) % spacing;
         for (let d = off; d < L; d += spacing) {
-          const pt = it.cv.at(dir > 0 ? d : L - d);
+          const at = dir > 0 ? d : L - d, pt = it.cv.at(at);
+          const [halo, core] = it.cv.jumps.some(j => at >= j.from && at <= j.to) ? over : dots;
           halo.moveTo(pt[0] + rh, pt[1]); halo.arc(pt[0], pt[1], rh, 0, TAU);
           core.moveTo(pt[0] + rc, pt[1]); core.arc(pt[0], pt[1], rc, 0, TAU);
         }
       }
-      ctx.fillStyle = rgba(T.cyan, 0.3); ctx.fill(halo);
-      ctx.fillStyle = T.cyanCore; ctx.fill(core);
+      const paint = ([halo, core]) => {
+        ctx.fillStyle = rgba(T.cyan, 0.3); ctx.fill(halo);
+        ctx.fillStyle = T.cyanCore; ctx.fill(core);
+      };
+      paint(dots);
+      // A snapped preview can pass under an existing line. Keep that line's bridge above it.
+      if (drag) this._drawPreviewWire(ctx, t, drag, plan);
+      // Draw jumps after all signal layers so toggling an input never changes which line hops.
+      for (const it of items) {
+        this._drawBridges(ctx, it.cv, it.color, it.width);
+        for (const [x, y] of it.cv.dots) {
+          ctx.fillStyle = it.v === '1' ? T.cyan : it.v === 'X' ? T.bad : T.wireIdle;
+          ctx.beginPath(); ctx.arc(x, y, this._lw(4.3, 2.6), 0, TAU); ctx.fill();
+        }
+      }
+      paint(over);
     }
 
     _drawComp(ctx, c, t) {
@@ -2477,26 +2517,41 @@
       }
     }
 
+    _wirePreview() {
+      if (this.wireDrag) return this.wireDrag;
+      if (!this.pending || !this.hoverWorld || this.gesture) return null;
+      const { x, y } = this.hoverWorld;
+      const target = this._snapTarget(...this.worldToScreen(x, y), this.pending);
+      return { from: this.pending, target, wx: x, wy: y };
+    }
+
+    _drawPreviewWire(ctx, t, wd, plan) {
+      const T = this.theme;
+      const cv = wd.target ? plan.get(wd.from, wd.target) : plan.preview(wd.from, null, wd.wx, wd.wy);
+      if (!cv) return;
+      if (this.wireDrag) {
+        ctx.strokeStyle = rgba(T.cyan, 0.16); ctx.lineWidth = this._lw(9); this._strokeCurve(ctx, cv);
+        ctx.setLineDash([9, 7]);
+        ctx.lineDashOffset = this.reducedMotion ? 0 : -t * 0.04;
+        ctx.strokeStyle = T.cyan; ctx.lineWidth = this._lw(2.4, 1.4);
+      } else {
+        ctx.setLineDash([5, 7]);
+        ctx.strokeStyle = rgba(T.magenta, 0.75); ctx.lineWidth = this._lw(1.8, 1.2);
+      }
+      this._strokeCurve(ctx, cv);
+      ctx.setLineDash([]); ctx.lineDashOffset = 0;
+      this._drawBridges(ctx, cv, ctx.strokeStyle, ctx.lineWidth);
+    }
+
     _drawInteraction(ctx, t) {
-      const T = this.theme, s = this.scale;
-      const wd = this.wireDrag;
+      const T = this.theme, s = this.scale, wd = this.wireDrag;
       if (wd) {
-        const a = this._pinWorld(wd.from.comp, wd.from.pin);
-        if (a) {
-          const tg = wd.target ? this._pinWorld(wd.target.comp, wd.target.pin) : null;
-          const ex = tg ? tg.x : wd.wx, ey = tg ? tg.y : wd.wy;
-          const cv = wireCurve(a, tg || { x: ex, y: ey, dx: 0, dy: 0 });
-          ctx.strokeStyle = rgba(T.cyan, 0.16); ctx.lineWidth = this._lw(9); this._strokeCurve(ctx, cv);
-          ctx.setLineDash([9, 7]);
-          ctx.lineDashOffset = this.reducedMotion ? 0 : -t * 0.04;
-          ctx.strokeStyle = T.cyan; ctx.lineWidth = this._lw(2.4, 1.4); this._strokeCurve(ctx, cv);
-          ctx.setLineDash([]); ctx.lineDashOffset = 0;
-          if (tg) {
-            ctx.fillStyle = rgba(T.cyan, 0.18); ctx.strokeStyle = T.cyan; ctx.lineWidth = this._lw(2, 1.3);
-            ctx.beginPath(); ctx.arc(tg.x, tg.y, 13 / s, 0, TAU); ctx.fill(); ctx.stroke();
-          } else {
-            ctx.fillStyle = T.cyan; ctx.beginPath(); ctx.arc(ex, ey, this._lw(3, 2.5), 0, TAU); ctx.fill();
-          }
+        const tg = wd.target ? this._pinWorld(wd.target.comp, wd.target.pin) : null;
+        if (tg) {
+          ctx.fillStyle = rgba(T.cyan, 0.18); ctx.strokeStyle = T.cyan; ctx.lineWidth = this._lw(2, 1.3);
+          ctx.beginPath(); ctx.arc(tg.x, tg.y, 13 / s, 0, TAU); ctx.fill(); ctx.stroke();
+        } else {
+          ctx.fillStyle = T.cyan; ctx.beginPath(); ctx.arc(wd.wx, wd.wy, this._lw(3, 2.5), 0, TAU); ctx.fill();
         }
       }
       if (this.pending) {
@@ -2506,16 +2561,6 @@
           ctx.fillStyle = rgba(T.magenta, 0.16);
           ctx.strokeStyle = T.magenta; ctx.lineWidth = this._lw(2.2, 1.4);
           ctx.beginPath(); ctx.arc(a.x, a.y, (12 + 4 * pulse) / s, 0, TAU); ctx.fill(); ctx.stroke();
-          const hw = this.hoverWorld;
-          if (hw && !this.gesture) {
-            const hs = this.worldToScreen(hw.x, hw.y);
-            const tgPin = this._snapTarget(hs[0], hs[1], this.pending);
-            const tg = tgPin ? this._pinWorld(tgPin.comp, tgPin.pin) : null;
-            const cv = wireCurve(a, tg || { x: hw.x, y: hw.y, dx: 0, dy: 0 });
-            ctx.setLineDash([5, 7]);
-            ctx.strokeStyle = rgba(T.magenta, 0.75); ctx.lineWidth = this._lw(1.8, 1.2); this._strokeCurve(ctx, cv);
-            ctx.setLineDash([]);
-          }
         }
       }
     }

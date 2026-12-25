@@ -9108,6 +9108,439 @@ html .title-screen .title-foot {
 
 </script>
 <script>
+/* ==== wire-routing.js ==== */
+// Orthogonal schematic routing in board coordinates. No canvas, simulation or save state.
+(function (root) {
+  'use strict';
+  const SPICE = root.SPICE = root.SPICE || {};
+  const PITCH = 10, STRAIGHT = 20, LOOP = 44, TURN = 32, FOOT_PENALTY = 4000;
+  const key = p => p.comp + '.' + p.pin;
+  const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
+  const sorted = xs => Array.from(new Set(xs)).sort((a, b) => a - b);
+  const axis = max => Array.from({ length: 1 + Math.floor(max / PITCH) }, (_, i) => i * PITCH);
+  const gap = (x, y, r) => Math.max(r[0] - x, x - r[2], r[1] - y, y - r[3]);
+  const along = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]);
+
+  // One electrical net per connected set of *pins*. When the editor changes, the previous
+  // simulation can be stale. Neither voltage nor touching another line joins two nets.
+  function assignNets(pairs) {
+    const find = p => {
+      while (p.parent !== p) { p.parent = p.parent.parent; p = p.parent; }
+      return p;
+    };
+    for (const { a, b } of pairs) find(b).parent = find(a);
+    // Keep local return loops next to their symbol. Then lay out the short stems of
+    // fan-outs and give long independent runs space for parallel lanes.
+    const count = new Map();
+    for (const p of pairs) {
+      p.net = find(p.a).id;
+      count.set(p.net, (count.get(p.net) || 0) + 1);
+      p.span = Math.abs(p.a.x - p.b.x) + Math.abs(p.a.y - p.b.y);
+    }
+    pairs.sort((p, q) => (q.a.comp === q.b.comp) - (p.a.comp === p.b.comp)
+      || count.get(q.net) - count.get(p.net)
+      || (count.get(p.net) > 1 ? p.span - q.span : q.span - p.span)
+      || (q.a.y + q.b.y) - (p.a.y + p.b.y));
+  }
+
+  // A board has a 20-unit placement grid. Half steps leave a channel even between parts
+  // one grid square apart. Also include every exact pin coordinate (IO banks can be fractional).
+  class Grid {
+    constructor(width, height, pins, boxes, refine) {
+      const xs = refine ? refine.x.slice() : axis(width).concat(pins.map(p => p.x));
+      const ys = refine ? refine.y.slice() : axis(height).concat(pins.map(p => p.y));
+      if (refine) for (const v of refine.crowded) {
+        const x = refine.x[v % refine.nx], y = refine.y[(v / refine.nx) | 0];
+        // Add two tracks inside each adjoining 10-unit channel.
+        for (const d of [-7, -3, 3, 7]) {
+          if (x + d > 0 && x + d < width) xs.push(x + d);
+          if (y + d > 0 && y + d < height) ys.push(y + d);
+        }
+      }
+      this.width = width;
+      this.height = height;
+      this.crowded = new Set();
+      this.blocked = new Set();
+      this.parts = boxes.filter(b => b.foot);
+      this.x = sorted(xs);
+      this.y = sorted(ys);
+      const nx = this.nx = this.x.length, n = nx * this.y.length;
+      this.cost = new Float64Array(n);
+      this.owner = new Int32Array(n * 2);   // net already using each horizontal / vertical track
+      this.near = new Uint8Array(n * 2);
+      this.best = new Float64Array(n * 2);
+      this.prev = new Int32Array(n * 2);
+      for (const { body, foot, label } of boxes) {
+        // Preserve a way out for old saves with overlapping footprints. Entering a symbol is
+        // costlier than going around the entire board, even if that takes several extra bends.
+        const area = foot || label;
+        for (let j = 0; j < this.y.length; j++) {
+          const y = this.y[j];
+          if (y < area[1] - 20 || y > area[3] + 20) continue;
+          for (let i = 0; i < nx; i++) {
+            const x = this.x[i], d = gap(x, y, area);
+            if (d >= 20) continue;
+            const fee = label ? (d <= 1 ? 34 : d < 8 ? 3 : 0)
+              : gap(x, y, body) <= 2 ? 1000000 : d <= 1 ? FOOT_PENALTY : d < 9 ? 65 : d < 15 ? 6 : 1;
+            const v = j * nx + i;
+            this.cost[v] = Math.max(this.cost[v], fee);
+          }
+        }
+      }
+      for (const p of pins) {
+        p.v = this.y.indexOf(p.y) * nx + this.x.indexOf(p.x);
+        this.cost[p.v] = 500000; // only its own routes can end here
+      }
+    }
+
+    canRefine() {
+      if (!this.crowded.size) return false;
+      // During a drag two parts can overlap. More tracks cannot open a channel there.
+      const moving = this.parts.filter(b => !b.fixed).map(b => b.foot);
+      return !moving.some((a, i) => moving.some((b, j) => j < i
+        && a[0] <= b[2] && b[0] <= a[2] && a[1] <= b[3] && b[1] <= a[3]));
+    }
+
+    clearance(x, y) {
+      let d = Math.min(x, y, this.width - x, this.height - y);
+      for (const { foot } of this.parts) d = Math.min(d, gap(x, y, foot));
+      return d;
+    }
+
+    // A floating drag end follows the pointer up to the edge of the symbol under it.
+    freeEnd(x, y) {
+      let v = 0, best = Infinity;
+      for (let j = 0; j < this.y.length; j++) {
+        const dy = this.y[j] - y;
+        if (dy * dy > best) continue;
+        for (let i = 0; i < this.nx; i++) {
+          const dx = this.x[i] - x, k = j * this.nx + i;
+          const d = dx * dx + dy * dy;
+          if (d < best && this.cost[k] < FOOT_PENALTY) { best = d; v = k; }
+        }
+      }
+      return { v, x: this.x[v % this.nx], y: this.y[Math.floor(v / this.nx)], dx: 0, dy: 0 };
+    }
+
+    // A* with separate arrival directions: being at the same point facing the other way can
+    // cost an extra bend. Prefer clear, spaced channels, allowing perpendicular crossings.
+    route(a, b, net, reserve) {
+      const { x: xs, y: ys, nx, cost, owner, near, best, prev } = this;
+      const start = a.v, goal = b.v, lead = a.comp === b.comp ? LOOP : STRAIGHT;
+      if (start === goal) return [[a.x, a.y], [b.x, b.y]];
+      const from = a.dx + nx * a.dy, into = -(b.dx + nx * b.dy);
+      const heap = [];
+      function push(id, g, rank) {
+        let i = heap.length;
+        while (i > 0) {
+          const up = (i - 1) >> 1;
+          if (heap[up].rank <= rank) break;
+          heap[i] = heap[up]; i = up;
+        }
+        heap[i] = { id, g, rank };
+      }
+      function pop() {
+        const head = heap[0], last = heap.pop();
+        if (heap.length) {
+          let i = 0;
+          for (;;) {
+            let child = 2 * i + 1;
+            if (child >= heap.length) break;
+            if (child + 1 < heap.length && heap[child + 1].rank < heap[child].rank) child++;
+            if (heap[child].rank >= last.rank) break;
+            heap[i] = heap[child]; i = child;
+          }
+          heap[i] = last;
+        }
+        return head;
+      }
+      best.fill(Infinity);
+      const initial = start * 2 + (a.dy ? 1 : 0);
+      best[initial] = 0; prev[initial] = -1;
+      push(initial, 0, 0);
+      let end;
+      while (heap.length) {
+        const { id, g } = pop();
+        if (g !== best[id]) continue;
+        const v = id >> 1, dir = id & 1;
+        if (v === goal) { end = id; break; }
+        const i = v % nx, j = (v / nx) | 0, x = xs[i], y = ys[j];
+        for (let move = 0; move < 4; move++) {
+          const vertical = move >> 1, sign = move & 1 ? -1 : 1;
+          const xx = vertical ? x : xs[i + sign], yy = vertical ? ys[j + sign] : y;
+          if (xx == null || yy == null) continue;
+          const step = vertical ? sign * nx : sign, next = v + step;
+          if (next === (prev[id] >> 1) || next === start) continue;
+          const dest = next * 2 + vertical;
+          const length = Math.abs(xx - x) + Math.abs(yy - y);
+          let score = g + length;
+          if (score >= best[dest]) continue;
+          if ((v === start && step !== from) || (next === goal && into && step !== into)) score += 10000;
+          if (vertical !== dir && v !== start) {
+            const da = Math.abs(x - a.x) + Math.abs(y - a.y), db = Math.abs(x - b.x) + Math.abs(y - b.y);
+            // Leave room to see and tap a same-part loop. Give equally short doglegs a balanced shape.
+            score += TURN + 5 * Math.max(0, lead - Math.min(da, into ? db : Infinity)) + 0.035 * Math.abs(da - db);
+            if (owner[id] && owner[id] !== net) score += 1600; // never turn on a foreign trace
+          }
+          if (next !== goal) {
+            score += cost[next];
+            if (owner[dest] && owner[dest] !== net) score += 1800; // collinear overlap
+            else if (owner[dest ^ 1] && owner[dest ^ 1] !== net) score += 35;
+            else if (!owner[dest]) score += near[dest] * length;
+            else if (owner[v * 2 + vertical] === net) score -= length * .45; // shared stem
+          }
+          if (score >= best[dest]) continue;
+          best[dest] = score; prev[dest] = id;
+          const dx = Math.abs(xx - b.x), dy = Math.abs(yy - b.y);
+          const bend = (vertical ? dx : dy) ? TURN : 0;
+          push(dest, score, score + dx + dy + bend);
+        }
+      }
+      const points = [];
+      for (let id = end, after = -1; id >= 0; after = id, id = prev[id]) {
+        const v = id >> 1, before = prev[id];
+        if (after < 0 || before < 0 || ((after ^ id) & 1)) points.push([xs[v % nx], ys[(v / nx) | 0]]);
+        if (reserve && before >= 0) {
+          if (v !== goal && cost[v] >= FOOT_PENALTY) this.crowded.add(v);
+          const dir = id & 1;
+          this.mark(v, dir, net);
+          this.mark(before >> 1, dir, net);
+        }
+      }
+      return points.reverse();
+    }
+
+    mark(v, dir, net) {
+      const existing = this.owner[v * 2 + dir];
+      if (existing && existing !== net) {
+        this.crowded.add(v);
+        this.blocked.add(net);
+      }
+      this.owner[v * 2 + dir] = net;
+      const ticks = dir ? this.x : this.y, i = dir ? v % this.nx : (v / this.nx) | 0;
+      for (const sign of [-1, 1]) {
+        for (let j = i + sign; j >= 0 && j < ticks.length; j += sign) {
+          const d = Math.abs(ticks[i] - ticks[j]);
+          if (d >= 18) break;
+          const k = (v + (j - i) * (dir ? 1 : this.nx)) * 2 + dir;
+          this.near[k] = Math.max(this.near[k], d < 9 ? 10 : 1);
+        }
+      }
+    }
+  }
+
+  function segments(route) {
+    const parts = [];
+    for (let i = 1; i < route.points.length; i++) {
+      const a = route.points[i - 1], b = route.points[i], horizontal = a[1] === b[1];
+      const k = horizontal ? 0 : 1;
+      parts.push({ a, b, horizontal, route, k, at: a[1 - k], lo: Math.min(a[k], b[k]),
+        hi: Math.max(a[k], b[k]), jumps: [] });
+    }
+    return parts;
+  }
+
+  // Group contacts by position, so a shared trunk receives the same bridge on every copy.
+  // Only a real branch (at least three arms in a single net) gets a junction dot.
+  function contacts(horizontal, vertical, preview) {
+    const hits = new Map();
+    for (const h of horizontal) for (const v of vertical) {
+      if (h.route === v.route || (preview && h.route !== preview && v.route !== preview)) continue;
+      const x = v.at, y = h.at;
+      if (x < h.lo || x > h.hi || y < v.lo || y > v.hi) continue;
+      const id = x + ',' + y;
+      if (!hits.has(id)) hits.set(id, { x, y, h: new Set(), v: new Set() });
+      const hit = hits.get(id);
+      hit.h.add(h); hit.v.add(v);
+    }
+    for (const { x, y, h, v } of hits.values()) {
+      const a = [...h], b = [...v], first = a[0].route;
+      if (a.concat(b).every(s => s.route.net === first.net)) {
+        const tee = (ss, p) => ss.some(s => p > s.lo) && ss.some(s => p < s.hi);
+        if (!preview && (tee(a, x) || tee(b, y))) first.dots.push([x, y]);
+        continue;
+      }
+      // Endpoints that just touch and coincident corners are not through-crossings.
+      const room = (ss, p) => Math.min(...ss.map(s => Math.min(p - s.lo, s.hi - p)));
+      const rx = room(a, x), ry = room(b, y);
+      if (rx <= 0 || ry <= 0) continue;
+      const over = preview ? (a.some(s => s.route === preview) ? a : b) : rx >= 10 || rx >= ry ? a : b;
+      for (const s of over) if (!preview || s.route === preview) {
+        s.jumps.push({ x, y, horizontal: s.horizontal, pos: s.horizontal ? x : y, r: Math.min(10, rx * .8, ry * .8) });
+      }
+    }
+  }
+
+  // The sampled path is shared by the canvas, moving charges, selection, and the delete badge.
+  // A bridge replaces its straight chord; there is no invisible wire left across the opening.
+  function finish(route, grid) {
+    const pts = [], cum = [];
+    let len = 0;
+    function line(x, y) {
+      const n = pts.length;
+      if (n) {
+        const d = Math.hypot(x - pts[n - 1][0], y - pts[n - 1][1]);
+        if (d < 1e-6) return;
+        len += d;
+      }
+      pts.push([x, y]); cum.push(len);
+    }
+    const { points, parts } = route;
+    const radii = points.map((p, i) => i && i < parts.length
+      ? Math.max(0, Math.min(5, grid.clearance(...p), along(p, points[i - 1]) * .35, along(p, points[i + 1]) * .35)) : 0);
+    for (const [i, s] of parts.entries()) {
+      const k = s.k, jumps = s.jumps.sort((a, b) => a.pos - b.pos);
+      for (let j = 0; j < jumps.length; j++) {
+        const jump = jumps[j];
+        jump.r = Math.min(jump.r, Math.max(2, grid.clearance(jump.x, jump.y) - 2));
+        if (j) jump.r = Math.min(jump.r, (jump.pos - jumps[j - 1].pos) * .43);
+        if (j + 1 < jumps.length) jump.r = Math.min(jump.r, (jumps[j + 1].pos - jump.pos) * .43);
+        radii[i] = Math.min(radii[i], Math.abs(s.a[k] - jump.pos) - jump.r);
+        radii[i + 1] = Math.min(radii[i + 1], Math.abs(s.b[k] - jump.pos) - jump.r);
+      }
+    }
+    line(...points[0]);
+    for (const [i, s] of parts.entries()) {
+      const { a, b, k, horizontal, jumps } = s, sign = Math.sign(b[k] - a[k]);
+      if (sign < 0) jumps.reverse();
+      for (const jump of jumps) {
+        const { x, y, r } = jump;
+        // Normally hop up or right. Flip near a pin, another part or the board edge.
+        const room = d => horizontal ? grid.clearance(x, y + d * r) : grid.clearance(x + d * r, y);
+        let side = horizontal ? -1 : 1;
+        const space = room(side);
+        if (space < 6 && room(-side) > space) side = -side;
+        for (let t = 0; t <= 16; t++) {
+          const u = -sign * r * Math.cos(Math.PI * t / 16), v = side * r * Math.sin(Math.PI * t / 16);
+          line(x + (horizontal ? u : v), y + (horizontal ? v : u));
+          if (!t) jump.start = pts.length - 1;
+        }
+        jump.end = pts.length - 1;
+        jump.from = cum[jump.start]; jump.to = len;
+        route.jumps.push(jump);
+      }
+      const r = radii[i + 1];
+      if (!r) { line(...b); continue; }
+      const next = points[i + 2];
+      const u = [b[0] - Math.sign(b[0] - a[0]) * r, b[1] - Math.sign(b[1] - a[1]) * r];
+      const v = [b[0] + Math.sign(next[0] - b[0]) * r, b[1] + Math.sign(next[1] - b[1]) * r];
+      for (let j = 0; j <= 4; j++) {
+        const t = j / 4, l = 1 - t;
+        line(l*l*u[0] + 2*t*l*b[0] + t*t*v[0], l*l*u[1] + 2*t*l*b[1] + t*t*v[1]);
+      }
+    }
+    route.pts = pts;
+    route.len = len;
+    route.at = dist => {
+      if (dist <= 0) return pts[0];
+      if (dist >= len) return pts[pts.length - 1];
+      let lo = 0, hi = pts.length - 1;
+      while (hi - lo > 1) {
+        const m = (lo + hi) >> 1;
+        if (cum[m] < dist) lo = m; else hi = m;
+      }
+      const a = pts[lo], b = pts[hi], f = (dist - cum[lo]) / (cum[hi] - cum[lo]);
+      return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
+    };
+    route.dist2 = (x, y) => {
+      let best = Infinity;
+      for (let i = 1; i < pts.length; i++) {
+        const [ax, ay] = pts[i - 1], [bx, by] = pts[i];
+        const dx = bx - ax, dy = by - ay;
+        const t = clamp(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy), 0, 1);
+        best = Math.min(best, (ax + t * dx - x) ** 2 + (ay + t * dy - y) ** 2);
+      }
+      return best;
+    };
+    return route;
+  }
+
+  class WireRouter {
+    constructor(scene) {
+      const { boxes, wires, width, height } = scene;
+      this.scene = scene;
+      const pins = scene.pins.map(p => ({ ...p })); // keep the input reusable for snap previews
+      this.pins = new Map();
+      this.paths = new Map();
+      pins.forEach((p, i) => {
+        p.id = i + 1; p.parent = p;
+        this.pins.set(key(p), p);
+      });
+      const pairs = [];
+      for (const wire of wires) {
+        const a = this.pins.get(key(wire.a)), b = this.pins.get(key(wire.b));
+        if (a && b && a !== b) pairs.push({ a, b });
+      }
+      assignNets(pairs);
+      for (const p of pins) while (p.parent !== p.parent.parent) p.parent = p.parent.parent;
+      // Give only congested rows and columns extra tracks. If a late wire still
+      // cannot leave a pin cleanly, let it claim its track before the others.
+      const layOut = refine => {
+        this.grid = new Grid(width, height, pins, boxes, refine);
+        this.h = []; this.v = [];
+        for (const { a, b, net } of pairs) {
+          const route = this._path(a, b, net, true);
+          this.paths.set(key(a) + '>' + key(b), route);
+          for (const s of route.parts) (s.horizontal ? this.h : this.v).push(s);
+        }
+      };
+      layOut();
+      for (let retry = 0; retry < 4 && this.grid.canRefine(); retry++) {
+        const blocked = this.grid.blocked;
+        pairs.sort((a, b) => blocked.has(b.net) - blocked.has(a.net));
+        layOut(this.grid);
+      }
+      contacts(this.h, this.v);
+      for (const route of this.paths.values()) finish(route, this.grid);
+    }
+
+    _path(a, b, net, reserve) {
+      // Opposite drag directions should produce the same layout, but the length table always
+      // starts at the wire's actual first pin so the electron animation can use the flow sign.
+      const reverse = !!b.comp && (a.x > b.x || (a.x === b.x && a.y > b.y));
+      const points = reverse ? this.grid.route(b, a, net, reserve).reverse() : this.grid.route(a, b, net, reserve);
+      const path = { points, net, jumps: [], dots: [] };
+      path.parts = segments(path);
+      return path;
+    }
+
+    get(a, b) {
+      return this.paths.get(key(a) + '>' + key(b)) || this.preview(a, b);
+    }
+
+    // A snapped wire may become a new stem or change another wire's bridges. Show the
+    // same layout as the eventual drop, without changing the circuit or the saved plan.
+    withWire(a, b) {
+      const id = key(a) + '>' + key(b);
+      if (key(a) === key(b) || this.paths.has(id) || this.paths.has(key(b) + '>' + key(a))) return this;
+      if (this.proposal && this.proposal.id === id) return this.proposal.plan;
+      const plan = new WireRouter({ ...this.scene, wires: this.scene.wires.concat({ a, b }) });
+      this.proposal = { id, plan };
+      return plan;
+    }
+
+    preview(from, target, x, y) {
+      const a = this.pins.get(key(from));
+      const last = this.last;
+      if (!target && last && last.from === a && last.x === x && last.y === y) return last.path;
+      const b = target ? this.pins.get(key(target)) : this.grid.freeEnd(x, y);
+      if (!a || !b || a === b) return null;
+      if (last && last.from === a && last.to === b.v && last.snapped === !!target) return last.path;
+      const path = this._path(a, b, a.parent.id, false);
+      const h = [], v = [];
+      for (const s of path.parts) (s.horizontal ? h : v).push(s);
+      contacts(h, this.v, path); contacts(this.h, v, path);
+      this.last = { from: a, to: b.v, snapped: !!target, x, y, path: finish(path, this.grid) };
+      return path;
+    }
+  }
+
+  SPICE.WireRouter = WireRouter;
+  if (typeof module !== 'undefined' && module.exports) module.exports = SPICE;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+</script>
+<script>
 /* ==== editor.js ==== */
 /* SPICE — editor.js (editor agent)
  *
@@ -9123,6 +9556,7 @@ html .title-screen .title-foot {
   const HAS_DOM = typeof window !== 'undefined' && typeof document !== 'undefined';
   // the editor's few words are keyed strings (src/i18n/zh-CN.js, CONTRACT §14)
   if (!SPICE.I18N && typeof module !== 'undefined' && module.exports && typeof require === 'function') require('./i18n.js');
+  if (!SPICE.WireRouter && typeof module !== 'undefined' && module.exports && typeof require === 'function') require('./wire-routing.js');
   const tx = (key, p) => (SPICE.I18N ? SPICE.I18N.t(key, p) : key);
 
   // =====================================================================
@@ -9236,7 +9670,7 @@ html .title-screen .title-foot {
     T.label = T.muted;
     T.idc = rgba(T.text, 0.66);
     T.wireIdle = mix(T.line, T.text, 0.38);
-    T.wireLow = mix(T.wire0, T.muted, 0.32);
+    T.wireLow = mix(T.wire0, T.muted, 0.52);
     T.board0 = mix(T.bg, T.line, 0.30, 0.96);
     T.board1 = mix(T.bg, T.line, 0.10, 0.96);
     T.gridDot = mix(T.line, T.muted, 0.22);
@@ -9381,57 +9815,6 @@ html .title-screen .title-foot {
     ctx.lineTo(x, y + r);
     ctx.arcTo(x, y, x + r, y, r);
     ctx.closePath();
-  }
-
-  // cubic Bézier with an arc-length table (for electron dots and hit tests)
-  function makeCurve(p0x, p0y, c0x, c0y, c1x, c1y, p1x, p1y) {
-    const N = 24;
-    const pts = new Float32Array((N + 1) * 2), cum = new Float32Array(N + 1);
-    let len = 0, px = p0x, py = p0y;
-    for (let i = 0; i <= N; i++) {
-      const t = i / N, u = 1 - t;
-      const a = u * u * u, b = 3 * u * u * t, c = 3 * u * t * t, d = t * t * t;
-      const x = a * p0x + b * c0x + c * c1x + d * p1x, y = a * p0y + b * c0y + c * c1y + d * p1y;
-      if (i > 0) len += Math.hypot(x - px, y - py);
-      pts[i * 2] = x; pts[i * 2 + 1] = y; cum[i] = len; px = x; py = y;
-    }
-    return {
-      p0x, p0y, c0x, c0y, c1x, c1y, p1x, p1y, pts, cum, len,
-      at(dist) {
-        if (dist <= 0) return [pts[0], pts[1]];
-        if (dist >= len) return [pts[N * 2], pts[N * 2 + 1]];
-        let i = 1;
-        while (i < N && cum[i] < dist) i++;
-        const seg = cum[i] - cum[i - 1] || 1, f = (dist - cum[i - 1]) / seg;
-        return [pts[i * 2 - 2] + (pts[i * 2] - pts[i * 2 - 2]) * f, pts[i * 2 - 1] + (pts[i * 2 + 1] - pts[i * 2 - 1]) * f];
-      },
-      dist2(x, y) {
-        let best = Infinity;
-        for (let i = 0; i < N; i++) {
-          const ax = pts[i * 2], ay = pts[i * 2 + 1], bx = pts[i * 2 + 2], by = pts[i * 2 + 3];
-          const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy || 1;
-          const t = clamp(((x - ax) * dx + (y - ay) * dy) / l2, 0, 1);
-          const ex = ax + dx * t - x, ey = ay + dy * t - y, d = ex * ex + ey * ey;
-          if (d < best) best = d;
-        }
-        return best;
-      },
-    };
-  }
-
-  // Bézier handle length for a pin: follow the pin's direction about half-way towards the other
-  // end (never overshooting it), or loop out a little when the other end is behind the pin.
-  function handleLen(p, qx, qy) {
-    if (!p.dx && !p.dy) return 0;
-    const vx = qx - p.x, vy = qy - p.y;
-    const proj = vx * p.dx + vy * p.dy;
-    const perp = Math.abs(vx * p.dy - vy * p.dx);
-    if (proj > 0) return Math.max(clamp(proj * 0.55, 6, 160), Math.min(perp * 0.2, 40));
-    return clamp(Math.hypot(vx, vy) * 0.3, 26, 90);
-  }
-  function wireCurve(pa, pb) {
-    const ka = handleLen(pa, pb.x, pb.y), kb = handleLen(pb, pa.x, pa.y);
-    return makeCurve(pa.x, pa.y, pa.x + pa.dx * ka, pa.y + pa.dy * ka, pb.x + pb.dx * kb, pb.y + pb.dy * kb, pb.x, pb.y);
   }
 
   function safeCall(fn) {
@@ -9794,6 +10177,13 @@ html .title-screen .title-foot {
         const f = [c.x + r[0] - 2 * GRID, c.y + r[1], c.x + r[2] + 2 * GRID, c.y + r[3]];
         b = b ? [Math.min(b[0], f[0]), Math.min(b[1], f[1]), Math.max(b[2], f[2]), Math.max(b[3], f[3])] : f;
       }
+      if (b) for (const w of this.wires) {
+        if (w.a.comp !== w.b.comp) continue;
+        const cv = this._curveFor(w.a, w.b);
+        if (cv) for (const [x] of cv.points) {
+          b[0] = Math.min(b[0], x - 14); b[2] = Math.max(b[2], x + 14);
+        }
+      }
       const one = this._focusId != null ? this.compById.get(this._focusId) : null;
       let s = sMax, cx = one ? one.x : BOARD_W / 2, edge = 0;   // edge: -1 = left-aligned, 1 = right-aligned
       if (b) {
@@ -9970,6 +10360,7 @@ html .title-screen .title-foot {
     // scene
     // ------------------------------------------------------------------
     _buildScene(level, circuit) {
+      this._wirePlan = null;
       this.comps = []; this.compById.clear(); this.kindOf.clear();
       this.wires = []; this.wireKind.clear();
       if (!level) return;
@@ -10031,17 +10422,20 @@ html .title-screen .title-foot {
       return m;
     }
     _addComp(c, kind) {
+      this._wirePlan = null;
       this.comps.push(c); this.compById.set(c.id, c); this.kindOf.set(c.id, kind);
     }
     _removeComp(id) {
       const c = this.compById.get(id);
       if (!c) return;
+      this._wirePlan = null;
       this.comps = this.comps.filter((x) => x.id !== id);
       this.compById.delete(id); this.kindOf.delete(id); this.pops.delete(id);
       this.wires.filter((w) => w.a.comp === id || w.b.comp === id).forEach((w) => this._removeWire(w.id));
       if (this.pending && this.pending.comp === id) this.pending = null;
     }
     _removeWire(id) {
+      this._wirePlan = null;
       this.wires = this.wires.filter((w) => w.id !== id);
       this.wireKind.delete(id);
     }
@@ -10123,11 +10517,33 @@ html .title-screen .title-foot {
       const s = splitKey(k);
       return s ? this._pinWorld(s[0], s[1]) : null;
     }
-    _curveFor(a, b) {
-      const pa = this._pinWorld(a.comp, a.pin), pb = this._pinWorld(b.comp, b.pin);
-      if (!pa || !pb) return null;
-      return wireCurve(pa, pb);
+    _movePart(c, pos) {
+      if (c.x === pos.x && c.y === pos.y) return;
+      c.x = pos.x; c.y = pos.y;
+      this._wirePlan = null; // even an unconnected part can obstruct a wire
     }
+    _routes() {
+      // Geometry changes invalidate the whole board, but pan, animation and live inputs don't.
+      if (this._wirePlan) return this._wirePlan;
+      const pins = [], boxes = [];
+      for (const c of this.comps) {
+        if (!Number.isFinite(c.x) || !Number.isFinite(c.y)) continue;
+        const g = geom(c.type), world = r => [c.x + r[0], c.y + r[1], c.x + r[2], c.y + r[3]];
+        for (const pin of g.pinList) pins.push({ comp: c.id, pin, ...this._pinWorld(c.id, pin) });
+        const foot = footRect(c.type), keep = IO_KEEP[c.type] || RAIL_KEEP[c.type];
+        const rect = keep ? [Math.min(keep[0], foot[0]), Math.min(keep[1], foot[1]),
+          Math.max(keep[2], foot[2]), Math.max(keep[3], foot[3])] : foot;
+        boxes.push({ body: world(g.box), foot: world(rect), fixed: !!keep });
+        // Leave space for the symbol text too, without closing narrow gaps between rows.
+        if (c.type === 'R') boxes.push({ label: world([14, -18, 58, 17]) });
+        else if (c.type === 'NMOS' || c.type === 'PMOS') boxes.push({ label: world([26, -40, 70, 40]) });
+        else if (!keep) boxes.push({ label: world([g.box[0], g.box[1] - 25, 14, g.box[1] - 6]) });
+      }
+      for (const m of this._groupMarks()) boxes.push({ label: m.rect });
+      this._wirePlan = new SPICE.WireRouter({ pins, boxes, wires: this.wires, width: BOARD_W, height: BOARD_H });
+      return this._wirePlan;
+    }
+    _curveFor(a, b) { return this._routes().get(a, b); }
     _isMovable(id) { const k = this.kindOf.get(id); return k === 'player' || k === 'locked'; }
 
     // ---------- live values ----------
@@ -10368,26 +10784,45 @@ html .title-screen .title-foot {
         const bx = geom(comp.type).box, bc = this.worldToScreen(comp.x + (bx[0] + bx[2]) / 2, comp.y + (bx[1] + bx[3]) / 2);
         pinWins = !!this.pending || pin.d < Math.hypot(bc[0] - sx, bc[1] - sy);
       }
+      // On a phone both 24 px pin targets can cover the entire return loop. Keep the centre
+      // of each pin and two-tap wiring reliable, but allow a direct press on the exposed line.
+      if (pinWins && !comp && !this.pending && pin.d > 11) {
+        const wire = this._wireAt(w, (touch ? 5 : 3) / s);
+        if (wire) return wire;
+      }
       if (pinWins) return { kind: 'pin', pin: { comp: pin.comp, pin: pin.pin } };
       if (comp) {
         const proxy = this._proxyPin(comp);
         if (proxy) return { kind: 'pin', pin: proxy, proxy: true };
         return { kind: 'comp', id: comp.id };
       }
-      const tol = (touch ? 14 : 8) / s;
+      return this._wireAt(w, (touch ? 14 : 8) / s) || { kind: 'empty' };
+    }
+    _wireAt(w, tol) {
       let bestW = null, bd = tol * tol;
       for (const wire of this.wires) {
         const cv = this._curveFor(wire.a, wire.b);
         if (!cv) continue;
         const d = cv.dist2(w[0], w[1]);
+        // At the crown of a bridge two centrelines coincide. The visible, upper one wins.
+        if (d <= tol * tol && cv.jumps.some(j => Math.hypot(w[0] - j.x, w[1] - j.y) <= j.r * 1.25
+            && d <= (j.r * .38) ** 2)) return { kind: 'wire', id: wire.id };
         if (d <= bd) { bd = d; bestW = wire; }
       }
-      if (bestW) return { kind: 'wire', id: bestW.id };
-      return { kind: 'empty' };
+      return bestW ? { kind: 'wire', id: bestW.id } : null;
     }
     _snapTarget(sx, sy, from) {
       const pin = this._nearestPin(sx, sy, SNAP_PX, from);
-      if (pin) return { comp: pin.comp, pin: pin.pin };
+      if (pin) {
+        // A release back on the source isn't a request to snap to its neighbouring pin.
+        if (pin.comp === from.comp) {
+          const src = this._pinWorld(from.comp, from.pin);
+          if (!src) return null;
+          const [x, y] = this.worldToScreen(src.x, src.y);
+          if (Math.hypot(sx - x, sy - y) <= pin.d) return null;
+        }
+        return { comp: pin.comp, pin: pin.pin };
+      }
       const w = this.screenToWorld(sx, sy);
       const c = this._compAt(w[0], w[1], 0);
       const proxy = this._proxyPin(c);
@@ -10496,7 +10931,7 @@ html .title-screen .title-foot {
         // dropped on a switch or a lamp: it moves to the nearest spot that is clear of them
         if (c && !this._ioClear(c.type, c.x, c.y)) {
           const q = this._settle(c.type, c.x, c.y);
-          if (q) { c.x = q.x; c.y = q.y; }
+          if (q) this._movePart(c, q);
         }
         if (c && (c.x !== g.orig.x || c.y !== g.orig.y)) {
           if (this.kindOf.get(c.id) === 'locked') this._lockedPos[c.id] = { x: c.x, y: c.y };
@@ -10520,7 +10955,7 @@ html .title-screen .title-foot {
           const w = this.screenToWorld(sx, sy);
           // the footprint stays on the board: no pin can be dragged past the edge
           const q = this._clampPos(c.type, w[0] - g.off.x, w[1] - g.off.y);
-          if (q.x !== c.x || q.y !== c.y) { c.x = q.x; c.y = q.y; }
+          this._movePart(c, q);
         }
         this.canvas.style.cursor = 'grabbing';
       }
@@ -10550,7 +10985,7 @@ html .title-screen .title-foot {
 
     _revertMove(g) {
       const c = g && g.hit && this.compById.get(g.hit.id);
-      if (c && g.orig) { c.x = g.orig.x; c.y = g.orig.y; }
+      if (c && g.orig) this._movePart(c, g.orig);
     }
 
     _tap(hit) {
@@ -10595,8 +11030,10 @@ html .title-screen .title-foot {
         (w.a.comp === b.comp && w.a.pin === b.pin && w.b.comp === a.comp && w.b.pin === a.pin));
       if (dup) { this._emit('invalid', { message: tx('editor.sameWire') }); return false; }
       const wire = { id: this._nextWireId(), a: { comp: a.comp, pin: a.pin }, b: { comp: b.comp, pin: b.pin } };
+      this._wirePlan = null;
       this.wires.push(wire);
       this.wireKind.set(wire.id, 'player');
+      if (a.comp === b.comp && this._autoView && this._focused && !this._panned) this._applyFocus();
       const t = nowMs();
       [a, b].forEach((q) => { const p = this._pinWorld(q.comp, q.pin); if (p) this.rings.push({ x: p.x, y: p.y, t0: t }); });
       this.requestDraw();
@@ -10699,7 +11136,7 @@ html .title-screen .title-foot {
           // one grid step, footprint on the board; a step onto a switch or a lamp is not taken
           const q = this._clampPos(c.type, c.x + dx, c.y + dy);
           if ((q.x !== c.x || q.y !== c.y) && this._ioClear(c.type, q.x, q.y)) {
-            c.x = q.x; c.y = q.y;
+            this._movePart(c, q);
             if (this.kindOf.get(c.id) === 'locked') this._lockedPos[c.id] = { x: c.x, y: c.y };
             else this._emit('change', { reason: 'move' });
           }
@@ -10906,9 +11343,12 @@ html .title-screen .title-foot {
         this._pinWireCount.set(kb, (this._pinWireCount.get(kb) || 0) + 1);
       }
 
+      const drag = this._wirePreview();
+      let plan = this.wires.length || drag ? this._routes() : null;
+      if (drag && drag.target) plan = plan.withWire(drag.from, drag.target);
       this._drawBoard(ctx, t);
       this._drawShortGlow(ctx, t);
-      this._drawWires(ctx, t);
+      this._drawWires(ctx, t, plan, drag);
       this._drawGroups(ctx);
       for (const comp of this.comps) this._drawComp(ctx, comp, t);
       this._drawPins(ctx, t);
@@ -11011,18 +11451,36 @@ html .title-screen .title-foot {
     }
 
     _strokeCurve(ctx, cv) {
-      ctx.beginPath();
-      ctx.moveTo(cv.p0x, cv.p0y);
-      ctx.bezierCurveTo(cv.c0x, cv.c0y, cv.c1x, cv.c1y, cv.p1x, cv.p1y);
-      ctx.stroke();
+      if (!cv) return;
+      if (!cv.path) {
+        cv.path = new Path2D();
+        cv.path.moveTo(...cv.pts[0]);
+        for (let i = 1; i < cv.pts.length; i++) cv.path.lineTo(...cv.pts[i]);
+      }
+      ctx.stroke(cv.path);
     }
 
-    _drawWires(ctx, t) {
+    _drawBridges(ctx, cv, color, width) {
+      if (!cv || !cv.jumps.length) return;
+      if (!cv.bridges) {
+        cv.bridges = new Path2D();
+        for (const j of cv.jumps) {
+          cv.bridges.moveTo(...cv.pts[j.start]);
+          for (let i = j.start + 1; i <= j.end; i++) cv.bridges.lineTo(...cv.pts[i]);
+        }
+      }
+      // Separate the two levels of the crossing even if both wires have the same color.
+      ctx.lineWidth = width + this._lw(4.2, 2.7);
+      ctx.strokeStyle = this.theme.fillDeep; ctx.stroke(cv.bridges);
+      ctx.lineWidth = width; ctx.strokeStyle = color; ctx.stroke(cv.bridges);
+    }
+
+    _drawWires(ctx, t, plan, drag) {
       const T = this.theme;
       const items = [];
       let anim = false;
       this.wires.forEach((w, i) => {
-        const cv = this._curveFor(w.a, w.b);
+        const cv = plan.get(w.a, w.b);
         if (!cv) return;
         const pv = this._pinVal(pk(w.a.comp, w.a.pin)) || this._pinVal(pk(w.b.comp, w.b.pin));
         const v = pv ? pv.v : null;
@@ -11051,7 +11509,7 @@ html .title-screen .title-foot {
           ctx.strokeStyle = T.wireLow; ctx.lineWidth = this._lw(2.4, 1.2); this._strokeCurve(ctx, cv);
         } else if (v === 'Z') {
           ctx.setLineDash([7, 6]);
-          ctx.strokeStyle = rgba(T.muted, 0.6); ctx.lineWidth = this._lw(2, 1.1); this._strokeCurve(ctx, cv);
+          ctx.strokeStyle = rgba(T.muted, 0.77); ctx.lineWidth = this._lw(2, 1.25); this._strokeCurve(ctx, cv);
           ctx.setLineDash([]);
         } else if (v === 'X') {
           const fl = this.reducedMotion ? 0.8 : 0.35 + 0.65 * hash2(it.i, Math.floor(t / 70));
@@ -11060,10 +11518,10 @@ html .title-screen .title-foot {
         } else {
           ctx.strokeStyle = T.wireIdle; ctx.lineWidth = this._lw(2.3, 1.2); this._strokeCurve(ctx, cv);
         }
+        it.color = ctx.strokeStyle; it.width = ctx.lineWidth;
       }
-
-      // electrons on live wires
-      const halo = new Path2D(), core = new Path2D();
+      // Keep charges on the lower trace behind the bridge, even when both wires are live.
+      const dots = [new Path2D(), new Path2D()], over = [new Path2D(), new Path2D()];
       const rh = this._lw(4.2, 2.6), rc = this._lw(1.9, 1.3);
       for (const it of items) {
         if (it.v !== '1') continue;
@@ -11073,13 +11531,28 @@ html .title-screen .title-foot {
         const dir = this._flowDir(it.w);
         const off = this.reducedMotion ? spacing / 2 : ((t / 1000) * speed) % spacing;
         for (let d = off; d < L; d += spacing) {
-          const pt = it.cv.at(dir > 0 ? d : L - d);
+          const at = dir > 0 ? d : L - d, pt = it.cv.at(at);
+          const [halo, core] = it.cv.jumps.some(j => at >= j.from && at <= j.to) ? over : dots;
           halo.moveTo(pt[0] + rh, pt[1]); halo.arc(pt[0], pt[1], rh, 0, TAU);
           core.moveTo(pt[0] + rc, pt[1]); core.arc(pt[0], pt[1], rc, 0, TAU);
         }
       }
-      ctx.fillStyle = rgba(T.cyan, 0.3); ctx.fill(halo);
-      ctx.fillStyle = T.cyanCore; ctx.fill(core);
+      const paint = ([halo, core]) => {
+        ctx.fillStyle = rgba(T.cyan, 0.3); ctx.fill(halo);
+        ctx.fillStyle = T.cyanCore; ctx.fill(core);
+      };
+      paint(dots);
+      // A snapped preview can pass under an existing line. Keep that line's bridge above it.
+      if (drag) this._drawPreviewWire(ctx, t, drag, plan);
+      // Draw jumps after all signal layers so toggling an input never changes which line hops.
+      for (const it of items) {
+        this._drawBridges(ctx, it.cv, it.color, it.width);
+        for (const [x, y] of it.cv.dots) {
+          ctx.fillStyle = it.v === '1' ? T.cyan : it.v === 'X' ? T.bad : T.wireIdle;
+          ctx.beginPath(); ctx.arc(x, y, this._lw(4.3, 2.6), 0, TAU); ctx.fill();
+        }
+      }
+      paint(over);
     }
 
     _drawComp(ctx, c, t) {
@@ -11588,26 +12061,41 @@ html .title-screen .title-foot {
       }
     }
 
+    _wirePreview() {
+      if (this.wireDrag) return this.wireDrag;
+      if (!this.pending || !this.hoverWorld || this.gesture) return null;
+      const { x, y } = this.hoverWorld;
+      const target = this._snapTarget(...this.worldToScreen(x, y), this.pending);
+      return { from: this.pending, target, wx: x, wy: y };
+    }
+
+    _drawPreviewWire(ctx, t, wd, plan) {
+      const T = this.theme;
+      const cv = wd.target ? plan.get(wd.from, wd.target) : plan.preview(wd.from, null, wd.wx, wd.wy);
+      if (!cv) return;
+      if (this.wireDrag) {
+        ctx.strokeStyle = rgba(T.cyan, 0.16); ctx.lineWidth = this._lw(9); this._strokeCurve(ctx, cv);
+        ctx.setLineDash([9, 7]);
+        ctx.lineDashOffset = this.reducedMotion ? 0 : -t * 0.04;
+        ctx.strokeStyle = T.cyan; ctx.lineWidth = this._lw(2.4, 1.4);
+      } else {
+        ctx.setLineDash([5, 7]);
+        ctx.strokeStyle = rgba(T.magenta, 0.75); ctx.lineWidth = this._lw(1.8, 1.2);
+      }
+      this._strokeCurve(ctx, cv);
+      ctx.setLineDash([]); ctx.lineDashOffset = 0;
+      this._drawBridges(ctx, cv, ctx.strokeStyle, ctx.lineWidth);
+    }
+
     _drawInteraction(ctx, t) {
-      const T = this.theme, s = this.scale;
-      const wd = this.wireDrag;
+      const T = this.theme, s = this.scale, wd = this.wireDrag;
       if (wd) {
-        const a = this._pinWorld(wd.from.comp, wd.from.pin);
-        if (a) {
-          const tg = wd.target ? this._pinWorld(wd.target.comp, wd.target.pin) : null;
-          const ex = tg ? tg.x : wd.wx, ey = tg ? tg.y : wd.wy;
-          const cv = wireCurve(a, tg || { x: ex, y: ey, dx: 0, dy: 0 });
-          ctx.strokeStyle = rgba(T.cyan, 0.16); ctx.lineWidth = this._lw(9); this._strokeCurve(ctx, cv);
-          ctx.setLineDash([9, 7]);
-          ctx.lineDashOffset = this.reducedMotion ? 0 : -t * 0.04;
-          ctx.strokeStyle = T.cyan; ctx.lineWidth = this._lw(2.4, 1.4); this._strokeCurve(ctx, cv);
-          ctx.setLineDash([]); ctx.lineDashOffset = 0;
-          if (tg) {
-            ctx.fillStyle = rgba(T.cyan, 0.18); ctx.strokeStyle = T.cyan; ctx.lineWidth = this._lw(2, 1.3);
-            ctx.beginPath(); ctx.arc(tg.x, tg.y, 13 / s, 0, TAU); ctx.fill(); ctx.stroke();
-          } else {
-            ctx.fillStyle = T.cyan; ctx.beginPath(); ctx.arc(ex, ey, this._lw(3, 2.5), 0, TAU); ctx.fill();
-          }
+        const tg = wd.target ? this._pinWorld(wd.target.comp, wd.target.pin) : null;
+        if (tg) {
+          ctx.fillStyle = rgba(T.cyan, 0.18); ctx.strokeStyle = T.cyan; ctx.lineWidth = this._lw(2, 1.3);
+          ctx.beginPath(); ctx.arc(tg.x, tg.y, 13 / s, 0, TAU); ctx.fill(); ctx.stroke();
+        } else {
+          ctx.fillStyle = T.cyan; ctx.beginPath(); ctx.arc(wd.wx, wd.wy, this._lw(3, 2.5), 0, TAU); ctx.fill();
         }
       }
       if (this.pending) {
@@ -11617,16 +12105,6 @@ html .title-screen .title-foot {
           ctx.fillStyle = rgba(T.magenta, 0.16);
           ctx.strokeStyle = T.magenta; ctx.lineWidth = this._lw(2.2, 1.4);
           ctx.beginPath(); ctx.arc(a.x, a.y, (12 + 4 * pulse) / s, 0, TAU); ctx.fill(); ctx.stroke();
-          const hw = this.hoverWorld;
-          if (hw && !this.gesture) {
-            const hs = this.worldToScreen(hw.x, hw.y);
-            const tgPin = this._snapTarget(hs[0], hs[1], this.pending);
-            const tg = tgPin ? this._pinWorld(tgPin.comp, tgPin.pin) : null;
-            const cv = wireCurve(a, tg || { x: hw.x, y: hw.y, dx: 0, dy: 0 });
-            ctx.setLineDash([5, 7]);
-            ctx.strokeStyle = rgba(T.magenta, 0.75); ctx.lineWidth = this._lw(1.8, 1.2); this._strokeCurve(ctx, cv);
-            ctx.setLineDash([]);
-          }
         }
       }
     }

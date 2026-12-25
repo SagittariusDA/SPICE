@@ -32,7 +32,7 @@ function levelFiles(opts) {
     .forEach(f => extra.push('@file:' + path.join(dir, f))));
   return own.concat(extra);
 }
-const scripts = (opts) => ['i18n/zh-CN.js', '@i18n-packs', 'i18n.js', 'logic.js', 'levels/_lib.js', ...levelFiles(opts), '@story-text', 'textpack.js', 'story.js', 'levels.js', '@media', 'media.js', 'editor.js', 'portraits.js', '@art', 'artpack.js', 'transition.js', 'ui.js'];
+const scripts = (opts) => ['i18n/zh-CN.js', '@i18n-packs', 'i18n.js', 'logic.js', 'levels/_lib.js', ...levelFiles(opts), '@story-text', 'textpack.js', 'story.js', 'levels.js', '@media', 'media.js', 'wire-routing.js', 'editor.js', 'portraits.js', '@art', 'artpack.js', 'transition.js', 'ui.js'];
 
 // Keep file:// play fully offline. Only compressed backgrounds go into the release.
 function mediaData(opts) {

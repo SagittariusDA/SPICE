@@ -33,6 +33,7 @@ alu-1 … alu-7, gate mode: 4-bit adder, subtractor, comparator, 2-bit multiplie
 | `text/i18n/` | owner | one translation file per language `<lang>.json` (none yet), the exported Chinese `source.zh-CN.json` + `parts/`, the prompt `PROMPT-translate.md`, `README.md` (§14) |
 | `tools/i18n.js`, `tools/i18n-context.js` | programming (v1.3) | export / check / merge / status for the translation files; where each string shows, the glossary, the width hints (§14) |
 | `src/levels.js` | programming | assembler: builds `SPICE.LEVELS` from the level files + `LEVEL_STORY`, ordered by tier then num |
+| `src/wire-routing.js` | editor agent | `SPICE.WireRouter` (board geometry, routes, crossings and junctions) |
 | `src/editor.js` | editor agent | `SPICE.Editor` (Canvas 2D schematic editor) + `SPICE.FX` (WebGL background/effects layer) |
 | `src/ui.js`, `src/style.css`, `src/index.html` | ui agent | screens, panels, netlist panel, truth table, tutorial overlay, dialogue, saves, sound |
 | `build.js` | (exists) | inlines src into `dist/SPICE-MVP.html` |
@@ -42,7 +43,7 @@ alu-1 … alu-7, gate mode: 4-bit adder, subtractor, comparator, 2-bit multiplie
 
 Browser load order (build.js): `i18n/zh-CN.js`, the language files (`text/i18n/<lang>.json`, inlined as `SPICE.I18N_PACKS`, §14), `i18n.js`, `logic.js`, `levels/_lib.js`, every `levels/<id>.js` (any order: the
 assembler sorts them), the story text (`text/story.zh-CN.json`, inlined as `SPICE.STORY_TEXT`), `textpack.js`,
-`story.js`, `levels.js`, the optional panorama and dialogue backgrounds (`SPICE.MEDIA`), `media.js`, `editor.js`, `portraits.js`, the art data (`art/<slot>.<ext>` inlined as `SPICE.ART`, `art/mirror.txt` as `SPICE.ART_FLIP`, §12), `artpack.js`, `transition.js`, `ui.js` (v1.1 files: §11).
+`story.js`, `levels.js`, the optional panorama and dialogue backgrounds (`SPICE.MEDIA`), `media.js`, `wire-routing.js`, `editor.js`, `portraits.js`, the art data (`art/<slot>.<ext>` inlined as `SPICE.ART`, `art/mirror.txt` as `SPICE.ART_FLIP`, §12), `artpack.js`, `transition.js`, `ui.js` (v1.1 files: §11).
 CSS: `style.css`, then every `src/styles/*.css` in name order (one file per feature). Level designers and the story writer
 can work in parallel because each owns separate files. No ES modules, no
 external libraries, no network requests, no external fonts. Everything is plain ES2020 scripts.
@@ -481,7 +482,9 @@ Interaction (Pointer Events — mouse, touch and pen must all work; nothing need
 - Drag a component to move it (snap to 20-unit grid). Locked comps move but cannot be deleted.
 - Press on a pin and drag to another pin to create a wire (rubber band; snap to the nearest pin
   within 22 CSS px; pins have ≥ 18 CSS px touch radius). Tapping a pin then tapping another pin
-  also creates a wire (two-tap wiring for touch).
+  also creates a wire (two-tap wiring for touch). On a drag back to the source, a neighbouring
+  pin on the same component can snap only if it is closer than the source. A direct tap on an
+  exposed wire more than 11 CSS px from the pin centre can select it inside the touch radius.
 - Tap a component or wire to select it; Delete/Backspace or the UI's delete button removes it.
 - Tap an IN component to emit `toggleInput`.
 - Drag on empty space pans; wheel and two-finger pinch zoom (clamped 0.4×–2.5×).
@@ -580,8 +583,15 @@ Rendering: crisp on HiDPI (devicePixelRatio); dark circuit-board look using the 
 XOR/XNOR/NOT with bubbles), MUX trapezoid, MAJ/HA/FA as labelled chips with pin names, MOSFET
 schematic symbols (PMOS with gate bubble), resistor zig-zag, VDD rail bar on top, GND symbol at the
 bottom, IN = toggle switch showing 0/1, OUT = lamp (glows when 1, red when X, hollow dashed when Z).
-Wires: smooth cubic curves; value 1 = cyan glow with moving electron dots; 0 = dim; Z = dashed
-grey; X = red flicker. Short circuits show sparks. Show component ids (X1, M2) small next to symbols.
+
+Wires follow orthogonal paths with rounded bends around parts. A wire between different pins
+of one symbol loops around its outside. A crossing of separate nets has one semicircular
+bridge, even when both values are the same. A branch on a shared net has a filled dot.
+Connectivity comes from the wire endpoints. Routing adds no nodes to the circuit or save.
+The editor caches the paths until a part or wire changes. The snapped preview, hit targets,
+selection, delete badge and moving charges use the same geometry as the visible line.
+Value 1 has a cyan glow with moving electron dots, 0 is dim, Z is dashed grey and X flickers
+red. Short circuits show sparks. Show component ids (X1, M2) small next to symbols.
 
 `SPICE.FX` (also editor.js): WebGL layer **behind** the UI (`<canvas id="fx-bg">`, full window):
 dark charged-air background with drifting static charges and rare faint lightning; plus a second
