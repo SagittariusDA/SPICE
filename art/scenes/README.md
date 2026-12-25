@@ -1,16 +1,42 @@
 # SPICE 场景图与海报
 
-内置 imagegen 生成了这两张剧情背景，并修订了竖版海报。原来的 [横版标题画面](../posters/SPICE-Title-16x9.png) 提供场景的美术参考。游戏使用 WebP，在浏览器里单独叠加人物和文字。
+游戏内使用 WebP，人物、标题和对白由游戏单独叠加。以下图片由内置 imagegen 绘制或修订。
 
 | 文件 | 使用位置 |
 | --- | --- |
+| [SPICE-Title-16x9.png](../posters/SPICE-Title-16x9.png) · [WebP](../posters/SPICE-Title-16x9.webp) | 主菜单，左侧给标题和按钮留空 |
 | [skyline.webp](skyline.webp) | 序章的城市全景、Rewop 的广播、尾声最后一幕 |
+| [skyline-portrait.webp](skyline-portrait.webp) | 同一场景的竖屏构图，转屏时自动切换 |
 | [workshop.webp](workshop.webp) | Δ 和小伏的地下室对白 |
-| [SPICE-Poster.png](../posters/SPICE-Poster.png) | 竖版宣传海报，仅保留 SPICE 字标 |
+| [SPICE-Poster.png](../posters/SPICE-Poster.png) | 单独发布的竖版宣传海报 |
 
-## 城市全景生成提示
+## 泡泡座椅与悬空轨道
 
-将图 1 的 SPICE 游戏标题原画改成 16:9 横向无字的全屏城市全景，作为序章和尾声的叙事背景。移去前景的三角机器人和金发女孩，补全他们背后的城市，去掉左侧留给标题的深色空区。延续原画的美术语言和城市设计，清晰的手绘游戏插画，流畅描线，精致分层的蓝紫色明暗，明亮青蓝闪电与金橘灯光，粉色花树和空中花园。让人感到奇妙、美丽又处于监视之下。画面正中偏上是原画中那一座带单只发光洋红眼睛和细悬浮光环的尖塔，密布的圆形阶梯花园建筑和瀑布向两边展开，蓝色闪电划过暮色云层。从一座天台朝城中俯瞰，远近层次分明，视线顺两道蜿蜒悬空的座椅传送带引向尖塔。没有汽车，路轨上传送着一张张单人椅，空中有数个大小错落透明肥皂泡，泡里各有一张不同颜色的扶手椅和一位坐着的蓬松爆炸头市民。天台边几个很小的背影在看闪电。行人只作为环境点缀，不能出现主角、大脸或近景人物。中间竖向窄裁切也要能清楚看到眼睛塔、雷电和泡泡座椅。画面底部四分之一为稍暗的深蓝前景天台、花草和栏杆，方便叠加剧情框。全幅画面，禁止文字、字幕、标志、标题、UI、边框、水印。
+“泡泡”指座椅本身的球形外壳。椅口敞开，乘客的头肩露在外面。珠白与深蓝外壳之间有一圈青色灯带，底下的洋红色卡扣锁住悬空轨道。乘客只能沿获准的路线排队过闸。镜头、红色扫描光和闸顶的眼睛都与远处的电网塔呼应。绘制同一城市时保留这些特征，天空里只留云和闪电。
+
+## 城市全景修订提示
+
+参考图为修订前的横版城市全景。
+
+Edit the supplied SPICE opening panorama into a polished full-bleed 16:9 landscape visual novel background. Preserve this exact world and painted anime cel illustration style, central black needle spire with one luminous magenta surveillance eye and thin golden broadcast rings, flowering terraces, cascading gardens, water, stormy blue violet clouds and white lightning in the upper right, warm amber windows, wet foreground overlook. The city should look seductive and unsettling. Change the transit system completely.
+
+Erase EVERY floating glass orb, airborne person and free-floating object from the sky, filling their former places with unbroken storm clouds. The upper sky is empty except for the central tower and lightning. Erase EVERY house chair from both elevated tracks. In their place design a new distinctive mass-transit vehicle, the bubble seat. The SEAT ITSELF has the silhouette of a round bubble with an open scoop cut out of the top/front. It is a single solid, smooth, glossy opaque pearl-white and midnight blue spherical shell wrapping around the passenger's hips, lower back and legs. A slim inset black molded liner, seamless curved footwell, small cyan LED status band around its widest circumference and hard metallic magenta locking clamps. Entirely open above the chest. The seated rider's shoulders, head and frizzy static-electric hair stick well out above the low rim, directly exposed to the air. No glass anywhere on the seat. No dome, shell over the head, canopy, windows, windshield, outline of a sphere around a human, force field, spacecraft, wheels, upholstery, cushions, squared backrest, armrests or furniture.
+
+Make one nearest rider and round shell **large and legible** in 3/4 rear side view near each screen edge (about 13% of picture width each), and a short disciplined line of smaller identical seats curving into the distance along each of the two elevated rails. Each single rider and seat must visibly sit directly on, and be mechanically locked to, ONE of the two continuous suspended guide rails along the left and right edges. Show a short solid magnetic saddle gripping the metal T-rail under each seat, no air gaps. No passengers or seats anywhere else in the air. Straight out of a cyberpunk police state, each rail channels its queue through a clearly visible dark, angular permit-check gantry with small red scan beams and surveillance lenses trained on commuters. Echo the central magenta eye icon on the gate. All passengers face along their track and have no steering. Keep room at bottom for game dialogue overlay. No added typography, letters, numbers, watermark, UI or margins.
+
+## 标题画面修订提示
+
+图 1 为修订前的横版标题原画，图 2 为新版横屏城市全景。
+
+Perform a careful localized background edit to IMAGE 1, the text-free 16:9 SPICE video game title screen with two protagonists. IMAGE 2 is ONLY a reference for the design of the tiny rail commuters and the railway checkpoints. Keep image 1 as the canvas and preserve everything in it except the floating bubbles and the transit commuters behind the heroes. No redesign or repaint of the heroes. Keep the same wide crop, dark low-contrast empty navy gradient on the entire left 40 percent for a future game menu, the thin spire with golden rings and luminous pink eye, lush flower gardens, deep blue clouds and lightning. On the right keep the original weathered triangular steel-head general robot with amber eyes in a dark navy brass-buttoned military coat holding his open toolbox, and the same sweet fair-skinned freckled girl, large glowing blonde afro with cyan goggles, her face and grin, hands holding a circuit, navy jacket, in exactly the same position, scale, detail and painted anime lighting as IMAGE 1.
+
+REMOVE ALL flying soap bubbles, glass spheres, people in bubbles and floating furniture, including the tiny dot left of the spire, the large one above the robot, and all small ones at right. Restore natural unbroken clouds in their place. Sky contains no vehicles of any kind. On the existing curved elevated metal guide rails in the far RIGHT background only, replace every single old sofa with an open solid spherical single-seat chair exactly as in IMAGE 2. Opaque white pearl and navy bubble-shaped body, glowing cyan seam and magenta clip permanently gripping a rail, heads and shoulders in open air, absolutely NO canopy or transparent bubble. Small orderly queues attached directly to the curving track, never in the sky. A dark magenta eye surveillance checkpoint arch spans the upper right rail, with red scanning sensors like image 2, clearly behind the heroes. The atmosphere is beautiful yet quietly authoritarian. Keep the original painting's balance and all left negative space for UI. No new text, menu, logos, borders or visible writing. Deliver full-bleed landscape 16:9 1920x1080.
+
+## 竖屏城市全景生成提示
+
+参考图为新版横屏城市全景。
+
+Use the supplied city art to create a carefully composed VERTICAL 9:16 phone screen illustration of the very same view. Extend the scene vertically and recompose it so the iconic eye tower, the elevated rail checkpoints AND the open bubble seats remain clearly visible in the central 75% of the phone's width and in the upper 65% of its height. Retain the same vivid detailed painted anime lighting, storm clouds, white-blue lightning, electric-violet sky, warm gold interiors, magenta flowering trees, waterfalls and tiered gardens of the image. A short procession of exposed, frizzy-haired commuters on ONE prominent curving elevated guide rail swoops in from the bottom left, passes a single dark checkpoint with a luminous magenta eye and twin crimson scanning rays near the middle, and arcs away toward the central thin spire. Show a readable near rider (seat center at x=0.3, y=0.57 of the canvas, about 25% of image width) from three-quarters behind, looking down the track. Like the source, every single open bubble seat has an opaque glossy pearl-white and navy sphere body scooped open at top, a thin bright cyan equatorial stripe, and a clearly visible solid pink magnetic bracket attached directly to the rail under it. Each person's head and shoulders are completely exposed to the open air. All riders are in a single, evenly spaced queue. Absolutely every seat must directly touch the continuous metal guideway. No free flying, no floating orbs, no transparent glass bowls, no protective bubbles, no armchairs. The ominous tall needle tower with one magenta eye and thin golden rings prominently rises above the rail, centered in the upper third. Add city depth, not extra technology. Lower quarter should drop to darker reflective paving of the rooftop overlook and flower planters, for a future dialogue overlay. Avoid large foreground people standing on the terrace. No UI, text, labels, borders or watermarks. Tall portrait edge-to-edge composition.
 
 ## 地下室生成提示
 

@@ -24,8 +24,10 @@ const ORDER = ['mos-1', 'mos-2', 'mos-3', 'mos-4', 'mos-5',
   'add-1', 'add-2', 'add-3',
   'alu-1', 'alu-2', 'alu-3', 'alu-4', 'alu-5', 'alu-6', 'alu-7'].concat(HAVE_SEQ ? SEQ_ORDER : [],
   ['can-1', 'can-2', 'can-3', 'can-4', 'can-5', 'can-6'], ['spi-1', 'spi-2', 'spi-3', 'spi-4', 'spi-5']);
+const ALL_ORDER = ORDER.concat(...[['cpu', 7], ['vhdl', 4], ['fpga', 4], ['mc', 4], ['mod', 5]]
+  .map(([prefix, count]) => Array.from({ length: count }, (_, i) => prefix + '-' + (i + 1))));
 const TIER_OF = { mos: 'mos', gate: 'gate', add: 'adder', alu: 'alu', seq: 'seq', can: 'can', spi: 'spi' };
-const MODE_OF_TIER = { mos: 'switch', gate: 'gate', adder: 'gate', alu: 'gate', seq: 'gate', can: 'analog', spi: 'analog' };
+const MODE_OF_TIER = { mos: 'switch', gate: 'gate', adder: 'gate', alu: 'gate', seq: 'gate', can: 'analog', spi: 'analog', cpu: 'gate', vhdl: 'stage', fpga: 'stage', mc: 'stage', mod: 'stage' };
 // v1.6: a level in volts (mode 'analog', docs/CONTRACT.md §4c, §6): its tests are the lines of the 打印纸, not rows of 0 and 1
 const isAnalog = lv => lv.mode === 'analog';
 // the tiers whose 零件栏 are chosen per level and whose boards hold big chips (the footprint rule, not the 90-unit one)
@@ -296,9 +298,9 @@ test('level data loads on its own as plain scripts (no logic.js, no require, fre
     all += src + '\n';
     vm.runInContext(src, sandbox, { filename: f });
   }
-  assert.equal(sandbox.SPICE.MAIN_LEVELS.length, ORDER.length);
-  assert.deepEqual(Array.from(sandbox.SPICE.MAIN_LEVELS, l => l.id), ORDER, 'assembler orders levels by tier, then num');
-  assert.deepEqual(Array.from(sandbox.SPICE.LEVELS, l => l.id), L().map(l => l.id), 'the same levels as under Node, side levels included');
+  assert.equal(sandbox.SPICE.MAIN_LEVELS.length, ALL_ORDER.length);
+  assert.deepEqual(Array.from(sandbox.SPICE.MAIN_LEVELS, l => l.id), ALL_ORDER, 'assembler orders levels by tier, then num');
+  assert.deepEqual(Array.from(sandbox.SPICE.LEVELS, l => l.id), SPICE.LEVELS.map(l => l.id), 'the same levels as under Node, side levels included');
   assert.ok(!/\b(document|window)\b/.test(all.replace(/\/\/.*$|\/\*[\s\S]*?\*\//gm, '')), 'no DOM access');
 });
 
@@ -317,12 +319,12 @@ test('story text lives only in text/story.zh-CN.json: level files and story.js c
   assert.equal(file.version, 1);
   // (v1.5: the text holds the story slots of seq-1 … seq-7 whether their level files are there yet or not)
   const reserved = id => !HAVE_SEQ && SEQ_ORDER.includes(id);
-  assert.deepEqual(Object.keys(file.levels).filter(id => !/s\d+$/.test(id)), ORDER.concat(HAVE_SEQ ? [] : SEQ_ORDER), 'the text file lists every main level, in play order');
+  assert.deepEqual(Object.keys(file.levels).filter(id => !/s\d+$/.test(id)), ALL_ORDER.concat(HAVE_SEQ ? [] : SEQ_ORDER), 'the text file lists every main level, in play order');
   // the built-in text (the file plus text/side-*.json): every level, main and side, in play order
   const pack = BUILTIN_TEXT();
-  assert.deepEqual(Object.keys(pack.levels).filter(id => !reserved(id)), L().map(l => l.id), 'the built-in text lists every level, in play order');
-  for (const lv of L()) assert.ok(SPICE.LEVEL_STORY[lv.id], lv.id + ' has a LEVEL_STORY entry');
-  assert.deepEqual(Object.keys(SPICE.LEVEL_STORY).filter(id => !reserved(id)).sort(), L().map(l => l.id).sort(), 'no LEVEL_STORY entry for an unknown level');
+  assert.deepEqual(Object.keys(pack.levels).filter(id => !reserved(id)), SPICE.LEVELS.map(l => l.id), 'the built-in text lists every level, in play order');
+  for (const lv of SPICE.LEVELS) assert.ok(SPICE.LEVEL_STORY[lv.id], lv.id + ' has a LEVEL_STORY entry');
+  assert.deepEqual(Object.keys(SPICE.LEVEL_STORY).filter(id => !reserved(id)).sort(), SPICE.LEVELS.map(l => l.id).sort(), 'no LEVEL_STORY entry for an unknown level');
   if (!HAVE_SEQ) for (const id of SEQ_ORDER) assert.deepEqual([pack.levels[id].client, pack.levels[id].brief, pack.levels[id].before, pack.levels[id].after], ['', '', [], []], id + ': a level with no level file yet holds empty story slots only');
   // words that level files (tutorials, wrong examples, hints) quote from the story: each level's keep list
   for (const id of Object.keys(pack.levels)) {
@@ -333,8 +335,8 @@ test('story text lives only in text/story.zh-CN.json: level files and story.js c
   }
 });
 
-test('tiers: mos / gate / adder / alu / seq / can / spi with modes and blurbs', () => {
-  assert.deepEqual(SPICE.TIERS.map(t => t.id), ['mos', 'gate', 'adder', 'alu', 'seq', 'can', 'spi']);
+test('tiers: all twelve in play order with modes and blurbs', () => {
+  assert.deepEqual(SPICE.TIERS.map(t => t.id), ['mos', 'gate', 'adder', 'alu', 'seq', 'can', 'spi', 'cpu', 'vhdl', 'fpga', 'mc', 'mod']);
   const spi = SPICE.TIERS[6];
   assert.deepEqual([spi.name, spi.era, spi.mode], ['SPICE', '1973 年', 'analog']);
   // v1.6 (docs/DESIGN-v16-analog.md §1, §10): tier 6 is called what the program was called
@@ -937,7 +939,7 @@ test('dialogue and story lines: known speakers, short lines', () => {
       assert.ok(chars(ln.text) <= 60, `${where}[${i}] is ${chars(ln.text)} chars: ${ln.text}`);
     });
   };
-  for (const lv of M()) {
+  for (const lv of SPICE.MAIN_LEVELS) {
     checkLines(lv.dialogueBefore, lv.id + ' before', 'levels.' + lv.id + '.before');
     checkLines(lv.dialogueAfter, lv.id + ' after', 'levels.' + lv.id + '.after');
   }
@@ -948,12 +950,13 @@ test('dialogue and story lines: known speakers, short lines', () => {
   checkLines(S.prologue, 'prologue');
   for (const t of SPICE.TIERS.map(x => x.id)) {
     checkLines(S.tierIntro[t], 'tierIntro.' + t, 'tiers.' + t + '.intro');
+    if (t === 'mod') { assert.deepEqual(S.tierOutro[t], []); continue; }
     checkLines(S.tierOutro[t], 'tierOutro.' + t, 'tiers.' + t + '.outro');
   }
   checkLines(S.epilogue, 'epilogue');
-  // the next tier's agreed name (docs/LEVELS.md tier list): 微处理器 (v1.7; v1.6 ended on SPICE, v1.5 on CANCER, v1.4 on
-  // 时序与存储器, v1.3 on 加/乘法器与运算器)
-  assert.deepEqual(S.epilogue.map(l => [l.who, l.text]), [['narrator', '未完待续 · 下一层级：微处理器']], 'the ending is the one line that names the next tier');
+  assert.equal(S.nextTier, null);
+  assert.equal(S.epilogue.length, 23);
+  assert.deepEqual(S.epilogue.at(-1), { who: 'narrator', text: '全剧终 · SPICE（完）' });
   // v1.5 (DESIGN-v15 Q3): the v1.4 ending, without its 未完待续 line, closes the 运算器 tier, after the four lines
   // that scene had: the radio's ticking, Rewop's broadcast, and the two lines that lead into the 时序与存储器 tier
   const alu = S.tierOutro.alu;

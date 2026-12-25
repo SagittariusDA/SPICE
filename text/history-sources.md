@@ -1,6 +1,6 @@
 # 主线历史档案查证索引
 
-第二幕的 18 则档案按游戏关卡编号排列，后两幕保留原有的查证资料。档案正文随关卡保存在各幕原稿中，链接只供核对，不进入游戏。
+第二至四幕的参考资料按游戏关卡编号排列。档案正文随关卡保存在各幕原稿中，链接只供核对，不进入游戏。
 
 ## [第二幕 · 第 5–7 层](story-act2-t5-to-t7.md)
 
@@ -31,6 +31,8 @@
 | --- | --- | --- |
 | `cpu-3` | 四组四位寄存器与三态输出 | [德州仪器 74LS670 数据手册](https://www.ti.com/lit/ds/symlink/sn74ls670.pdf#page=1) |
 | `cpu-5` | 一条指令兼顾计数和条件跳转 | [计算机历史博物馆藏 Z80 资料](https://s3data.computerhistory.org/brochures/zilog.z80.1976.102646104.pdf#page=6)、[Zilog Z80 用户手册中的 DJNZ 循环](https://www.ballyalley.com/ml/z80_docs/Z80%20Family%20CPU%20User%20Manual%20%28Feb%202005%29%28Zilog%29%28UM008005%29.pdf#page=273) |
+| `cpu-6` | 用面板开关输入加法程序 | [MITS《Altair 8800 操作手册》第一部分 G 节](https://altairclone.com/downloads/manuals/Altair%208800%20Operator%27s%20Manual.pdf#page=15)、[第三部分的操作示例](https://vtda.org/docs/computing/MITS/MITS_Altari8800OperatorsManual_1975.pdf#page=35) |
+| `cpu-7` | 从相减约分到最大公约数 | [《九章算术》卷一「方田」约分术](https://zh.wikisource.org/zh-hans/%E4%B9%9D%E7%AB%A0%E7%AE%97%E7%B6%93)、[欧几里得《几何原本》第七卷命题 1、2](https://www.mathcs.clarku.edu/~djoyce/java/elements/bookVII/bookVII.html) |
 | `vhdl-2` | 摩尔型状态机的输出和当前状态 | [摩尔的序列机论文，第 2 页](https://www.cs.cmu.edu/~cdm/resources/Moore1956-gedanken-experiments.pdf#page=2) |
 | `vhdl-3` | 断言的条件为假时报告错误 | [IEEE 1076-1987，断言语句](https://nvlpubs.nist.gov/nistpubs/Legacy/FIPS/fipspub172-1.pdf#page=111) |
 | `vhdl-4` | 两套运算电路与比较检查 | [通用电气工资系统的开发者回忆](https://www.ed-thelen.org/comp-hist/Univac1/YellowPage.html)、[UNIVAC I 操作手册，比较检查器](https://bitsavers.computerhistory.org/pdf/univac/univac1/UNIVAC1_Operating_Manual_1954.pdf#page=86) |

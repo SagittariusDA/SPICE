@@ -102,7 +102,12 @@
     return id === 'cpu' ? tx('ui.next.cpu') : tierById(id).name;
   }
   function tierById(id) { return tiers().find(t => t.id === id) || { id: id, name: id, era: '', blurb: '' }; }
-  function story() { return obj(SPICE.STORY); }
+  function story() {
+    const st = obj(SPICE.STORY);
+    if (!st.nextTier) return st;
+    const tier = tierById(st.nextTier).name;
+    return { ...st, epilogue: [{ who: 'narrator', text: tx('ui.select.toCome', { tier }) }] };
+  }
   function lib(type) { return (SPICE.LIB && SPICE.LIB[type]) || { type: type, name: type, short: type, desc: '', pins: [] }; }
 
   // ------------------------------------------------------------------ state
@@ -658,7 +663,7 @@
         row));
     });
     if (S.save.seen.epilogue) {
-      // the last sentence follows the stars; it names the next tier, as the ending's last line does
+      // The summary uses the same endpoint as the end card.
       const allDone = L.every(l => S.save.done[l.id]);
       el.appendChild(h('div', { class: 'ending-note', testid: 'ending-note' },
         h('span', { text: (story().nextTier ? tx('ui.select.toCome', { tier: nextTierName() }) : tx('ui.select.ending')) + (got >= total ? tx('ui.select.endingAll', { total: total }) : tx('ui.select.endingLeft', { n: total - got })) }),

@@ -14,9 +14,9 @@ const read = file => fs.readFileSync(path.join(text, file), 'utf8').replace(/\r\
 const base = TP.loadBuiltin();
 const part = JSON.parse(read(OUTPUT));
 const full = JSON.parse(read(FULL));
-const whole = convert();   // all three manuscripts; `part`: only the tiers that have no levels in the game yet
+const whole = convert();   // all three manuscripts; `part`: the separate Acts III–IV extract
 const mains = o => Object.keys(o.levels).filter(id => !TP.isSideId(id));
-const NEXT_LEVELS = Object.keys(part.levels);
+const LATE_LEVELS = Object.keys(part.levels);
 const raw = ACTS.map(([file]) => read(file)).join('\n');
 const copy = x => JSON.parse(JSON.stringify(x)); // build.assemble returns objects from a VM
 const clean = str => str.replace(/`|\*\*/g, '').trim();
@@ -24,7 +24,8 @@ const clean = str => str.replace(/`|\*\*/g, '').trim();
 test('all story packs are reproducible, validated and have the same playable text after a merge', () => {
   assert.equal(TP.stringify(whole), read('story.t5-t12.zh-CN.json'));
   assert.equal(TP.stringify(upcoming(whole)), read(OUTPUT));
-  const built = check(part, base);
+  const built = check(whole, base);
+  assert.deepEqual(check(part, base).errors, []);
   assert.deepEqual(built.errors, []);
   assert.equal(TP.stringify(built.pack), read(FULL));
   assert.deepEqual(TP.validate(part, base).errors, []);
@@ -35,12 +36,14 @@ test('all story packs are reproducible, validated and have the same playable tex
   delete missing.levels['seq-6'];
   assert.ok(check(missing, base).errors.some(e => e.path === 'levels'), 'missing manuscript data cannot hide behind the live text');
   assert.deepEqual(Object.keys(whole.tiers), ['seq', 'can', 'spi', 'cpu', 'vhdl', 'fpga', 'mc', 'mod']);
-  assert.equal(Object.keys(whole.levels).length, 40);
-  assert.deepEqual([IN_GAME, Object.keys(part.tiers)], [['seq', 'can', 'spi'], TP.NEXT_TIERS]);
-  assert.equal(NEXT_LEVELS.length, 22);
+  assert.equal(Object.keys(whole.levels).length, 42);
+  assert.deepEqual(IN_GAME, Object.keys(whole.tiers));
+  assert.deepEqual(Object.keys(part.tiers), ['cpu', 'vhdl', 'fpga', 'mc', 'mod']);
+  assert.deepEqual(TP.NEXT_TIERS, []);
+  assert.equal(LATE_LEVELS.length, 24);
   assert.equal(Object.keys(full.levels).filter(TP.isSideId).length, 42);
-  assert.equal(mains(full).length, 63, '41 playable main levels and 22 to come');
-  assert.equal(TP.summarize(base, part).levels, 22);
+  assert.equal(mains(full).length, 65, 'all 65 main levels are playable');
+  assert.equal(TP.summarize(base, part).total, 0, 'the game already holds all 24 levels of Acts III and IV');
   assert.deepEqual(full.game, { title: 'SPICE' });
   assert.doesNotMatch(read(FULL), /静电纪元|未完待续|\*\*|`|\uFFFD/);
   const merged = TP.merge(base, part);
@@ -69,8 +72,7 @@ test('all manuscript beats, headings and task fields survive in order and withou
   const rows = [...raw.matchAll(/^ *- \*\*([^*]+)\*\*：([^\r\n]*)/gm)].map(m => [m[1], clean(m[2])]);
   const values = label => rows.filter(r => r[0] === label).map(r => r[1]);
   const original = rows.filter(r => Object.values(speakers).includes(r[0]));
-  assert.equal(original.length, 462);
-  original[original.length - 1][1] = original.at(-1)[1].replace('静电纪元', 'SPICE');
+  assert.equal(original.length, 482);
   const g = assemble({ text: TP.merge(full, whole) });
   const lines = [], tasks = [];
   for (const tier of g.TIERS.slice(4)) {
@@ -91,7 +93,7 @@ test('all manuscript beats, headings and task fields survive in order and withou
   assert.deepEqual(tasks.map(l => l.client), values('委托人'));
   assert.deepEqual(tasks.map(l => l.brief), values('题面概要'));
   assert.deepEqual(tasks.map(l => l.fact), values('历史档案'));
-  assert.equal(new Set(tasks.map(l => l.fact)).size, 40);
+  assert.equal(new Set(tasks.map(l => l.fact)).size, 42);
   for (const [id, level] of Object.entries(full.levels)) {
     if (!TP.isSideId(id)) assert.ok(level.fact.trim(), id + ' needs a history note');
   }
@@ -102,42 +104,32 @@ test('all manuscript beats, headings and task fields survive in order and withou
   assert.deepEqual(Object.entries(whole.levels).map(([id, l]) => [id, l._title]), titles);
 });
 
-test('the game itself holds no tier to come, and its one closing line gives way to the finale', () => {
+test('the built-in release reaches the real finale without a teaser or duplicate outro', () => {
   const g = assemble();
-  assert.equal(g.TIERS.length, 7);
-  assert.equal(g.MAIN_LEVELS.length, 41);
-  assert.equal(g.LEVELS.length, 83);
-  assert.equal(g.LEVEL_STORY['cpu-1'], undefined);
-  assert.equal(g.STORY.nextTier, 'cpu');
+  assert.deepEqual([g.TIERS.length, g.MAIN_LEVELS.length, g.LEVELS.length], [12, 65, 107]);
+  assert.equal(g.STORY.nextTier, null);
   assert.equal(assemble({ text: full }).STORY.nextTier, null);
+  assert.deepEqual(copy(g.STORY.epilogue), whole.epilogue);
   assert.equal(g.STORY.epilogue.at(-1).text, TP.LAST_EPILOGUE_LINE);
   assert.deepEqual(base, TP.loadBuiltin());
   assert.deepEqual(full.characters, base.characters);
   assert.deepEqual(full.prologue, base.prologue);
-  for (const [id, l] of Object.entries(base.levels)) assert.deepEqual(full.levels[id], l);
-  for (const id of TP.TIER_KEYS) assert.deepEqual(full.tiers[id], base.tiers[id]);
-  assert.deepEqual([base.epilogue.length, full.epilogue], [1, whole.epilogue]);
-  assert.ok(TP.validate(full, null, { levelIds: TP.levelFileIds() }).errors.some(e => e.path === 'tiers.cpu'));
-  // the five radio lines of the v1.4 ending close tier 4: they are there once
+  // Dates and expanded headings are manuscript metadata. The game sees exactly the same text.
+  assert.deepEqual(TP.merge(base, full), base);
+  assert.deepEqual(TP.validate(full, null, { levelIds: TP.levelFileIds() }).errors, []);
   assert.equal(full.tiers.alu.outro.filter(l => l.text.startsWith('（广播）各位听见了吗')).length, 1);
+  for (const id of LATE_LEVELS) {
+    const l = g.LEVEL_STORY[id];
+    assert.ok(l.client && l.brief && l.dialogueBefore.length && l.dialogueAfter.length && l.fact, id);
+    assert.ok(l.dialogueBefore.concat(l.dialogueAfter).every(x => x.who !== 'delta'), id + ': no new speech after shutdown');
+  }
 });
 
-test('real level assembly can bind all 22 IDs to come without shipping any placeholder puzzles', t => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'spice-story-'));
-  t.after(() => {
-    fs.rmSync(path.join(dir, 'ids.js'), { force: true });
-    fs.rmSync(path.join(dir, 'full.json'), { force: true });
-    fs.rmdirSync(dir);
-  });
-  // Metadata stubs exercise only the level assembler, never the simulator or the distribution.
-  const refs = Object.keys(part.levels).map(id => {
-    const [tier, n] = id.split('-');
-    return { id, tier, num: Number(n), mode: 'gate', title: part.levels[id]._title };
-  });
-  fs.writeFileSync(path.join(dir, 'ids.js'), 'SPICE._levelDefs.push(...' + JSON.stringify(refs.reverse()) + ');');
-  const game = assemble({ text: full, extraLevelDirs: [dir] });
-  assert.deepEqual(Array.from(game.MAIN_LEVELS.slice(41), l => l.id), NEXT_LEVELS);
-  for (const level of game.MAIN_LEVELS.slice(41)) {
+test('the 24 late boards use their real puzzles, and the standalone extract is safe to merge', t => {
+  const g = assemble(), late = g.MAIN_LEVELS.slice(41);
+  assert.deepEqual(Array.from(late, l => l.id), LATE_LEVELS);
+  for (const level of late) {
+    assert.ok(level.solution && (level.bus || level.mode === 'stage'), level.id);
     const l = part.levels[level.id];
     assert.deepEqual(copy(level.dialogueBefore), l.before);
     assert.deepEqual(copy(level.dialogueAfter), l.after);
@@ -145,11 +137,17 @@ test('real level assembly can bind all 22 IDs to come without shipping any place
     assert.equal(level.brief, l.brief);
     assert.equal(level.fact, l.fact);
   }
+  const board = late.find(l => l.id === 'fpga-1');
+  assert.deepEqual(copy(board.chip.stuck), { 12: 0, 14: 1 });
+  assert.match(board.brief, /这块老板子有两格烧坏了。$/);
+  assert.equal(board.brief.split('两格烧坏了').length, 2);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'spice-story-'));
   const file = path.join(dir, 'full.json');
+  t.after(() => { fs.rmSync(file, { force: true }); fs.rmdirSync(dir); });
   const args = [path.join(__dirname, '..', 'tools', 'check-text.js'), '--merge', path.join(text, OUTPUT), '--out', file];
   const result = spawnSync(process.execPath, args, { encoding: 'utf8' });
   assert.equal(result.status, 0, result.stderr);
-  assert.equal(fs.readFileSync(file, 'utf8'), read(FULL));
+  assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), base);
 });
 
 test('incomplete or mislabelled manuscripts and invalid staged packs fail loudly', t => {
@@ -199,16 +197,22 @@ test('--hook puts the scenes of a tier into the game\'s text, keeps a written �
   }
   assert.deepEqual([now.prologue, now.epilogue, now.tiers.alu, now.levels['alu-7']], [game.prologue, game.epilogue, game.tiers.alu, game.levels['alu-7']]);
   assert.deepEqual(TP.validate(now, null, { levelIds: Object.keys(now.levels) }).errors, []);
-  assert.throws(() => hook('cpu', whole, game), /「cpu」还没有关卡/);
+  assert.throws(() => hook('cpus', whole, game), /「cpus」还没有关卡/);
+  const older = copy(game);
+  older.epilogue = [{ who: 'narrator', text: '旧预告' }];
+  assert.deepEqual(drift(whole, older), ['epilogue']);
+  assert.deepEqual(hook('mod', whole, older), game);
 });
 
-test('all 18 Act II board titles, tasks, dialogues and history notes bind to the same manuscript id', () => {
+test('all 42 Act II–IV board titles, tasks, dialogues and history notes bind to the same manuscript id', () => {
   const game = JSON.parse(read(TP.FILE_NAME));
   const boards = assemble().MAIN_LEVELS.slice(23);
-  assert.equal(boards.length, 18);
+  assert.equal(boards.length, 42);
   for (const key of IN_GAME) {
     const empty = copy(game);
-    Object.assign(empty.tiers[key], { intro: [], outro: [] });
+    empty.tiers[key].intro = [];
+    if (key === 'mod') empty.epilogue = [];
+    else empty.tiers[key].outro = [];
     for (const { id } of boards.filter(l => l.tier === key)) {
       Object.assign(empty.levels[id], { client: '', brief: '', before: [], after: [], fact: '' });
     }
@@ -218,7 +222,9 @@ test('all 18 Act II board titles, tasks, dialogues and history notes bind to the
   }
   for (const board of boards) {
     const { id, title, client, brief, dialogueBefore, dialogueAfter, fact } = board;
-    assert.deepEqual(copy({ _title: title, client, brief, before: dialogueBefore, after: dialogueAfter, fact }), whole.levels[id], id);
+    const { _title, ...fields } = whole.levels[id];
+    assert.equal(title, _title.split('（')[0], id);
+    assert.deepEqual(copy({ client, brief, before: dialogueBefore, after: dialogueAfter, fact }), fields, id);
   }
   // A place that is no level of the game stops the tool
   const without = copy(game); delete without.levels['can-5'];
@@ -227,7 +233,7 @@ test('all 18 Act II board titles, tasks, dialogues and history notes bind to the
 
 test('drift: the game\'s text of a tier it has is the script\'s, word for word; a changed line is named', () => {
   const game = JSON.parse(read(TP.FILE_NAME));
-  assert.deepEqual(drift(whole, game), [], 'when the owner rewrites tier 5 in the game\'s text, list the places here');
+  assert.deepEqual(drift(whole, game), []);
   const other = copy(game);
   other.levels['seq-2'].before[0].text = '换了一句。';
   other.tiers.seq.blurb = '换了。';

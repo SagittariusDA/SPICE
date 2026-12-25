@@ -423,8 +423,8 @@ test('error: a characters / tiers key that does not exist', () => {
   assert.deepEqual(paths(c), ['characters.Delta', 'characters.boss']);
   assert.ok(c[0].message.includes('应写作 "delta"'));
   assert.match(c[1].message, /delta、xiaofu、rewop、latot、narrator/);
-  const t = errs(part({ tiers: { cpu: { name: '处理器' } } }));
-  assert.deepEqual(paths(t), ['tiers.cpu']);
+  const t = errs(part({ tiers: { cpus: { name: '处理器' } } }));
+  assert.deepEqual(paths(t), ['tiers.cpus']);
   assert.match(t[0].message, /mos、gate、adder/);
 });
 
@@ -494,13 +494,14 @@ test('warning: the last epilogue line changed', () => {
   const ep = clone(BASE.epilogue);
   assert.equal(ep[ep.length - 1].text, TP.LAST_EPILOGUE_LINE);
   assert.deepEqual(warns(part({ epilogue: ep })), []);
-  assert.equal(TP.LAST_EPILOGUE_LINE, '未完待续 · 下一层级：微处理器');
-  assert.deepEqual(BASE.epilogue, [line('narrator', TP.LAST_EPILOGUE_LINE)], 'v1.5: the ending is this one line (the v1.4 ending closes the 运算器 tier)');
+  assert.equal(TP.LAST_EPILOGUE_LINE, '全剧终 · SPICE（完）');
+  assert.equal(BASE.epilogue.length, 23);
+  assert.deepEqual(BASE.epilogue.at(-1), line('narrator', TP.LAST_EPILOGUE_LINE));
   ep[ep.length - 1].text = '未完待续';
-  onlyWarn({ epilogue: ep }, 'epilogue[' + (ep.length - 1) + ']', /未完待续 · 下一层级：微处理器/);
+  onlyWarn({ epilogue: ep }, 'epilogue[' + (ep.length - 1) + ']', /全剧终 · SPICE（完）/);
   // the ending of v1.5, in an answer written from its text, gets the same note
   ep[ep.length - 1].text = '未完待续 · 下一层级：CANCER';
-  onlyWarn({ epilogue: ep }, 'epilogue[' + (ep.length - 1) + ']', /应保持为「未完待续 · 下一层级：微处理器」（下一层级的预告），现在是「未完待续 · 下一层级：CANCER」/);
+  onlyWarn({ epilogue: ep }, 'epilogue[' + (ep.length - 1) + ']', /应保持为「全剧终 · SPICE（完）」，现在是「未完待续 · 下一层级：CANCER」/);
   // lines before it are free
   const ep2 = clone(BASE.epilogue); ep2.unshift(line('narrator', '（收音机里一阵杂音）'));
   assert.deepEqual(warns(part({ epilogue: ep2 })), []);
@@ -703,12 +704,12 @@ test('tools/check-text.js: the built-in file passes; a file with errors exits 1 
   assert.equal(g.status, 0, g.stdout + g.stderr);
   assert.match(g.stdout, /0 处错误，0 条提醒；改动了 1 关：1 句对话/);
   const bad = path.join(dir, 'bad.json');
-  fs.writeFileSync(bad, JSON.stringify(part({ prologue: [line('旁白', '静电纪元。'), line('narrator', '电'.repeat(70))], tiers: { cpu: {} } })));
+  fs.writeFileSync(bad, JSON.stringify(part({ prologue: [line('旁白', '静电纪元。'), line('narrator', '电'.repeat(70))], tiers: { cpus: {} } })));
   const b = run([bad]);
   assert.equal(b.status, 1);
   assert.match(b.stdout, /2 处错误，1 条提醒/);
   assert.match(b.stdout, /错误 {2}prologue\[0\]：.*应写作 "narrator"/);
-  assert.match(b.stdout, /错误 {2}tiers\.cpu：/);
+  assert.match(b.stdout, /错误 {2}tiers\.cpus：/);
   assert.match(b.stdout, /提醒 {2}prologue\[1\]：.*70 个字/);
   const broken = path.join(dir, 'broken.json');
   fs.writeFileSync(broken, '{\n  "prologue": [\n}');
@@ -1459,11 +1460,10 @@ test('F1: summarize counts lines in levels and outside them apart; summaryText s
   // every line differs, and only 3 are the same; v1.4: the old epilogue now closes the adder tier's outro and a new
   // epilogue follows the 运算器 tier, so 1 is the same)
   const now = TP.summarize(BASE, JSON.parse(ANSWER_3));
-  assert.equal(TP.summaryText(now) + '；' + TP.copyText(now), '改动了 3 关：21 句对话；另有关卡之外的 32 句对话（层级 20 句、尾声 12 句）；43 句对话里，照抄或只改了一两个字的有 1 句（第 3 段 1 句）');
-  // (v1.4: the answer's last epilogue line is v1.1's 「…加/乘法器与运算器」, so the tool now notes that line; v1.5: the
-  // ending is one line, the old one closes the 运算器 tier: the counts stay, 12 = the answer's 12 lines against 1)
+  assert.equal(TP.summaryText(now) + '；' + TP.copyText(now), '改动了 3 关：22 句对话、3 条任务说明、3 条小知识；另有关卡之外的 43 句对话（层级 20 句、尾声 23 句）、1 处名称等其他文字；43 句对话里，照抄或只改了一两个字的有 1 句（第 3 段 1 句、第 11 段 0 句）');
+  // The old teaser is now compared with the full 23-line epilogue.
   assert.ok(r.stdout.includes('0 处错误，1 条提醒；' + TP.summaryText(now) + '；' + TP.copyText(now) + '\n'), r.stdout);
-  assert.match(r.stdout, /提醒 {2}epilogue\[\d+\]：尾声的最后一句应保持为「未完待续 · 下一层级：微处理器」/);
+  assert.match(r.stdout, /提醒 {2}epilogue\[\d+\]：尾声的最后一句应保持为「全剧终 · SPICE（完）」/);
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
@@ -1516,39 +1516,40 @@ const TEST3_COPIED = { 'model-a': [20, 35, 25], 'model-b': [4, 5, 7] };
 const COPY_REPLY = '按自检再数一遍照抄的句子，重写超出的部分';
 
 test('NEW-1: summarize counts the copied lines of a pack per part, the way the rewrite prompt defines them', () => {
-  assert.deepEqual(TP.copyCaps(BASE), [21, 27, 37, 31, 53], 'one third of each part, including CANCER and SPICE together');
-  assert.deepEqual(TP.copyCaps(V11), [20, 28, 14, 0, 0], 'v1.1: a third of 62, 84 and 43 lines');
+  assert.deepEqual(TP.copyCaps(BASE), [21, 27, 36, 31, 25, 27, 23, 10, 11, 12, 18], 'one third of each of the eleven parts');
+  assert.deepEqual(TP.copyCaps(V11), [20, 28, 14, ...Array(8).fill(0)], 'v1.1: a third of 62, 84 and 43 lines');
   {
     const BASE = V11; // the answers of prompt test 3 were written from the v1.1 text: measure.js counted against it
   for (const set of TEST3) {
     const want = TEST3_COPIED[set.name], packs = set.parts.map(t => JSON.parse(t));
     const merged = packs.reduce((x, y) => TP.combine(x, y));
     const s = TP.summarize(BASE, merged);
-    assert.deepEqual(s.copiedParts, want.concat(0, 0), set.name + ' merged');
+    assert.deepEqual(s.copiedParts, want.concat(Array(8).fill(0)), set.name + ' merged');
     assert.equal(s.copied, want[0] + want[1] + want[2]);
-    assert.deepEqual(s.copyCaps, [20, 28, 14, 0, 0]);
+    assert.deepEqual(s.copyCaps, [20, 28, 14, ...Array(8).fill(0)]);
     assert.equal(s.held, s.heldParts[0] + s.heldParts[1] + s.heldParts[2]);
     // the same from a full file (the parts merged over the built-in text), and from each part alone
-    assert.deepEqual(TP.summarize(BASE, TP.merge(BASE, merged)).copiedParts, want.concat(0, 0), set.name + ' as a full file');
+    assert.deepEqual(TP.summarize(BASE, TP.merge(BASE, merged)).copiedParts, want.concat(Array(8).fill(0)), set.name + ' as a full file');
     packs.forEach((p, i) => {
       const one = TP.summarize(BASE, p);
-      assert.deepEqual(one.copiedParts, want.concat(0, 0).map((n, k) => (k === i ? n : 0)), set.name + ' part ' + (i + 1));
-      assert.deepEqual(one.heldParts.map(n => n > 0), [0, 1, 2, 3, 4].map(k => k === i), 'a part holds lines of its own part only');
+      assert.deepEqual(one.copiedParts, want.concat(Array(8).fill(0)).map((n, k) => (k === i ? n : 0)), set.name + ' part ' + (i + 1));
+      assert.deepEqual(one.heldParts.map(n => n > 0), Array.from({ length: 11 }, (_, k) => k === i), 'a part holds lines of its own part only');
     });
     // through the parser, all three in one text
-    assert.deepEqual(TP.summarize(BASE, TP.parseLoose(set.parts.join('\n\n')).pack).copiedParts, want.concat(0, 0));
+    assert.deepEqual(TP.summarize(BASE, TP.parseLoose(set.parts.join('\n\n')).pack).copiedParts, want.concat(Array(8).fill(0)));
   }
   // the sentence and the warnings
   const modelA = TP.summarize(BASE, TEST3[0].parts.map(t => JSON.parse(t)).reduce((x, y) => TP.combine(x, y)));
   assert.equal(TP.copyText(modelA), '204 句对话里，照抄或只改了一两个字的有 80 句（第 1 段 20 句、第 2 段 35 句、第 3 段 25 句）');
   const hw = TP.copyWarnings(modelA);
-  assert.deepEqual(hw.map(w => w.message.slice(0, 16)), ['第 2 段（门电路层级）有 35', '第 3 段（半加器、运算器层级和'], 'part 1 is at its cap, not over it');
+  assert.deepEqual(hw.map(w => w.message.split(' 句是')[0]), ['第 2 段（门电路层级）有 35', '第 3 段（半加器、运算器层级）有 25'], 'part 1 is at its cap, not over it');
   // repair round, NP-D: 「第 N 段」 here is the prompt's part, so the warning says what the part holds
   assert.match(hw[0].message, /^第 2 段（门电路层级）有 35 句是照抄的（.*上限 28 句/);
-  assert.match(TP.copyWarnings(Object.assign({}, modelA, { copiedParts: [21, 0, 0, 0, 0] }))[0].message, /^第 1 段（序章和晶体管层级）有 21 句是照抄的/);
-  // v1.6: every part has its name
-  const names = [1, 2, 3, 4, 5].map(n => (TP.copyWarnings(Object.assign({}, modelA, { copiedParts: [1, 2, 3, 4, 5].map(k => (k === n ? 99 : 0)) })).map(w => /^第 (\d) 段（(.*?)）/.exec(w.message).slice(1).join(' ')).join()));
-  assert.deepEqual(names, ['1 序章和晶体管层级', '2 门电路层级', '3 半加器、运算器层级和尾声', '4 时序与存储器层级', '5 CANCER 与 SPICE 层级']);
+  assert.match(TP.copyWarnings(Object.assign({}, modelA, { copiedParts: [21, ...Array(10).fill(0)] }))[0].message, /^第 1 段（序章和晶体管层级）有 21 句是照抄的/);
+  const names = TP.copyWarnings({ ...modelA, copiedParts: Array(11).fill(99) })
+    .map(w => /^第 (\d+) 段（(.*?)）/.exec(w.message).slice(1).join(' '));
+  assert.deepEqual(names, ['1 序章和晶体管层级', '2 门电路层级', '3 半加器、运算器层级', '4 时序与存储器层级',
+    '5 CANCER 层级', '6 SPICE 层级', '7 微处理器层级', '8 VHDL 层级', '9 FPGA 层级', '10 多核与存储层次层级', '11 现代计算机层级和尾声']);
   assert.match(hw[1].message, /上限 14 句/);
   hw.forEach(w => assert.ok(w.message.includes('回复它「' + COPY_REPLY + '」'), w.message));
   const modelB = TP.summarize(BASE, TEST3[1].parts.map(t => JSON.parse(t)).reduce((x, y) => TP.combine(x, y)));
@@ -1589,7 +1590,7 @@ test('NEW-1: what counts as a copied line', () => {
   const cards = TP.summarize(BASE, { tiers: { gate: { intro: [BASE.tiers.gate.intro[0], line('delta', '新的开场白，一共两句。')] } },
     epilogue: [line('narrator', '尾声换了一句新的。'), BASE.epilogue[BASE.epilogue.length - 1]] });
   assert.match(BASE.tiers.gate.intro[0].text, /^第.层级 · /);
-  assert.deepEqual([cards.held, cards.copied, cards.heldParts], [4, 0, [0, 2, 2, 0, 0]]);
+  assert.deepEqual([cards.held, cards.copied, cards.heldParts], [4, 0, [0, 2, ...Array(8).fill(0), 2]]);
   assert.equal(TP.summarize(BASE, { epilogue: [BASE.epilogue[BASE.epilogue.length - 1], line('narrator', '完。')] }).copied, 1, 'the last line anywhere but last is a copy');
   // lines the pack does not hold are not counted, whatever else it changes
   const fact = TP.summarize(BASE, { levels: { 'gate-4': { fact: '新的小知识。' } } });
@@ -1602,9 +1603,9 @@ test('NEW-1: what counts as a copied line', () => {
   // that is a warning only, and it says it is meant for a model's rewrite
   const hand = clone(BASE); hand.prologue[0].text = '手改的第一句。';
   const hs = TP.summarize(BASE, hand);
-  assert.equal(hs.held, 512);
-  assert.equal(hs.copied, 512 - 1 - 8, 'all but the changed line, the 7 title cards and the last line');
-  assert.equal(TP.copyWarnings(hs).length, 5);
+  assert.equal(hs.held, 738);
+  assert.equal(hs.copied, 738 - 1 - 13, 'all but the changed line, the 12 title cards and the last line');
+  assert.equal(TP.copyWarnings(hs).length, 11);
   TP.copyWarnings(hs).forEach(w => assert.match(w.message, /如果这是模型重写的/));
   assert.deepEqual(TP.validate(hand, BASE), { errors: [], warnings: [], todo: [] }, 'the validator itself stays silent');
 });
@@ -1612,19 +1613,18 @@ test('NEW-1: what counts as a copied line', () => {
 // A rewrite of the built-in text that copies most of it, built from the text itself (the answers in the fixtures
 // were written from the v1.1 text and copy almost nothing of today's). Part 1 keeps the built-in lines until it
 // holds exactly `cap1` copies and is new from there on; in parts 2 and 3 only the last line of each scene is new
-// (the epilogue is its one fixed line, v1.5, and stays). Part 4 (the 时序与存储器 tier) is left out, as the prompt says.
-// → { pack, held: [n1, n2, n3, n4], copied: [n1, n2, n3, n4] }
+// Later acts and the finale need an explicit request, so this example changes only Act I.
 function lazyRewrite(cap1) {
-  const pack = part({ prologue: [], tiers: {}, levels: {}, epilogue: [] });
-  const held = [0, 0, 0, 0, 0], copied = [0, 0, 0, 0, 0];
+  const pack = part({ prologue: [], tiers: {}, levels: {} });
+  const held = Array(11).fill(0), copied = Array(11).fill(0);
   let n = 0;
   const fresh = () => line('xiaofu', '这是新写的第 ' + (++n) + ' 句，内置文本里没有它。');
   const tierOf = id => (id.startsWith('add-') ? 'adder' : id.split('-')[0]);
   const PART = { mos: 0, gate: 1, adder: 2, alu: 2 };   // v1.4: the 运算器 tier is in part 3 with the adder tier
   const scene = (lines, p, path) => lines.map((l, i) => {
     held[p]++;
-    const fixed = (/^tiers\.\w+\.intro$/.test(path) && i === 0) || (path === 'epilogue' && i === lines.length - 1);
-    const makeNew = p === 0 ? (!fixed && copied[0] >= cap1) : (path === 'epilogue' ? i === 0 && lines.length > 1 : i === lines.length - 1);
+    const fixed = (/^tiers\.\w+\.intro$/.test(path) && i === 0);
+    const makeNew = p === 0 ? (!fixed && copied[0] >= cap1) : i === lines.length - 1;
     if (makeNew) return fresh();
     if (!fixed) copied[p]++;
     return l;
@@ -1639,7 +1639,6 @@ function lazyRewrite(cap1) {
     });
     pack.tiers[k].outro = scene(BASE.tiers[k].outro, p, 'tiers.' + k + '.outro');
   });
-  pack.epilogue = scene(BASE.epilogue, 2, 'epilogue');
   return { pack, held, copied };
 }
 
@@ -1647,15 +1646,15 @@ test('NEW-1: tools/check-text.js prints the copy count and the over-the-cap warn
   const dir = tmp();
   // over the cap in parts 2 and 3, exactly at the cap in part 1
   const lazy = lazyRewrite(21);
-  assert.deepEqual([lazy.held, lazy.copied], [[63, 83, 111, 0, 0], [21, 64, 84, 0, 0]], 'counted while building it: 83 - 18 scenes - 1 title card; 111 - 24 scenes - 2 title cards - the last line (the 25th scene, the ending, is that line alone)');
+  assert.deepEqual([lazy.held, lazy.copied], [[63, 83, 110, ...Array(8).fill(0)], [21, 64, 84, ...Array(8).fill(0)]], 'the 55 Act I scenes');
   assert.deepEqual(TP.summarize(BASE, lazy.pack).copiedParts, lazy.copied, 'the game\'s count agrees');
   const f = path.join(dir, 'lazy.json');
   fs.writeFileSync(f, JSON.stringify(lazy.pack));
   const r = run([f]);
   assert.equal(r.status, 0, r.stdout + r.stderr);
-  assert.match(r.stdout, /；257 句对话里，照抄或只改了一两个字的有 169 句（第 1 段 21 句、第 2 段 64 句、第 3 段 84 句）\n/);
+  assert.match(r.stdout, /；256 句对话里，照抄或只改了一两个字的有 169 句（第 1 段 21 句、第 2 段 64 句、第 3 段 84 句）\n/);
   assert.match(r.stdout, / {2}提醒 {2}第 2 段（门电路层级）有 64 句是照抄的.*上限 27 句.*按自检再数一遍照抄的句子，重写超出的部分/);
-  assert.match(r.stdout, / {2}提醒 {2}第 3 段（半加器、运算器层级和尾声）有 84 句是照抄的.*上限 37 句/);
+  assert.match(r.stdout, / {2}提醒 {2}第 3 段（半加器、运算器层级）有 84 句是照抄的.*上限 36 句/);
   assert.doesNotMatch(r.stdout, /第 1 段（[^）]*）有 21 句是照抄的/, 'part 1 is at its cap, not over it');
   // a real answer (prompt test 3, written from the v1.1 text): far under the caps of today's text, no such warning
   const g = path.join(dir, 'model-b.json');
@@ -1665,10 +1664,10 @@ test('NEW-1: tools/check-text.js prints the copy count and the over-the-cap warn
   const modelB = TP.summarize(BASE, TP.parseLoose(TEST3[1].parts.join('\n\n')).pack);
   assert.deepEqual([modelB.held, modelB.copiedParts.every((c, i) => c <= modelB.copyCaps[i])], [203, true]);
   assert.ok(r2.stdout.includes('；' + TP.copyText(modelB) + '\n'), r2.stdout);
-  assert.match(TP.copyText(modelB), /^203 句对话里，照抄或只改了一两个字的有 \d+ 句（第 1 段 \d+ 句、第 2 段 \d+ 句、第 3 段 \d+ 句）$/);
+  assert.match(TP.copyText(modelB), /^203 句对话里，照抄或只改了一两个字的有 \d+ 句（第 1 段 \d+ 句、第 2 段 \d+ 句、第 3 段 \d+ 句、第 11 段 \d+ 句）$/);
   assert.doesNotMatch(r2.stdout, /是照抄的/);
   // --merge: each part is reported with its own count; the merged result is written as before
-  const three = [['prologue', 'mos'], ['gate'], ['adder', 'alu', 'epilogue']].map((keys, i) => {
+  const three = [['prologue', 'mos'], ['gate'], ['adder', 'alu']].map((keys, i) => {
     const one = part({ tiers: {}, levels: {} });
     keys.forEach((k) => { if (k === 'prologue' || k === 'epilogue') one[k] = lazy.pack[k]; else one.tiers[k] = lazy.pack.tiers[k]; });
     Object.keys(lazy.pack.levels).filter(id => keys.includes(id.startsWith('add-') ? 'adder' : id.split('-')[0])).forEach((id) => { one.levels[id] = lazy.pack.levels[id]; });
@@ -1679,9 +1678,9 @@ test('NEW-1: tools/check-text.js prints the copy count and the over-the-cap warn
   const out = path.join(dir, 'out.json');
   const r3 = run(['--merge', ...three, '--out', out]);
   assert.equal(r3.status, 0, r3.stdout + r3.stderr);
-  assert.match(r3.stdout, /p3\.json：0 处错误，\d+ 条提醒；.*111 句对话里，照抄或只改了一两个字的有 84 句（第 3 段 84 句）/);
+  assert.match(r3.stdout, /p3\.json：0 处错误，\d+ 条提醒；.*110 句对话里，照抄或只改了一两个字的有 84 句（第 3 段 84 句）/);
   assert.ok(fs.existsSync(out));
-  assert.deepEqual(JSON.parse(fs.readFileSync(out, 'utf8')).epilogue, lazy.pack.epilogue);
+  assert.deepEqual(JSON.parse(fs.readFileSync(out, 'utf8')).epilogue, BASE.epilogue);
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
@@ -1766,7 +1765,7 @@ test('round 4, T-2: the report line in text/README.md is the real line of a real
   assert.equal(res.errors.length, 0);
   // v1.2: the report is the first line tools/check-text.js prints (the in-game overlay that printed 「检查通过。…」 is gone)
   const head = 'part2.json：' + res.errors.length + ' 处错误，' + warnings.length + ' 条提醒；' + TP.summaryText(sum) + '；' + TP.copyText(sum);
-  assert.equal(head, 'part2.json：0 处错误，0 条提醒；改动了 8 关：83 句对话；另有关卡之外的 8 句对话（层级 8 句）；91 句对话里，照抄或只改了一两个字的有 5 句（第 2 段 5 句）');
+  assert.equal(head, 'part2.json：0 处错误，0 条提醒；改动了 8 关：84 句对话、8 条任务说明、8 条小知识；另有关卡之外的 8 句对话（层级 8 句）、1 处名称等其他文字；91 句对话里，照抄或只改了一两个字的有 2 句（第 2 段 2 句）');
   assert.ok(readme.includes('「' + head + '」'), 'README step 3 quotes the line as the tool prints it');
   const dir = tmp(), f = path.join(dir, 'part2.json');
   fs.copyFileSync(answer, f);
@@ -1788,7 +1787,7 @@ test('round 4, T-2: the report line in text/README.md is the real line of a real
   // and the caps it states are the tool's
   const caps = TP.copyCaps(BASE);
   assert.ok(readme.includes('第 1 段 ' + caps[0] + ' 句，第 2 段 ' + caps[1] + ' 句，第 3 段 ' + caps[2] + ' 句'));
-  assert.ok(readme.includes('第 1 段，序章和晶体管层级，' + caps[0] + ' 句；第 2 段，门电路层级，' + caps[1] + ' 句；第 3 段，半加器、运算器层级和尾声，' + caps[2] + ' 句'));
+  assert.ok(readme.includes('第 1 段，序章和晶体管层级，' + caps[0] + ' 句；第 2 段，门电路层级，' + caps[1] + ' 句；第 3 段，半加器、运算器层级，' + caps[2] + ' 句'));
   // step 2 and step 3 agree about prose with braces in it
   assert.match(readme, /说明文字里有 `\{` `\}` 也没关系（长得像 JSON 的除外，见下一步）/);
   assert.match(readme, /说明文字要是长得像 JSON/);

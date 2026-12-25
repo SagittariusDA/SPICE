@@ -530,7 +530,7 @@ test('side mos: no side level has the function of a later main level that it doe
     // (v1.4: the 运算器 levels have up to ten inputs, whose 10! orders this would otherwise list)
     // (v1.5: a sequence level has steps and a memory, so no output of it is a function of the inputs alone; v1.6: a level in
     // volts has no 0 and 1 at all)
-    const tables = ms => new Set(ms.filter(m => !m.sequence && m.mode !== 'analog' && m.inputs.length === lv.inputs.length)
+    const tables = ms => new Set(ms.filter(m => !m.sequence && !m.bus && m.mode !== 'stage' && m.mode !== 'analog' && m.inputs.length === lv.inputs.length)
       .flatMap(m => m.outputs.flatMap(o => permutations(m.inputs).map(p => p.length + ':' + column(m, o, p)))));
     const before = tables(MAIN.slice(0, home + 1)), later = tables(MAIN.slice(home + 1));
     for (const o of lv.outputs) {

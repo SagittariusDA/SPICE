@@ -16,17 +16,21 @@ const CONTRACT = fs.readFileSync(path.join(ROOT, 'docs', 'CONTRACT.md'), 'utf8')
 const TP = require('../src/textpack.js').TextPack;
 
 // ---------------------------------------------------------------- the story, as the prompt counts it
-// Parts 4 and 5 cover Act II, including both analog tiers.
+// After Act I there is one batch per tier. The finale follows the last puzzle.
 const SEQ_KEYS = ['seq.intro', 'seq-1', 'seq-2', 'seq-3', 'seq-4', 'seq-5', 'seq-6', 'seq-7', 'seq.outro'];
 const CAN_KEYS = ['can.intro', 'can-1', 'can-2', 'can-3', 'can-4', 'can-5', 'can-6', 'can.outro'];
 const PARTS = [ // the prompt's parts (输出), in play order
   ['prologue', 'mos.intro', 'mos-1', 'mos-2', 'mos-3', 'mos-4', 'mos-5', 'mos.outro'],
   ['gate.intro', 'gate-1', 'gate-2', 'gate-3', 'gate-4', 'gate-5', 'gate-6', 'gate-7', 'gate-8', 'gate.outro'],
   ['adder.intro', 'add-1', 'add-2', 'add-3', 'adder.outro',
-    'alu.intro', 'alu-1', 'alu-2', 'alu-3', 'alu-4', 'alu-5', 'alu-6', 'alu-7', 'alu.outro', 'epilogue'],   // v1.4: the 运算器 tier is in part 3
+    'alu.intro', 'alu-1', 'alu-2', 'alu-3', 'alu-4', 'alu-5', 'alu-6', 'alu-7', 'alu.outro'],   // v1.4: the 运算器 tier is in part 3
   SEQ_KEYS,
-  CAN_KEYS.concat('spi.intro', 'spi-1', 'spi-2', 'spi-3', 'spi-4', 'spi-5', 'spi.outro'),
-].map(keys => keys.flatMap(k => (/^(mos|gate|add|alu|seq|can|spi)-\d$/.test(k) ? [k + '.before', k + '.after'] : [k])))
+  CAN_KEYS,
+  ['spi.intro', 'spi-1', 'spi-2', 'spi-3', 'spi-4', 'spi-5', 'spi.outro'],
+  ...[['cpu', 7], ['vhdl', 4], ['fpga', 4], ['mc', 4], ['mod', 5]].map(([id, n]) => [
+    id + '.intro', ...Array.from({ length: n }, (_, i) => id + '-' + (i + 1)), id === 'mod' ? 'epilogue' : id + '.outro',
+  ]),
+].map(keys => keys.flatMap(k => (/^[a-z]+-\d+$/.test(k) ? [k + '.before', k + '.after'] : [k])))
   .map(keys => keys.filter(k => sceneLines(k).length > 0));
 function sceneLines(key) {
   if (key === 'prologue' || key === 'epilogue') return S[key];
@@ -159,7 +163,8 @@ test('prompt: no phone-row character counting (the game keeps a last row from ho
 // ---------------------------------------------------------------- counts
 test('prompt: per-part scene and line counts, caps and the opening match the story', () => {
   const all = WRITTEN.flat();
-  assert.equal(new Set(all).size, 56, '56 scenes, each in one part');
+  assert.equal(new Set(all).size, 55, '55 Act I scenes, each in one part');
+  assert.equal(new Set(PARTS.flat()).size, 155);
   const n = WRITTEN.map(keys => keys.reduce((a, k) => a + sceneLines(k).length, 0));
   const caps = n.map(x => Math.floor(x * 1.1));
   WRITTEN.forEach((keys, i) => {
@@ -179,7 +184,7 @@ test('prompt: scene endings, narrator lines, 「……」 and the scene ranges m
   const last = (k) => { const a = sceneLines(k); return a[a.length - 1]; };
   const deltaEnds = WRITTEN.map(keys => keys.filter(k => last(k).who === 'delta').length);
   const all = deltaEnds.reduce((a, b) => a + b, 0);
-  assert.deepEqual(nums(/原文 (\d+) 场戏有 (\d+) 场是 Δ 收尾/, 'the Δ endings'), [56, all]);
+  assert.deepEqual(nums(/原文 (\d+) 场戏有 (\d+) 场是 Δ 收尾/, 'the Δ endings'), [55, all]);
   const under = WRITTEN.map(keys => Math.floor((keys.length - 1) / 2));
   assert.deepEqual(nums(/第 1 段 (\d+) 场里最多 (\d+) 场，第 2 段 (\d+) 场里最多 (\d+) 场，第 3 段 (\d+) 场里最多 (\d+) 场/, 'the Δ-ending caps'),
     WRITTEN.flatMap((keys, i) => [keys.length, under[i]]));
@@ -204,21 +209,23 @@ test('prompt: scene endings, narrator lines, 「……」 and the scene ranges m
   assert.ok(xf.filter(l => /！$/.test(l.text)).length / xf.length <= 0.6, '小伏 ends at most 60% of her lines with ！');
   // per-scene ranges hold for the story
   const [b0, b1, a0, a1] = nums(/每关 before (\d+)–(\d+) 句，after (\d+)–(\d+) 句/, 'the scene ranges');
-  for (const [id, lv] of Object.entries(S.levels).filter(([id]) => !/^(seq|can|spi)-/.test(id))) {   // parts 4 and 5 keep their own lengths (输出)
+  for (const [id, lv] of Object.entries(S.levels).filter(([id]) => /^(mos|gate|add|alu)-/.test(id))) {   // Act I has its own pacing limits
     assert.ok(lv.before.length >= b0 && lv.before.length <= b1, id + ' before has ' + lv.before.length + ' lines');
     assert.ok(lv.after.length >= a0 && lv.after.length <= a1, id + ' after has ' + lv.after.length + ' lines');
   }
-  // parts 4 and 5: their numbers in 输出 (nothing of them is written but when the owner says so), and the levels that have scenes
-  for (const n of [4, 5]) {
-    const keys = PARTS[n - 1], sum = keys.reduce((a, k) => a + sceneLines(k).length, 0);
-    const row = new RegExp('只有我明说「改第 ' + n + ' 段」，才改 tiers 里的 ' + ['seq', 'can、spi'][n - 4] + ' 和 levels 里的 ([^（]+)（(\\d+) 场戏，原文 (\\d+) 句台词，改完不超过 (\\d+) 句，照抄的最多 (\\d+) 句），"_part" 写 "' + n + '/' + n + '"。');
-    const m = P.match(row);
-    assert.ok(m, 'part ' + n + ' in 输出');
-    assert.deepEqual(m.slice(2).map(Number), [keys.length, sum, Math.floor(sum * 1.1), Math.floor(sum / 3)], 'part ' + n);
+  // Compare every manuscript batch with its independently computed range and limits.
+  const rows = P.split('\n').filter(line => /^\| \d+ \| [a-z]+ \|/.test(line)).map(line => line.split('|').slice(1, -1).map(x => x.trim()));
+  assert.equal(rows.length, 8);
+  for (const [index, row] of rows.entries()) {
+    const n = index + 4, keys = PARTS[n - 1], sum = keys.reduce((a, k) => a + sceneLines(k).length, 0);
     const ids = [...new Set(keys.map(k => k.split('.')[0]).filter(k => /-/.test(k)))];
-    const named = m[1].trim(), range = named.match(/^(\w+)-(\d) 到 \1-(\d)$/);
-    assert.deepEqual(range ? Array.from({ length: range[3] - range[2] + 1 }, (_, i) => range[1] + '-' + (+range[2] + i)) : named.split('、'), ids, 'the levels of part ' + n + ' that have scenes');
+    assert.equal(Number(row[0]), n);
+    assert.equal(row[1], keys[0].split('.')[0]);
+    assert.equal(row[2], ids[0] + ' 到 ' + ids.at(-1) + (n === 11 ? '，含 epilogue' : ''));
+    assert.deepEqual(row.slice(3).map(Number), [keys.length, sum, Math.floor(sum * 1.1), Math.floor(sum / 3)], 'part ' + n);
+    assert.equal(TP.copyCaps(S)[n - 1], Number(row.at(-1)));
   }
+  assert.ok(linesOf(PARTS).every(l => Array.from(l.text).length <= 40));
   assert.ok(Math.max(...lines.map(l => Array.from(l.text).length)) <= 40, 'no story line is longer than the prompt\'s 40-character advice');
 });
 
@@ -229,8 +236,8 @@ test('prompt: its format rules match CONTRACT §10 and SPICE.TextPack', () => {
   assert.match(fmt, new RegExp('每句最多 ' + TP.MAX_LINE_CHARS + ' 字'));
   assert.deepEqual(quotes(rule(section('必须保留'), 5)), [TP.LAST_EPILOGUE_LINE]);
   assert.equal(S.epilogue[S.epilogue.length - 1].text, TP.LAST_EPILOGUE_LINE);
-  const order = section('任务').match(/关卡对照[^\n]*/)[0];
-  assert.deepEqual(order.match(/(?:mos|gate|add|alu|seq|can|spi)-\d/g), TP.MAIN_LEVEL_IDS, '关卡对照 lists the 36 main levels in play order');
+  const order = section('任务').split('关卡对照')[1];
+  assert.deepEqual(order.match(/[a-z]+-\d+/g), TP.MAIN_LEVEL_IDS, '关卡对照 lists the 65 main levels in play order');
   // every word the validator warns about is on the prompt's 不要写 list, and the position and Markdown marks in 硬性格式
   const warns = (text) => TP.validate({ format: 'spice-story-text', version: 1, levels: { 'mos-1': { before: [{ who: 'delta', text }] } } }, S).warnings.length;
   const dont = rule(section('必须保留'), 7).split('不要写：')[1];
@@ -250,18 +257,18 @@ test('prompt: its format rules match CONTRACT §10 and SPICE.TextPack', () => {
 });
 
 // ---------------------------------------------------------------- story slots (v1.5, DESIGN-v15 §6; v1.6, v1.7, DESIGN-v16 §10)
-test('both writing guides identify the complete story and the prompt names all 18 current Act II boards', () => {
+test('both writing guides identify the complete story and the prompt names all 42 boards in Acts II–IV', () => {
   const readme = fs.readFileSync(path.join(ROOT, 'text', 'README.md'), 'utf8');
   assert.deepEqual(TP.validate(S).todo, []);
-  for (const guide of [section('待补的空位'), readme]) assert.match(guide, /现有 41 关主线均已写完/);
+  for (const guide of [section('待补的空位'), readme]) assert.match(guide, /现有 65 关主线均已写完/);
   const boards = require('../build.js').assemble().MAIN_LEVELS.slice(23);
-  assert.equal(boards.length, 18);
+  assert.equal(boards.length, 42);
   for (const board of boards) {
     assert.ok(section('任务').includes(board.id + ' ' + board.title), board.id);
     assert.equal(S.levels[board.id].brief, board.brief);
     assert.equal(S.levels[board.id].fact, board.fact);
   }
-  for (const key of ['seq.outro', 'can-6.after', 'spi-5.before']) {
+  for (const key of ['seq.outro', 'can-6.after', 'spi-5.before', 'cpu.intro', 'epilogue']) {
     assert.ok(sceneLines(key).some(l => l.who === 'latot'), key);
     assert.ok(section('待补的空位').includes(key));
   }
@@ -297,9 +304,9 @@ test('prompt: the 支线练习关 section counts the side levels and names their
 // ---------------------------------------------------------------- the game's copy count (src/textpack.js)
 test('prompt: the copy limits printed in 自检 are the caps the game\'s import report uses', () => {
   // TextPack.copyCaps computes them from the built-in story: a third of each part's lines, rounded down
-  // (v1.5: four parts, v1.6: five; the limits of parts 4 and 5 stand in 输出, checked above)
+  // The limits for the last eight parts are in the table in 输出.
   const caps = TP.copyCaps(S);
-  assert.equal(caps.length, 5);
+  assert.equal(caps.length, 11);
   assert.deepEqual(nums(/第 1 段最多 (\d+) 句，第 2 段最多 (\d+) 句，第 3 段最多 (\d+) 句；没有一场戏原样照抄/, 'the copy limits'), caps.slice(0, 3));
   assert.deepEqual(TP.summarize(S, { prologue: S.prologue }).copyCaps, caps);
   // the game splits the scenes into the prompt's parts

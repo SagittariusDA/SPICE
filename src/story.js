@@ -74,8 +74,7 @@
     tierIntro[tm[0]] = lines(t.intro);
     tierOutro[tm[0]] = lines(t.outro);
   });
-  // The ending is the end of the last tier. While its levels are not in the game, the last scene is one line that names the
-  // tier to come (level files stand before this file; without any, as in a check of the text alone, the text is as it is).
+  // A partial build must not show the finale. Its end card and preview come from the localized UI.
   const have = {};
   (SPICE._levelDefs || []).forEach(function (l) { have[l.tier] = true; });
   const toCome = Object.keys(have).length ? TIER_MODES.map(function (tm) { return tm[0]; }).filter(function (id) { return !have[id]; }) : [];
@@ -86,7 +85,7 @@
     prologue: lines(pack.prologue),
     tierIntro: tierIntro,
     tierOutro: tierOutro,
-    epilogue: open ? [{ who: 'narrator', text: '未完待续 · 下一层级：' + ((pack.tiers[toCome[0]] || {}).name || toCome[0]) }] : lines(pack.epilogue),
+    epilogue: open ? [] : lines(pack.epilogue),
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = SPICE;

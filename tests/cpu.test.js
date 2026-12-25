@@ -87,10 +87,16 @@ describe('the seven levels', () => {
       assert.ok(!/元件|网络|[\u{1F300}-\u{1FAFF}]/u.test(all), 'one word for one thing');
     });
   }
-  it('the story of the first five stands as the owner wrote it; the last two have their own fact and no dialogue yet', () => {
-    const T = JSON.parse(require('fs').readFileSync(path.join(__dirname, '..', 'text', 'story.zh-CN.json'), 'utf8')).levels;
-    for (const id of ['cpu-1', 'cpu-2', 'cpu-3', 'cpu-4', 'cpu-5']) assert.ok(T[id].before.length && T[id].after.length, id);
-    for (const id of ['cpu-6', 'cpu-7']) assert.ok(T[id].fact.length > 20 && !T[id].before.length && !T[id].after.length, id);
+  it('all seven processor puzzles have playable stories, with the order slips and cable lengths on the test tapes', () => {
+    for (let n = 1; n <= 7; ++n) {
+      const l = level('cpu-' + n);
+      assert.ok(l.client && l.brief && l.dialogueBefore.length && l.dialogueAfter.length && l.fact.length > 20, l.id);
+    }
+    const mul = level('cpu-6'), gcd = level('cpu-7');
+    assert.match(mul.brief, /a × b/);
+    assert.match(mul.dialogueAfter.map(l => l.text).join(''), /十五，八.*零/);
+    assert.match(gcd.brief, /最大公约数/);
+    assert.match(gcd.dialogueBefore.map(l => l.text).join(''), /六米，四米.*两米一段/);
   });
 });
 

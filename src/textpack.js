@@ -20,10 +20,7 @@
   const TIER_KEYS = ['mos', 'gate', 'adder', 'alu', 'seq', 'can', 'spi', 'cpu', 'vhdl', 'fpga', 'mc', 'mod'];
   // Level ids are not listed here: they are the ids of the built-in text (v1.2; levelIds below). An id is
   // <tier prefix>-<n> for a main level and <main id>s<n> for a side level (支线练习关, CONTRACT §13).
-  // The tiers of the story that have no levels yet. Their texts (text/story.t7-t12.zh-CN.json, made from the
-  // manuscripts by tools/story-from-markdown.js) are checked against their own level list. An ordinary rewrite of the
-  // game's text still cannot introduce a tier or a level by misspelling a key. A tier that gets its levels moves from
-  // here to TIER_KEYS.
+  // Retained for consumers of earlier text packs. Both manuscript extracts now cover playable tiers.
   const NEXT_TIERS = []; // every tier of the story has its levels now
   const LEVEL_PREFIXES = ['mos', 'gate', 'add', 'alu', 'seq', 'can', 'spi', 'cpu', 'vhdl', 'fpga', 'mc', 'mod'].concat(NEXT_TIERS); // id prefix per tier, in tier order
   const tierKeysFor = (ids) => TIER_KEYS.concat(NEXT_TIERS.filter((k) => ids.some((id) => id.startsWith(k + '-'))));
@@ -37,7 +34,7 @@
   const LEVEL_LINE_FIELDS = ['before', 'after'];
   const NO_LINE_FIELDS = []; // a side level has no dialogue scenes
   const MAX_LINE_CHARS = 60;
-  const LAST_EPILOGUE_LINE = '未完待续 · 下一层级：微处理器';
+  const LAST_EPILOGUE_LINE = '全剧终 · SPICE（完）';
   // Story slots (v1.5): a tier's intro / outro and a main level's client, brief, before and after may be EMPTY in the
   // built-in text ("" or []): the text is written later. The game skips an empty scene, shows the goal for an
   // empty brief and no client line for an empty client; validate lists the empty slots as `todo`, not as errors.
@@ -420,8 +417,8 @@
       checkLines('epilogue', pack.epilogue, '尾声');
       if (Array.isArray(pack.epilogue) && pack.epilogue.length) {
         const last = pack.epilogue[pack.epilogue.length - 1];
-        if (!finale && isObj(last) && typeof last.text === 'string' && last.text !== LAST_EPILOGUE_LINE) {
-          warn('epilogue[' + (pack.epilogue.length - 1) + ']', '尾声的最后一句应保持为「' + LAST_EPILOGUE_LINE + '」（下一层级的预告），现在是「' + clip(last.text, 30) + '」。');
+        if (isObj(last) && typeof last.text === 'string' && last.text !== LAST_EPILOGUE_LINE) {
+          warn('epilogue[' + (pack.epilogue.length - 1) + ']', '尾声的最后一句应保持为「' + LAST_EPILOGUE_LINE + '」，现在是「' + clip(last.text, 30) + '」。');
         }
       }
     } else missing('epilogue', '尾声 "epilogue"');
@@ -1097,18 +1094,14 @@
     return n;
   }
   // ---- copied lines (the rewrite prompt's 照抄, text/PROMPT-rewrite-story.md 交付前自检)
-  // The prompt hands a rewrite over in parts: 1 = the prologue and the mos tier, 2 = the gate tier,
-  // 3 = the adder and alu tiers and the epilogue. scenesOf(pack): every dialogue scene the pack holds, as
-  // { path, part, lines }, in play order (pack may be partial; a scene of the wrong type is left out).
-  // v1.4: the 运算器 tier joins part 3. v1.5: the 时序与存储器 tier is part 4, a hand-over of its own (it comes from the
-  // owner's script, and the prompt leaves it alone unless the owner asks for it). v1.6: CANCER is part 5 (the SPICE
-  // tier of v1.7 joins it: one hand-over for both).
+  // Rewrite batches in play order. The prologue belongs to mos, the epilogue to mod.
+  // Adder and ALU remain a single hand-off for existing writing tools.
   const PART_OF_TIER = { mos: 1, gate: 2, adder: 3, alu: 3, seq: 4, can: 5, spi: 6, cpu: 7, vhdl: 8, fpga: 9, mc: 10, mod: 11 };
-  const PARTS = 5;
+  const PARTS = Math.max(...Object.values(PART_OF_TIER));
   const perPart = () => Array.from({ length: PARTS }, () => 0);
   const partIdx = Array.from({ length: PARTS }, (x, i) => i);
   const tierOfLevel = (id) => (id.indexOf('add-') === 0 ? 'adder' : id.slice(0, id.indexOf('-')));
-  function scenesOf(pack) {
+  function scenesOf(pack, base = pack) {
     const out = [];
     if (!isObj(pack)) return out;
     const add = (path, part, v) => { if (usableLines(v)) out.push({ path: path, part: part, lines: v }); };
@@ -1123,11 +1116,12 @@
       });
       tier(k, 'outro');
     });
-    add('epilogue', 3, pack.epilogue);
+    // Older manuscripts placed their short teaser in part 3. A partial rewrite follows its base.
+    add('epilogue', base?.tiers?.mod ? PART_OF_TIER.mod : 3, pack.epilogue);
     return out;
   }
   // copyCaps(base): how many copied lines the prompt allows in each part: a third of the part's lines in the
-  // built-in text, rounded down ([21, 27, 37, 27, 0]; tests/prompt.test.js holds the prompt to the same sum).
+  // built-in text, rounded down (tests/prompt.test.js holds the prompt to the same sum).
   function copyCaps(base) {
     const n = perPart();
     scenesOf(base).forEach((sc) => { n[sc.part - 1] += sc.lines.length; });
@@ -1169,17 +1163,18 @@
   // its intro, 「第一层级 · …」) and the last line of the epilogue, when they are as in the built-in text.
   function isFixedLine(path, line, i, lines, scene) {
     const same = scene.some((o) => o.who === line.who && o.text === line.text);
-    if (/^tiers\.\w+\.intro$/.test(path)) return same && i === 0 && /^第.层级 · /.test(line.text);
-    return path === 'epilogue' && same && i === lines.length - 1;
+    if (/^tiers\.\w+\.intro$/.test(path)) return same && i === 0 && /^第[一二三四五六七八九十]+层级 · /.test(line.text);
+    const last = scene[scene.length - 1];
+    return path === 'epilogue' && i === lines.length - 1 && last && last.who === line.who && last.text === line.text;
   }
-  // copyCount(base, pack) → { held: [n1, …, n5], copied: [n1, …, n5] }: per part, the dialogue lines the
+  // copyCount(base, pack) → { held: [n1, …, n11], copied: [n1, …, n11] }: per part, the dialogue lines the
   // pack itself holds and how many of them are copies of the same scene of the built-in text. Lines the pack
   // does not hold are the built-in ones and are not counted.
   function copyCount(base, pack) {
     const ref = {};
     scenesOf(base).forEach((sc) => { ref[sc.path] = sc.lines; });
     const held = perPart(), copied = perPart();
-    scenesOf(pack).forEach((sc) => {
+    scenesOf(pack, base).forEach((sc) => {
       const scene = ref[sc.path];
       if (!scene) return;
       sc.lines.forEach((ln, i) => {
@@ -1200,9 +1195,9 @@
   //   lines = levelLines + otherLines, others = clients + names, total = lines + briefs + facts + others
   // A count by position cannot tell a rewrite from a copy (a line added at the top of a scene "changes" all
   // of it), so the copied lines are counted too, the way the rewrite prompt defines them (copyCount):
-  //   held, heldParts [5]       the dialogue lines the pack itself holds, in all and per part of the prompt
-  //   copied, copiedParts [5]   how many of them are copies of the same scene of the built-in text
-  //   copyCaps [5]              the most copies the prompt allows per part
+  //   held, heldParts           the dialogue lines the pack itself holds, in all and per part of the prompt
+  //   copied, copiedParts       how many of them are copies of the same scene of the built-in text
+  //   copyCaps                  the most copies the prompt allows per part
   function summarize(base, pack) {
     const a = base || {}, b = merge(a, pack);
     const s = { levels: 0, levelIds: [], levelLines: 0, briefs: 0, facts: 0, clients: 0,
@@ -1276,7 +1271,7 @@
   // The 提醒 for every part that holds more copies than the prompt allows: [{ path, message }]. A warning,
   // never an error: a text the player edited by hand is full of built-in lines, and that is fine.
   // (「第 N 段」 is the prompt's part, not the Nth piece of JSON in the pasted text: the warning says what it holds)
-  const PART_NAMES = ['序章和晶体管层级', '门电路层级', '半加器、运算器层级和尾声', '时序与存储器层级', 'CANCER 层级', 'SPICE 层级', '微处理器层级', 'VHDL 层级', 'FPGA 层级', '多核与存储层次层级', '现代计算机层级'];
+  const PART_NAMES = ['序章和晶体管层级', '门电路层级', '半加器、运算器层级', '时序与存储器层级', 'CANCER 层级', 'SPICE 层级', '微处理器层级', 'VHDL 层级', 'FPGA 层级', '多核与存储层次层级', '现代计算机层级和尾声'];
   const COPY_REPLY = '按自检再数一遍照抄的句子，重写超出的部分';
   function copyWarnings(s) {
     if (!s || !s.total || !s.held) return [];

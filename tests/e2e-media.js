@@ -18,7 +18,15 @@ async function main() {
     page.on('request', r => { if (!/^(file|data|blob):/.test(r.url())) problems.push(r.url().slice(0, 160)); });
     // Observe the real Web Audio output without exposing state in the finished game.
     await page.addInitScript(() => {
-      const probe = window.probe = { gains: [] };
+      const probe = window.probe = { gains: [], skyline: null };
+      const draw = CanvasRenderingContext2D.prototype.drawImage;
+      CanvasRenderingContext2D.prototype.drawImage = function (img, ...args) {
+        const result = draw.call(this, img, ...args);
+        if (this.canvas.dataset.artwork === 'skyline' && img instanceof HTMLImageElement) {
+          probe.skyline = img.naturalWidth < img.naturalHeight ? 'portrait' : 'landscape';
+        }
+        return result;
+      };
       const connect = AudioNode.prototype.connect;
       AudioNode.prototype.connect = function (to, ...args) {
         if (this instanceof GainNode && to instanceof AudioDestinationNode) probe.gains.push(this.gain);
@@ -65,6 +73,11 @@ async function main() {
 
     await get('start').click();
     await page.waitForSelector('.illustrated .scene-art[data-artwork=skyline]');
+    await page.waitForFunction(() => probe.skyline === 'landscape');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForFunction(() => probe.skyline === 'portrait');
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.waitForFunction(() => probe.skyline === 'landscape');
     for (let i = 0; i < 8; i++) await get('dialogue-next').click();
     assert.equal((await state()).dialogue.who, 'xiaofu');
     await page.waitForSelector('.illustrated .scene-art[data-artwork=workshop]');

@@ -140,6 +140,13 @@
 .lv-head { background:linear-gradient(106deg,#102743,#0a1529 50%,#0b1930); }
 .lv-title .crumb > span:first-child { color:#89d9f1; }
 .lv-title h1 { letter-spacing:.04em; }
+/* Later titles reach eleven characters. A second line keeps the original names readable on small phones. */
+@media (max-width:480px) {
+  .lv.stage .lv-title h1, .lv.bus .lv-title h1 {
+    font-size:clamp(14px,4vw,17px); letter-spacing:normal; line-height:1.2;
+    white-space:normal; text-wrap:balance; overflow-wrap:anywhere;
+  }
+}
 /* Keep the client and seven-character Act II titles beside the 44px back button. */
 @media (max-width:359px) {
   .lv-head { padding-left:2px; gap:4px; }

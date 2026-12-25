@@ -38,12 +38,6 @@
       }
       if (cv.dataset.artwork === scene) return;
       cv.dataset.artwork = scene;
-      if (!images.has(scene)) {
-        const img = new Image();
-        images.set(scene, img);
-        img.onload = () => this.draw();
-        img.src = media[scene];
-      }
       this.paint(cv);
     },
     draw() {
@@ -51,8 +45,17 @@
     },
     paint(cv) {
       const scene = cv.dataset.artwork;
-      const art = images.get(scene);
-      if (!art || !art.naturalWidth) return;
+      // Re-evaluate on rotation. A centre crop of the wide skyline hides both rails.
+      const portrait = scene === 'skyline' && media.skylinePortrait && cv.clientWidth < cv.clientHeight;
+      const key = portrait ? 'skylinePortrait' : scene;
+      if (!images.has(key)) {
+        const img = new Image();
+        images.set(key, img);
+        img.onload = () => this.draw();
+        img.src = media[key];
+      }
+      const art = images.get(key);
+      if (!art.naturalWidth) return;
       const ctx = cv.getContext('2d');
       if (!ctx) return;
       const title = scene === 'title';
@@ -64,7 +67,8 @@
       const aw = art.width * k, ah = art.height * k;
       // Keep the heroine's hair and the robot's apex visible on tall screens.
       const x = title ? Math.min(0, Math.max(w - aw, w * .515 - aw * .752)) : (w - aw) / 2;
-      ctx.drawImage(art, x, (h - ah) * (title ? .12 : .35), aw, ah);
+      const focusY = title ? .12 : portrait ? .2 : .35;
+      ctx.drawImage(art, x, (h - ah) * focusY, aw, ah);
     }
   };
   window.addEventListener('resize', () => Display.draw());

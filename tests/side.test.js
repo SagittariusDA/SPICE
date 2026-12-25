@@ -24,7 +24,9 @@ const MAIN = ['mos-1', 'mos-2', 'mos-3', 'mos-4', 'mos-5', 'gate-1', 'gate-2', '
 // ALL_MAIN: the main levels, each with a level file and a text (v1.5: tier 5, v1.6: tier 6, v1.7: tier 7); TODO: the story slots that are
 // still empty (待补), as TextPack.validate lists them for the built-in text.
 const ALL_MAIN = MAIN.concat(['seq-1', 'seq-2', 'seq-3', 'seq-4', 'seq-5', 'seq-6', 'seq-7'], ['can-1', 'can-2', 'can-3', 'can-4', 'can-5', 'can-6'],
-  ['spi-1', 'spi-2', 'spi-3', 'spi-4', 'spi-5']);
+  ['spi-1', 'spi-2', 'spi-3', 'spi-4', 'spi-5'],
+  ...[['cpu', 7], ['vhdl', 4], ['fpga', 4], ['mc', 4], ['mod', 5]]
+    .map(([prefix, count]) => Array.from({ length: count }, (_, i) => prefix + '-' + (i + 1))));
 const TODO = TP.validate(TP.loadBuiltin()).todo;
 const FIX = ['mos-5s9', 'gate-1s8', 'gate-1s9'];
 const FILE = () => JSON.parse(fs.readFileSync(path.join(ROOT, 'text', 'story.zh-CN.json'), 'utf8'));

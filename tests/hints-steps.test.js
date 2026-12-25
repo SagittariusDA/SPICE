@@ -43,7 +43,7 @@ function shownText(id, withTutorial = true) {
   const prevUnlock = prev && prev.unlocks && SPICE.LIB[prev.unlocks] ? [SPICE.partDesc(prev.unlocks, prev.mode)] : [];
   const siblings = lv.parent ? SPICE.sideLevelsOf(lv.parent).filter(s => s.side < lv.side).map(s => ((SPICE.LEVEL_STORY || {})[s.id] || {}).fact || '') : [];
   return siblings.concat([lv.goal]).concat(withTutorial ? (lv.tutorial || []).map(t => t.text) : [], [story.client || '', story.brief || ''],
-    (story.dialogueBefore || []).map(d => d.text), intro.map(d => d.text), lv.palette.map(t => SPICE.partDesc(t, lv.mode)),
+    (story.dialogueBefore || []).map(d => d.text), intro.map(d => d.text), (lv.palette || []).map(t => SPICE.partDesc(t, lv.mode)),
     [prevStory.fact || ''], prevUnlock, (prevStory.dialogueAfter || []).map(d => d.text));
 }
 
@@ -52,6 +52,7 @@ function shownText(id, withTutorial = true) {
 // bubbles are left out of the "printed" check; the step must still not be printed anywhere else.
 const wireKey = (a, b) => [a, b].sort().join('|');
 const GUIDED = SPICE.LEVELS.filter(lv => {
+  if (lv.mode === 'stage') return false; // stage solutions use cards, not components and wires
   const tw = new Set(), placed = [];
   for (const st of lv.tutorial || []) {
     const m = /^wire:([^-]+)-([^-]+)$/.exec(st.until), p = /^placed:(.+)$/.exec(st.until);

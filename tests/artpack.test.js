@@ -432,7 +432,7 @@ test('f6 G4: art/README.md and the slot lists agree with the levels\' clients an
     for (const k in C) if (client && C[k] && C[k].name && k !== 'narrator' && String(client).indexOf(C[k].name.split(' ')[0] + ' ') === 0) return k;
     return 'order';
   };
-  assert.equal(SPICE.MAIN_LEVELS.length, 41, '41 main levels in seven tiers (v1.7)');
+  assert.equal(SPICE.MAIN_LEVELS.length, 65, '65 main levels in twelve tiers');
   assert.deepEqual(SPICE.LEVELS.filter(lv => !lv.client).map(lv => lv.id), [], 'all clients have been written');
   // every level, side levels too (v1.2): a side level whose client is another character changes this list, and
   // with it TASK_SLOTS and the two READMEs

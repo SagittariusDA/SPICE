@@ -53,6 +53,7 @@ function mediaData(opts) {
   return {
     title: picture('posters/SPICE-Title-16x9.webp'),
     skyline: picture('scenes/skyline.webp'),
+    skylinePortrait: picture('scenes/skyline-portrait.webp'),
     workshop: picture('scenes/workshop.webp')
   };
 }

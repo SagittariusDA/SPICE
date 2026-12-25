@@ -24,6 +24,7 @@ function saveUpTo({ id, ...opts }) {
     s.seen['tut:' + l.id] = true;
     if (has(st.tierIntro[l.tier])) s.seen['tier:' + l.tier + ':intro'] = true;
     if (has(l.dialogueBefore)) s.seen['lvl:' + l.id + ':before'] = true;
+    if (l.listing) s.seen['listing:' + l.id] = true;
     if (has(l.dialogueAfter)) s.seen['lvl:' + l.id + ':after'] = true;
     const next = M[i + 1];
     if ((!next || next.tier !== l.tier) && has(st.tierOutro[l.tier])) s.seen['tier:' + l.tier + ':outro'] = true;
@@ -85,7 +86,8 @@ async function board(p, id) {
 async function advance(p, id, phone = false) {
   const result = await p.evaluate(async id => {
     const { debug } = SPICE.UI;
-    debug.setCircuit(SPICE.MAIN_LEVELS.find(l => l.id === id).solution);
+    const level = SPICE.MAIN_LEVELS.find(l => l.id === id);
+    debug.setCircuit(level.mode === 'stage' ? SPICE.Stage.circuitOf(level.solution) : level.solution);
     const r = await debug.run();
     return [r.passed, r.stars];
   }, id);
@@ -105,12 +107,12 @@ async function listing(p) {
 async function walkthrough(browser, phone) {
   const p = await open(browser, { id: 'alu-7' }, phone);
   assert.deepEqual(await p.evaluate(() => SPICE.MAIN_LEVELS.slice(22).map(l => l.id)), ids);
-  assert.equal(ids.length, 19);
+  assert.equal(ids.length, 43);
   await p.click(T('start'));
   for (const [i, id] of ids.entries()) {
     const tier = id.split('-')[0], last = !ids[i + 1];
     const intro = id.endsWith('-1') ? tiers[tier].intro : [];
-    const outro = last || ids[i + 1].split('-')[0] !== tier ? tiers[tier].outro : [];
+    const outro = last || ids[i + 1].split('-')[0] !== tier ? (tiers[tier].outro || []) : [];
     if (i) await read(p, [...intro, ...levels[id].before], id + ' before');
     await board(p, id);
     if (phone) await p.tap('.lv-tabs .tab-info');
@@ -121,10 +123,10 @@ async function walkthrough(browser, phone) {
     await read(p, [...levels[id].after, ...outro, ...(last ? epilogue : [])], id + ' after');
   }
   await p.waitForSelector(T('end-card'));
-  assert.match(await p.innerText(T('end-card')), /微处理器/);
+  assert.match(await p.innerText(T('end-card')), /主线到此结束/);
   await p.click(T('end-levels'));
-  assert.match(await p.innerText(T('ending-note')), /微处理器/);
-  assert.equal(await p.locator('.select-screen .tier').count(), 7);
+  assert.match(await p.innerText(T('ending-note')), /十二个层级/);
+  assert.equal(await p.locator('.select-screen .tier').count(), 12);
   await p.click(T('open-story-log'));
   await p.waitForSelector(T('story-log'));
   const seen = await p.evaluate(() => Array.from(document.querySelectorAll('.slog-item'), e => e.dataset.key));
@@ -133,18 +135,18 @@ async function walkthrough(browser, phone) {
   }
   assert.equal(seen.at(-1), 'epilogue');
   const s = (await state(p)).save;
-  assert.ok(s.seen.epilogue && s.seen['listing:spi-5'] && s.done['spi-5']);
+  assert.ok(s.seen.epilogue && s.seen['listing:spi-5'] && ids.every(id => s.done[id]?.stars === 3));
   await p.reload();
   await p.click(T('start'));
   await p.waitForSelector(T('level-select'));
   assert.equal((await state(p)).dialogue, null);
   assert.equal(await p.locator(T('end-card')).count(), 0);
   await p.close();
-  console.log(phone ? 'phone' : 'desktop', 'alu-7 to spi-5, 19 three-star solutions, all scenes and cards, no repeats');
+  console.log(phone ? 'phone' : 'desktop', 'alu-7 to mod-5, 43 three-star solutions, all scenes and cards, no repeats');
 }
 
 async function oldSaves(browser) {
-  for (const [id, next] of [['alu-7', 'seq'], ['seq-7', 'can'], ['can-6', 'spi']]) {
+  for (const [id, next] of [['alu-7', 'seq'], ['seq-7', 'can'], ['can-6', 'spi'], ['spi-5', 'cpu'], ['cpu-7', 'vhdl']]) {
     const p = await open(browser, { id, through: true, epilogue: true });
     const s = (await state(p)).save;
     assert.ok(s.done[id] && !s.seen.epilogue, id + ' keeps progress and clears the former teaser');
@@ -155,7 +157,13 @@ async function oldSaves(browser) {
     assert.ok(saved.seen['tier:' + next + ':intro'] && !saved.seen.epilogue);
     await p.close();
   }
-  // Closed on the last result card, before the printer page or any closing dialogue.
+  // A save from before the processor got two more puzzles should land on the first of them.
+  const cpu = await open(browser, { id: 'cpu-5', through: true, epilogue: true });
+  await cpu.click(T('start'));
+  await read(cpu, levels['cpu-6'].before, 'continue to cpu-6');
+  await board(cpu, 'cpu-6');
+  await cpu.close();
+  // Closed on the old last result card, before the printer page or any closing dialogue.
   const p = await open(browser, { id: 'spi-5' });
   await p.evaluate(() => {
     const s = JSON.parse(localStorage.getItem('spice.save.v1'));
@@ -165,10 +173,12 @@ async function oldSaves(browser) {
   await p.reload();
   await p.click(T('start'));
   await listing(p);
-  await read(p, [...levels['spi-5'].after, ...tiers.spi.outro, ...epilogue], 'missed ending');
-  await p.waitForSelector(T('end-card'));
+  await read(p, [...levels['spi-5'].after, ...tiers.spi.outro], 'missed closing after listing');
+  await read(p, [...tiers.cpu.intro, ...levels['cpu-1'].before], 'first processor level');
+  await board(p, 'cpu-1');
+  assert.ok((await state(p)).save.seen['listing:spi-5']);
   await p.close();
-  console.log('v1.4, v1.5, v1.6 saves continued, missed ending recovered');
+  console.log('v1.4 through v1.8 saves continued, missed listing recovered');
 }
 
 // These slots are filled in the shipped game. Simulate unfinished levels to exercise

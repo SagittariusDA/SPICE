@@ -499,14 +499,14 @@ const PARTS = {
     }
   },
 
-  // CANCER hands off to SPICE. Only the very last board prints the listing and ends the demo.
+  // CANCER hands off to SPICE. The last analog board prints the listing, then hands off to the processor.
   async end(browser) {
-    section('end: 翻转点 → 充电要时间, 自己的时钟 → 微处理器 teaser');
+    section('end: 翻转点 → 充电要时间, 自己的时钟 → 微处理器');
     const P = await open(browser, 1440, 900, false, { reducedMotion: 'reduce' }, 'unlockall=1');
     await go(P, 'can-6', 'ref'); await run(P);
     check(plain(await P.page.textContent(T('next'))) === '下一关', 'can-6 continues into SPICE');
     await go(P, 'spi-5', 'ref'); await run(P);
-    check(plain(await P.page.textContent(T('next'))) === '完成', 'the button says 完成');
+    check(plain(await P.page.textContent(T('next'))) === '下一关', 'spi-5 continues into the processor');
     await P.page.click(T('next'));
     await P.page.click(T('listing-go'), { timeout: 5000 });
     await P.page.waitForSelector(T('dialogue'));
@@ -518,12 +518,14 @@ const PARTS = {
       }
       return lines;
     });
-    check(words.at(-1) === '未完待续 · 下一层级：微处理器', 'the end line', words.at(-1));
-    await P.page.waitForSelector(T('end-card'), { timeout: 3000 }).catch(() => {});
-    check(!!(await P.page.$(T('end-card'))), 'then the end card');
+    const last = await ev(P, () => SPICE.STORY.tierOutro.spi.at(-1).text);
+    check(words.at(-1) === last, 'the SPICE tier closes after the printout', words.at(-1));
+    await P.page.waitForFunction(() => SPICE.UI.debug.state().level === 'cpu-1' && SPICE.UI.debug.state().dialogue);
+    const first = await ev(P, () => SPICE.STORY.tierIntro.cpu[0].text);
+    check(await P.page.textContent('.dlg-text') === first, 'the processor opens instead of the former preview');
+    check(!(await P.page.$(T('end-card'))), 'no end card until mod-5');
     await ev(P, () => { SPICE.UI.debug.closeOverlays(); SPICE.UI.debug.showSelect(); }); await sleep(200);
-    const note = await ev(P, () => { const n = document.querySelector('[data-testid=ending-note]'); return n ? n.textContent : ''; });
-    check(note.startsWith('未完待续。下一层级：微处理器。'), 'and the note under the level list', note);
+    check(!(await P.page.$(T('ending-note'))), 'no completion note after tier seven');
     await P.ctx.close();
   },
 };

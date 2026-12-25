@@ -704,7 +704,7 @@ const noHScroll = page => page.evaluate(() => document.documentElement.scrollWid
           return s; });
         await c0.close(); return sv;
       })(), 'dp5-end'));
-      // (v1.5: the after-scene of the last level is still an empty slot: the closing scene of its tier and the ending play)
+      // Resume the actual finale after the last board, including the full epilogue.
       const end = await sceneOf(page, () => { const L = SPICE.MAIN_LEVELS, last = L[L.length - 1], st = SPICE.STORY, all = last.dialogueAfter.concat((st.tierOutro || {})[last.tier] || [], st.epilogue || []); return { n: all.length, first: all[0].text }; });
       await page.click(T('start'));
       await page.waitForSelector(T('dialogue'));

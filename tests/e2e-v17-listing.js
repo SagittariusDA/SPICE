@@ -37,7 +37,9 @@ function makeSave(last) {
     s.seen['tut:' + l.id] = true; s.seen['lvl:' + l.id + ':before'] = true; s.seen['lvl:' + l.id + ':after'] = true;
   });
   s.seen.prologue = true;
+  delete s.seen['lvl:' + last + ':after'];
   SPICE.TIERS.forEach((t) => { s.seen['tier:' + t.id + ':intro'] = true; s.seen['tier:' + t.id + ':outro'] = true; });
+  delete s.seen['tier:spi:outro'];
   return s;
 }
 async function open(browser, size, opts) {
@@ -109,12 +111,11 @@ async function listing(browser, size, name) {
   await page.mouse.click(size.w / 2, size.h / 3);                       // anywhere on the page
   await page.waitForSelector(T('listing'), { state: 'detached' });
   await page.waitForSelector(T('dialogue'), { timeout: 3000 });
-  check(true, 'the ending follows the page');
+  check(await page.textContent('.dlg-text') === await page.evaluate(() => SPICE.LEVEL_STORY['spi-5'].dialogueAfter[0].text), 'the closing scene follows the page');
   check((await saved(page)).seen['listing:spi-5'] === true, 'the save knows that it was shown');
   while (await page.$(T('dialogue'))) { await page.click(T('dialogue-next')); await page.waitForTimeout(60); }
-  await page.waitForSelector(T('end-card'), { timeout: 3000 });
-  check(true, '… and then the 通关小结');
-  await page.click(T('end-levels'));
+  await page.waitForFunction(() => SPICE.UI.debug.state().level === 'cpu-1' && !SPICE.Transition.active(), null, { timeout: 5000 });
+  check(!await page.$(T('end-card')), 'the processor follows SPICE, without an end card');
   await enter(page); await pass(page);
   await page.click(T('next'));
   await page.waitForTimeout(400);
@@ -152,7 +153,7 @@ async function skipping(browser) {
   check(all.every((l) => l.shown), 'prefers-reduced-motion: the whole page at once');
   await ctx.close();
 
-  // the page was closed on the result card of the last level: 「继续游戏」 plays what was missed
+  // the page was closed on the result card of the last analog level: 「继续游戏」 plays what was missed
   ({ ctx, page } = await open(browser, { w: 1440, h: 900 }, { done: true }));
   await page.click(T('start'));
   await page.waitForSelector(T('listing'), { timeout: 4000 });
