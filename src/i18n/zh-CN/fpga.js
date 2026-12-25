@@ -149,6 +149,14 @@
     'fpga.parse.widths': '要写 {n} 个数，每个从 0 到 {max}',
 
     // ---------------------------------------------------------------- fabric view, one table (fpga-1)
+    'fpga.view.job.quorum.vote': '四张票里至少两张赞成，Y 就亮。',
+    'fpga.view.job.quorum.cmp': 'ABCD 当成四位数，A 是最高位。达到 6 就亮。',
+    'fpga.view.job.pair.vote': '恰好有两张赞成票时 Y 亮，多一张也不行。',
+    'fpga.view.job.pair.cmp': 'ABCD 从 4 到 11 亮，包含 4 和 11，A 是最高位。',
+    'fpga.view.job.steps.day': '天暗且有人时，第 1、3 拍亮灯。其他时间灭灯，TX 恒为 0。',
+    'fpga.view.job.steps.night': '灯灭。无人时 TX = RX 异或 T0，有人时不发送。',
+    'fpga.view.job.relay.day': '天暗才亮。有人亮第 0、3 拍，无人亮第 1、2 拍。TX 恒为 0。',
+    'fpga.view.job.relay.night': '灯灭。有人时 TX = RX 异或 T1 异或 T0，无人时不发送。',
     'fpga.view.job.vote': '四张票 A B C D，至少三票是 1，Y 就亮。',
     'fpga.view.job.cmp': 'A B C D 拼成一个数：A 管 8，B 管 4，C 管 2，D 管 1。这个数不小于 10，Y 就亮。',
     'fpga.view.late': '晚 {n}',

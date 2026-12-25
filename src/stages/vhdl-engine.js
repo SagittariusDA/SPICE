@@ -180,21 +180,35 @@
   /** What the grid and the patrol should see: { base, beat of three }. */
   const WANT = { start: [2, 0], power: (w) => w[0] + (w[1] === 2 ? 1 : 0), next: (w, near) => [near ? Math.max(0, w[0] - 1) : w[1] === 2 ? Math.min(2, w[0] + 1) : w[0], (w[1] + 1) % 3] };
   /** near: '0011…' → what each beat should show and what it shows. */
-  function track(work, near) {
-    let w = WANT.start, s = [0, 0];
+  // A side job can change the period and recovery rule. The trace and the product-state
+  // search below must both use this specification, independent of the player's two tables.
+  function patrolOf(level) {
+    if (!level || !level.patrol) return WANT;
+    const { period, base, immediate } = level.patrol;
+    return {
+      start: [base, 0],
+      power: ([b, phase]) => b + Number(phase === period - 1),
+      next: ([b, phase], near) => [
+        near ? 0 : immediate || phase === period - 1 ? Math.min(base, b + 1) : b,
+        (phase + 1) % period
+      ]
+    };
+  }
+  function track(work, near, spec = WANT) {
+    let w = spec.start, s = [0, 0];
     const r = { near: near.split('').map(Number), want: [], got: [], at: [] };
-    r.near.forEach((n) => { r.want.push(WANT.power(w)); r.got.push(power(work, s)); r.at.push(s); w = WANT.next(w, n); s = move(work, s, n); });
+    r.near.forEach((n) => { r.want.push(spec.power(w)); r.got.push(power(work, s)); r.at.push(s); w = spec.next(w, n); s = move(work, s, n); });
     return r;
   }
   /** Every order in which the patrol can come and go: the shortest one that goes wrong, or null. */
-  function everyPatrol(work) {
-    const seen = {}, queue = [{ w: WANT.start, s: [0, 0], path: '' }];
+  function everyPatrol(work, spec = WANT) {
+    const seen = {}, queue = [{ w: spec.start, s: [0, 0], path: '' }];
     seen['2,0,0,0'] = 1;
     for (let q = 0; q < queue.length; q++) {
       const h = queue[q];
-      if (WANT.power(h.w) !== power(work, h.s)) return h.path + '0';
+      if (spec.power(h.w) !== power(work, h.s)) return h.path + '0';
       for (const n of [0, 1]) {
-        const w = WANT.next(h.w, n), s = move(work, h.s, n), k = w.concat(s).join();
+        const w = spec.next(h.w, n), s = move(work, h.s, n), k = w.concat(s).join();
         if (!seen[k]) { seen[k] = 1; queue.push({ w, s, path: h.path + n }); }
       }
     }
@@ -215,6 +229,27 @@
       if (rst) { s[0] = 0; s[1] = 0; if (s[2]) s[3] = 1; s[2] = 0; } else { s[0] = count(s, link, 15); s[1] = code === GOOD && !s[3] ? 1 : 0; s[2] = code === EVIL ? 1 : 0; } } },
     { n: 6, step(s, rst, link, code) { if (rst) { s[0] = 0; s[1] = 0; } else { s[0] = count(s, link, 13); if (code) s[1] = code === GOOD ? 1 : 0; } } },     // the door stays as it is until the next code
   ];
+  // Same contract, different lots. Only the two faulty units differ. Run and replay share
+  // the very same transition functions so a failing edge is inspectable on the scope.
+  function boardsOf(level) {
+    if (!level.batch) return BOARDS;
+    const lot = BOARDS.slice();
+    for (const n of [3, 5]) {
+      lot[n - 1] = { n, bad: true, step(s, rst, link, code, short) {
+        const [cnt, door, previousShort] = s;
+        BOARDS[0].step(s, rst, link, code);
+        if (level.batch === 'reset') {
+          if (n === 3 && rst && cnt) s[0] = cnt;
+          if (n === 5 && rst && door) s[1] = 1;
+        } else {
+          if (n === 3 && !rst && link && cnt >= 4) s[0] = 1;
+          if (n === 5 && !rst && previousShort && code === GOOD) s[1] = 0;
+        }
+        s[2] = short;
+      } };
+    }
+    return lot;
+  }
   const ON = { rst: (r) => r === 1, off: (r, l) => !r && !l, on: (r, l) => !r && l === 1, good: (r, l, c) => !r && c === GOOD, bad: (r, l, c) => !r && c !== GOOD && c !== 0, any: () => true };
   const MUST = { zero: (n) => n === 0, up: (n, n1) => n === n1 + 1, open: (n, n1, d) => d === 1, shut: (n, n1, d) => d === 0 };
   /** The act cards, round after round, until 10 000 beats are full. → arrays, one entry per beat */
@@ -270,6 +305,8 @@
     };
   }
   /** A day: beats { ev, alm, who, k1, k2, hit: { side, page, xor } or { side, back: true } } and what has to be seen. → { ok, late, … , beats } */
+  const logged = (level, e) => level.record === 'alarm' ? !!e.alm
+    : level.record === 'single' ? e.alm !== e.who : !!(e.alm || e.who);
   function day(level, work, script, program) {
     const L = ledger(level, work, program), out = [];
     let truth = '0'.repeat(12), hitAt = null, side = 0, free = null, late = 0, bad = null;
@@ -295,7 +332,7 @@
           if (both) free = k;
         } else if (red) say('stuck', { side: T('side.' + eye) });
       }
-      if (e.alm || e.who) truth = truth.slice(4) + bits(e.ev, 4);
+      if (logged(level, e)) truth = truth.slice(4) + bits(e.ev, 4);
     });
     return { ok: !bad, bad, late, beats: out };
   }
@@ -694,7 +731,11 @@
   const RESERVED = /^(abs|access|after|alias|all|and|architecture|array|assert|attribute|begin|block|body|buffer|bus|case|component|configuration|constant|disconnect|downto|else|elsif|end|entity|exit|file|for|function|generate|generic|group|guarded|if|impure|in|inertial|inout|is|label|library|linkage|literal|loop|map|mod|nand|new|next|nor|not|null|of|on|open|or|others|out|package|port|postponed|procedure|process|pure|range|record|register|reject|rem|report|return|rol|ror|select|severity|signal|shared|sla|sll|sra|srl|subtype|then|to|transport|type|unaffected|units|until|use|variable|wait|when|while|with|xnor|xor|std_logic|std_logic_vector|code|key|go|s1|s2|s3)$/i;
   const LEGAL = (n) => /^[A-Za-z]\w*$/.test(n) && !/__|_$/.test(n) && !RESERVED.test(n);
   /** vhdl-1. A board knows three things: is the reset pressed, what is heard, what is its own code. */
-  const lampOf = (x) => (x.rst || x.code === 0 || x.code === x.key ? '1' : '0');
+  const lampOf = (x, level) => {
+    const match = x.code === x.key, rule = level && level.lamp;
+    const on = rule === 'badge' ? x.rst || match : x.rst || !x.code || match;
+    return !!on !== (rule === 'warn') ? '1' : '0';
+  };
   function socketFault(level, work) {
     const sigs = signals(level, work), port = work.port, at = (row, s) => ({ block: 'port', row, slot: s });
     if (!port[0].n) return { message: T('err.noName'), at: at(0, 'n') };
@@ -724,7 +765,7 @@
       return { lamp: v[lamp], v };
     };
   }
-  const socketRows = (level) => level.tests.map((t) => { const x = { rst: t.rst, code: t.code, key: level.boards[t.board].key }; return Object.assign({ board: t.board, want: lampOf(x), got: null, ok: null }, x); });
+  const socketRows = (level) => level.tests.map((t) => { const x = { rst: t.rst, code: t.code, key: level.boards[t.board].key }; return Object.assign({ board: t.board, want: lampOf(x, level), got: null, ok: null }, x); });
   const socketSay = (level, b, x) => level.boards[b].pins.filter((p) => p.io === 'in').map((p) => (p.t || p.n) + ' = ' + x[p.r]).join('，');
   function judgeSocket(level, work) {
     const rows = socketRows(level), e = socketFault(level, work);
@@ -737,7 +778,7 @@
     rows.push(more);
     if (!first) {
       for (let b = 0; b < level.boards.length && !first; b++) for (let k = 0; k < 512 && !first; k++) {
-        const x = { rst: k >> 8, code: (k >> 4) & 15, key: k & 15 }, got = run(b, x).lamp, want = lampOf(x);
+        const x = { rst: k >> 8, code: (k >> 4) & 15, key: k & 15 }, got = run(b, x).lamp, want = lampOf(x, level);
         n++;
         if (got !== want) { Object.assign(more, x, { board: b, want, got }); first = { message: T('run.socketMore', { board: level.boards[b].name, ins: socketSay(level, b, x), lamp: lampName(b), want, got }), at: { row: rows.length - 1 } }; }
       }
@@ -754,22 +795,22 @@
     }
     return null;
   }
-  function wantTrack(near) { let w = WANT.start; return near.split('').map((n) => { const p = WANT.power(w); w = WANT.next(w, +n); return p; }); }
-  const statesRows = (level) => level.tests.map((t) => ({ name: t.name, near: t.near, want: wantTrack(t.near), got: null, ok: null }));
+  function wantTrack(near, spec = WANT) { let w = spec.start; return near.split('').map((n) => { const p = spec.power(w); w = spec.next(w, +n); return p; }); }
+  const statesRows = (level) => level.tests.map((t) => ({ name: t.name, near: t.near, want: wantTrack(t.near, patrolOf(level)), got: null, ok: null }));
   function judgeStates(level, work) {
     const rows = statesRows(level), e = statesFault(work);
     if (e) return refuse(rows, e.message, e.at);
     let first = null;
     const more = { name: T('run.statesMore'), more: true, near: null, want: null, got: null, ok: null };
     const look = (r, i) => {
-      r.got = track(work, r.near).got;
+      r.got = track(work, r.near, patrolOf(level)).got;
       const k = r.want.findIndex((w, j) => w !== r.got[j]);
       r.ok = k < 0;
       if (k >= 0 && !first) first = { message: T('run.states', { name: r.name, k: k + 1, near: T('run.near' + r.near[k]), want: r.want[k], got: r.got[k] }), at: { row: i, beat: k } };
     };
     rows.forEach(look);
     rows.push(more);
-    if (!first) { const path = everyPatrol(work); if (path) { more.near = path; more.want = wantTrack(path); look(more, rows.length - 1); } else more.ok = true; }
+    if (!first) { const path = everyPatrol(work, patrolOf(level)); if (path) { more.near = path; more.want = wantTrack(path, patrolOf(level)); look(more, rows.length - 1); } else more.ok = true; }
     if (first) return refuse(rows, first.message, first.at);
     return verdict(level, { size: work.A.length + work.B.length, speed: work.A.concat(work.B).reduce((n, s) => n + arrows(s).length, 0) }, rows, T('run.statesOk'));
   }
@@ -780,7 +821,7 @@
     if (!work.acts.length) return refuse(rows, T('err.noActs'), { block: 'acts', row: null, slot: null });
     if (!work.laws.length) return refuse(rows, T('err.noLaws'), { block: 'laws', row: null, slot: null });
     const st = stimuli(level, work.acts);
-    BOARDS.forEach((b, i) => {
+    boardsOf(level).forEach((b, i) => {
       const f = inspect(b, st, work.laws), r = rows[i];
       r.mark = b.bad ? (f ? 'caught' : 'slipped') : f ? 'wronged' : 'ok';
       r.beat = f ? f.beat : null; r.law = f ? f.law : null; r.cnt = f ? f.cnt : null; r.ok = r.mark === 'caught' || r.mark === 'ok';
@@ -792,7 +833,7 @@
     }
     if (slipped.length) {
       const late = slipped[0].n === 5 && st.drawn < 254 && !st.C.some((c, k) => c === EVIL && st.R[k + 1]) && st.C.some((c, k) => c && c !== GOOD && st.R[k + 1]);
-      const say = late ? T('run.late5', { n: st.drawn }) : T('run.slip' + slipped[0].n);
+      const say = level.batch ? T('run.slipBatch', { n: slipped[0].n }) : late ? T('run.late5', { n: st.drawn }) : T('run.slip' + slipped[0].n);
       return refuse(rows, say + (slipped.length > 1 ? T('run.more', { n: slipped[1].n }) : ''), { row: rows.indexOf(slipped[0]), beat: null });
     }
     const a = rows[2].beat, b = rows[4].beat;
@@ -821,7 +862,7 @@
   }
   /** Every beat of an ordinary day, either side, every page, every other value: then three more events push the page out, then the keys. */
   function everyHit(level, work) {
-    const plain = 'a9 w4 .7 b2 k1 w12 a5', after = 'a1 w14 .3 a6 b8 k1 k2 kk .0 w3', first = script(plain), last = script(after), P = compile(signals(level, work), work.body);
+    const plain = 'a9 w4 .7 b2 k1 w12 a5', after = level.record ? 'a1 w14 .3 a6 a8 k1 k2 kk .0 w3' : 'a1 w14 .3 a6 b8 k1 k2 kk .0 w3', first = script(plain), last = script(after), P = compile(signals(level, work), work.body);
     let n = 0, late = 0;
     for (let k = 1; k <= first.length; k++) for (let side = 1; side <= 2; side++) for (let page = 0; page < 3; page++) for (let xor = 1; xor < 16; xor++) {
       const d = day(level, work, first.slice(0, k).concat(Object.assign({}, last[0], { hit: { side, page, xor } }), last.slice(1)), P);
@@ -883,7 +924,7 @@
       };
     }
     if (level.task === 'states') {
-      const near = r ? r.near : null, t = near ? track(work, near) : null, k = at && near ? at.beat : 0, s = t ? t.at[k] : [0, 0];
+      const near = r ? r.near : null, t = near ? track(work, near, patrolOf(level)) : null, k = at && near ? at.beat : 0, s = t ? t.at[k] : [0, 0];
       const day = r && near ? r : level.tests[(at && at.test) || 0], shown = near || day.near;   // before a run: the curve that is wanted
       return {
         kind: 'rings', beat: t ? k : null, name: day.name, near: shown.split('').map(Number), want: wantTrack(shown), got: t ? t.got : null, lit: t ? [{ block: 'A', row: s[0] }, { block: 'B', row: s[1] }] : [],
@@ -897,7 +938,7 @@
       const beat = at ? at.beat : null, boards = (rows.length ? rows : benchRows()).map((x) => ({ n: x.n, t: T('board.n', { n: x.n }), mark: !at || (beat != null && x.beat != null && x.beat > beat) || (x.beat == null && beat != null && beat < BEATS) ? null : x.mark, beat: x.beat }));
       const out = { kind: 'jury', beat, boards, lit: at ? every('laws') : [], wave: null };
       if (at && at.row != null && work.acts.length) {   // twelve beats of one board, up to the one that matters
-        const st = stimuli(level, work.acts), b = BOARDS[at.row], end = Math.min(st.R.length, Math.max(12, r && r.beat ? r.beat : 24)), v = [0, 0, 0, 0], cnt = [], door = [];
+        const st = stimuli(level, work.acts), b = boardsOf(level)[at.row], end = Math.min(st.R.length, Math.max(12, r && r.beat ? r.beat : 24)), v = [0, 0, 0, 0], cnt = [], door = [];
         for (let k = 0; k < end; k++) { cnt.push(v[0]); door.push(v[1]); b.step(v, st.R[k], st.L[k], st.C[k], st.S[k]); }
         const cut = (l) => l.slice(end - 12, end);
         out.wave = { t: T('board.n', { n: b.n }), from: end - 11, bad: r && r.beat ? r.beat - (end - 11) : null, rows: [['RST', st.R], ['LINK', st.L], ['CODE', st.C.map((c) => (c ? bits(c, 8) && c.toString(16).toUpperCase().padStart(2, '0') : ''))], ['JIT', st.S], ['CNT', cnt], ['DOOR', door]].map((l) => ({ id: l[0], t: T('wave.' + l[0]), v: cut(l[1]).map(String) })) };
@@ -909,7 +950,7 @@
     const page = (z) => [0, 4, 8].map((k) => number(z.slice(k, k + 4)));
     return {
       kind: 'books', name: r ? r.name : '', beat: b ? at.beat : null, wires: work.port.map((p) => [p.u1, p.u2]), lit: b ? every('body') : [], keys: b ? [!!b.e.k1, !!b.e.k2] : [false, false],
-      event: b ? { t: T(b.e.alm ? 'pic.alarm' : b.e.who ? 'pic.who' : b.e.k1 || b.e.k2 ? 'pic.none' : 'pic.chat'), n: b.e.k1 || b.e.k2 ? '' : String(b.e.ev), logged: !!(b.e.alm || b.e.who) } : null,
+      event: b ? { t: T(b.e.alm ? 'pic.alarm' : b.e.who ? 'pic.who' : b.e.k1 || b.e.k2 ? 'pic.none' : 'pic.chat'), n: b.e.k1 || b.e.k2 ? '' : String(b.e.ev), logged: logged(level, b.e) } : null,
       books: [1, 2].map((i) => ({ t: T('book.' + i), pages: b ? page(b.see['BOOK' + i]) : ['0', '0', '0'], bad: b ? page(b.see['BOOK' + i]).map((x, k) => x !== page(b.truth)[k]) : [false, false, false], red: b ? b.see['RED' + i] === '1' : false, hit: !!b && b.hit && b.side === i, wrong: off === T('side.' + i) })),
     };
   }
@@ -951,7 +992,7 @@
     text: (level, work) => text(level, tidy(level, work)), parse, stars,
     reached: (level, work, name) => !!(DONE[name] && DONE[name](level, tidy(level, work))),
     tidy, todo, blocks, slots, options, edit, sheet, scene, frames,
-    parts: { signals, compile, checkBody, hardware, stimuli, inspect, BOARDS, BEATS, track, everyPatrol, wantTrack, socketRun, lampOf, script, day, ledger },   // for the checks
+    parts: { patrolOf, boardsOf, signals, compile, checkBody, hardware, stimuli, inspect, BOARDS, BEATS, track, everyPatrol, wantTrack, socketRun, lampOf, script, day, ledger },   // for the checks
   };
   if (SPICE.Stage && SPICE.Stage.engine) SPICE.Stage.engine('vhdl', engine);
   if (typeof module !== 'undefined' && module.exports) module.exports = engine;

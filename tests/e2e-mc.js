@@ -22,6 +22,14 @@ const T = (id) => '[data-testid="' + id + '"]', D = (id) => '.lanes [data-id="' 
 
 // The taps from the start to ★★★ (design document §6), and what the guide asks for on the way
 const TAPS = {
+  'mc-1s1': 'cut:0 cut:1 cut:2 by:1 row:2 up row:5 up',
+  'mc-1s2': 'cut:0 cut:1 cut:2 by:1 row:2 up row:5 up up row:6 up',
+  'mc-2s1': 'brush:t bit:L1:5 bit:L1:4 bit:L1:3 bit:L1:2 bit:L2:5 bit:L2:2 brush:i bit:L2:4 bit:L2:3 brush:o bit:L1:1 bit:L1:0 bit:L2:1 bit:L2:0',
+  'mc-2s2': 'brush:i bit:L1:5 bit:L2:5 bit:L2:2 brush:t bit:L1:4 bit:L1:3 bit:L1:2 bit:L1:1 bit:L2:4 bit:L2:3 brush:o bit:L1:0 bit:L2:1 bit:L2:0',
+  'mc-3s1': 'cell:I.write say:inv+wb cell:S.write say:inv+wb',
+  'mc-3s2': 'cell:I.write say:inv to:M cell:S.write say:inv to:M cell:M.get say:wb to:S cell:M.inv to:I',
+  'mc-4s1': 'brush:0 block:6 block:10 brush:1 block:8 block:14 brush:2 block:18 ask:0 ask:2 ask:2 ask:5 ask:5 ask:5',
+  'mc-4s2': 'brush:1 block:2 brush:3 block:10 brush:5 block:14 block:17 ask:0 ask:3 ask:3 ask:4 ask:4 ask:5 ask:5 ask:5 ask:5 turn',
   'mc-1': 'cut:0 cut:1 cut:2 by:1 row:4 up up up row:5 up up row:6 up',
   'mc-2': 'brush:i bit:L1:5 bit:L2:5 bit:L2:4 brush:t bit:L1:4 bit:L1:3 bit:L1:2 bit:L1:1 bit:L2:3 bit:L2:2 brush:o bit:L1:0 bit:L2:1',
   'mc-3': 'cell:I.write say:inv to:M cell:S.write say:inv to:M cell:S.inv to:I cell:M.get say:wb to:S cell:M.inv to:I',
@@ -33,7 +41,10 @@ const GUIDE = {
   'mc-3': { 1: 'on' },
   'mc-4': { 0: 'brush:1 block:2' },
 };
-const AFTER = { 'mc-1': 'ADD R1,R0 要的 R0 还没进柜子', 'mc-2': '第 2 次要电池第 36 页', 'mc-3': '电池铺改成了 0，仓库念自己的小抄本，还是 3', 'mc-4': '地下室分到 7 格' };
+const AFTER = {
+  'mc-1s1': '要 32 拍', 'mc-1s2': '要 32 拍', 'mc-2s1': '频率第 1 页', 'mc-2s2': '电池第 40 页',
+  'mc-3s1': '电池铺改成了 2', 'mc-3s2': '跑了 99 拍', 'mc-4s1': '分到 8 格', 'mc-4s2': '全图要 38 秒',
+  'mc-1': 'ADD R1,R0 要的 R0 还没进柜子', 'mc-2': '第 2 次要电池第 36 页', 'mc-3': '电池铺改成了 0，仓库念自己的小抄本，还是 3', 'mc-4': '地下室分到 7 格' };
 
 let passed = 0; const failures = [];
 function check(cond, msg, extra) {
@@ -58,7 +69,14 @@ async function press(o, sel) {
   await o.P.tap(p);
   await sleep(45);
 }
-async function taps(o, list) { for (const id of list.split(' ')) await press(o, D(id)); }
+async function taps(o, list) {
+  for (const id of list.split(' ')) {
+    await press(o, D(id));
+    // A changed bus order slides across the other targets before a player can tap the next one.
+    if (id.startsWith('ask:')) await o.page.locator('.lanes').evaluate(el =>
+      Promise.allSettled(el.getAnimations({ subtree: true }).filter(a => a.effect.getTiming().iterations === 1).map(a => a.finished)));
+  }
+}
 async function runTests(o, name) {
   const t0 = Date.now();
   await press(o, T('run'));
@@ -123,7 +141,7 @@ async function follow(o, lv) {
       await dbg(page, (id) => { SPICE.UI.debug.closeOverlays(); SPICE.UI.debug.gotoLevel(id, { tutorial: true }); }, lv.id);
       await page.waitForSelector(T('stage')); await sleep(400);
       await lookAt(o, name + ' at the start');
-      await page.waitForSelector(T('tutorial'), { timeout: 5000 }); await follow(o, lv);
+      if (lv.tutorial.length) { await page.waitForSelector(T('tutorial'), { timeout: 5000 }); await follow(o, lv); }
       // what stands there after the guide does not do yet: the red card says why, the chart shows where
       const first = o.first || await runTests(o, lv.id + '-guide-run');
       check(first.last && !first.last.passed && first.words.includes(AFTER[lv.id]), name + ': after the guide the run says why it fails: ' + first.words, first);

@@ -4,15 +4,29 @@
 'use strict';
 const fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
-const PAGE = 'file://' + path.join(__dirname, '..', 'dist', 'SPICE-MVP.html') + '?unlock=all';
-const SHOTS = process.argv[2] && process.argv[2] !== '-' ? process.argv[2] : null, ONLY = (process.argv[3] || '1,2,3,4,5').split(',').map(Number), VIEWS = (process.argv[4] || 'desk,phone').split(',');
+const PAGE = require('node:url').pathToFileURL(process.env.SPICE_DIST || path.join(__dirname, '..', 'dist', 'SPICE-MVP.html')).href + '?unlockall=1';
+const SHOTS = process.argv[2] && process.argv[2] !== '-' ? process.argv[2] : null, ONLY = (process.argv[3] || '1,1s1,1s2,2,2s1,2s2,3,3s1,3s2,4,4s1,4s2,5s1,5s2,5').split(',').map(x => x.includes('s') ? x : Number(x)), VIEWS = (process.argv[4] || 'desk,phone').split(',');
 if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
 let ok = 0, bad = 0;
 const check = (c, m) => { if (c) ok++; else { bad++; console.log('FAIL ' + m); } return !!c; };
 const T = (id) => '[data-testid=' + id + ']', times = (n, x) => Array(n).fill(x);
 
 // The presses, by the names the stage gives its buttons (docs/DESIGN-v22-mod.md §2.2). mod-1 follows its guide: '>1' = the guide stands at its bubble 1 now
+const moveToEnd = (...jobs) => jobs.flatMap(job => ['job:' + job, 'last']);
 const WAY = {
+  '1s1': ['cell:ad:1', 'right:r', 'cell:ad:3', 'room:3', 'right:r'],
+  '1s2': ['cell:seat:2', 'right:-', 'cell:seat:3', 'right:r', 'cell:ad:1', 'room:6', 'cell:ad:2', 'right:-', 'cell:ad:3', 'right:-', 'cell:vent:1', 'right:r'],
+  '2s1': ['lock:sw', 'lock:mode', 'card:0', 'del', 'add:logA', 'add:cli'],
+  '2s2': ['lock:logB', 'lock:cli', 'card:0', 'del', 'del', 'add:logA', 'add:logB', 'add:cli', 'add:cmp', 'add:nod'],
+  '3s1': ['add:fill', 'px:2:4', 'px:13:16', 'add:clear', 'px:3:5', 'px:12:15', 'add:fill', 'px:5:7', 'px:6:13', 'add:fill', 'px:9:7', 'px:10:13'],
+  '3s2': ['add:fill', 'px:3:3', 'px:12:4', 'add:clear', 'px:5:3', 'px:6:4', 'add:clear', 'px:9:3', 'px:10:4',
+    'add:copy', 'end:from', 'px:3:3', 'px:12:13', 'end:to', 'px:3:6', 'add:fill', 'px:2:18', 'px:13:18'],
+  '4s1': ['w0+', 'w1+'],
+  '4s2': ['w2-', 'w3-', 'w3-'],
+  '5s1': [...moveToEnd('count', 'sum', 'vote', 'books', 'bank', 'hosp', 'patch', 'clock', 'inv', 'sw', 'unlock'),
+    'tab:right', 'right:homes', 'right:hours', 'right:hours'],
+  '5s2': [...moveToEnd('books', 'sum', 'patch', 'clamp', 'bank', 'inv', 'hosp', 'sw', 'clock', 'unlock'),
+    'tab:right', 'right:send', 'right:total', 'right:total', 'right:screen', 'right:screen'],
   1: ['>1', 'cell:ad:0', 'room:4', '>2', 'cell:vent:0', 'room:5', '>3', 'cell:seat:1', 'right:r', 'cell:ad:1', 'right:r', 'cell:vent:1', 'right:r', '>4', 'cell:seat:2', 'right:-', 'cell:ad:2', 'right:-', '>5', 'cell:seat:3', 'right:r', 'cell:ad:3', 'right:-'],
   2: ['lock:logB', 'lock:cli', 'lock:sw', 'lock:mode', 'card:0', 'del', 'del', 'add:logA', 'add:logB', 'add:cli', 'add:cmp', 'add:nod', 'add:sw', 'add:ret'],
   3: ['add:fill', 'px:4:4', 'px:11:18', 'add:clear', 'px:5:5', 'px:10:7', 'add:fill', 'px:6:6', 'px:9:7', 'add:copy', 'end:from', 'px:4:5', 'px:11:14', 'end:to', 'px:4:8'],

@@ -176,7 +176,7 @@ who 只能填下面五个英文键之一，不要填中文名。
 
 （只有我另外附上 side-*.json 时才用到这一节。只附了 story.zh-CN.json，就不用管它，也不要自己编支线。）
 
-65 关主线之外，游戏还有 42 关支线练习关，挂在主线关卡下面（mos-2s1 是 mos-2 的支线 1），让玩家练一练刚到手的零件。支线不演剧情，文本也不在 story.zh-CN.json 里，分在五个文件里：side-mos.json（9 关）、side-gate-a.json（8 关）、side-gate-b.json（9 关）、side-add.json（4 关）、side-alu.json（12 关）。每个文件只有 levels，每关只有委托人 client、委托说明 brief、史实小注 fact，有的还有 keep。
+65 关主线之外，游戏还有 126 关支线练习关，挂在主线关卡下面（mos-2s1 是 mos-2 的支线 1），让玩家练习刚学过的零件、程序或调度方法。支线不演剧情，文本也不在 story.zh-CN.json 里，分在 13 个文件里，包括 side-mos.json（9 关）、side-gate-a.json（8 关）、side-gate-b.json（9 关）、side-add.json（4 关）、side-alu.json（12 关）、side-seq.json（14 关）、side-can.json（12 关）、side-spi.json（10 关）、side-cpu.json（14 关）、side-vhdl.json（8 关）、side-fpga.json（8 关）、side-mc.json（8 关）、side-mod.json（10 关）。每个文件只有 levels，每关只有委托人 client、委托说明 brief、史实小注 fact，有的还有 keep。
 
 改写支线文本时：
 

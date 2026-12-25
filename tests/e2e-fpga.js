@@ -3,13 +3,57 @@
 'use strict';
 const path = require('path');
 const { chromium } = require('playwright');
-const PAGE = 'file://' + path.join(__dirname, '..', 'dist', 'SPICE-MVP.html') + '?unlock=all';
-const SHOTS = process.argv[2], ONLY = process.argv.slice(3);
+const PAGE = require('node:url').pathToFileURL(process.env.SPICE_DIST || path.join(__dirname, '..', 'dist', 'SPICE-MVP.html')).href + '?unlockall=1&nostory=1';
+const SHOTS = process.argv[2] !== '-' && process.argv[2], ONLY = process.argv.slice(3);
 let ok = 0, bad = 0;
 const check = (c, m) => { if (c) ok++; else { bad++; console.log('FAIL ' + m); } };
 
 // What a player does. The guide is on, so its steps have to go on by themselves when their thing is done.
+// Exercise variants start without a guide. Operate the same controls as on the main boards.
+async function table(g, swap, vote, cmp) {
+  await g.tap('.fb-line', 0);
+  await g.tap('.fb-line', swap);
+  for (const [i, bits] of [vote, cmp].entries()) {
+    await g.tap('.fb-tab', i);
+    for (const n of bits) await g.tap('.fb-cell', n);
+  }
+}
+async function slices(g, relay) {
+  const col = k => g.tap('.fb-col', k);
+  const flip = async (...bits) => { for (const k of bits) await g.tap('.fb-bit', k); };
+  const source = async (pin, name) => {
+    await g.tap('.fb-pick.' + pin);
+    await g.tap('.fb-src:text-is("' + name + '")');
+  };
+  await col(1); await flip(1, 2);
+  if (relay) { await flip(3); await col(2); await flip(3); }
+  await g.tap('.fb-tab', 1);
+  await col(relay ? 2 : 1); await source('p0', 'RX');
+  if (!relay) await flip(1, 2, 3);
+  await col(relay ? 3 : 2); await source('p0', 'MOVE');
+  if (!relay) await flip(1, 3);
+  await col(6); await source('q0', '不接'); await source('q1', relay ? 'K3' : 'K2');
+}
+async function charge(g, entries) {
+  for (const [units, cell, beat] of entries) {
+    await g.tap('.st-w', units - 1);
+    await g.tap('.st-put', beat * 6 + cell);
+  }
+}
 const PLAY = {
+  'fpga-1s1': g => table(g, 1, [3, 5, 6, 7, 9, 10, 11, 12, 13, 14, 15], [4, 5, 6, 7, 10, 11, 12, 13, 14, 15]),
+  'fpga-1s2': g => table(g, 2, [5, 6, 9, 10], [2, 4, 5, 10, 11, 13]), // burnt 3 and 12 stay high
+  'fpga-2s1': g => slices(g, false),
+  'fpga-2s2': g => slices(g, true),
+  async 'fpga-3s1'(g) { await g.tap('.st-cell.g0', 1); await g.tap('.st-cell.g1', 3); },
+  async 'fpga-3s2'(g) {
+    await g.tap('.st-cell.g1', 1); await g.tap('.st-head.g1');
+    await g.tap('.st-cell.g2', 2); await g.tap('.st-head.g2');
+    await g.tap('.st-cell.g3', 3); await g.tap('.st-cell.g3', 4);
+  },
+  'fpga-4s1': g => charge(g, [[4, 0, 0], [4, 1, 3], [2, 2, 1], [4, 3, 6], [4, 4, 4], [2, 5, 7]]),
+  'fpga-4s2': g => charge(g, [[4, 0, 0], [4, 0, 2], [4, 1, 4], [2, 1, 6], [4, 2, 0], [1, 2, 4], [4, 3, 1],
+    [4, 3, 2], [1, 3, 7], [4, 4, 3], [3, 4, 6], [1, 5, 2], [1, 5, 4], [4, 5, 5], [4, 5, 7]]),
   async 'fpga-1'(g) {
     await g.step('tree'); await g.shot('1-guide'); await g.next();
     await g.step('probe'); await g.tap('.fb-sw', 0); await g.tap('.fb-sw', 1); await g.next();

@@ -18,7 +18,7 @@ const T = (key, params) => SPICE.I18N.t(key, params);
 
 const CANCER = SPICE.LEVELS.filter((l) => l.tier === 'can');
 const WAVES = require('../tools/design-v16/levels-v16.js')(SPICE).MAIN.filter((l) => l.tier === 'spi');
-const LEVELS = CANCER.concat(WAVES);
+const LEVELS = CANCER.concat(WAVES, SPICE.LEVELS.filter(l => l.tier === 'spi' && l.parent));
 const lvOf = (id) => LEVELS.find((l) => l.id === id);
 const EXTRA = require('./fixtures/v16-can.js')(SPICE);
 const circuitsOf = (lv) => [{ name: 'reference', circuit: lv.solution }, { name: 'empty board', circuit: SPICE.emptyCircuit() }]
@@ -325,7 +325,7 @@ describe('打印纸: sizes', () => {
     }
     // the 41-line sheets of v1.7 beside a three-line goal at 1440 × 900 (593 px left): the smallest lines, still under 10 % over
     assert.deepEqual(WAVES.map((lv) => P.rowsOf(lv).length), [21, 41, 41, 41, 41]);
-    assert.deepEqual(LEVELS.map((lv) => lv.tests.length - P.rowsOf(lv).length), [0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 3]);
+    assert.deepEqual(LEVELS.filter(lv => !lv.parent).map((lv) => lv.tests.length - P.rowsOf(lv).length), [0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 3]);
   });
 
   it('a place on the paper and a value are each other’s answer', () => {

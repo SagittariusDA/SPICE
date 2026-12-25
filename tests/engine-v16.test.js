@@ -17,7 +17,8 @@ const T = (key, params) => SPICE.I18N.t(key, params);
 
 const CANCER = SPICE.LEVELS.filter((l) => l.tier === 'can');
 const WAVES = require('../tools/design-v16/levels-v16.js')(SPICE).MAIN.filter((l) => l.tier === 'spi');
-const LEVELS = CANCER.concat(WAVES);
+const DESIGN = CANCER.filter(l => !l.parent).concat(WAVES); // the original eleven ngspice decks
+const LEVELS = CANCER.concat(WAVES, SPICE.LEVELS.filter(l => l.tier === 'spi' && l.parent));
 const lvOf = (id) => LEVELS.find((l) => l.id === id);
 const EXTRA = require('./fixtures/v16-can.js')(SPICE);
 const extrasOf = (lv) => EXTRA[lv.id] || lv.extras || [];
@@ -145,7 +146,7 @@ function balance(net, v, capI, src) {
   const S = new E.Solver(net); S.v.set(v);
   const sum = new Float64Array(net.nets), cur = S.currents(src, capI);
   net.el.forEach((e, k) => { const i = cur[k]; (e.k === 'Q' ? [e.c, e.b, e.e] : e.k === 'M' ? [e.d, e.g, e.s, e.b] : [e.a, e.b]).forEach((n, j) => { sum[n] += e.k === 'Q' || e.k === 'M' ? i[j] : j ? -i[0] : i[0]; }); });
-  return { sum, most: Math.max(...cur.map((i) => Math.max(...i.map(Math.abs)))), power: S.power(src, capI) };
+  return { sum, most: Math.max(0, ...cur.map((i) => Math.max(...i.map(Math.abs)))), power: S.power(src, capI) };
 }
 /** Every point the solver reached for a circuit: [{ v, capI, src }], for a waveform a few of its steps. */
 function pointsOf(lv, c) {
@@ -249,7 +250,7 @@ describe('a real SPICE (ngspice) computes the same from the decks of the game', 
   it('the record is of today’s decks (else: node tests/fixtures/ngspice-v16.js, and look at the diff)', () => {
     assert.equal(REC.decks.length, CASES.length);
     for (const c of cases) assert.deepEqual([c.lv.id, c.name, cards(SPICE, c.lv, c.circuit)], [c.rec.level, c.rec.name, c.rec.deck], c.what);
-    assert.deepEqual(CANCER.concat(WAVES).filter((l) => !cases.some((c) => c.lv === l && c.name === 'reference')), [], 'every reference is in it');
+    assert.deepEqual(DESIGN.filter((l) => !cases.some((c) => c.lv === l && c.name === 'reference')), [], 'every reference is in it');
   });
   it('curves: every line within 20 mV, also where the circuit has two stable states', () => {
     for (const c of cases.filter((x) => isDc(x.lv))) {
@@ -298,7 +299,7 @@ describe('numbers', () => {
   });
   it('one unit for a whole axis', () => {
     assert.deepEqual([K.axisUnit(1.2e-3, 'A').unit, K.axisUnit(9, 'V').unit, K.axisUnit(40e-6, 's').unit, K.axisUnit(0, 'V').unit], ['mA', 'V', 'µs', 'V']);
-    assert.deepEqual(LEVELS.map((l) => K.xAxis(l).unit), ['V', 'mA', 'V', 'V', 'mA', 'V', 'µs', 'µs', 'µs', 'µs', 'µs']);
+    assert.deepEqual(DESIGN.map((l) => K.xAxis(l).unit), ['V', 'mA', 'V', 'V', 'mA', 'V', 'µs', 'µs', 'µs', 'µs', 'µs']);
     const ma = K.axisUnit(1.2e-3, 'A');
     assert.deepEqual([0, 0.1e-3, 0.3e-3, 1.2e-3].map((x) => K.inUnit(x, ma)), ['0 mA', '0.1 mA', '0.3 mA', '1.2 mA']);
   });
@@ -778,14 +779,14 @@ describe('the sheet and the scan bar', () => {
     }
   });
   it('opening(): the line at the supply’s own value, a quarter of the time', () => {
-    assert.deepEqual(LEVELS.map((l) => A.opening(l)), [9, 0, 9, 9, 5e-3, 0, 10e-6, 10e-6, 100e-6, 0.5e-6, 12.5e-6]);
+    assert.deepEqual(DESIGN.map((l) => A.opening(l)), [9, 0, 9, 9, 5e-3, 0, 10e-6, 10e-6, 100e-6, 0.5e-6, 12.5e-6]);
     for (const lv of CANCER) assert.ok(A.lines(lv).includes(A.opening(lv)), lv.id);
   });
   it('place(): what the scan bar says; supplies() and loads(): how inputs and loads are drawn, and which one is swept', () => {
     const say = (id, x) => { const p = A.place(lvOf(id), x); return p.name + ' = ' + p.value; };
     assert.deepEqual([say('can-1', 4.5), say('can-2', 0.3e-3), say('can-5', 27.5e-3), say('spi-3', 0.5e-6), say('spi-2', 3e-6)], ['BAT = 4.5 V', '负载电流 = 0.3 mA', '负载电流 = 27.5 mA', 't = 0.5 µs', 't = 3 µs']);
-    assert.deepEqual(LEVELS.map((l) => A.supplies(l).map((s) => s.name + ' ' + s.kind + (s.swept ? ' *' : '')).join(', ')), ['BAT battery *', 'BAT battery', 'GRID battery *, BAT battery', 'BAT battery *', 'BAT battery', 'IN battery *', 'IN step', 'AC sine', '', '', '']);
-    assert.deepEqual(LEVELS.map((l) => A.loads(l).map((s) => s.id + ' ' + s.name + (s.swept ? ' *' : '')).join(', ')), ['', 'OUT:OUT 灯 *', 'OUT:OUT 收音机', 'OUT:OUT 收音机', 'OUT:OUT 收音机 *', '', '', 'OUT:OUT 收音机', '', '', '']);
+    assert.deepEqual(DESIGN.map((l) => A.supplies(l).map((s) => s.name + ' ' + s.kind + (s.swept ? ' *' : '')).join(', ')), ['BAT battery *', 'BAT battery', 'GRID battery *, BAT battery', 'BAT battery *', 'BAT battery', 'IN battery *', 'IN step', 'AC sine', '', '', '']);
+    assert.deepEqual(DESIGN.map((l) => A.loads(l).map((s) => s.id + ' ' + s.name + (s.swept ? ' *' : '')).join(', ')), ['', 'OUT:OUT 灯 *', 'OUT:OUT 收音机', 'OUT:OUT 收音机', 'OUT:OUT 收音机 *', '', '', 'OUT:OUT 收音机', '', '', '']);
     assert.equal(A.supplies(lvOf('can-3'))[1].id, 'IN:BAT');
   });
   it('at(): the nearest line that was solved, the nearest step that was taken; without a result only its place', () => {

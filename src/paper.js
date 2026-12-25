@@ -37,7 +37,7 @@
   const WORDS = '"PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif';
   // px of a printed line: at least and at most (mouse screens)
   const LINE = { min: 10.5, max: 13 };
-  const HEAD = 34, HEAD_SMALL = 21, PAD = 6, PAD_SMALL = 4, MEAS = 15;
+  const HEAD = 34, HEAD_SMALL = 21, PAD = 6, PAD_SMALL = 6, MEAS = 15;
   const EDGE = 11;                              // the strip with the tractor holes, on both sides
   const COL = [46, 86];                         // where the two columns of numbers end
 
@@ -236,6 +236,7 @@
         const w = width(name), clear = (x, s, gap) => !s || s[1] < x - gap || s[0] > x + w + gap;
         const free = (x, k, all) => {
           if (x < g.x0 + 2 || x + w > g.x1 - 1) return false;
+          if (marks.some(m => Math.abs(m.y - (g.y0 + k)) < 10 && m.x + 4 >= x && m.x - 4 <= x + w)) return false;
           for (let d = -6; d <= 6; d++) {
             if (!clear(x, lim[rowAt(g.y0 + k + d)], 2) || tracks.some((t) => !clear(x, t[k + d], 2)) || (all && !clear(x, own[k + d], r + 2))) return false;
           }
@@ -245,7 +246,8 @@
           for (const y of ys) {
             const k = Math.round(y - g.y0), near = tracks[i].slice(Math.max(0, k - 6), k + 7).filter(Boolean);
             if (!near.length || near.some((s) => s[1] < g.x0 || s[0] > g.x1)) continue;
-            const x = [Math.max(...near.map((s) => s[1])) + 4, Math.min(...near.map((s) => s[0])) - 4 - w].find((q) => free(q, k, all));
+            const hi = Math.max(...near.map((s) => s[1])), lo = Math.min(...near.map((s) => s[0])) - w;
+            const x = [hi + 4, lo - 4, hi + 8, lo - 8, hi + 12, lo - 12].find((q) => free(q, k, all));
             if (x != null) { names.push({ name, x, y, w }); write(name, x, y, COLORS.also, 'left'); return; }
           }
         }
@@ -307,11 +309,29 @@
     function numbers() {
       const xOfRow = (k) => (dc ? tests[k].inputs[an.sweep] : tests[k].t) * ax.scale, own = Math.abs(an.step) * ax.scale;
       const step = small ? roundStep(g.rowH / own, 20, own) : 0, every = Math.ceil(10.4 / g.rowH), round = (q) => Math.abs(q - Math.round(q)) < 1e-6;
+      // Sparse/non-decimal sample grids (for instance 0.75 µs) may have few round
+      // multiples on the paper. Keep the scan label, then prefer round axis values,
+      // filling gaps with evenly spaced sample labels that still fit inside the strip.
+      const labelY = k => clamp(mid(k), g.y0 + 4, bottom - 4);
+      const ticks = new Set();
+      if (small) {
+        if (here >= 0) ticks.add(here);
+        const add = k => {
+          for (const j of ticks) if (Math.abs(labelY(k) - labelY(j)) < 11) return;
+          ticks.add(k);
+        };
+        for (let k = 0; k < g.rows; k++) if (round(Number(xOfRow(k).toPrecision(6)) / step)) add(k);
+        if (ticks.size < 4) {
+          const stride = Math.max(1, Math.round((g.rows - 1) / 4));
+          for (let k = 0; k < g.rows; k += stride) add(k);
+          add(g.rows - 1);
+        }
+      }
       font(small ? 10 : g.rowH >= 11.8 ? 11 : 10.5);
       for (let k = 0; k < g.rows; k++) {
         const red = k === st.named ? COLORS.grave : COLORS.bad, color = k === here ? COLORS.scan : k === st.named ? red : COLORS.dim;   // the lighter red: on the red ground it reads better
-        if (k !== here && (small ? !round(Number(xOfRow(k).toPrecision(6)) / step) || (here >= 0 && Math.abs(k - here) * g.rowH < 11) : k % every)) continue;
-        write(minus(Number(xOfRow(k).toPrecision(4))), small ? g.x0 - 9 : box.x + COL[0], small ? clamp(mid(k), g.y0 + 4, bottom - 4) : mid(k), color, 'right', false, small ? g.x0 - 10 - box.x : 0);
+        if (k !== here && (small ? !ticks.has(k) : k % every)) continue;
+        write(minus(Number(xOfRow(k).toPrecision(4))), small ? g.x0 - 9 : box.x + COL[0], small ? labelY(k) : mid(k), color, 'right', false, small ? g.x0 - 10 - box.x : 0);
         const q = small ? null : k < done ? printed[k] : k === here && !st.message && !st.stale ? live[k] : null, v = q ? q.actual[out] : null;
         if (q) write(v == null ? '–' : minus((Math.abs(v) < 0.005 ? 0 : v).toFixed(2)), box.x + COL[1], mid(k), !q.passed ? red : k < done ? COLORS.text : COLORS.pencil, 'right');
       }

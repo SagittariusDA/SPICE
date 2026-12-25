@@ -1982,14 +1982,27 @@ main level is a big jump):
 | HA, FA | add-1, add-2 | add-1s1, add-1s2, add-2s1, add-2s2 (add-2s3 allowed) | add |
 | ADD4, SUB4, CMP4, MUL2 (v1.4) | alu-1, alu-2, alu-3, alu-4 | alu-<n>s1, alu-<n>s2 | alu |
 | ALU1, ALU4 (v1.4) | alu-6, alu-7 | alu-6s1, alu-6s2, alu-7s1, alu-7s2 (alu-5 unlocks nothing, has none) | alu |
-| the parts of tiers 5 to 7 (v1.5–1.7) | seq-*, can-*, spi-* | none yet | – |
+| Latches, registers and memory | seq-1…7 | s1, s2 each (14) | seq |
+| DC sweeps and loads | can-1…6 | s1, s2 each (12) | can |
+| Transients and clocks | spi-1…5 | s1, s2 each (10) | spi |
+| Bus wiring and assembly | cpu-1…7 | s1, s2 each (14) | cpu |
+| Interfaces, state machines, benches and records | vhdl-1…4 | s1, s2 each (8) | vhdl |
+| LUTs, slices and storm control | fpga-1…4 | s1, s2 each (8) | fpga |
+| Pipelining, memory and scheduling | mc-1…4 | s1, s2 each (8) | mc |
+| Pages, system calls, graphics and task scheduling | mod-1…5 | s1, s2 each (10) | mod |
+
+The 65 main levels and 126 optional side levels share the same save format. Each side level offers
+exactly three hints. The player never gets an answer, a copy button or a solution insertion action.
+The engine uses `solution` internally to check feasibility, scoring and netlist round trips. The
+last pair under `mod-5` is optional even after the epilogue.
 
 **Level data.** A side level is a normal level file `src/levels/<id>.js` (§6) with these fields set:
 - `id: '<home>s<n>'` (n = 1, 2, 3), `tier`: the home's tier, `side: n`, `parent: '<home>'`,
   `num: <home num> + n / 10` (so the existing sort puts it right after its home), `unlocks: null`.
 - `mode` as fits the practice (a NAND side level under mos-5 may be `mode: 'gate'`).
 - `palette`: only parts the player owns by then (the home's palette plus the home's `unlocks`), and only what
-  the practice needs plus at most one distractor. Truth tables of at most 4 inputs (16 rows).
+  the practice needs plus at most one distractor. Combinational truth tables have at most 4 inputs (16 rows).
+  Clocked traces, analog sweeps, bus boards and stage work use their own test formats.
 - Everything §6 asks of a level: `goal`, `inputs/outputs`, `layout` (switches follow the 真值表 columns),
   `tests`, `solution` (the 3-star reference), `wrong` (≥ 2, each must fail), 3 `hints`, optional `tutorial`
   (short; s1 may guide), no `dialogueBefore/After`.
@@ -2008,7 +2021,7 @@ main level is a big jump):
 
 **Runtime (programmer).** `SPICE.LEVELS` holds main and side levels (sorted: tier, num). Add `SPICE.MAIN_LEVELS`
 (main only, play order) and `SPICE.sideLevelsOf(id)`. Every notion of "next level", "previous level", progress,
-the end card's 16 关 count, tier progress, transitions to the next level and the after-scene logic uses main
+the end card's main level count, tier progress, transitions to the next level and the after-scene logic uses main
 levels only. A side level is open once its parent is passed. Level select shows each home's side levels under
 it (small nodes, with stars; locked ones dim). The home's result card offers the practice (for example
 「练习新零件（2 关）」 in or under the 新零件 block) without crowding the card on phones; a side level's result

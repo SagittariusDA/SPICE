@@ -35,7 +35,7 @@ const CHIP_TIERS = ['alu', 'seq'];
 // v1.4: the guided tutorial levels (CONTRACT §6): the tutorial places every part of the reference and asks for every wire
 const GUIDED_IDS = ['mos-1', 'mos-2', 'gate-1', 'add-1', 'alu-1', 'seq-1', 'can-1'];
 // v1.4 (docs/DESIGN-v14-alu.md §3, E5): gate-mode levels with the power rails (VDD = 常量 1, GND = 常量 0 on the board)
-const GATE_RAILS = ['alu-2', 'alu-2s1', 'alu-3s2', 'alu-6s2', 'alu-7s1', 'alu-7s2', 'seq-5'];   // (v1.5: seq-5 takes a constant 1 from VDD)
+const GATE_RAILS = ['alu-2', 'alu-2s1', 'alu-3s2', 'alu-6s2', 'alu-7s1', 'alu-7s2', 'seq-5', 'seq-7s1', 'seq-7s2'];   // (v1.5: seq-5 takes a constant 1 from VDD)
 // numbers of the 运算器 tier: the value of a row's switches named MSB first, and a number written into output names
 const val = (v, names) => names.reduce((s, n) => s * 2 + v[n], 0);
 const outBits = (names, x) => Object.fromEntries(names.map((n, i) => [n, Math.floor(x / 2 ** (names.length - 1 - i)) % 2]));
@@ -389,12 +389,14 @@ test('side levels (v1.2, CONTRACT §13): id, parent, side, num, tier, mode, unlo
     assert.equal(lv.id, lv.parent + 's' + lv.side, lv.id + ': id = parent + s + side');
     assert.equal(lv.tier, home.tier, lv.id + ': the home\'s tier');
     assert.ok(Math.abs(lv.num - (home.num + lv.side / 10)) < 1e-9, lv.id + ': num = the home\'s num + side / 10');
-    assert.ok(lv.mode === 'switch' || lv.mode === 'gate', lv.id + ' mode');
+    if (isAnalog(home)) assert.equal(lv.mode, 'analog', lv.id + ' mode');
+    else assert.ok(lv.mode === 'switch' || lv.mode === 'gate', lv.id + ' mode');
     if (lv.mode === 'gate') assert.equal(lv.rails, GATE_RAILS.includes(lv.id), lv.id + ' gate levels have no rails (v1.4: but those of GATE_RAILS)');
     assert.equal(lv.unlocks, null, lv.id + ' unlocks nothing');
     assert.deepEqual(lv.dialogueBefore, [], lv.id + ' has no dialogue before');
     assert.deepEqual(lv.dialogueAfter, [], lv.id + ' has no dialogue after');
-    assert.ok(lv.inputs.length <= 4, lv.id + ': at most 4 inputs (16 rows)');
+    if (!lv.sequence && !isAnalog(lv)) assert.ok(lv.inputs.length <= 4, lv.id + ': at most 4 inputs (16 truth-table rows)');
+    else assert.ok(lv.tests.length > 0 && lv.tests.length <= 44, lv.id + ': bounded trace or sweep');
     assert.deepEqual(SPICE.sideLevelsOf(lv.id), [], 'a side level has no side levels');
   }
 });
@@ -640,6 +642,7 @@ test('analog levels (v1.6): sources, analysis, lines, values, loads, axis and pa
       continue;
     }
     assert.deepEqual(analogProblems(lv), [], lv.id);
+    if (isSide(lv)) continue; // ANALOG_SPEC is the original main-path design. Side targets have their own checks.
     const [ins, outs, sweep, [from, to, by], band, period] = ANALOG_SPEC[lv.id], inTime = sweep === 'time';
     assert.deepEqual([lv.inputs, lv.outputs, lv.analysis.type, lv.analysis.sweep], [ins, outs, inTime ? 'tran' : 'dc', inTime ? undefined : sweep], lv.id + ' pins and sweep');
     const lines = lv.tests.filter(t => !t.measure);
@@ -997,10 +1000,11 @@ test('every reference solution passes SPICE.runLevel with 3 stars and the design
     assert.equal(r.stars, 3, lv.id + ' stars');
     if (isAnalog(lv)) {
       // v1.6: the par is written in the level file; the reference is inside it and not far below
-      const p = ANALOG_PAR[lv.id];
+      const p = isSide(lv) ? lv.par : ANALOG_PAR[lv.id];
       assert.deepEqual(r.par, { parts: p.parts, power: p.power }, lv.id + ' par');
       assert.equal(r.metrics.parts, p.parts, lv.id + ' metrics.parts');
-      assert.ok(Math.abs(r.metrics.power / p.watts - 1) < 0.006, `${lv.id}: the reference takes ${r.metrics.power} W, designed ${p.watts}`);
+      if (isSide(lv)) assert.ok(r.metrics.power > 0 && r.metrics.power <= p.power, lv.id + ' within power budget');
+      else assert.ok(Math.abs(r.metrics.power / p.watts - 1) < 0.006, `${lv.id}: the reference takes ${r.metrics.power} W, designed ${p.watts}`);
       for (const k of ['cost', 'delay', 'transistors', 'staticRows']) assert.equal(r.metrics[k], null, lv.id + ' metrics.' + k + ' is of the other modes');
       continue;
     }
@@ -1025,7 +1029,7 @@ test('every wrong solution fails SPICE.runLevel', NEED_LOGIC, () => {
 test('analog levels (v1.6): every mistake is told what the design says; every other build earns its stars', NEED_LOGIC, () => {
   const extras = ANALOG_EXTRAS();
   let n = 0;
-  for (const lv of L().filter(isAnalog)) {
+  for (const lv of M().filter(isAnalog)) {
     assert.deepEqual(lv.wrong.map(w => SPICE.runLevel(lv, w.circuit).message), ANALOG_WRONG[lv.id], lv.id + ' messages');
     for (const x of extras[lv.id] || []) {
       checkCircuitShape(lv, x.circuit, lv.id + ' ' + x.name);
