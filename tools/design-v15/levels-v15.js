@@ -275,7 +275,7 @@ module.exports = function build(SPICE) {
       ],
       extras: [{ name: 'ADD4 as the incrementer (B = 0, CIN = VDD)', stars: 1, circuit: circuit([parts[0], comp('X2', 'ADD4', 260, 320)].concat(parts.slice(5)),
         common.concat(Q4.map((q) => 'X1.' + q + '-X2.A' + q.slice(1)), ['VDD.P-X2.CIN'], [0, 1, 2, 3].map((i) => 'X2.S' + (3 - i) + '-X' + (6 + i) + '.A'))) },
-      { name: 'a third HA where the XOR is (cost 77, one over par): hint 3 names the XOR', stars: 1, circuit: circuit(parts.map((p) => (p.id === 'X5' ? comp('X5', 'HA', 260, 100) : p)),
+      { name: 'a third HA where the XOR is (cost 77, one over par): hint 3 names the XOR', stars: 2, circuit: circuit(parts.map((p) => (p.id === 'X5' ? comp('X5', 'HA', 260, 100) : p)),
         ref.map((s) => (s === 'X5.Y-X6.A' ? 'X5.S-X6.A' : s))) }],
       unlocks: 'CNT4',
       hints: [

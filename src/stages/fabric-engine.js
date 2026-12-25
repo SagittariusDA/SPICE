@@ -26,7 +26,6 @@
   const chipOf = (level) => level.chip;
   const groups = (s, n) => s.replace(new RegExp('(.{' + n + '})(?=.)', 'g'), '$1 ');
   const setAt = (s, i, c) => s.slice(0, i) + c + s.slice(i + 1);
-  const starsOf = (level, m) => (m.size <= level.par.size ? (m.speed <= level.par.speed ? 3 : 2) : 1);
   const bits = (v, n) => typeof v === 'string' && v.length === n && /^[01]+$/.test(v);
 
   // ================================================================== one table, opened (fpga-1)
@@ -69,7 +68,7 @@
         const r = rows[at], v = { pic: T('pic.' + r.pic), code: c.inputs.map((x) => r.in[x]).join(''), n: r.n, votes: c.inputs.filter((x) => r.in[x]).length, cell: r.cell, want: r.want, got: r.got };
         message = T(r.stuck ? 'table.burnt' : 'table.wrong.' + r.pic, v);
       }
-      return { passed: at < 0, stars: at < 0 ? starsOf(level, metrics) : 0, message, at: at < 0 ? null : at, metrics, rows };
+      return { passed: at < 0, stars: SPICE.Stars.count(level, at < 0, metrics, level.par), message, at: at < 0 ? null : at, metrics, rows };
     },
     text(level, work) {
       const c = chipOf(level), n = work.lines.length;
@@ -218,7 +217,7 @@
           message = T(w.quiet ? 'slices.quiet.' + w.pin : 'slices.wrong', { pic: T('pic.' + r.pic), say, beat: w.beat, pin: w.pin, want: w.want, got: w.got });
         }
       }
-      return { passed: at < 0, stars: at < 0 ? starsOf(level, metrics) : 0, message, at: at < 0 ? null : at, metrics, rows };
+      return { passed: at < 0, stars: SPICE.Stars.count(level, at < 0, metrics, level.par), message, at: at < 0 ? null : at, metrics, rows };
     },
     text(level, work) {
       const c = chipOf(level), L = [], one = (x) => x || '0';

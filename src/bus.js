@@ -258,7 +258,7 @@
     const c = circuit || EMPTY, e = expand(level, c);
     return { cost: (c.comps || []).reduce((s, x) => s + LIB[x.type].cost, 0), delay: level.sequence ? L.seqDelay(e.level, e.circuit).delay : L.gateDelay(L.analyse(e.level, SPICE.fullCircuit(e.level, e.circuit))), parts: (c.comps || []).length, wires: (c.wires || []).length };
   }
-  const starsFor = (level, m) => (m.cost > level.par.cost ? 1 : m.delay > level.par.delay ? 2 : 3);
+  const starsFor = (level, m) => SPICE.Stars.count(level, true, m, level.par);
 
   /* ======================================================================
    * 3. The machine and its test bench

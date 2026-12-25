@@ -46,8 +46,8 @@
     const outs = (t) => (size ? I.run(rom, t.tape, { expect: t.expect, loop: true, limit: b.limit, trace: false }).outs : []);
     const rows = level.tapes.map((t, i) => { const ok = r.pass || !!r.extra || i < r.tape, bad = i === r.tape; return { ok, seen: ok || bad, name: t.name, tape: t.tape, expect: t.expect, outs: ok ? t.expect : bad ? outs(t) : [], message: bad ? message : '' }; });
     if (r.extra) rows.push({ ok: false, seen: true, extra: true, name: B.say.pair(b, r.extra.tape), tape: r.extra.tape, expect: r.extra.expect, outs: outs(r.extra), message });
-    const stars = !r.pass ? 0 : par.size != null && size > par.size ? 1 : par.speed != null && r.beats > par.speed ? 2 : 3;
-    return { passed: !!r.pass, stars, message, at, rows, metrics: { size, speed: r.pass ? r.beats : null } };
+    const metrics = { size, speed: r.pass ? r.beats : null };
+    return { passed: !!r.pass, stars: SPICE.Stars.count(level, r.pass, metrics, par), message, at, rows, metrics };
   }
 
   /** The program as text. What the player typed stays as he wrote it while it says the same. */

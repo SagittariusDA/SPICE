@@ -150,21 +150,21 @@ const circ = (parts, wires, x0 = 300) => circuit(parts.map(([cid, type], i) => c
 test('side mos: a sloppy but correct circuit still passes, with fewer stars', () => {
   const stars = (id, c) => { const r = run(id, c); assert.ok(r.passed, id + ' sloppy circuit passes: ' + (r.firstFail >= 0 ? r.rows[r.firstFail].message : r.errors)); return r.stars; };
   // one transistor per lamp: 2 parts > par 1
-  assert.equal(stars('mos-2s1', circ([['M1', 'NMOS'], ['M2', 'NMOS']], ['M1.G-IN:A.P', 'M1.S-GND.P', 'M1.D-OUT:Y.P', 'M2.G-IN:A.P', 'M2.S-GND.P', 'M2.D-OUT:Z.P'])), 1);
-  assert.equal(stars('mos-3s1', circ([['M1', 'PMOS'], ['M2', 'PMOS']], ['M1.G-IN:A.P', 'M1.S-VDD.P', 'M1.D-OUT:Y.P', 'M2.G-IN:A.P', 'M2.S-VDD.P', 'M2.D-OUT:Z.P'])), 1);
+  assert.equal(stars('mos-2s1', circ([['M1', 'NMOS'], ['M2', 'NMOS']], ['M1.G-IN:A.P', 'M1.S-GND.P', 'M1.D-OUT:Y.P', 'M2.G-IN:A.P', 'M2.S-GND.P', 'M2.D-OUT:Z.P'])), 2);
+  assert.equal(stars('mos-3s1', circ([['M1', 'PMOS'], ['M2', 'PMOS']], ['M1.G-IN:A.P', 'M1.S-VDD.P', 'M1.D-OUT:Y.P', 'M2.G-IN:A.P', 'M2.S-VDD.P', 'M2.D-OUT:Z.P'])), 2);
   // a spare transistor left on the board
-  assert.equal(stars('mos-2s2', circ([['M1', 'NMOS'], ['M2', 'NMOS']], ['M1.G-IN:A.P', 'M1.D-OUT:Y.P', 'M1.S-IN:B.P'])), 1);
-  assert.equal(stars('mos-3s3', circ([['M1', 'PMOS'], ['M2', 'PMOS']], ['M1.G-IN:B.P', 'M1.D-OUT:Y.P', 'M1.S-IN:A.P'])), 1);
+  assert.equal(stars('mos-2s2', circ([['M1', 'NMOS'], ['M2', 'NMOS']], ['M1.G-IN:A.P', 'M1.D-OUT:Y.P', 'M1.S-IN:B.P'])), 2);
+  assert.equal(stars('mos-3s3', circ([['M1', 'PMOS'], ['M2', 'PMOS']], ['M1.G-IN:B.P', 'M1.D-OUT:Y.P', 'M1.S-IN:A.P'])), 2);
   // two resistors in parallel on lamp Y
-  assert.equal(stars('mos-3s2', circ([['R1', 'R'], ['R2', 'R'], ['R3', 'R']], ['R1.1-VDD.P', 'R1.2-OUT:Y.P', 'R3.1-VDD.P', 'R3.2-OUT:Y.P', 'R2.1-OUT:Z.P', 'R2.2-GND.P'])), 1);
+  assert.equal(stars('mos-3s2', circ([['R1', 'R'], ['R2', 'R'], ['R3', 'R']], ['R1.1-VDD.P', 'R1.2-OUT:Y.P', 'R3.1-VDD.P', 'R3.2-OUT:Y.P', 'R2.1-OUT:Z.P', 'R2.2-GND.P'])), 2);
   // mos-4s2: one NMOS per switch, and a third one doubling A's: 3 parts > par 2
   assert.equal(stars('mos-4s2', circ([['M1', 'NMOS'], ['M2', 'NMOS'], ['M3', 'NMOS']], ['M1.G-IN:A.P', 'M1.D-OUT:Y.P', 'M1.S-GND.P',
-    'M2.G-IN:B.P', 'M2.D-OUT:Y.P', 'M2.S-GND.P', 'M3.G-IN:A.P', 'M3.D-OUT:Y.P', 'M3.S-GND.P'])), 1);
+    'M2.G-IN:B.P', 'M2.D-OUT:Y.P', 'M2.S-GND.P', 'M3.G-IN:A.P', 'M3.D-OUT:Y.P', 'M3.S-GND.P'])), 2);
   // mos-3s3's leaky lamp: ★★ (staticRows 1 > 0)
   assert.equal(stars('mos-4s1', circ([['M1', 'PMOS'], ['R1', 'R']], ['M1.S-IN:A.P', 'M1.G-IN:B.P', 'M1.D-OUT:Y.P', 'R1.1-OUT:Y.P', 'R1.2-GND.P'])), 2);
   // a spare chip
-  assert.equal(stars('mos-5s1', circ([['X1', 'NAND'], ['X2', 'NAND']], ['IN:A.P-X1.A', 'IN:B.P-X1.B', 'X1.Y-OUT:Y.P'])), 1);
-  assert.equal(stars('mos-5s2', circ([['X1', 'NAND'], ['X2', 'NAND'], ['X3', 'NAND']], ['IN:A.P-X1.A', 'IN:B.P-X1.B', 'X1.Y-X2.A', 'IN:C.P-X2.B', 'X2.Y-OUT:Y.P'])), 1);
+  assert.equal(stars('mos-5s1', circ([['X1', 'NAND'], ['X2', 'NAND']], ['IN:A.P-X1.A', 'IN:B.P-X1.B', 'X1.Y-OUT:Y.P'])), 2);
+  assert.equal(stars('mos-5s2', circ([['X1', 'NAND'], ['X2', 'NAND'], ['X3', 'NAND']], ['IN:A.P-X1.A', 'IN:B.P-X1.B', 'X1.Y-X2.A', 'IN:C.P-X2.B', 'X2.Y-OUT:Y.P'])), 2);
 });
 
 // ---------------------------------------------------------------- hints, goals, tutorials: §6 rules
@@ -360,7 +360,7 @@ test('side mos: mos-2s1 hint claims hold', () => {
   const r1 = row(yOnly, { A: 1 });
   assert.deepEqual([r1.actual.Y, r1.actual.Z], [0, 1], 'H1/H3: D on Y pulls Y to 0 over its resistor, Z stays 1');
   const two = run('mos-2s1', circ([['M1', 'NMOS'], ['M2', 'NMOS']], ['M1.G-IN:A.P', 'M1.S-GND.P', 'M1.D-OUT:Y.P', 'M2.G-IN:A.P', 'M2.S-GND.P', 'M2.D-OUT:Z.P']));
-  assert.ok(two.passed && two.stars === 1, 'H2: one NMOS per lamp passes with ★');
+  assert.ok(two.passed && two.stars === 2, 'H2: one NMOS per lamp passes with ★★');
   const one = run('mos-2s1', circ([['M1', 'NMOS']], ['M1.G-IN:A.P', 'M1.S-GND.P', 'M1.D-OUT:Y.P', 'OUT:Y.P-OUT:Z.P']));
   assert.equal(one.stars, 3, 'H3: one NMOS with both lamps on its D node: ★★★');
 });
@@ -373,7 +373,7 @@ test('side mos: mos-3s1 hint claims hold', () => {
   const r0 = row(zOnly, { A: 0 });
   assert.deepEqual([r0.actual.Y, r0.actual.Z], [0, 1], 'H1/H3: D on Z pushes Z to 1 over its resistor, Y stays 0');
   const two = run('mos-3s1', circ([['M1', 'PMOS'], ['M2', 'PMOS']], ['M1.G-IN:A.P', 'M1.S-VDD.P', 'M1.D-OUT:Y.P', 'M2.G-IN:A.P', 'M2.S-VDD.P', 'M2.D-OUT:Z.P']));
-  assert.ok(two.passed && two.stars === 1, 'H2: one PMOS per lamp passes with ★');
+  assert.ok(two.passed && two.stars === 2, 'H2: one PMOS per lamp passes with ★★');
   assert.equal(run('mos-3s1', L('mos-3s1').solution).stars, 3);
 });
 

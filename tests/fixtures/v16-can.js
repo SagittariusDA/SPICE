@@ -9,7 +9,7 @@ module.exports = function (SPICE) {
     const R = (a, b) => [comp('R1', 'R', 500, 190, a), comp('R2', 'R', 500, 410, b)];
     const ref = ['IN:BAT.P-R1.1', 'R1.2-OUT:OUT.P', 'R1.2-R2.1', 'R2.2-GND.P'];
     all['can-1'] = [
-      { name: 'three equal resistors in series', stars: 1, circuit: circuit([comp('R1', 'R', 500, 140, 10e3), comp('R2', 'R', 500, 290, 10e3), comp('R3', 'R', 500, 440, 10e3)], ['IN:BAT.P-R1.1', 'R1.2-R2.1', 'R2.2-R3.1', 'R3.2-GND.P', 'R2.2-OUT:OUT.P']) },
+      { name: 'three equal resistors in series', stars: 2, circuit: circuit([comp('R1', 'R', 500, 140, 10e3), comp('R2', 'R', 500, 290, 10e3), comp('R3', 'R', 500, 440, 10e3)], ['IN:BAT.P-R1.1', 'R1.2-R2.1', 'R2.2-R3.1', 'R3.2-GND.P', 'R2.2-OUT:OUT.P']) },
       { name: 'the right ratio with small resistors (2k : 1k)', stars: 2, circuit: circuit(R(2e3, 1e3), ref) },
       { name: 'even larger resistors (100k : 50k)', stars: 3, circuit: circuit(R(100e3, 50e3), ref) },
     ];

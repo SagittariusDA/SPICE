@@ -629,7 +629,7 @@
     empty: (level) => of(level).start(level),
     judge(level, work) {
       const r = of(level).judge(level, sane(level, work)), par = level.par || {}, m = r.metrics;
-      r.stars = !r.passed ? 0 : m.size <= par.size ? (m.speed <= par.speed ? 3 : 2) : 1;
+      r.stars = SPICE.Stars.count(level, r.passed, m, par);
       return r;
     },
     text: (level, work) => of(level).text(level, sane(level, work)),

@@ -63,7 +63,7 @@ module.exports = function build(SPICE) {
         { why: '电池没接上：OUT 被电阻拉到 0 V', circuit: circuit(R(20e3, 10e3), ref.slice(1)) },
       ],
       extras: [
-        { name: 'three equal resistors in series', stars: 1, circuit: circuit([comp('R1', 'R', 500, 140, 10e3), comp('R2', 'R', 500, 290, 10e3), comp('R3', 'R', 500, 440, 10e3)], ['IN:BAT.P-R1.1', 'R1.2-R2.1', 'R2.2-R3.1', 'R3.2-GND.P', 'R2.2-OUT:OUT.P']) },
+        { name: 'three equal resistors in series', stars: 2, circuit: circuit([comp('R1', 'R', 500, 140, 10e3), comp('R2', 'R', 500, 290, 10e3), comp('R3', 'R', 500, 440, 10e3)], ['IN:BAT.P-R1.1', 'R1.2-R2.1', 'R2.2-R3.1', 'R3.2-GND.P', 'R2.2-OUT:OUT.P']) },
         { name: 'the right ratio with small resistors (2k : 1k)', stars: 2, circuit: circuit(R(2e3, 1e3), ref) },
         { name: 'even larger resistors (100k : 50k)', stars: 3, circuit: circuit(R(100e3, 50e3), ref) },
       ],
@@ -390,7 +390,7 @@ module.exports = function build(SPICE) {
         { why: '接了两只反相器：RST 从低变高', circuit: circuit([comp('R1', 'R', 260, 180, 100e3), comp('C1', 'C', 260, 420, 2.2e-9), comp('X1', 'INV', 460, 300), comp('X2', 'INV', 680, 300)], ['R1.1-VDD.P', 'R1.2-C1.1', 'C1.2-GND.P', 'R1.2-X1.A', 'X1.Y-X2.A', 'X2.Y-OUT:RST.P']) },
       ],
       extras: [
-        { name: 'R and C swapped, with two inverters', stars: 1, circuit: circuit([comp('C1', 'C', 260, 180, 2.2e-9), comp('R1', 'R', 260, 420, 100e3), comp('X1', 'INV', 460, 300), comp('X2', 'INV', 680, 300)], ['C1.1-VDD.P', 'C1.2-R1.1', 'R1.2-GND.P', 'C1.2-X1.A', 'X1.Y-X2.A', 'X2.Y-OUT:RST.P']) },
+        { name: 'R and C swapped, with two inverters', stars: 2, circuit: circuit([comp('C1', 'C', 260, 180, 2.2e-9), comp('R1', 'R', 260, 420, 100e3), comp('X1', 'INV', 460, 300), comp('X2', 'INV', 680, 300)], ['C1.1-VDD.P', 'C1.2-R1.1', 'R1.2-GND.P', 'C1.2-X1.A', 'X1.Y-X2.A', 'X2.Y-OUT:RST.P']) },
         { name: 'a big capacitor (10k, 22n)', stars: 2, circuit: circuit(P(10e3, 22e-9), ref) },
         { name: 'no resistor: an inverter with its input on GND charges the capacitor (68n; found by the search)', stars: 2, circuit: circuit([comp('X1', 'INV', 300, 220), comp('C1', 'C', 460, 400, 68e-9), comp('X2', 'INV', 640, 300)], ['X1.A-GND.P', 'X1.Y-C1.1', 'C1.2-GND.P', 'X1.Y-X2.A', 'X2.Y-OUT:RST.P']) },
       ],

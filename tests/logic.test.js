@@ -624,7 +624,7 @@ describe('runLevel', () => {
     assert.equal(res.stars, 3);
   });
 
-  it('switch stars: resistor version misses the 3rd star, an extra part misses the 2nd', () => {
+  it('switch stars: leakage and extra parts each cost one star', () => {
     const resistorInv = circuit([{ id: 'M1', type: 'NMOS' }, { id: 'R1', type: 'R', value: 10000 }],
       [['VDD.P', 'R1.1'], ['R1.2', 'OUT:Y.P'], ['M1.D', 'OUT:Y.P'], ['M1.G', 'IN:A.P'], ['M1.S', 'GND.P']]);
     const a = SPICE.runLevel(LV_INV, resistorInv);
@@ -637,7 +637,8 @@ describe('runLevel', () => {
     const b = SPICE.runLevel(LV_INV, extra);
     assert.equal(b.passed, true);
     assert.equal(b.metrics.parts, 3);
-    assert.equal(b.stars, 1);
+    assert.equal(b.metrics.staticRows, 0);
+    assert.equal(b.stars, 2);
   });
 
   it('staticRows counts locked resistors too (mos-2 like level)', () => {

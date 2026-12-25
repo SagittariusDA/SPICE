@@ -636,8 +636,9 @@ LevelResult = {
   analysis; each row still gets its own `sim` object, equal to `SPICE.simulate(level, playerCircuit, row.inputs)`
   (tests/engine-v14.test.js compares the two for every level and its wrong circuits). alu-7's 1024 rows: about
   30 ms in Node, 130–150 ms before.
-- Stars: 0 if failed; ★ pass; ★★ pass and (gate: cost ≤ par.cost | switch: parts ≤ par.parts);
-  ★★★ additionally (gate: delay ≤ par.delay | switch: staticRows ≤ par.staticRows).
+- A failed run earns 0 stars. A passing run earns one star plus one for **each** independent target met in that run.
+  Gates use cost and delay. Switches use parts and staticRows. A value equal to its target qualifies.
+  Keep the best total from a single run. A saved one-star pass with both metrics can recover the previously blocked second bonus.
 - `SPICE.truthTable(inputNames, outputNames, fn)` helper → tests array, all 2^n rows in binary order
   (first input is the most significant bit); `fn` receives an object `{A:0,B:1}` and returns `{Y:…}`.
 - **Every row, always (v1.4).** `runLevel` checks every row of `level.tests` and `rows` has one entry per test, in
@@ -684,7 +685,7 @@ input like any other. `runLevel` keeps its shape; a row is
   that a path may end at a data pin of a part it already passed (a register feeding itself through logic: the
   clock period). `null` when no path reaches a lamp or the search passes 2 × 10^6 steps. On a circuit without
   loops and clocked parts seqDelay = the delay of §5 (tested on every shipped gate reference).
-  `par`, `stars`: unchanged rules (★ pass, ★★ cost ≤ par, ★★★ also delay ≤ par).
+  `par`, `stars`: one star for a pass plus one each for cost and delay within par.
 - `SPICE._logic.seqDelay(level, circuit, opts)` (tests only): `opts.from` = only these switches, `opts.outsOnly` =
   data pins count nothing (a NAND build's own clock → output delay).
 
@@ -722,7 +723,7 @@ not is `null`.
 - `power` = the average power of the whole board, loads included, in watts: the mean over the lines of a DC sheet, over
   the time of a waveform; `null` when a line could not be computed. It is reported for a failing board too.
 - A line passes when every checked output is inside its band; 1 µV of tolerance, so that rounding decides nothing.
-- **Stars**: ★ every line in its band; ★★ also `parts` ≤ `par.parts`; ★★★ also `power` ≤ `par.power`. The par is written in
+- **Stars**: one star for passing every line plus independent stars for `parts` ≤ `par.parts` and `power` ≤ `par.power`. The par is written in
   the level file, a little above what the reference uses, and is not computed from `level.solution`.
 - A row has no `sim`. To show a line on the board: `A.view(level, circuit, A.at(level, result, x))`.
 
@@ -1321,7 +1322,7 @@ Behaviour:
     of an unfinished circuit while a guide has it built wire by wire. The words are in view once: on the small sheet when it stands
     under or beside the board, on a short upright phone under the goal above the board, else in the corner of the board.
   - **Run**: §11 'Run pacing'. The red card: 「n 行没进带子」, 「量出来的数不对」 or 「电路还不能运行」, and the one message of
-    the run. The result card has the rows 零件数 (★★) and 平均功率 (★★★).
+    the run. The result card has the rows 零件数 (★) and 平均功率 (★).
   - Windows: beside the board stands the big sheet; an upright phone has board, strip, bar and the small sheet under each
     other on one screen (a short one lays the small sheet over the board while a finger is on the strip and while a run
     prints; after a failure it stays until the next press); a phone on its side has the small sheet beside the board. Where 任务
@@ -1785,9 +1786,7 @@ built-in text and writes `text/story.zh-CN.json`, pretty-printed; nothing is wri
   shows the line it is at; after a pass it goes back to where it was. Reduced motion and `?fast=1`: the whole sheet at once.
 - **Result card, end card, title** (round-4 fixes; ui.js `showResult`, `showEndCard`, `showTitle`, `showSelect`;
   styles in `src/styles/result.css`):
-  - Result rows: a green ✓ (`td.ok`) on a star row means that star is won. While the ★★ row is over the standard,
-    a ★★★ row that is within it shows a grey ✓ and 「（先达成 ★★）」 (`td.wait`), because ★★★ counts only after ★★
-    (`starsFor`). So: green ✓ on star rows = stars − 1, for both level modes.
+  - A green ✓ (`td.ok`) on either star row means that independent bonus was earned. The total is one plus the number of green ticks on star rows.
   - A result card taller than its screen (a phone on its side) shows the cue `result-more` in its sticky row of
     buttons: 「▼ 还有：新零件、历史档案」 (it names the blocks the card has). Pressing it scrolls to the first block,
     or to the end of the card when that block is already in place; it is hidden when the card cannot scroll
@@ -2216,7 +2215,7 @@ A level that is not a board of parts has `mode: 'stage', stage: '<kind>'`. Files
 - `work` is plain JSON; the save, 撤销 and the 网表 panel see it as the circuit `{ comps: [], wires: [], work }`.
 - `set` is the only way to change it: history, saving, the text and `update` follow. `merge: 'x'`: a run of quick changes is one 撤销 step.
 - `play` shows the verdict in about `ms` (≤ 1200; 0: at once); the frame waits at most ms + 400. An `update` during it means that the run was called off.
-- ★★ = `metrics.size` within `par.size`, ★★★ = `metrics.speed` within `par.speed` too; par: `level.par` or the numbers of `level.solution`.
+- A pass earns one star plus independent stars for `metrics.size` within `par.size` and `metrics.speed` within `par.speed`. par: `level.par` or the numbers of `level.solution`.
 - A tutorial step's `target` is `run`, `netlist`, `truth` (the sheet), `hint` or a name for `target()`; `until: 'work:<name>'` asks `reached`.
 - Test: `tests/e2e-stage.js` (a toy stage registered in the page).
 

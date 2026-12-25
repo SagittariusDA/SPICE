@@ -76,11 +76,11 @@
 
     function goalLines() {
       const p = S.par || {}, E = U.el;
-      const row = (n, words, now) => h('div', { class: 'row' }, h('span', { class: 'st', html: starSvg(true).repeat(n) }), h('span', { class: 'w', text: words }), now);
+      const row = (words, now) => h('div', { class: 'row' }, h('span', { class: 'st', html: starSvg(true) }), h('span', { class: 'w', text: words }), now);
       E.nowParts = h('span', { class: 'now' }); E.nowPower = h('span', { class: 'now' });
       return h('div', { class: 'an-goals', testid: 'analog-goals' },
-        row(2, p.parts === 0 ? tx('ui.goal.noParts') : tx('ui.goal.parts', { n: p.parts }), E.nowParts),
-        row(3, nb(tx('ui.goal.power', { p: watts(p.power) })), E.nowPower));
+        row(p.parts === 0 ? tx('ui.goal.noParts') : tx('ui.goal.parts', { n: p.parts }), E.nowParts),
+        row(nb(tx('ui.goal.power', { p: watts(p.power) })), E.nowPower));
     }
     function sheet() {
       const E = U.el;
@@ -571,7 +571,7 @@
       };
     }
     /** The rows of the result card: [key, label, star, how the number is written]. */
-    const resultRows = () => [['parts', tx('ui.result.parts'), '★★', String], ['power', tx('ui.result.power'), '★★★', watts]];
+    const resultRows = () => [['parts', tx('ui.result.parts'), '★', String], ['power', tx('ui.result.power'), '★', watts]];
 
     /* ---------------------------------------------------------------- the part card, the tutorial, the tests */
 

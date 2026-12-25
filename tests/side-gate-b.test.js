@@ -193,7 +193,7 @@ test('gate-b side levels: a sloppy but correct circuit still passes, with fewer 
     'gate-8s2': circ([['X1', 'MAJ'], ['X2', 'NOT'], ['X3', 'NOR']], ['IN:A.P-X1.A', 'IN:B.P-X1.B', 'IN:C.P-X1.C', 'X1.Y-X2.A',
       'X2.Y-X3.A', 'IN:V.P-X3.B', 'X3.Y-OUT:Y.P'])
   };
-  const want = {};
+  const want = { 'gate-5s2': 2, 'gate-7s2': 2 };
   for (const id of IDS) {
     const r = run(id, sloppy[id]);
     assert.equal(r.passed, true, id + ': the sloppy circuit passes');
@@ -490,7 +490,7 @@ test('gate-b hints: gate-7s2 claims hold and the hinted circuit gets ★★★',
   assert.ok(lv.tests.filter(r => r.inputs.E === 0).every(r => r.expected.Y === 0), 'H1/H3: E=0 rows are all 0');
   const both = run('gate-7s2', circ([['X1', 'AND'], ['X2', 'AND'], ['X3', 'MUX']], ['IN:A.P-X1.A', 'IN:E.P-X1.B', 'IN:B.P-X2.A', 'IN:E.P-X2.B',
     'X1.Y-X3.A', 'X2.Y-X3.B', 'IN:S.P-X3.S', 'X3.Y-OUT:Y.P']));
-  assert.ok(both.passed && both.stars === 1, 'H2/H3: two ANDs then the MUX pass with ★');
+  assert.ok(both.passed && both.stars === 2, 'H2/H3: two ANDs then the MUX pass with ★★');
   assert.deepEqual(circuitsFor('gate-7s2', 'Y', 1, 99), [], 'one part cannot do it');
   const once = run('gate-7s2', circ([['X1', 'MUX'], ['X2', 'AND']], ['IN:A.P-X1.A', 'IN:B.P-X1.B', 'IN:S.P-X1.S', 'X1.Y-X2.A', 'IN:E.P-X2.B', 'X2.Y-OUT:Y.P']));
   assert.ok(once.stars === 3 && once.metrics.parts === 2, 'H3: one AND after the MUX: 2 parts, ★★★');

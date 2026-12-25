@@ -361,7 +361,7 @@ test('hint steps: gate-5 claims hold and the hinted circuit gets ★★★', () 
   assert.ok(det.rows.every(r => (r.actual.Y === 0) === (r.inputs.A === 1 && r.inputs.B === 0)), 'H2: 与非(A, 非B) is 0 only at A=1, B=0');
   const five = run('gate-5', circ([['X1', 'NOT'], ['X2', 'NOT'], ['X3', 'NAND'], ['X4', 'NAND'], ['X5', 'NAND']],
     ['IN:B.P-X1.A', 'IN:A.P-X2.A', 'IN:A.P-X3.A', 'X1.Y-X3.B', 'X2.Y-X4.A', 'IN:B.P-X4.B', 'X3.Y-X5.A', 'X4.Y-X5.B', 'X5.Y-OUT:Y.P']));
-  assert.ok(five.passed && five.metrics.parts === 5 && five.stars === 1, 'H3: two detectors on NOTs + a collector: 5 parts, ★');
+  assert.ok(five.passed && five.metrics.parts === 5 && five.stars === 2, 'H3: two detectors on NOTs + a collector: 5 parts, ★★');
   const nand = run('gate-5', circ([['X1', 'NAND']], ['IN:A.P-X1.A', 'IN:B.P-X1.B', 'X1.Y-OUT:Y.P'])).rows;
   assert.ok(nand.filter(r => r.inputs.A === 1).every(r => r.actual.Y === 1 - r.inputs.B), 'H3: at A=1, 与非(A, B) = 非B');
   assert.ok(nand.filter(r => r.inputs.B === 1).every(r => r.actual.Y === 1 - r.inputs.A), 'H3: at B=1, 与非(A, B) = 非A');
@@ -697,7 +697,7 @@ test('hint steps: alu-4 claims hold and the hinted circuit gets ★★★', () =
   const ws = ['IN:A1.P-X1.A', 'IN:B1.P-X1.B', 'IN:A1.P-X2.A', 'IN:B0.P-X2.B', 'IN:A0.P-X3.A', 'IN:B1.P-X3.B', 'IN:A0.P-X4.A', 'IN:B0.P-X4.B',
     'X4.Y-OUT:P0.P', 'X2.Y-X5.A', 'X3.Y-X5.B', 'X5.S-OUT:P1.P'];
   const twoHA = run('alu-4', circ(ands.concat([['X6', 'HA']]), ws.concat(['X1.Y-X6.A', 'X5.C-X6.B', 'X6.S-OUT:P2.P', 'X6.C-OUT:P3.P'])));
-  assert.ok(twoHA.passed && twoHA.stars === 1, 'H3: a second HA for the high column passes with one star');
+  assert.ok(twoHA.passed && twoHA.stars === 2, 'H3: a second HA for the high column passes with two stars');
   // H3: P3 is 1 on one row only (3 × 3), and the first HA's carry is 1 there and nowhere else
   const lv = L('alu-4');
   const p3 = lv.tests.filter(t => t.expected.P3 === 1);
@@ -720,7 +720,7 @@ test('hint steps: alu-5 claims hold and the hinted circuit gets ★★★', () =
   const add4 = run('alu-5', circ(parts.concat([['X9', 'ADD4']]), pp.concat(['X1.Y-OUT:P0.P',
     'X2.Y-X9.A0', 'X3.Y-X9.A1', 'X4.Y-X9.A2', 'X5.Y-X9.B0', 'X6.Y-X9.B1', 'X7.Y-X9.B2', 'X8.Y-X9.B3',
     'X9.S0-OUT:P1.P', 'X9.S1-OUT:P2.P', 'X9.S2-OUT:P3.P', 'X9.S3-OUT:P4.P', 'X9.COUT-OUT:P5.P'])));
-  assert.ok(add4.passed && add4.stars === 1, 'H3: the two rows into one ADD4 pass with one star');
+  assert.ok(add4.passed && add4.stars === 2, 'H3: the two rows into one ADD4 pass with two stars');
   // H3: the columns P1 and P4 add two numbers, P2 and P3 three (two partial products and the carry)
   const cols = [0, 1, 2, 3, 4].map(c => [0, 1, 2, 3].filter(i => i === c).length + [0, 1, 2, 3].filter(i => i + 1 === c).length);
   assert.deepEqual(cols, [1, 2, 2, 2, 1], 'partial products per column P0 … P4');
@@ -739,7 +739,7 @@ test('hint steps: alu-6 claims hold and the hinted circuit gets ★★★', () =
   const half = [['X1', 'XOR'], ['X2', 'FA'], ['X4', 'MUX'], ['X5', 'AND']];
   const slow = run('alu-6', circ(half.concat([['X6', 'AND'], ['X7', 'OR'], ['X3', 'MUX']]), arith.concat([
     'IN:A.P-X6.A', 'IN:B.P-X6.B', 'IN:A.P-X7.A', 'IN:B.P-X7.B', 'X6.Y-X3.A', 'X7.Y-X3.B', 'IN:F0.P-X3.S', 'X3.Y-X4.A'])));
-  assert.ok(slow.passed && slow.stars === 1, 'H3: AND, OR and a MUX for the logic half pass with one star');
+  assert.ok(slow.passed && slow.stars === 2, 'H3: AND, OR and a MUX for the logic half pass with two stars');
   const MAJ = (a, b, c) => SPICE.LIB.MAJ.eval([a, b, c])[0];
   for (const [a, b] of [[0, 0], [0, 1], [1, 0], [1, 1]]) {
     assert.equal(MAJ(a, b, 0), a & b, 'MAJ(A, B, 0) = A 且 B');
@@ -849,7 +849,7 @@ test('hint steps: seq-5 claims hold and the hinted circuit gets ★★★', () =
     'X1.Q1-X7.A', 'X1.Q0-X7.B', 'X7.S-X3.A', 'X1.Q2-X8.A', 'X7.C-X8.B', 'X8.S-X4.A', 'X1.Q3-X9.A', 'X8.C-X9.B', s3 + '-X5.A'])));
   const ref = plus1('XOR', 'X9.Y');
   assert.ok(ref.stars === 3 && ref.metrics.parts === 9, 'H3: NOT, HA, HA, XOR with Q0 as the first carry: 9 parts, ★★★');
-  assert.equal(plus1('HA', 'X9.S').stars, 1, 'H3: a third HA in place of the XOR costs one more: one star, so the hint names the XOR');
+  assert.equal(plus1('HA', 'X9.S').stars, 2, 'H3: a third HA in place of the XOR costs one more: two stars, so the hint names the XOR');
 });
 
 test('hint steps: seq-6 claims hold and the hinted circuit gets ★★★', () => {

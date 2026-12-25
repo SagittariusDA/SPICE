@@ -25,7 +25,7 @@ module.exports = function (SPICE) {
     const P = (r, c) => [comp('R1', 'R', 300, 180, r), comp('C1', 'C', 300, 420, c), comp('X1', 'INV', 600, 300)];
     const ref = ['R1.1-VDD.P', 'R1.2-C1.1', 'C1.2-GND.P', 'R1.2-X1.A', 'X1.Y-OUT:RST.P'];
     all['spi-4'] = [
-      { name: 'R and C swapped, with two inverters', stars: 1, circuit: circuit([comp('C1', 'C', 260, 180, 2.2e-9), comp('R1', 'R', 260, 420, 100e3), comp('X1', 'INV', 460, 300), comp('X2', 'INV', 680, 300)], ['C1.1-VDD.P', 'C1.2-R1.1', 'R1.2-GND.P', 'C1.2-X1.A', 'X1.Y-X2.A', 'X2.Y-OUT:RST.P']) },
+      { name: 'R and C swapped, with two inverters', stars: 2, circuit: circuit([comp('C1', 'C', 260, 180, 2.2e-9), comp('R1', 'R', 260, 420, 100e3), comp('X1', 'INV', 460, 300), comp('X2', 'INV', 680, 300)], ['C1.1-VDD.P', 'C1.2-R1.1', 'R1.2-GND.P', 'C1.2-X1.A', 'X1.Y-X2.A', 'X2.Y-OUT:RST.P']) },
       { name: 'a big capacitor (10k, 22n)', stars: 2, circuit: circuit(P(10e3, 22e-9), ref) },
       { name: 'no resistor: an inverter with its input on GND charges the capacitor (68n; found by the search)', stars: 2, circuit: circuit([comp('X1', 'INV', 300, 220), comp('C1', 'C', 460, 400, 68e-9), comp('X2', 'INV', 640, 300)], ['X1.A-GND.P', 'X1.Y-C1.1', 'C1.2-GND.P', 'X1.Y-X2.A', 'X2.Y-OUT:RST.P']) },
     ];

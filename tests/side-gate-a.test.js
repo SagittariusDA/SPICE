@@ -49,14 +49,14 @@ const PAR = {
 const SLOPPY = {
   'gate-1s1': [1, circ([['X1', 'NOT'], ['X2', 'NOT'], ['X3', 'NOT']],
     ['IN:A.P-X1.A', 'X1.Y-OUT:Z.P', 'IN:A.P-X2.A', 'X2.Y-X3.A', 'X3.Y-OUT:Y.P'])],
-  'gate-1s2': [1, circ([['X1', 'NOT'], ['X2', 'NOT']], ['IN:A.P-X1.A', 'X1.Y-X0.A', 'IN:A.P-X2.A', 'X2.Y-OUT:Z.P'])],
+  'gate-1s2': [2, circ([['X1', 'NOT'], ['X2', 'NOT']], ['IN:A.P-X1.A', 'X1.Y-X0.A', 'IN:A.P-X2.A', 'X2.Y-OUT:Z.P'])],
   'gate-2s1': [1, circ([['X1', 'AND'], ['X2', 'AND'], ['X3', 'NOT'], ['X4', 'NOT']],
     ['IN:A.P-X1.A', 'IN:E.P-X1.B', 'X1.Y-X3.A', 'X3.Y-X4.A', 'X4.Y-OUT:Y.P', 'IN:B.P-X2.A', 'IN:E.P-X2.B', 'X2.Y-OUT:Z.P'])],
   'gate-2s2': [2, circ([['X1', 'AND'], ['X2', 'AND'], ['X3', 'AND']],
     ['IN:A.P-X1.A', 'IN:B.P-X1.B', 'X1.Y-X2.A', 'IN:C.P-X2.B', 'X2.Y-X3.A', 'IN:D.P-X3.B', 'X3.Y-OUT:Y.P'])],
-  'gate-3s1': [1, circ([['X1', 'OR'], ['X2', 'OR'], ['X3', 'OR']],
+  'gate-3s1': [2, circ([['X1', 'OR'], ['X2', 'OR'], ['X3', 'OR']],
     ['IN:A.P-X1.A', 'IN:B.P-X1.B', 'IN:B.P-X2.A', 'IN:C.P-X2.B', 'X1.Y-X3.A', 'X2.Y-X3.B', 'X3.Y-OUT:Y.P'])],
-  'gate-3s2': [1, circ([['X1', 'AND'], ['X2', 'AND'], ['X3', 'OR']],
+  'gate-3s2': [2, circ([['X1', 'AND'], ['X2', 'AND'], ['X3', 'OR']],
     ['IN:A.P-X1.A', 'IN:E.P-X1.B', 'IN:B.P-X2.A', 'IN:E.P-X2.B', 'X1.Y-X3.A', 'X2.Y-X3.B', 'X3.Y-OUT:Y.P'])],
   'gate-4s1': [1, circ([['X1', 'NOR'], ['X2', 'NOR']],
     ['IN:A.P-X1.A', 'IN:B.P-X1.B', 'X1.Y-OUT:Y.P', 'X1.Y-X2.A', 'X1.Y-X2.B', 'X2.Y-OUT:Z.P'])],
@@ -324,7 +324,7 @@ test('gate-a claims: gate-1s2', () => {
   says('gate-1s2', 2, /再放一个非门，把 A 变成 非 A，送进焊死的那个非门/);
   assert.ok(rowsOK(run('gate-1s2', circ([['X1', 'NOT']], ['IN:A.P-X1.A', 'X1.Y-X0.A'])), 'Y'), 'H2: Y = A on every row');
   says('gate-1s2', 3, /给灯 Z 再放一个非门也能过关，可只有一颗星；三星只用一个零件/);
-  assert.equal(run('gate-1s2', SLOPPY['gate-1s2'][1]).stars, 1);
+  assert.equal(run('gate-1s2', SLOPPY['gate-1s2'][1]).stars, 2);
   assert.equal(run('gate-1s2', L('gate-1s2').solution).stars, 3, 'the step: Z off the same NOT, ★★★');
   assert.ok(run('gate-1s2', L('gate-1s2').wrong[1].circuit).rows.some(r => /接在了一起/.test(r.message)), 'A straight on Y is refused');
 });
@@ -378,7 +378,7 @@ test('gate-a claims: gate-3s2', () => {
   says('gate-3s2', 2, /两路用或门合起来，就能过关/);
   says('gate-3s2', 3, /这样要 3 个零件，只有一颗星；三星只要 2 个/);
   const two = run('gate-3s2', SLOPPY['gate-3s2'][1]);
-  assert.ok(two.passed && two.metrics.parts === 3 && two.stars === 1, 'H2/H3: two ANDs and an OR pass, 3 parts, ★');
+  assert.ok(two.passed && two.metrics.parts === 3 && two.stars === 2, 'H2/H3: two ANDs and an OR pass, 3 parts, ★★');
   assert.equal(PAR['gate-3s2'].parts, 2);
   assert.equal(run('gate-3s2', lv.solution).stars, 3, 'the step: OR first, one AND with E, ★★★');
 });

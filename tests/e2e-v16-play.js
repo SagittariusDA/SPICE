@@ -261,7 +261,7 @@ async function task() {
         const a = await panel(o); await put(o, 'solution'); const b = await panel(o);
         check(a.kids.join() === 'brief,goal,an-goals,truth' && a.goal === a.level && a.rows === a.n, id + ' ' + size.name + ': brief, goal, star lines and sheet in order', a);
         check(a.client && a.client === a.wantClient && a.brief && a.brief === a.wantBrief, id + ' ' + size.name + ': the client and brief match the level', a);
-        check(a.stars.join() === '2,3' && a.words.join() === a.par.join() && a.now.join() === a.want.join(), id + ' ' + size.name + ': 「★★ ' + a.words[0] + '」 「★★★ ' + a.words[1] + '」, now ' + a.now[0], a);
+        check(a.stars.join() === '1,1' && a.words.join() === a.par.join() && a.now.join() === a.want.join(), id + ' ' + size.name + ': 「★ ' + a.words[0] + '」 「★ ' + a.words[1] + '」, now ' + a.now[0], a);
         check(b.now.join() === b.want.join() && !b.over.includes(true), id + ' ' + size.name + ': with the reference 「' + b.now.join('」 「') + '」, both green', b);
       }
       // 「现在」 follows every edit

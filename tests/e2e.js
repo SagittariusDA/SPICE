@@ -1170,7 +1170,7 @@ async function round4(browser) {
   const press = (page, touchy, sel) => touchy ? page.tap(sel) : page.click(sel);
   const inView = (r, vp) => !!r && r.x >= -0.5 && r.y >= -0.5 && r.x + r.w <= vp[0] + 0.5 && r.y + r.h <= vp[1] + 0.5;
 
-  section('r4 R-3: a ★★★ row never shows a green ✓ while ★★ is missed (every combination of the star rules)');
+  section('r4 R-3: independent scoring and result rows for all combinations of both targets');
   {
     const { ctx, page, problems } = await openCtx(browser, 1440, 900, 0, 'r4-ticks');
     try {
@@ -1185,46 +1185,42 @@ async function round4(browser) {
       const rp = await dbg(page, () => SPICE.LIB.R.pins.map(p => p.name));
       const P = ['M1.S VDD.P', 'M1.G IN:A.P', 'M1.D OUT:Y.P'], N = ['M2.D OUT:Y.P', 'M2.G IN:A.P', 'M2.S GND.P'], N3 = ['M3.D OUT:Y.P', 'M3.G IN:A.P', 'M3.S GND.P'];
       const RW = ['R1.' + rp[0] + ' VDD.P', 'R1.' + rp[1] + ' OUT:Y.P'];
-      // [label, level, circuit, ★★ within, ★★★ within]
+      // [label, level, circuit, first within, second within]
       const cases = [
-        ['gate: ★★ within, ★★★ within', 'add-2', null, true, true],
-        ['gate: ★★ within, ★★★ over (gate-6 XOR+NOT)', 'gate-6', g6, true, false],
-        ['gate: ★★ over, ★★★ within (add-2 XOR, XOR, MAJ: desktop F4)', 'add-2', xxm, false, true],
-        ['gate: ★★ over, ★★★ over', 'add-2', slow, false, false],
-        ['switch: ★★ within, ★★★ within', 'mos-4', null, true, true],
-        ['switch: ★★ within, ★★★ over (resistor pull-up)', 'mos-4', mk([['R1', 'R', 190], ['M2', 'NMOS', 410]], RW.concat(N)), true, false],
-        ['switch: ★★ over, ★★★ within (a spare transistor)', 'mos-4', mk([['M1', 'PMOS', 190], ['M2', 'NMOS', 410], ['M3', 'NMOS', 410]], P.concat(N, N3)), false, true],
-        ['switch: ★★ over, ★★★ over', 'mos-4', mk([['R1', 'R', 190], ['M2', 'NMOS', 410], ['M3', 'NMOS', 410]], RW.concat(N, N3)), false, false],
+        ['gate: first within, second within', 'add-2', null, true, true],
+        ['gate: first within, second over (gate-6 XOR+NOT)', 'gate-6', g6, true, false],
+        ['gate: first over, second within (add-2 XOR, XOR, MAJ: desktop F4)', 'add-2', xxm, false, true],
+        ['gate: first over, second over', 'add-2', slow, false, false],
+        ['switch: first within, second within', 'mos-4', null, true, true],
+        ['switch: first within, second over (resistor pull-up)', 'mos-4', mk([['R1', 'R', 190], ['M2', 'NMOS', 410]], RW.concat(N)), true, false],
+        ['switch: first over, second within (a spare transistor)', 'mos-4', mk([['M1', 'PMOS', 190], ['M2', 'NMOS', 410], ['M3', 'NMOS', 410]], P.concat(N, N3)), false, true],
+        ['switch: first over, second over', 'mos-4', mk([['R1', 'R', 190], ['M2', 'NMOS', 410], ['M3', 'NMOS', 410]], RW.concat(N, N3)), false, false],
       ];
-      for (const [label, id, circuit, two, three] of cases) {
+      for (const [label, id, circuit, first, second] of cases) {
         const res = await runWith(page, id, circuit);
-        const want = !two ? 1 : !three ? 2 : 3;
-        const rows = await page.$$eval('[data-testid=result-pass] .res-tbl tbody tr', trs => trs.map(t => {
-          const c = t.lastElementChild, lab = t.firstElementChild.textContent;
-          return { star: /★★★/.test(lab) ? 3 : /★★/.test(lab) ? 2 : 0, cls: c.className, text: c.textContent, color: getComputedStyle(c).color };
-        }));
-        const r2 = rows.find(r => r.star === 2), r3 = rows.find(r => r.star === 3);
-        const green = rows.filter(r => r.star && /\bok\b/.test(r.cls)).length;
+        const want = 1 + Number(first) + Number(second);
+        const rows = await page.$$eval('[data-testid=result-pass] .res-tbl tbody tr', trs => trs.map(t => ({
+          key: t.dataset.row, stars: (t.firstElementChild.textContent.match(/★/g) || []).length,
+          cls: t.lastElementChild.className, text: t.lastElementChild.textContent
+        })).filter(r => r.stars));
         check(res.passed && res.stars === want, label + ': ' + want + ' star(s)', res);
         check(await litStars(page) === want, label + ': the card lights ' + want + ' star(s)');
-        check(green === want - 1, label + ': green ✓ on star rows = stars won beyond the first (' + (want - 1) + ')', rows);
-        check(/\bok\b/.test(r2.cls) === two && (two || /还能更好/.test(r2.text)), label + ': the ★★ row says ' + (two ? '✓' : '还能更好'), r2);
-        if (!three) check(/\bno\b/.test(r3.cls) && /还能更好/.test(r3.text), label + ': the ★★★ row says 还能更好', r3);
-        else if (two) check(/\bok\b/.test(r3.cls) && r3.text === '✓', label + ': the ★★★ row has its green ✓', r3);
-        else {
-          const muted = await dbg(page, () => { const e = document.createElement('span'); e.className = 'muted'; document.body.appendChild(e); const c = getComputedStyle(e).color; e.remove(); return c; });
-          check(/\bwait\b/.test(r3.cls) && !/\bok\b/.test(r3.cls) && /✓/.test(r3.text) && /先达成 ★★/.test(r3.text) && r3.color === muted,
-            label + ': the ★★★ row shows a grey ✓ with 「先达成 ★★」', r3);
-          if (id === 'add-2') { await sleep(450); await shot(page, 'r4-ticks-add2-xor-xor-maj'); }
-        }
+        check(rows.length === 2 && rows.every(r => r.stars === 1), label + ': each bonus row is worth one star', rows);
+        const keys = id === 'mos-4' ? ['parts', 'staticRows'] : ['cost', 'delay'];
+        [first, second].forEach((met, i) => {
+          const row = rows.find(r => r.key === keys[i]);
+          check(row && (met ? /\bok\b/.test(row.cls) && row.text === '✓' : /\bno\b/.test(row.cls) && /还能更好/.test(row.text)),
+            label + ': ' + keys[i] + ' earned independently', row);
+        });
+        if (!first && second && id === 'add-2') { await sleep(450); await shot(page, 'r4-ticks-add2-xor-xor-maj'); }
       }
-      // the same row on a phone: the reason fits the card
+      // The delay bonus fits on a phone, even when cost is over.
       await page.setViewportSize({ width: 390, height: 844 });
       await runWith(page, 'add-2', xxm);
-      const cell = await domRect(page, '[data-testid=result-pass] .res-tbl td.wait');
+      const cell = await domRect(page, '[data-testid=result-pass] .res-tbl [data-row=delay] td.ok');
       const cardR = await domRect(page, '[data-testid=result-pass] .res-card');
       check(cell && cardR && cell.x >= cardR.x && cell.x + cell.w <= cardR.x + cardR.w + 0.5 && await dbg(page, () => { const c = document.querySelector('.res-card'); return c.scrollWidth <= c.clientWidth + 1; }),
-        '390×844: the grey ✓ and its reason stay inside the card (no sideways scroll)', { cell, cardR });
+        '390×844: the earned delay ✓ stays inside the card (no sideways scroll)', { cell, cardR });
       await sleep(450);
       await shot(page, 'r4-ticks-add2-phone');
     } catch (e) { check(false, 'r4 ticks threw', String(e && e.stack || e)); }

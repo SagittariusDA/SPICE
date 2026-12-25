@@ -163,6 +163,23 @@
     if (out.seen.epilogue && last && !out.done[last.id] && !introSeen) delete out.seen.epilogue;
     return out;
   }
+  // Older saves missed the second bonus when only that target was met. Only the
+  // recorded winning run is evidence. Never regrade a draft or lower a best score.
+  function restoreMissedStars() {
+    let changed = false;
+    for (const level of levels()) {
+      const record = S.save.done[level.id];
+      if (!record || record.stars !== 1 || !record.metrics) continue;
+      const m = record.metrics, p = SPICE.Stars.parOf(level), keys = SPICE.Stars.keys(level);
+      if (!p || !keys.every(k => Number.isFinite(m[k]) && m[k] >= 0 && Number.isFinite(p[k]))) continue;
+      const [a, b] = keys;
+      if (!SPICE.Stars.meets(a, m[a], p[a]) && SPICE.Stars.meets(b, m[b], p[b])) {
+        record.stars = 2;
+        changed = true;
+      }
+    }
+    if (changed) persist();
+  }
   function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S.save)); } catch (e) { /* storage full / private */ } }
   // a main level is open when it is the first one or the main level before it is passed; a side level when its
   // home is passed. ?unlockall=1 opens everything.
@@ -1439,8 +1456,8 @@
       h('div', { class: 'sec-h' }, h('span', { class: 'pad amber' }), tx('ui.goal.title')),
       h('div', { class: 'stars-goal' },
         h('div', { class: 'row', html: starSvg(true) + '<span>' + esc(tx('ui.goal.pass')) + '</span>' }),
-        h('div', { class: 'row', html: starSvg(true) + starSvg(true) + '<span>' + esc(g2) + '</span>' }),
-        h('div', { class: 'row', html: starSvg(true) + starSvg(true) + starSvg(true) + '<span>' + esc(g3) + '</span>' })));
+        h('div', { class: 'row', html: starSvg(true) + '<span>' + esc(g2) + '</span>' }),
+        h('div', { class: 'row', html: starSvg(true) + '<span>' + esc(g3) + '</span>' })));
   }
   // What the chips cover at the top and the bottom of the canvas → the editor fits the board between them
   // (Editor.setInsets). The bottom figure does not follow the status line as it wraps and unwraps (the
@@ -3229,28 +3246,16 @@
     const sw = lvl.mode === 'switch';
     const m = res.metrics || {}, p = res.par || {};
     const rowsDef = isAnalog(lvl) ? UA.resultRows() : isStage(lvl) ? UST.resultRows(lvl) : sw
-      ? [['parts', tx('ui.result.parts'), '★★'], ['transistors', tx('ui.result.transistors'), ''], ['staticRows', tx('ui.result.leakRows'), '★★★']]
-      : [['parts', tx('ui.result.parts'), ''], ['cost', tx('ui.result.cost'), '★★'], ['delay', tx('ui.result.delay'), '★★★']];
-    // the ★★★ row counts only once ★★ is won (logic.js starsFor): while the ★★ row is over the standard, a ★★★
-    // row that is within it shows a grey tick and 「先达成 ★★」, so it does not look like an earned star
-    const within = k => m[k] != null && p[k] != null && m[k] <= p[k];
-    const twoKey = (rowsDef.find(r => r[2] === '★★') || [])[0];
-    const twoMissed = !!twoKey && m[twoKey] != null && p[twoKey] != null && !within(twoKey);
+      ? [['parts', tx('ui.result.parts'), '★'], ['transistors', tx('ui.result.transistors'), ''], ['staticRows', tx('ui.result.leakRows'), '★']]
+      : [['parts', tx('ui.result.parts'), ''], ['cost', tx('ui.result.cost'), '★'], ['delay', tx('ui.result.delay'), '★']];
     const tbl = h('table', { class: 'res-tbl' },
       h('thead', null, h('tr', null, h('th', { text: tx('ui.result.metric') }), h('th', { class: 'n', text: tx('ui.result.yours') }), h('th', { class: 'n', text: tx('ui.result.par') }), h('th', { class: 'n', text: '' }))),
       h('tbody', null, rowsDef.map(([k, label, star, say]) => {   // say: how a number of the row is written (v1.6: watts)
         const mv = m[k], pv = p[k], num = say || String;
         const has = mv != null && pv != null;
-        const ok = has && mv <= pv;
-        if (ok && star === '★★★' && twoMissed) {
-          return h('tr', { 'data-row': k }, 
-            h('td', null, label, h('span', { class: 'muted', style: { fontSize: '12px', marginLeft: '6px' }, text: star })),
-            h('td', { class: 'n', text: num(mv) }),
-            h('td', { class: 'n', text: num(pv) }),
-            h('td', { class: 'n wait' }, '✓', h('span', { class: 'why', text: tx('ui.result.needTwo') })));
-        }
+        const ok = has && SPICE.Stars.meets(k, mv, pv);
         return h('tr', { 'data-row': k },
-          h('td', null, label, star ? h('span', { class: 'muted', style: { fontSize: '12px', marginLeft: '6px' }, text: star }) : null),
+          h('td', null, label, star ? h('span', { class: ok ? 'amber' : 'muted', style: { fontSize: '12px', marginLeft: '6px' }, text: star }) : null),
           h('td', { class: 'n', text: mv == null ? '—' : num(mv) }),
           h('td', { class: 'n', text: pv == null ? '—' : num(pv) }),
           // only a row that carries a star asks for more: 零件数 in gate mode (and 晶体管 in switch mode) is
@@ -5335,6 +5340,7 @@
     S.started = true;
     S.app = appEl || document.getElementById('app');
     S.save = loadSave();
+    restoreMissedStars();
     SPICE.Display.configure(S.save.settings);
     Sound.mix();
     // the language: ?lang= (tests), the player's choice, the browser's languages, Chinese (I18N.init)

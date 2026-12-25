@@ -367,7 +367,7 @@ test('side add: add-1s1 hint claims hold and the hinted circuit gets ★★★; 
   assert.ok(ref.stars === 3 && ref.metrics.parts === 1, 'H3: 1 part, ★★★');
   // sloppy but correct: a second HA for the other digit passes with ★
   const two = run('add-1s1', circ([['X1', 'HA'], ['X2', 'HA']], ['IN:A.P-X1.A', 'IN:B.P-X1.B', 'X1.C-OUT:N1.P', 'IN:A.P-X2.A', 'IN:B.P-X2.B', 'X2.S-OUT:N0.P']));
-  assert.ok(two.passed && two.stars === 1, 'two HAs pass with ★');
+  assert.ok(two.passed && two.stars === 2, 'two HAs pass with ★★');
 });
 
 test('side add: add-1s2 hint claims hold and the hinted circuit gets ★★★; sloppy circuits get fewer stars', () => {
@@ -440,7 +440,7 @@ test('side add: add-2s2 hint claims hold and the hinted circuit gets ★★★; 
   const fa = ['IN:A.P-X1.A', 'IN:B.P-X1.B', 'IN:C.P-X1.CIN', 'X1.COUT-OUT:T.P'];
   // H3: Q from the three switches (two ANDs) passes with only ★
   const own = run('add-2s2', circ([['X1', 'FA'], ['X2', 'AND'], ['X3', 'AND']], fa.concat(['IN:A.P-X2.A', 'IN:B.P-X2.B', 'X2.Y-X3.A', 'IN:C.P-X3.B', 'X3.Y-OUT:Q.P'])));
-  assert.ok(own.passed && own.stars === 1, 'H3: Q from the three switches passes with ★');
+  assert.ok(own.passed && own.stars === 2, 'H3: Q from the three switches passes with ★★');
   // the step: one more gate on the FA's two outputs, 2 parts: ★★★
   const step = run('add-2s2', circ([['X1', 'FA'], ['X2', 'AND']], fa.concat(['X1.S-X2.A', 'X1.COUT-X2.B', 'X2.Y-OUT:Q.P'])));
   assert.ok(step.stars === 3 && step.metrics.parts === 2, 'H3: S and COUT into the AND: 2 parts, ★★★');

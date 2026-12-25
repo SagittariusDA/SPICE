@@ -658,7 +658,7 @@
   function judge(level, work) {
     const m = machine(level), r = m.judge(level, m.clean(level, work)), par = level.par;
     r.passed = !!r.passed;
-    r.stars = !r.passed ? 0 : !par || r.metrics.size > par.size ? 1 : r.metrics.speed > par.speed ? 2 : 3;
+    r.stars = SPICE.Stars.count(level, r.passed, r.metrics, par);
     return r;
   }
   function stars(level) {

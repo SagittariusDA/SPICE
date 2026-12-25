@@ -687,8 +687,7 @@
   // ------------------------------------------------------------------ the verdicts: { passed, stars, message, at, metrics, rows }
   // at = { block, row, slot } of the card that is wrong, or { row, beat } of the picture that shows what went wrong
   const verdict = (level, metrics, rows, message) => {
-    const p = level.par || metrics, two = metrics.size <= p.size;
-    return { passed: true, stars: 1 + (two ? 1 : 0) + (two && metrics.speed <= p.speed ? 1 : 0), message, at: null, metrics, rows };
+    return { passed: true, stars: SPICE.Stars.count(level, true, metrics, level.par), message, at: null, metrics, rows };
   };
   const refuse = (rows, message, at) => ({ passed: false, stars: 0, message, at: at || null, metrics: null, rows });
 

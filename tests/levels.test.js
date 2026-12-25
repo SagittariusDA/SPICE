@@ -134,7 +134,7 @@ const PAR = {
   'seq-2': { parts: 4, cost: 9, delay: 6 },    // SR, two AND, NOT: S = D 且 E, R = 非D 且 E
   'seq-3': { parts: 3, cost: 9, delay: 9 },    // two DLATCH and a NOT on the master
   'seq-4': { parts: 8, cost: 48, delay: 9 },   // four DFF, four MUX
-  'seq-5': { parts: 9, cost: 76, delay: 18 },  // REG4, NOT, HA, HA, XOR, MUX per bit; ADD4 (97) or a third HA (77) → ★
+  'seq-5': { parts: 9, cost: 76, delay: 18 },  // REG4, NOT, HA, HA, XOR, MUX per bit; ADD4 (97) → ★, a third HA (77) → ★★
   'seq-6': { parts: 9, cost: 111, delay: 9 },  // two REG4, write decode, MUX per bit
   'seq-7': { parts: 10, cost: 178, delay: 31 } // ALU4, MUX per bit, REG4, OR on its LD, zero detector of OR, OR, NOR
 };
@@ -1042,7 +1042,7 @@ test('analog levels (v1.6): every mistake is told what the design says; every ot
   // a third part that does nothing: inside the power, over the parts → ★
   const more = SPICE.cloneCircuit(c2.solution);
   more.comps.push({ id: 'R3', type: 'R', x: 700, y: 200, value: 10e3 });
-  assert.deepEqual(by(more), [1, false, true], 'the power counts only once the parts do');
+  assert.deepEqual(by(more), [2, false, true], 'power earns its own star even with an extra part');
 });
 
 test('design intent: star thresholds reward the intended optimisations', NEED_LOGIC, () => {

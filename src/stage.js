@@ -55,6 +55,7 @@
   // Under Node one require of logic.js gives the engines too; the page and the tests' assemble() load the files one by one.
   if (typeof module !== 'undefined' && module.exports) {
     if (typeof require === 'function') {
+      if (!SPICE.Stars) require('./logic.js');
       const fs = require('fs'), path = require('path'), dir = path.join(__dirname, 'stages');
       if (fs.existsSync(dir)) fs.readdirSync(dir).filter((f) => /-engine\.js$/.test(f)).sort().forEach((f) => require(path.join(dir, f)));
     }

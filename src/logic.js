@@ -2429,16 +2429,21 @@
     return Object.assign({}, par);
   }
 
+  // A passing run earns one star, plus one per target reached on that same run.
+  function starKeys(level) {
+    if (level.mode === 'stage') return ['size', 'speed'];
+    if (isAnalog(level)) return ['parts', 'power'];
+    return level.mode === 'switch' ? ['parts', 'staticRows'] : ['cost', 'delay'];
+  }
+  function meets(key, value, limit) {
+    return value != null && limit != null && value <= (key === 'power' ? limit * (1 + 1e-9) : limit);
+  }
   function starsFor(level, passed, m, par) {
     if (!passed) return 0;
     if (!par) return 3;
-    const le = (a, b) => b == null || (a != null && a <= b);
-    if (isAnalog(level)) return !le(m.parts, par.parts) ? 1 : !le(m.power, par.power * (1 + 1e-9)) ? 2 : 3;
-    const gate = level.mode !== 'switch';
-    if (!(gate ? le(m.cost, par.cost) : le(m.parts, par.parts))) return 1;
-    if (!(gate ? le(m.delay, par.delay) : le(m.staticRows, par.staticRows))) return 2;
-    return 3;
+    return 1 + starKeys(level).filter(k => par[k] == null || meets(k, m[k], par[k])).length;
   }
+  SPICE.Stars = { keys: starKeys, meets, count: starsFor, parOf };
 
   function runLevel(level, playerCircuit) {
     if (level.mode === 'stage') return SPICE.Stage.run(level, playerCircuit); // v1.8: not a board of parts (stage.js)

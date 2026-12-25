@@ -226,7 +226,7 @@ test('seq-6: plausible mistakes fail, NOR in the write decoder passes (two cost 
   fails('seq-6', 'WE and CLK swapped', p, swap(w, 'IN:WE.P', 'IN:CLK.P'));
   fails('seq-6', 'word 1 gets no data', p, no(/-X2\.D\d$/));
   passes('seq-6', 'LD0 = 或非(A, 非WE)', [p[0], p[1], comp('X3', 'NOT', 240, 170), comp('X4', 'NOR', 240, 290)].concat(p.slice(4)),
-    no(/X[34]\./).concat(['IN:WE.P-X3.A', 'X3.Y-X4.B', 'IN:A.P-X4.A', 'X4.Y-X1.LD']), 1);
+    no(/X[34]\./).concat(['IN:WE.P-X3.A', 'X3.Y-X4.B', 'IN:A.P-X4.A', 'X4.Y-X1.LD']), 2);
 });
 
 test('seq-7: plausible mistakes fail, other zero detectors pass', () => {

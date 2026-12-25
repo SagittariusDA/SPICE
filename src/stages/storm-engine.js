@@ -18,11 +18,10 @@
   const SPICE = root.SPICE = root.SPICE || {};
   const T = (key, vars) => (SPICE.I18N ? SPICE.I18N.t('fpga.' + key, vars) : 'fpga.' + key + (vars ? ' ' + JSON.stringify(vars) : ''));
   const clone = (v) => JSON.parse(JSON.stringify(v));
-  const starsOf = (level, m) => (m.size <= level.par.size ? (m.speed <= level.par.speed ? 3 : 2) : 1);
   const of = (level) => (level.storm.type === 'gates' ? Gates : Boards);
   const verdict = (level, rows, metrics, say) => {
     const at = rows.findIndex((r) => !r.ok);
-    return { passed: at < 0, stars: at < 0 ? starsOf(level, metrics) : 0, message: at < 0 ? '' : say(rows[at]), at: at < 0 ? null : at, metrics, rows };
+    return { passed: at < 0, stars: SPICE.Stars.count(level, at < 0, metrics, level.par), message: at < 0 ? '' : say(rows[at]), at: at < 0 ? null : at, metrics, rows };
   };
   function lines(text) {
     return String(text).replace(/\r/g, '').replace(/[＝]/g, '=').replace(/[　]/g, ' ').split('\n').map((s, i) => ({ no: i + 1, s: s.replace(/#.*$/, '').trim() })).filter((x) => x.s);

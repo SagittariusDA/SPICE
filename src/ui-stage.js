@@ -68,19 +68,19 @@
       };
     }
 
-    /** The two star lines of 任务: [{ label, limit }] of the engine, ★★ and then ★★★. */
+    /** The two star lines of 任务: [{ label, limit }] of the engine, one star each. */
     const lines = (level) => { const e = Stage.engineOf(level); return (e.stars ? e.stars(level) : []) || []; };
     const words = (s) => (s.limit == null || String(s.label).indexOf(String(s.limit)) >= 0 ? s.label : tx('stage.star', { label: s.label, n: s.limit }));
     function starGoals(level) {
       return h('div', null,
         h('div', { class: 'sec-h' }, h('span', { class: 'pad amber' }), tx('ui.goal.title')),
-        h('div', { class: 'stars-goal' }, [{ label: tx('ui.goal.pass') }].concat(lines(level)).map((s, i) =>
-          h('div', { class: 'row', html: starSvg(true).repeat(i + 1) + '<span>' + esc(words(s)) + '</span>' }))));
+        h('div', { class: 'stars-goal' }, [{ label: tx('ui.goal.pass') }].concat(lines(level)).map(s =>
+          h('div', { class: 'row', html: starSvg(true) + '<span>' + esc(words(s)) + '</span>' }))));
     }
     /** The rows of the result card: [metric, label, star]. */
     function resultRows(level) {
       const names = lines(level).map((s) => s.name || String(s.label).replace(/\s*(≤|不超过|至多|最多).*$/, ''));
-      return [['size', names[0] || tx('stage.size'), '★★'], ['speed', names[1] || tx('stage.speed'), '★★★']];
+      return [['size', names[0] || tx('stage.size'), '★'], ['speed', names[1] || tx('stage.speed'), '★']];
     }
     return { is, editor, starGoals, resultRows };
   }

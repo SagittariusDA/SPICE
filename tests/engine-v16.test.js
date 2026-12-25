@@ -349,9 +349,9 @@ describe('run()', () => {
     near(c1.metrics.power, c1.curve.points.reduce((a, p) => a + p.power, 0) / 19, 1e-15, 'mean');
     near(c1.curve.points[18].power, 81 / 30e3, 1e-9, '9 V over 30 kΩ');
   });
-  it('stars: parts first, then power; a hair above the par still counts as the par', () => {
+  it('stars: independent parts and power; a hair above the par still counts as the par', () => {
     const lv = lvOf('can-1'), at = (par) => A.run(Object.assign({}, lv, { par }), lv.solution).stars, p = A.run(lv, lv.solution).metrics.power;
-    assert.deepEqual([at({ parts: 2, power: p }), at({ parts: 2, power: p * (1 - 1e-6) }), at({ parts: 1, power: 1 }), at({ parts: 9, power: 0 })], [3, 2, 1, 2]);
+    assert.deepEqual([at({ parts: 2, power: p }), at({ parts: 2, power: p * (1 - 1e-6) }), at({ parts: 1, power: 1 }), at({ parts: 9, power: 0 })], [3, 2, 2, 2]);
   });
   it('rounding never decides: a value on the edge of its band passes, a microvolt further does not', () => {
     const lv = lvOf('can-1'), v = A.run(lv, lv.solution).rows[18].actual.OUT;

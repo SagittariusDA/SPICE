@@ -145,7 +145,7 @@
     'ui.result.beats': '拍数',
     'ui.result.titleProgram': '程序通过',
     'ui.result.partFixed': '后面的关卡里，它已经装在板上。',
-    'ui.result.ruleProgram': '★★ 指令不比标准多；★★★ 拍数也不比标准多。',
+    'ui.result.ruleProgram': '通过测试得一星。指令数和拍数分别达标，各加一星。',
 
     // ---------------------------------------------------------------- bus wires on the board
     'editor.bus.width': '粗线接粗线，细线接细线：{a} 是四根一组，{b} 只有一根',
@@ -201,7 +201,7 @@
     'manual.asm.3': '寄存器和数都是四位：0 到 15。15 再加 1 回到 0，0 再减 1 变成 15。',
     'manual.asm.4': 'Z 记着最近一次加、减、与、或的结果是不是 0。搬、收、报、跳都不改它。',
     'manual.asm.5': '会打字的话，也可以在「汇编」里直接写。分号后面是注释，冒号前面是给这一行起的名字，跳转时写名字就行。',
-    'manual.asm.6': '★★ 指令不比标准答案多，★★★ 跑完全部纸带的拍数也不比标准答案多。空行不算指令。',
+    'manual.asm.6': '指令数和跑完全部纸带的拍数各算一星，哪项不超过标准就拿哪颗。空行不算指令。',
   });
   if (typeof module !== 'undefined' && module.exports) module.exports = SPICE;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
