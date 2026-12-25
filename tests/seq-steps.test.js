@@ -80,7 +80,7 @@ test('seq levels: the level files say what the design\'s data says (tools/design
   for (const d of design) {
     const lv = L(d.id);
     for (const f of ['tier', 'num', 'title', 'goal', 'mode', 'sequence', 'clocks', 'inputs', 'outputs', 'palette', 'layout', 'tests', 'unlocks', 'hints', 'tutorial']) {
-      assert.deepEqual(lv[f], d[f], d.id + ' ' + f);
+      assert.deepEqual(f === 'hints' ? lv.hints.slice(0, d.hints.length) : lv[f], d[f], d.id + ' ' + f);
     }
     assert.deepEqual(lv.groups || [], d.groups || [], d.id + ' groups');
     assert.equal(!!lv.rails, !!d.rails, d.id + ' rails');

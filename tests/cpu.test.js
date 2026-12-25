@@ -77,7 +77,7 @@ describe('the seven levels', () => {
     });
     it(l.id + ': goal, hints and bubbles keep to the rules of the text', () => {
       assert.ok(l.goal.length <= 80, l.goal);
-      assert.equal(l.hints.length, 3);
+      assert.equal(l.hints.length, l.num >= 3 ? 6 : 3);
       for (const h of l.hints) assert.ok(h.length <= 100 && !/上一关|前一关|答案|左边|右边|上方|下方/.test(h), h);
       for (const b of l.tutorial) {
         assert.ok(b.text.length <= 60, b.text);

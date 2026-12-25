@@ -50,12 +50,15 @@
     hints: [
       '一个 D 锁存器在 E=1 时一直透明，D 一变 Q 就跟着变。要只在“那一下”取值，得用两个锁存器排成一队，像船闸的两道门。',
       '前一个（主）接 D，后一个（从）接主的 Q，从的 Q 接灯。两道门不能同时开：一个的 E 直接接 CLK，另一个的先过一个非门。',
-      '谁直接接 CLK，谁接非门？CLK=1 时 Q 跟着主走，那时主的门要关上，D 才进不来。3 个零件就能拿三颗星。'
+      '谁直接接 CLK，谁接非门？CLK=1 时 Q 跟着主走，那时主的门要关上，D 才进不来。3 个零件就能拿三颗星。',
+      '把 CLK 停在 0，来回拨 D。这时第一个锁存器应当跟着变，第二个必须守住原来的值。',
+      '把 CLK 拨到 1，两个锁存器就得交换职责。两只 E 脚需要一对互补信号。',
+      '第一个 DLATCH 的 D 接输入，E 接取反的 CLK。它的 Q 送给第二个的 D。第二个 E 直接接 CLK，Q 接灯。'
     ],
     // the first clock: what ↑ and ↓ mean, and that CLK is a button to hold (its tip needs a mouse, a phone has none)
     tutorial: [
-      { text: 'CLK 是时钟。它从 0 变 1 的那一下叫上升沿，表里标着 ↑；从 1 变回 0 标着 ↓。', target: 'truth', until: 'next' },
-      { text: '时钟是个按钮：按住是 1，松开是 0，按一下就是一拍。按一下 CLK 试试。', target: 'input:CLK', until: 'toggled' }
+      { text: 'CLK 是 Clock 的缩写，指时钟信号。从 0 变 1 是上升沿 ↑，从 1 变回 0 是下降沿 ↓。', target: 'truth', until: 'next' },
+      { text: '平时由振荡器自动打拍子。这关先用按钮代替它，按住是 1，松开是 0。按一下 CLK 试试。', target: 'input:CLK', until: 'toggled' }
     ]
   }));
 

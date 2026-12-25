@@ -3,7 +3,7 @@
   "format": "spice-i18n-source",
   "version": 1,
   "lang": "zh-CN",
-  "part": "5/14",
+  "part": "5/15",
   "strings": {
     "mod.b.op.fill#9e7879": { "zh": "画", "where": "现代计算机的屏幕绘制指令" },
     "mod.b.op.clear#7dbe87": { "zh": "擦", "where": "现代计算机的屏幕绘制指令" },

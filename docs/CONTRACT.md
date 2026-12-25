@@ -751,7 +751,7 @@ SPICE.LEVELS = [ {
   solution: { comps:[], wires:[ { id:'w1', a:{comp:'IN:A',pin:'P'}, b:{comp:'OUT:Y',pin:'P'} } ] },
   wrong: [ { why:'什么都没连', circuit:{comps:[],wires:[]} } ],   // ≥ 2, each must fail
   unlocks: null,                              // e.g. 'NAND' (shown on the result screen)
-  hints: ['…','…','…'],                        // 3 hints: idea → method → final nudge (never the full answer)
+  hints: ['…','…','…'],                        // 3 clues or 6 steps with an explicit reference solution at step 6
   tutorial: [ { text:'…', target:'pin:IN:A.P', until:'wired' } ],   // optional step-by-step guide
   dialogueBefore: [ { who:'xiaofu', text:'…' } ],
   dialogueAfter:  [ { who:'delta',  text:'…' } ],
@@ -761,16 +761,17 @@ SPICE.CHARACTERS = { delta:{name:'Δ', title:'前将军', color:'#ffb627'}, xiao
 SPICE.STORY = { title:'SPICE', prologue:[…], tierIntro:{mos:[…],gate:[…],adder:[…]}, tierOutro:{…}, epilogue:[…] };
 ```
 
-**Hints (v1.1):**
-- **Every level** (`tests/levels.test.js`): 3 hints, each at most 100 characters, with no 答案 and no
-  screen-position words. They climb idea → method → final nudge, and none gives the full answer.
-- **The last-hint standard applies to mos-2, mos-3, mos-4, mos-5, gate-1, gate-2, gate-3, gate-4, gate-5, gate-6,
+**Hints**
+- **Every level** (`tests/levels.test.js`): 3 or 6 entries, each at most 100 characters. The first three move from the idea to a method and a nudge.
+  Harder levels have two additional clues, followed by a sixth explanation and the serialized reference solution.
+  The warning and the explicit button appear after the fifth reveal. Viewing or copying an answer never modifies the work or stars.
+- **For the first three clues, the original last-hint standard applies to mos-2, mos-3, mos-4, mos-5, gate-1, gate-2, gate-3, gate-4, gate-5, gate-6,
   gate-7, gate-8, add-1, add-2, add-3, alu-1, alu-2, alu-3, alu-4, alu-5, alu-6, alu-7, seq-1, seq-2, seq-3, seq-4,
-  seq-5, seq-6, seq-7, can-1, can-2, can-3, can-4, can-5, can-6, spi-1, spi-2, spi-3, spi-4 and spi-5**, every level but mos-1
+  seq-5, seq-6, seq-7, can-1, can-2, can-3, can-4, can-5, can-6, spi-1, spi-2, spi-3, spi-4 and spi-5**, the first seven tiers' main levels except mos-1
   (the lead's rule for player request 5; fix-hints brought gate-2, gate-4, gate-5, gate-7, add-2, add-3 and mos-4
   under it, r4-hints the other eight; v1.4 the seven 运算器 levels, `tests/steps/alu.js`; v1.5 the seven 时序与存储器
   levels, `tests/steps/seq.js`; v1.6 the six CANCER levels, `tests/steps/can.js`):
-  - **Hint 3 leaves one real step.** The step must not be printed in any hint, the goal, the tutorial, the
+  - **Hint 3 leaves one real step.** The step must not be printed in the first three hints, the goal, the tutorial, the
     client, the brief, the dialogue before the level, the tier intro, a part's tooltip, or the previous level's
     pass card (its 历史档案 fact, the new part's text and the dialogue after it). A question whose answer is a
     name or formula from hint 1 or 2, or a part's tooltip definition, is a lookup, not a step. For this reason
@@ -780,27 +781,12 @@ SPICE.STORY = { title:'SPICE', prologue:[…], tierIntro:{mos:[…],gate:[…],a
     of the reference and asks for every wire, so it dictates the answer by design. Their tutorial bubbles are left out of the "printed"
     check: the hints serve a player who skipped the bubbles or comes back later. The step must still not be
     printed anywhere else in the list above.
-  - **Hint 3 is still a strong nudge.** A stuck player who has read all three hints should earn ★★★ in a minute
+  - **Hint 3 is still a strong nudge.** A stuck player who has read the first three clues should earn ★★★ in a minute
     or two, without trying many parts.
   - **Regression test:** `tests/hints-steps.test.js` keeps each level's step out of print, checks every hint
     claim in the simulator, and fails when a level is neither under the standard nor a listed exception.
-- **The one exception is mos-1 (接通), the first level.** Its 零件栏 is empty and its reference is one wire, from
-  switch A to lamp Y: with the goal Y = A there is nothing to choose, and the brief (中间缺一根导线) and Δ's line before
-  the level say it outright, so no step can be left. Its hints teach how to wire instead; hint 3 is a how-to (tap one
-  pin, then the other; flip A to check; 「运行测试」). The 说明 sentence on hints (ui.js) has to name this exception to
-  stay true, and should rest on level data that a story text pack cannot change. Proposed wording, in place of the
-  sentence 提示从浅到深，最后一条只指方向，不直接给答案。:
-  `提示从浅到深，最后一条只指方向，不直接给答案。只有第一关「接通」例外：那一关只要接一根导线，它的提示教的是怎么连线。`
-  `tests/hints-steps.test.js` checks that mos-1 is still the first level, titled 接通, with an empty 零件栏 and a
-  reference of one wire.
-  **v1.3 (fix-content):** the side levels add exceptions of their own (§13: an s1 where nothing is left to choose:
-  mos-5s1 验货, gate-5s1 翻转开关, gate-8s1 宽严开关, add-1s1 数到二, add-2s1 数到三), so the sentence (now the string
-  `manual.hints` of `src/i18n/zh-CN.js`) reads
-  `提示从浅到深，最后一条只指方向，不直接给答案。例外是第一关「接通」和几关认识新零件的支线（如「验货」「数到二」「数到三」）：那几关没什么可选，提示教的是怎么接。`
-  The test checks that every level it names is an exception and every exception is mos-1 or an s1.
-  **v1.4:** the 运算器 side levels add alu-1s1 大材小用, alu-2s1 倒计时, alu-3s1 比身高, alu-4s1 平方 and alu-6s1 四种算法
-  (each meets one new chip, `tests/steps/alu.js`); the sentence adds 「大材小用」 to its examples:
-  `…（如「验货」「数到二」「数到三」「大材小用」）：那几关没什么可选，提示教的是怎么接。`
+- **Wiring lessons** such as mos-1 and the first side levels that introduce a new chip may spell out the wiring from the start.
+  The manual explains this exception as well as the opt-in sixth answer.
 - **No screen-position words** (`tests/levels.test.js`, v1.1 f6) in hints, goals and tutorial bubbles (左边 右边 上面
   下面 顶部 底部 旁边 中间的 …): a bubble names the pin or the part (栅极 G, 漏极 D, 源极 S, 地 GND, 电源 VDD, as the board
   labels them). A gate's input pins carry no letter on the board, so a bubble says 「圈出的输入引脚」 (the
@@ -1333,7 +1319,10 @@ Behaviour:
     the part and never begins a wire; a tap only selects it (the value strip says the rest).
   - Tests: `debug.analog()` → `{ rows, printed, scan: { x, line }, volts, message, result: { passed, stars, power, named } }`, `null` on
     any other level; `debug.state().inputs` = what every source gives at the place of the scan bar, in volts and amperes.
-- Persistence: `localStorage['spice.save.v1']` = `{version:1, done:{[id]:{stars, metrics}}, circuits:{[id]: playerCircuit}, seen:{[key]:true}, hints:{[id]: revealedCount}, settings:{sound:true, textSpeed:'normal', master:85, music:55, effects:85, resolution:'auto'}}` (settings since v1.1: see §11). The player's language is `localStorage['spice.lang.v1']` (§14), not part of the save: 清除进度 keeps it. Two sibling keys are not part of the save and survive 清除进度: `spice.text.v1` (an imported story text, §10) and `spice.art.v1` (imported art, §12).
+- Persistence: `localStorage['spice.save.v1']` = `{version:1, done:{[id]:{stars, metrics}}, circuits:{[id]: playerCircuit}, seen:{[key]:true}, hints:{[id]: revealedCount}, hintStats:{total,tiers}, settings:{sound:true, textSpeed:'normal', master:85, music:55, effects:85, resolution:'auto'}}` (settings since v1.1: see §11). The player's language is `localStorage['spice.lang.v1']` (§14), not part of the save: 清除进度 keeps it. Two sibling keys are not part of the save and survive 清除进度: `spice.text.v1` (an imported story text, §10) and `spice.art.v1` (imported art, §12).
+  Each `hintStats.total` and `hintStats.tiers[tierId]` holds `{hints, answers}`. Rebuild from the current levels and saved reveal counts on load, reveal and reset.
+  Include side levels and count a sixth reveal once in both columns. Reopening a panel or copying a reference costs nothing.
+  Only the level selector displays the totals. The hint page shows the current level's step number.
   `hints` (since the v1.1 fixes) = how many hints the player has revealed on each level; a save without it loads as `{}`,
   and a count is read as 0…the level's number of hints (only a finite number counts; any other value reads as 0). `loadSave` normalises what it reads: `done` keeps only entries
   that are objects, with `stars` cut to 0–3 (so the totals never pass 3 a level), anything else is dropped.
@@ -1708,8 +1697,11 @@ built-in text and writes `text/story.zh-CN.json`, pretty-printed; nothing is wri
   hints already seen are still on the card after leaving the level or reloading; 清除进度 forgets them.
   Formula runs in a hint (`与非(A, B)`, `非(非A 且 非B)`, `非B`: an optional operator name + a bracketed group, or 非 + a
   signal name) are rendered in `<span class="nobr">` (white-space: nowrap) so they never break across lines; the hint
-  text stays plain data and `li.textContent` is the hint string. On a board wide enough the open card sits left of the
-  output lamp column (`placeHintCard`, on open / reveal / resize): it covers no lamp at 1440×900 and 1024×768.
+  text stays plain data and `li.textContent` is the hint string. A revealed sixth entry also shows a separate read-only
+  `hint-answer` with the current reference from `toNetlist`. The copy button uses only the editable body.
+  The hint page stays in the right panel. `hint-tab-net` and `hint-tab-hint` switch pages without rebuilding
+  either page or moving the hint over the board. On compact screens these two controls join the top tab row.
+  Testing leaves the selected page available. Invalid editor input takes the player back to that editor.
 - **Part info** (ui.js + editor.js): hover (mouse) on a palette button or a placed part shows a tooltip `part-tip`:
   name, type, and for gate-mode parts `NAND 当量 n · 延迟 n 级` (from `SPICE.LIB[type].cost/delay`). Touch: long-press a
   palette button (the tooltip stays while the finger is down and 3 s after the release), or select a placed part (v1.6: on
@@ -1731,8 +1723,7 @@ built-in text and writes `text/story.zh-CN.json`, pretty-printed; nothing is wri
   place gives even that (seq-6 at 667×375), the strip moves in from its edge, 8 px at a time and 40 at most
   (`--fail-in`), until its buttons pass between two rows;
   placed again after a pan or zoom and on resize. The open card can only swap the side of its buttons. A card whose
-  text does not fit the canvas (class `scrolls`) takes touches so it can be scrolled. While the hint card lies over
-  it, a press on the fail card brings it to the front instead of folding it. Any circuit change still hides it.
+  text does not fit the canvas (class `scrolls`) takes touches so it can be scrolled. Any circuit change hides it.
 - **Pass card and the HUD** (ui.js `showResult` `syncHud`, f6 G8): while the pass card's box meets the HUD's box (a
   narrow phone: the card reaches the corner), the HUD has class `under-card` (`visibility:hidden`); it is back when
   the card closes or no longer reaches it. Nothing in the card moves.
@@ -1875,9 +1866,9 @@ built-in text and writes `text/story.zh-CN.json`, pretty-printed; nothing is wri
 - **Part tooltip and toasts next to a bubble** (ui.js `PartTip.show`, `placeToast`): the tooltip takes the first side
   of its anchor (below, above, right, left, or slid along that side) that keeps clear of the tutorial bubble; when
   none is clear it goes just past the bubble's far edge, nearest to the anchor and not on the anchor (it is never
-  held back: NAND 当量 and 延迟 can be read on every step); only when even that has no room, the old place. A toast on the level
-  screen sits in the canvas area at the lowest place that is clear of the status chips (`live-chip`, `run-chip`,
-  `goal-chip`) and of the tutorial bubble, and moves when the bubble moves; it never reaches the toolbar.
+  held back: NAND 当量 and 延迟 can be read on every step); only when even that has no room, the old place. Deletions use a 44 px row below the visible canvas (`toast-delete`) with a five-second undo. Other notices on the level
+  screen sit in the canvas area at the lowest place that is clear of the status chips (`live-chip`, `run-chip`,
+  `goal-chip`) and of the tutorial bubble, and move when the bubble moves. They stay clear of the toolbar.
 - **Portraits** (`src/portraits.js`, `SPICE.Portraits`): `portrait(who)` → SVG string (`''` when none; keys
   `delta xiaofu rewop latot order`), `titleArt()` → the title-screen SVG; `titleArt({ figure: false })` → its backdrop
   alone (`data-portrait="title-backdrop"`), `titleArt({ backdrop: false })` → Δ alone (`data-portrait="title-figure"`,

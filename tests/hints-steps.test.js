@@ -284,29 +284,21 @@ test('hint steps: every level is under the last-hint standard or a listed except
 });
 
 // r4-hints repair NP-2: the 说明 says that the last hint only points the way, which is untrue for the exceptions unless
-// it names them; it takes CONTRACT §6's sentence. From v1.3 the sentence is the string manual.hints of
-// src/i18n/zh-CN.js; v1.3 fix-content: it names mos-1 and the side levels that meet a new part (s1 exceptions),
-// with examples. Every level it names is an exception, and every exception is mos-1 or an s1 side level.
-test('hint steps: the 说明 names the exceptions (the CONTRACT §6 sentence)', () => {
+// The first three clues still leave a real step. Advanced hints and answers are opt-in.
+test('hint steps: the manual distinguishes wiring lessons and explicit sixth answers', () => {
   const zh = require(path.join(__dirname, '..', 'src', 'i18n', 'zh-CN.js')).I18N_ZH || globalThis.SPICE.I18N_ZH;
-  const ui = require('fs').readFileSync(path.join(__dirname, '..', 'src', 'ui.js'), 'utf8');
-  assert.ok(!/最后一条只指方向/.test(ui), 'ui.js holds no Chinese: the sentence lives in src/i18n/zh-CN.js');
-  const text = zh['manual.hints'];
-  const claim = text.match(/最后一条只指方向[^。]*。([^。]*。)?/);
-  assert.ok(claim, 'manual.hints still says how the hints climb');
-  assert.match(claim[1] || '', /例外是第一关「接通」和几关认识新零件的支线/, 'the sentence names mos-1 and the meet-the-part side levels: ' + text);
-  const named = [...claim[1].matchAll(/「([^」]+)」/g)].map(m => m[1]);
-  for (const t of named) {
-    const lv = SPICE.LEVELS.find(l => l.title === t);
-    assert.ok(lv && lv.id in EXCEPTIONS, '「' + t + '」 named by the 说明 is an exception');
-  }
-  for (const id of Object.keys(EXCEPTIONS)) assert.ok(id === 'mos-1' || L(id).side === 1, id + ' is covered by the sentence (mos-1 or a side level that meets a part)');
+  const manual = zh['manual.hints'];
+  assert.match(manual, /前三条.*思路/);
+  assert.match(manual, /「接通」和「验货」.*接线/);
+  assert.match(manual, /第六条.*完整解法/);
+  assert.match(zh['ui.hint.reveal'], /6.*正确答案/);
+  for (const id of Object.keys(EXCEPTIONS)) assert.ok(id === 'mos-1' || L(id).side === 1, id);
 });
 
 for (const [id, s] of Object.entries(STEPS)) {
   test('hint steps: ' + id + ' leaves the player the step (' + s.step + ')', () => {
-    const hints = L(id).hints;
-    assert.equal(hints.length, 3, id + ' has 3 hints');
+    const hints = L(id).hints.slice(0, 3);
+    assert.equal(hints.length, 3, id + ' has three opening clues');
     hints.forEach((h, i) => {
       for (const re of s.give.concat(s.hintsOnly || [])) assert.ok(!re.test(h), id + ' hint ' + (i + 1) + ' prints the step (' + re + '): ' + h);
     });
@@ -692,7 +684,7 @@ test('hint steps: alu-3 claims hold and the hinted circuit gets ★★★', () =
 
 test('hint steps: alu-4 claims hold and the hinted circuit gets ★★★', () => {
   says('alu-4', 2, /4 个与门算出 A0B0、A1B0、A0B1、A1B1/, /中间一列 A1B0 \+ A0B1 用 HA，本位是 P1/);
-  says('alu-4', 3, /高一列再用一个 HA 加上 A1B1 能过关，只有一颗星/);
+  says('alu-4', 3, /高一列再用一个 HA 加上 A1B1 能过关，延迟达标，能拿两颗星/);
   const ands = [['X1', 'AND'], ['X2', 'AND'], ['X3', 'AND'], ['X4', 'AND'], ['X5', 'HA']];
   const ws = ['IN:A1.P-X1.A', 'IN:B1.P-X1.B', 'IN:A1.P-X2.A', 'IN:B0.P-X2.B', 'IN:A0.P-X3.A', 'IN:B1.P-X3.B', 'IN:A0.P-X4.A', 'IN:B0.P-X4.B',
     'X4.Y-OUT:P0.P', 'X2.Y-X5.A', 'X3.Y-X5.B', 'X5.S-OUT:P1.P'];
@@ -713,7 +705,7 @@ test('hint steps: alu-4 claims hold and the hinted circuit gets ★★★', () =
 
 test('hint steps: alu-5 claims hold and the hinted circuit gets ★★★', () => {
   says('alu-5', 1, /每个部分积用一个与门，一共 8 个/);
-  says('alu-5', 3, /两行部分积塞进一个 ADD4 也能过关，只有一颗星/);
+  says('alu-5', 3, /两行部分积塞进一个 ADD4 也能过关，延迟达标，能拿两颗星/);
   const parts = wiresEach(8, i => [['X' + (i + 1), 'AND']]);
   // X1..X4 = A0..A3 × B0, X5..X8 = A0..A3 × B1
   const pp = wiresEach(4, i => ['IN:A' + i + '.P-X' + (i + 1) + '.A', 'IN:B0.P-X' + (i + 1) + '.B', 'IN:A' + i + '.P-X' + (i + 5) + '.A', 'IN:B1.P-X' + (i + 5) + '.B']);
@@ -733,7 +725,7 @@ test('hint steps: alu-5 claims hold and the hinted circuit gets ★★★', () =
 test('hint steps: alu-6 claims hold and the hinted circuit gets ★★★', () => {
   says('alu-6', 1, /最后用一个 MUX 按 F1 挑出 Y/);
   says('alu-6', 2, /异或门就能当这样一个“取反开关”/, /F1 管得住它/);
-  says('alu-6', 3, /与门、或门再加一个按 F0 挑的 MUX，能过关，只有一颗星/, /有一个三输入的零件，第三个输入接 F0，就能一个顶三个/);
+  says('alu-6', 3, /与门、或门再加一个按 F0 挑的 MUX，能过关，延迟达标，能拿两颗星/, /有一个三输入的零件，第三个输入接 F0，就能一个顶三个/);
   const arith = ['IN:B.P-X1.A', 'IN:F0.P-X1.B', 'IN:A.P-X2.A', 'X1.Y-X2.B', 'IN:CIN.P-X2.CIN', 'X2.S-X4.B', 'IN:F1.P-X4.S', 'X4.Y-OUT:Y.P',
     'X2.COUT-X5.A', 'IN:F1.P-X5.B', 'X5.Y-OUT:COUT.P'];
   const half = [['X1', 'XOR'], ['X2', 'FA'], ['X4', 'MUX'], ['X5', 'AND']];

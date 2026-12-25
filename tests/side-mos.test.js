@@ -354,7 +354,7 @@ const row = (r, ins) => r.rows.find(x => Object.entries(ins).every(([k, v]) => x
 
 test('side mos: mos-2s1 hint claims hold', () => {
   says('mos-2s1', 1, /NMOS 导通时，把 D 所在的节点狠狠拽到 0，电阻拗不过它/);
-  says('mos-2s1', 2, /每盏灯配一只 NMOS 也能过关，只是零件多了，只有一颗星。一只 NMOS 就够三颗星/);
+  says('mos-2s1', 2, /每盏灯配一只 NMOS 也能过关，只是零件多了，能拿两颗星。一只 NMOS 就够三颗星/);
   says('mos-2s1', 3, /能拽到 0 的只有 D 所在的那一个节点/);
   const yOnly = run('mos-2s1', circ([['M1', 'NMOS']], ['M1.G-IN:A.P', 'M1.S-GND.P', 'M1.D-OUT:Y.P']));
   const r1 = row(yOnly, { A: 1 });
@@ -367,7 +367,7 @@ test('side mos: mos-2s1 hint claims hold', () => {
 
 test('side mos: mos-3s1 hint claims hold', () => {
   says('mos-3s1', 1, /PMOS 在栅极 G=0 时导通，把 D 所在的节点接上 VDD，电阻拗不过它/);
-  says('mos-3s1', 2, /每盏灯配一只 PMOS 也能过关，只是零件多了，只有一颗星。一只 PMOS 就够三颗星/);
+  says('mos-3s1', 2, /每盏灯配一只 PMOS 也能过关，只是零件多了，能拿两颗星。一只 PMOS 就够三颗星/);
   says('mos-3s1', 3, /能推上 1 的只有 D 所在的那一个节点/);
   const zOnly = run('mos-3s1', circ([['M1', 'PMOS']], ['M1.G-IN:A.P', 'M1.S-VDD.P', 'M1.D-OUT:Z.P']));
   const r0 = row(zOnly, { A: 0 });

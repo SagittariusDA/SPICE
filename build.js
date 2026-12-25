@@ -40,7 +40,7 @@ function filesOf(dir, end) {
 }
 const stringFiles = () => ['i18n/zh-CN.js', '../cinematics/cuts.js', ...filesOf('i18n/zh-CN', '.js')];
 const ruleFiles = () => ['logic.js', 'solver.js', 'analog.js', 'isa.js', 'bus.js', 'stage.js', ...filesOf('stages', '-engine.js')];
-const scripts = (opts) => [...stringFiles(), '@i18n-packs', 'i18n.js', ...ruleFiles(), 'levels/_lib.js', ...levelFiles(opts), '@story-text', 'textpack.js', 'story.js', 'levels.js', '@media', 'media.js', 'score.js', 'music.js', 'interludes.js', 'wire-routing.js', 'editor.js', 'editor-bus.js', 'portraits.js', '@art', 'artpack.js', 'transition.js', 'paper.js', 'ui-analog.js', 'ui-program.js', 'ui-stage.js', ...filesOf('stages', '-view.js'), 'listing.js', 'ui.js'];
+const scripts = (opts) => [...stringFiles(), '@i18n-packs', 'i18n.js', ...ruleFiles(), 'levels/_lib.js', ...levelFiles(opts), '@story-text', 'textpack.js', 'story.js', 'levels.js', '@media', 'media.js', 'score.js', 'music.js', 'interludes.js', 'wire-routing.js', 'editor.js', 'editor-bus.js', 'portraits.js', '@art', 'artpack.js', 'transition.js', 'paper.js', 'ui-analog.js', 'ui-program.js', 'ui-stage.js', ...filesOf('stages', '-view.js'), 'listing.js', 'hint-dock.js', 'ui.js'];
 
 // Keep file:// play fully offline. Only compressed backgrounds go into the release.
 function mediaData(opts) {

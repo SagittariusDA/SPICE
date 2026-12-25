@@ -35,7 +35,7 @@ LEVELS.forEach((l, i) => {
   const e = engineOf(l), W = l.id;
   ok(l.id === 'fpga-' + (i + 1) && l.num === i + 1 && l.mode === 'stage' && !!e && l.unlocks === null, W + ': fields');
   text(W + ' title', l.title, 12); text(W + ' goal', l.goal, 60); ok(!/:/.test(l.goal), W + ': the goal has an ASCII colon');
-  ok(l.hints.length === 3, W + ': three hints'); l.hints.forEach((h, k) => text(W + ' hint ' + (k + 1), h, 100)); l.tutorial.forEach((b, k) => text(W + ' bubble ' + (k + 1), b.text, 60));
+  ok(l.hints.length === 6, W + ': six hints'); l.hints.forEach((h, k) => text(W + ' hint ' + (k + 1), h, 100)); l.tutorial.forEach((b, k) => text(W + ' bubble ' + (k + 1), b.text, 60));
   ok(l.tutorial.length >= 2 && l.tutorial.every((b) => b.target && /^(next|ran|work:\w+)$/.test(b.until)), W + ': bubbles');
 
   // the start fails, the reference has three stars, par is what the file says
@@ -80,7 +80,7 @@ refuses('fpga-4', [['B7 = 0 0 0 0 0 0 0 0', 'parse.boards'], ['B1 = 0 0 0', 'par
   const list = X.orders(c.inputs).map((lines) => { const w = { lines, vote: want(lines, 'vote'), cmp: want(lines, 'cmp') }, r = E.judge(l, w); return { name: lines.join(''), ok: r.passed, stars: r.stars, size: r.metrics.size, ns: r.metrics.speed, r }; });
   const pass = list.filter((x) => x.ok), three = pass.filter((x) => x.stars === 3), two = pass.filter((x) => x.stars === 2);
   say('\nfpga-1: wirings that pass: ' + pass.map((x) => x.name + ' ' + x.size + '/' + x.ns).join('  '));
-  ok(pass.length === 10 && three.length === 1 && three[0].name === 'CBAD' && two.length === 1 && two[0].name === 'ADCB', 'fpga-1: ten wirings pass, one of them with three stars and one with two');
+  ok(pass.length === 10 && three.length === 1 && three[0].name === 'CBAD' && two.map(x => x.name).sort().join() === 'ADCB,CDAB', 'fpga-1: ten wirings pass, one with three stars and two with two stars');
   ok(Math.min(...pass.map((x) => x.size)) === l.par.size && Math.min(...pass.map((x) => x.ns)) === l.par.speed, 'fpga-1: nothing beats the par');
   ok(!list.find((x) => x.name === 'ABCD').ok, 'fpga-1: the wiring at home fails');
   ok(list.every((x) => x.r.rows.filter((q) => q.pic === 'vote').every((q) => q.ok)), 'fpga-1: hint 2, the voter never minds the burnt cells');

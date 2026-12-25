@@ -458,7 +458,7 @@ const PARTS = {
   async cards(browser) {
     section('cards: 1440×900 and 390×844');
     require(path.join(ROOT, 'src', 'logic.js')); require(path.join(ROOT, 'src', 'levels.js'));
-    const extra = require('./fixtures/v16-can.js')(globalThis.SPICE)['can-1'], of = (n) => extra.find((q) => q.stars === n).circuit;
+    const extra = require('./fixtures/v16-can.js')(globalThis.SPICE)['can-1'], of = parts => extra.find(q => q.stars === 2 && q.circuit.comps.length === parts).circuit;
     for (const [w, h, touch] of [[1440, 900, false], [390, 844, true]]) {
       const P = await open(browser, w, h, touch, null, 'unlockall=1&nostory=1&fast=1'), name = w + '×' + h + ' ';   // words, not times
       const card = () => ev(P, () => {
@@ -466,10 +466,10 @@ const PARTS = {
         return { stars: c.querySelectorAll('.res-stars svg.lit').length, rows: [...c.querySelectorAll('.res-tbl tbody tr')].map((r) => [...r.children].map(say)), note: say(c.querySelector('.res-note')), part: say(c.querySelector('.res-unlock')), next: say(c.querySelector('[data-testid=next]')), over: c.scrollWidth - c.clientWidth };
       });
       const pass = async (id, c) => { await go(P, id, c); await run(P); return card(); };
-      const RULE = '★★ 零件数不超过标准；★★★ 平均功率也不超过标准。';
-      const one = await pass('can-1', of(1));
-      check(one.stars === 1 && JSON.stringify(one.rows.map((r) => r.slice(0, 3))) === '[["零件数★★","3","2"],["平均功率★★★","925 µW","1 mW"]]' && one.rows[0][3] === '还能更好' && one.rows[1][3] === '✓（先达成 ★★）', name + '1 star: the rows, their units, what is missing', one);
-      check(one.note === RULE && one.over <= 0, name + '1 star: the rule', one.note);
+      const RULE = '通过测试得一星。零件数和平均功率各算一星，哪项达标就加哪颗。';
+      const lowPower = await pass('can-1', of(3));
+      check(lowPower.stars === 2 && JSON.stringify(lowPower.rows.map(r => r.slice(0, 3))) === '[["零件数★","3","2"],["平均功率★","925 µW","1 mW"]]' && lowPower.rows[0][3] === '还能更好' && lowPower.rows[1][3] === '✓', name + 'power alone earns a bonus', lowPower);
+      check(lowPower.note === RULE && lowPower.over <= 0, name + 'independent targets', lowPower.note);
       const three = await pass('can-1', 'ref');
       check(three.stars === 3 && three.rows.every((r) => r[3] === '✓') && three.rows[1][1] === '925 µW' && three.note === RULE, name + '3 stars', three);
       await lastRow(P, name + 'rule', '.res-note'); await lastRow(P, name + 'fact', '.res-fact p');
@@ -488,7 +488,7 @@ const PARTS = {
         check(await ev(P, () => document.querySelector('[data-testid=level-can-1]').querySelectorAll('.stars .on, .stars svg.on').length || /3 星|3/.test(document.querySelector('[data-testid=level-can-1]').getAttribute('aria-label'))), name + 'and in the level list');
         const again = await pass('can-1', of(2)); check(again.note.endsWith('你的最佳成绩是 3 星。'), name + 'and on the next card', again.note);
         // the cards of the earlier tiers: not a character has changed
-        for (const [id, rule] of [['mos-2', '★★ 零件数不超过标准；★★★ 漏电的测试行也不比标准答案多。（这一关自带的电阻免不了漏电，标准答案也一样。）'], ['gate-2', '★★ 成本不超过标准；★★★ 延迟也不超过标准。']]) {
+        for (const [id, rule] of [['mos-2', '通过测试得一星。零件数和漏电行数各算一星，哪项达标就加哪颗。（这一关自带的电阻免不了漏电，标准答案也一样。）'], ['gate-2', '通过测试得一星。成本和延迟各算一星，哪项达标就加哪颗。']]) {
           await ev(P, (id) => { SPICE.UI.debug.closeOverlays(); SPICE.UI.debug.gotoLevel(id, { tutorial: false }); SPICE.UI.debug.setCircuit(SPICE.LEVELS.find((l) => l.id === id).solution); }, id); await sleep(200);
           await P.page.click(T('run')); await P.page.waitForSelector(T('result-pass'), { timeout: 4000 });
           const old = await ev(P, () => { const n = document.querySelector('.res-note'); return [n.className, n.textContent]; });

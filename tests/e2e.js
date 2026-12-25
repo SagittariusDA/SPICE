@@ -16,7 +16,7 @@
 //      broken netlist; undo toasts; mute during dialogue; result card on short screens
 //  10. v1.1 review fixes (fix-board): sound button after 清除进度 + 撤销, damaged saves, result card vs. the
 //      HUD on short screens, no run during the level transition (--only=fixboard)
-//  11. round 4 (--only=round4): result rows whose star cannot be won yet, the cue of a result card taller than
+//  11. round 4 (--only=round4): independent bonus stars on the result rows, the cue of a result card taller than
 //      its screen, the end card after the ending, the level-select footer, 清除进度 only with progress, v1.1
 //  12. the row of the result card holds still on every level at five widths (--only=rows, or row360 … for one width)
 //   9. round 2 (playtest findings): the undo toast vs. modal cards, 撤销 keeps later edits, result rows
@@ -942,6 +942,7 @@ async function round2(browser) {
       await press('[data-testid=run]');          // empty circuit: fails
       check(await failVisible(page), tag + ': the empty circuit fails');
       await press('[data-testid=hint]');
+      check(await page.isVisible('.p-net [data-testid=hint-card]'), tag + ': hint opens in the sidebar');
       for (let i = 0; i < LONG_HINTS.length; i++) { await press('[data-testid=hint-next]'); await sleep(60); }
       await sleep(450); // the newest hint fades in
       const m = () => dbg(page, () => {
@@ -949,15 +950,14 @@ async function round2(browser) {
         const hc = q('.hint-card'), f = q('[data-testid=fail-message]');
         const at = el => { const b = el.getBoundingClientRect(); const e = document.elementFromPoint(b.left + Math.min(30, b.width / 2), b.bottom - 5); return e && e.closest('.hint-card') ? 'hint' : e && e.closest('.fail-msg') ? 'fail' : 'other'; };
         const lis = hc.querySelectorAll('li');
-        return { wrap: R(q('.canvas-wrap')), hint: R(hc), fail: f.hidden ? null : R(f), first: R(lis[0]), last: R(lis[lis.length - 1]), lastTop: at(lis[lis.length - 1]), firstTop: at(lis[0]),
+        return { panel: R(q('.p-net')), board: R(q('.canvas-wrap')), hint: R(hc), fail: f.hidden ? null : R(f), first: R(lis[0]), last: R(lis[lis.length - 1]), lastTop: at(lis[lis.length - 1]), firstTop: at(lis[0]),
           close: R(hc.querySelector('.x')), closeTop: !!(document.elementFromPoint(R(hc.querySelector('.x')).x + 20, R(hc.querySelector('.x')).y + 20) || document.body).closest('.hint-card .x'),
-          // f6 G1: touches pass through the fail card (elementFromPoint never returns it), so what is on top is read
-          // from the stacking order the game sets (data-front on .canvas-wrap), unless the two cards do not meet
-          failTop: f.hidden ? 'none' : (R(hc).x < R(f).x + R(f).w && R(hc).x + R(hc).w > R(f).x && R(hc).y < R(f).b && R(hc).b > R(f).y) ? q('.canvas-wrap').getAttribute('data-front') : 'fail',
           scroll: [hc.scrollTop, hc.scrollHeight, hc.clientHeight] };
       });
       let c = await m();
-      check(c.hint.y >= c.wrap.y - 0.5 && c.hint.b <= c.wrap.b + 0.5, tag + ': the hint card stays inside the canvas area', c);
+      check(c.hint.y >= c.panel.y - 0.5 && c.hint.b <= c.panel.b + 0.5 &&
+        c.hint.x >= c.panel.x && c.hint.x + c.hint.w <= c.panel.x + c.panel.w + 0.5, tag + ': hints stay inside the editor panel', c);
+      check(!c.board.w || !overlaps(c.board, c.hint), tag + ': hints never cover the canvas', c);
       check(c.last.b <= c.hint.b + 0.5 && c.lastTop === 'hint', tag + ': the end of the last hint is visible, not under the fail card', c);
       check(c.closeTop && c.close.y >= c.hint.y - 0.5, tag + ': the hint card\'s close button is reachable', c.close);
       if (c.scroll[1] > c.scroll[2] + 1) {
@@ -965,17 +965,10 @@ async function round2(browser) {
         c = await m();
         check(c.first.y >= c.hint.y && c.firstTop === 'hint', tag + ': the hint card scrolls back to the first hint', c);
       } else check(c.first.y >= c.hint.y, tag + ': every hint fits without scrolling');
-      if (c.fail && overlaps(c.hint, c.fail)) {
-        // no room for both: the one opened or touched last is on top. Probe a point both cards cover.
-        const ix = Math.max(c.hint.x, c.fail.x) + 12, iy = Math.max(c.hint.y, c.fail.y) + 12;
-        // (f6 G1: read from data-front and the z-index it gives; the fail card lets touches through)
-        const topAt = () => dbg(page, () => { const hc = document.querySelector('.hint-card'), f = document.querySelector('.fail-msg'); const zh = +getComputedStyle(hc).zIndex || 0, zf = +getComputedStyle(f).zIndex || 0; return zf > zh ? 'fail' : zh > zf ? 'hint' : 'other'; });
-        check(await topAt() === 'hint', tag + ': the hint card (opened last) is on top of the fail card');
-        const px = c.fail.x + 30, py = c.fail.y + 14; // the fail card's left end, clear of the hint card
-        if (touchy) await page.touchscreen.tap(px, py); else await page.mouse.click(px, py);
-        check(await topAt() === 'fail', tag + ': touching the fail card brings it to the front');
-      } else check(c.fail && c.failTop === 'fail', tag + ': the fail card is not covered by the hints', c.failTop);
+      check(c.fail && (!c.fail.w || !overlaps(c.hint, c.fail)), tag + ': hints and the error strip stay separate', c);
       await shot(page, 'r2-cards-' + tag);
+      await press('[data-testid=hint-close]');
+      check(await failVisible(page) && await page.isVisible('.canvas-wrap'), tag + ': closing hints returns to the board with the error still available');
     } catch (e) { check(false, tag + ' cards threw', String(e && e.stack || e)); }
     problems.forEach(p => check(false, p));
     await ctx.close();

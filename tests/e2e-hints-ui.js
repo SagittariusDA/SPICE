@@ -234,9 +234,9 @@ async function hints(browser) {
     await page.click('[data-testid=hint]');
     await page.click('[data-testid=hint]');
     check((await state(page)).hintsShown === 3, 'hintsShown never grows past the number of hints');
-    // 运行测试 closes the card
+    // The docked page does not cover the circuit and can stay on screen during a test.
     await page.click('[data-testid=run]');
-    check(await waitFor(page, () => document.querySelector('[data-testid=hint-card]').hidden), '运行测试 closes the hint card');
+    check(await page.isVisible('.p-net [data-testid=hint-card]'), '运行测试 keeps the docked page available');
     await waitFor(page, () => !SPICE.UI.debug.state().running, null, 6000);
     // a new level starts from 0 again
     await goto(page, 'gate-2');
@@ -304,7 +304,7 @@ async function hints(browser) {
     check(JSON.stringify(kept) === JSON.stringify({ 'gate-5': 2, 'gate-8': 2 }), 'the loaded save keeps only the real counts', kept);
     await page.click('[data-testid=hint]');
     c = await hintCard(page);
-    check(c && c.items.length === 2 && c.head === '提示 2/3', 'and the hint card of gate-8 shows its 2 hints', c);
+    check(c && c.items.length === 2 && c.head === '提示 2/6', 'and the hint card of gate-8 shows its 2 hints', c);
     await page.click('[data-testid=hint]');
     // 清除进度 forgets them, 撤销 brings them back
     await dbg(page, () => SPICE.UI.debug.showTitle());
@@ -334,11 +334,11 @@ async function hints(browser) {
     await page.tap('[data-testid=hint-next]');
     await page.tap('[data-testid=hint-next]');
     check((await state(page)).hintsShown === 2, 'phone: two taps on hint-next reveal 2');
-    const hc = await domRect(page, '[data-testid=hint-card]'), wr = await domRect(page, '.canvas-wrap');
-    check(hc && wr && hc.y >= wr.y - 0.5 && hc.y + hc.h <= wr.y + wr.h + 0.5, 'phone: the card stays inside the canvas area', { hc, wr });
+    const hc = await domRect(page, '[data-testid=hint-card]'), wr = await domRect(page, '.p-net');
+    check(hc && wr && hc.y >= wr.y - 0.5 && hc.y + hc.h <= wr.y + wr.h + 0.5, 'phone: the card stays inside the shared sidebar', { hc, wr });
     await sleep(400);
     await shot(page, 'phone-hint-2');
-    await page.tap('[data-testid=hint]');
+    await page.tap('[data-testid=hint-close]');
     await page.tap('[data-testid=hint]');
     check((await state(page)).hintsShown === 2 && (await hintCard(page)).items.length === 2, 'phone: close + reopen keeps the 2 hints');
     check(P.problems.length === 0, 'hints-phone: no console errors', P.problems);

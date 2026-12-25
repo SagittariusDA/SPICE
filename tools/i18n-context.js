@@ -403,7 +403,7 @@ function describe(e, game) {
       title: '的名字（关卡列表的按钮上，越短越好）', client: '的委托人（任务面板）', brief: '的委托说明（任务面板，故事口吻）',
       goal: '的目标（任务面板和画布上方的一行：要准确，逻辑不能变）',
       loadName: '里接在 OUT 上的东西（画布上写在输出旁边，一个词）', sweepLabel: '里打印纸逐行变化的量（代入 ui.scan.at 和 run.analog.dcRow 的 {name}、{x}，一个词）', fact: '的历史档案（过关卡片上的史实小注）',
-      tutorial: '的教程气泡 第 ' + e.index + '/' + e.of + ' 步（气泡很小：要短）', hints: '的提示 第 ' + e.index + '/' + e.of + ' 条（从浅到深；不能比原文多说，尤其不能说出答案）',
+      tutorial: '的教程气泡 第 ' + e.index + '/' + e.of + ' 步（气泡很小：要短）', hints: '的提示 第 ' + e.index + '/' + e.of + (e.index === 6 ? ' 条（完整解法，后接自动生成的参考代码）' : ' 条（从浅到深，保留给玩家的思考步骤）'),
     }[e.field];
     out.where = lvName(e.level) + what;
     if (e.field === 'title') out.max = e.side ? 22 : 24;

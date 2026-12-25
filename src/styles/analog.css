@@ -109,7 +109,7 @@
 .an-mid.peek .an-small { display:block; position:absolute; z-index:6; inset:0 0 var(--foot) 0; height:auto; padding:6px; background:var(--bg); animation:an-in .12s ease-out; }
 .an-mid.peek.leave .an-small { opacity:0; transition:opacity .15s ease-in; }
 .an-mid.peek.guide { --foot:160px; }   /* the guide talks about it: room for its bubble under it */
-.an-mid.peek .hint-card, .an-mid.peek .chip-row { visibility:hidden; }
+.an-mid.peek .chip-row { visibility:hidden; }
 @keyframes an-in { from { opacity:0; } }
 
 /* ---------- the goal above the board, and under it what is wrong with the circuit ---------- */

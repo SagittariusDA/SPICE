@@ -29,7 +29,7 @@ ok(same(L.map((l) => l.title), ['先把接口说死', '它们同时干活', '拿
 const PLACE = /左边|右边|上面|下面|顶部|底部|旁边|中间的|最底下|左侧|右侧/;
 function texts(l) {
   ok(len(l.goal) <= 60 && !/[?:]/.test(l.goal), l.id + ' goal ' + len(l.goal));
-  ok(l.hints.length === 3 && l.hints.every((h) => len(h) <= 100), l.id + ' hints ' + l.hints.map(len));
+  ok(l.hints.length === (l.num === 1 ? 3 : 6) && l.hints.every((h) => len(h) <= 100), l.id + ' hints ' + l.hints.map(len));
   ok(l.tutorial.every((t) => len(t.text) <= 60), l.id + ' bubbles ' + l.tutorial.map((t) => len(t.text)));
   const all = [l.goal, ...l.hints, ...l.tutorial.map((t) => t.text), ...(l.spec || []), ...l.tests.map((t) => (t.name || '') + (t.note || '')), ...l.wrong.map((w) => w.why)];
   all.forEach((s) => ok(!/元件|网络|答案/.test(s) && !PLACE.test(s) && !/\S=\s|\s=\S/.test(s), l.id + ' wording: ' + s));
@@ -97,7 +97,7 @@ for (const l of L) {
 {
   const l = byId['vhdl-2'], w = l.solution, moved = E.edit(l, w, { do: 'move', block: 'A', row: 1, by: 1 }), turned = E.edit(l, E.edit(l, w, { do: 'move', block: 'B', row: 1, by: 1 }).work, { do: 'move', block: 'B', row: 1, by: 1 });
   ok(moved.at.row === 2 && E.judge(l, moved.work).stars === 3 && same(turned.work, w), 'vhdl-2: a state that is moved keeps its arrows');
-  for (const block of ['A', 'B']) for (const after of [0, 1, 2]) { const more = E.edit(l, w, { do: 'add', block, f: 'state', after }); ok(E.judge(l, more.work).stars === 1 && same(E.edit(l, more.work, { do: 'cut', block, row: more.at.row }).work, w), 'vhdl-2: a state added after ' + block + after + ' and cut again'); }
+  for (const block of ['A', 'B']) for (const after of [0, 1, 2]) { const more = E.edit(l, w, { do: 'add', block, f: 'state', after }); ok(E.judge(l, more.work).stars === 2 && same(E.edit(l, more.work, { do: 'cut', block, row: more.at.row }).work, w), 'vhdl-2: a state added after ' + block + after + ' and cut again'); }
   const less = E.edit(l, w, { do: 'cut', block: 'B', row: 2 }).work; ok(/只填了一半/.test(E.judge(l, less).message), 'vhdl-2: arrows to a state that is gone are asked for');
   ok(same(E.edit(l, l.start, { do: 'cut', block: 'A', row: 0 }).work, l.start), 'vhdl-2: the last state stays');
 }

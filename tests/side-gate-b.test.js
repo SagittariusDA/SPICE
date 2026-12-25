@@ -485,7 +485,7 @@ test('gate-b hints: gate-7s1 claims hold and the hinted circuit gets ★★★',
 
 test('gate-b hints: gate-7s2 claims hold and the hinted circuit gets ★★★', () => {
   says('gate-7s2', 2, /A、B 两路各用一个与门管住，再送进 MUX，就能过关/);
-  says('gate-7s2', 3, /两个与门能过关，可只有一颗星；2 个零件就能拿三颗星/);
+  says('gate-7s2', 3, /两个与门能过关，延迟达标，能拿两颗星；2 个零件就能拿三颗星/);
   const lv = L('gate-7s2');
   assert.ok(lv.tests.filter(r => r.inputs.E === 0).every(r => r.expected.Y === 0), 'H1/H3: E=0 rows are all 0');
   const both = run('gate-7s2', circ([['X1', 'AND'], ['X2', 'AND'], ['X3', 'MUX']], ['IN:A.P-X1.A', 'IN:E.P-X1.B', 'IN:B.P-X2.A', 'IN:E.P-X2.B',

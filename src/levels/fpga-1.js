@@ -34,7 +34,7 @@
     solution: plan('CBAD'),
     par: { size: 2, speed: 4 },    // lines not at home; ns of the slowest line
     also: [{ why: '对调 B 和 D 也避得开坏格，只是 C 还在第三层，最慢 6 ns', stars: 2, work: plan('ADCB') },
-      { why: '四根线全挪也到得了 4 ns，只是挪得多', stars: 1, work: plan('CDAB') }],
+      { why: '四根线全挪也到得了 4 ns，只是挪得多', stars: 2, work: plan('CDAB') }],
     wrong: [
       { why: '接线没动：格 12 要 1，可它烧成了 0', work: plan('ABCD'), says: 'table.burnt' },
       { why: '换错了：格 14 要 0，可它烧成了 1', work: plan('DBCA'), says: 'table.burnt' },
@@ -45,7 +45,10 @@
     hints: [
       '四根线各管一层选择器，拼起来就是格子的号码。换了线的层次，同一格就轮到另一组票，坏格碰上的数也就变了。',
       '坏的两格：格 12 读出来总是 0，格 14 总是 1。表决器怎么换都没事，只看比较器：让格 12 等到一个比 10 小的数，格 14 等到一个不小于 10 的数。',
-      '三颗星：只对调两根线，还得让最晚到的 C 少过几层选择器。C 该换到哪一层？'
+      '三颗星：只对调两根线，还得让最晚到的 C 少过几层选择器。C 该换到哪一层？',
+      '12 和 14 写成二进制是 1100 和 1110，只差第三位。把影响大小判断的 A 挪到这一位，看看两格各会遇到哪个数。',
+      '让最晚到的 C 管离 Y 最近的那一层，跟 A 交换位置。格 12 就碰到 6，格 14 碰到 14，坏格读出的值刚好都能用。',
+      '两种用途都按 C、B、A、D 接 S1 到 S4。按这个顺序逐格填，表决器得到 0000000100010111，比较器得到 0000001100110011。'
     ],
     // a target 'fill:<picture>' is the tab of the picture until it is open, then its cells
     tutorial: [

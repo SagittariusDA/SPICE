@@ -323,7 +323,7 @@ test('gate-a claims: gate-1s2', () => {
   assert.ok(direct.rows.every(r => r.actual.Y === 1 - r.inputs.A), 'H1: A straight into X0 gives Y = 非A');
   says('gate-1s2', 2, /再放一个非门，把 A 变成 非 A，送进焊死的那个非门/);
   assert.ok(rowsOK(run('gate-1s2', circ([['X1', 'NOT']], ['IN:A.P-X1.A', 'X1.Y-X0.A'])), 'Y'), 'H2: Y = A on every row');
-  says('gate-1s2', 3, /给灯 Z 再放一个非门也能过关，可只有一颗星；三星只用一个零件/);
+  says('gate-1s2', 3, /给灯 Z 再放一个非门也能过关，延迟达标，能拿两颗星；三星只用一个零件/);
   assert.equal(run('gate-1s2', SLOPPY['gate-1s2'][1]).stars, 2);
   assert.equal(run('gate-1s2', L('gate-1s2').solution).stars, 3, 'the step: Z off the same NOT, ★★★');
   assert.ok(run('gate-1s2', L('gate-1s2').wrong[1].circuit).rows.some(r => /接在了一起/.test(r.message)), 'A straight on Y is refused');
@@ -376,7 +376,7 @@ test('gate-a claims: gate-3s2', () => {
   assert.ok(lv.tests.filter(t => !t.inputs.E).every(t => t.expected.Y === 0));
   assert.ok(lv.tests.filter(t => t.inputs.E).every(t => t.expected.Y === (t.inputs.A | t.inputs.B)));
   says('gate-3s2', 2, /两路用或门合起来，就能过关/);
-  says('gate-3s2', 3, /这样要 3 个零件，只有一颗星；三星只要 2 个/);
+  says('gate-3s2', 3, /这样要 3 个零件，能拿两颗星；三星只要 2 个/);
   const two = run('gate-3s2', SLOPPY['gate-3s2'][1]);
   assert.ok(two.passed && two.metrics.parts === 3 && two.stars === 2, 'H2/H3: two ANDs and an OR pass, 3 parts, ★★');
   assert.equal(PAR['gate-3s2'].parts, 2);

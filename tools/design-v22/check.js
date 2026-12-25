@@ -68,7 +68,7 @@ play('mod-5', ['job:clamp', 'last', 'job:bank', 'last', 'job:hosp', 'last', 'job
   const l = by('mod-3'), f = (x, y, w, h) => ({ op: 'fill', x, y, w, h }), c = (x, y, w, h) => ({ op: 'clear', x, y, w, h }), m = (x, y, w, h, X, Y) => ({ op: 'copy', x, y, w, h, X, Y }), cap = f(7, 3, 2, 1), body = f(4, 4, 8, 15);
   const ways = { 'one by one': [cap, body, c(5, 5, 6, 13), f(6, 6, 4, 2), f(6, 9, 4, 2), f(6, 12, 4, 2), f(6, 15, 4, 2)], 'a column cut in four': [cap, body, c(5, 5, 6, 13), f(6, 6, 4, 11), c(6, 8, 4, 1), c(6, 11, 4, 1), c(6, 14, 4, 1)], 'emptied first': [cap, body, c(5, 5, 6, 13), f(6, 6, 4, 2), m(6, 6, 4, 8, 6, 9)], 'walls by the copy': [cap, f(4, 4, 8, 4), c(5, 5, 6, 3), f(6, 6, 4, 2), m(4, 5, 8, 10, 4, 8), f(4, 18, 8, 1)] }, out = [];
   for (const k in ways) { const r = E.judge(l, { ops: ways[k] }); check(r.passed, 'mod-3, ' + k + ': ' + r.message); out.push(k + ' ' + r.metrics.size + '/' + r.metrics.speed + ' ' + r.stars); }
-  check(E.judge(l, { ops: ways['one by one'] }).stars === 1 && E.judge(l, { ops: ways['emptied first'] }).stars === 2, 'mod-3: the pars part the ways'); console.log('mod-3: commands/beats stars: ' + out.join(', '));
+  check(E.judge(l, { ops: ways['one by one'] }).stars === 2 && E.judge(l, { ops: ways['emptied first'] }).stars === 2, 'mod-3: the pars part the ways'); console.log('mod-3: commands/beats stars: ' + out.join(', '));
 }
 { // mod-4: all 2401 settings
   const l = by('mod-4'), all = []; let four = 0; for (let a = -3; a < 4; a++) for (let b = -3; b < 4; b++) for (let c = -3; c < 4; c++) for (let d = -3; d < 4; d++) { const r = E.judge(l, { w: [a, b, c, d] }); if (r.rows.slice(0, 4).every((x) => x.ok)) four++; if (r.passed) all.push([a, b, c, d].join() + ' ' + r.metrics.size + '/' + r.metrics.speed + ' ' + r.stars); }
@@ -86,7 +86,7 @@ play('mod-5', ['job:clamp', 'last', 'job:bank', 'last', 'job:hosp', 'last', 'job
 // ---- 4 the texts
 const POS = /左边|右边|左侧|右侧|左面|右面|上面|下面|上方|下方|上边|下边|左上|右上|左下|右下|顶部|底部|顶端|底端|旁边|中间的/, BAN = /元件|网络|答案/, eq = (s) => !/\S=\s|\s=\S/.test(s);
 for (const l of L) {
-  check([...l.goal].length <= 60 && !/[?:]/.test(l.goal), l.id + ': goal ' + [...l.goal].length); check(l.hints.length === 3 && l.hints.every((h) => [...h].length <= 100), l.id + ': hints ' + l.hints.map((h) => [...h].length));
+  check([...l.goal].length <= 60 && !/[?:]/.test(l.goal), l.id + ': goal ' + [...l.goal].length); check(l.hints.length === (l.num === 1 ? 3 : 6) && l.hints.every((h) => [...h].length <= 100), l.id + ': hints ' + l.hints.map((h) => [...h].length));
   for (const s of [l.title, l.goal].concat(l.hints, (l.tutorial || []).map((t) => t.text), l.wrong.map((w) => w.why))) check(!POS.test(s) && !BAN.test(s) && eq(s), l.id + ': ' + s);
   for (const s of [l.goal].concat(l.hints, (l.tutorial || []).map((t) => t.text))) {   // the game's rule for quotes: 「」 round a word that stands on the stage, “” round a word of the story
     for (const [, q] of s.matchAll(/「([^」]*)」/g)) check(Object.keys(S.I18N_ZH).some((k) => /^mod\./.test(k) && S.I18N_ZH[k] === q), l.id + ': 「' + q + '」 stands nowhere on the stage: ' + s);

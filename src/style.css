@@ -342,9 +342,7 @@ button { cursor:pointer; }
 .live-chip .warn { color:var(--warn); font-family:var(--font-ui); }
 .run-chip { flex:none; margin-left:auto; font-family:var(--font-mono); color:var(--cyan); border-color:var(--cyan); white-space:nowrap; line-height:20px; }
 
-/* The two cards over the canvas (fail message at the bottom, hints at the top right) never grow past the
-   canvas: each scrolls inside itself. The one opened or touched last is on top (ui.js sets data-front on
-   .canvas-wrap; while both are open it also ends the hint card above the fail card when there is room). */
+/* The failure message scrolls within the board. Hints use the sidebar. */
 .fail-msg {
   position:absolute; z-index:8; left:50%; bottom:calc(var(--chip-h, 34px) + 18px); transform:translateX(-50%);
   width:min(560px, calc(100% - 20px));
@@ -393,13 +391,9 @@ button { cursor:pointer; }
 @keyframes pop { from { opacity:0; transform:translate(-50%, 8px); } }
 
 .hint-card {
-  position:absolute; z-index:7; right:10px; top:10px; width:min(330px, calc(100% - 20px));
-  max-height:calc(100% - 20px); overflow-y:auto; overscroll-behavior:contain;
-  background:rgb(13,20,42); border:1px solid rgba(255,209,102,.55); border-radius:8px;
-  box-shadow:0 10px 30px rgba(0,0,0,.45);
-  padding:0 12px 10px 14px;
+  position:relative; flex:1; min-height:0; width:100%; padding:0 14px 16px;
+  overflow-y:auto; overscroll-behavior:contain; background:rgb(12,19,39);
 }
-.canvas-wrap[data-front="hint"] .hint-card { z-index:9; }
 /* the title row (with the close button) stays in view while the hints scroll */
 .hint-card .hh { position:sticky; top:0; z-index:1; background:inherit; padding:8px 0 4px; margin-bottom:-4px;
   display:flex; align-items:center; gap:8px; font-size:13px; font-weight:700; color:var(--warn); }
@@ -624,6 +618,11 @@ button { cursor:pointer; }
 .man-body p, .man-body li { text-wrap:balance; } /* no paragraph ends on a row of one or two characters */
 .man-body pre { font:13px/20px var(--font-mono); background:rgba(0,0,0,.3); border:1px solid var(--line); border-radius:6px; padding:10px 12px; overflow-x:auto; color:#cfe9ff; }
 .man-body pre .c { color:#5c6a95; }
+.clock-guide { margin:12px 0; padding:12px 14px; border:1px solid var(--line); background:#070e2066; border-radius:8px; }
+.clock-guide strong { color:var(--cyan); }
+.clock-trace { color:var(--muted); font-family:var(--font-mono); margin:8px auto; max-width:420px; }
+.clock-trace svg { display:block; }
+.clock-guide figcaption { font-size:14px; color:var(--muted); line-height:1.6; }
 .ctl-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:12px; margin-top:8px; }
 .ctl { border:1px solid var(--line); border-radius:8px; padding:12px 14px; background:rgba(255,255,255,.02); }
 .ctl h4 { margin:0 0 6px; font-size:14px; color:var(--cyan); }
@@ -667,7 +666,7 @@ button { cursor:pointer; }
   .lv-body .p-main { grid-column:1; grid-row:1; }
   .lv-body .p-info, .lv-body .p-net { grid-column:2; grid-row:1; }
   .lv[data-side="info"] .p-net { display:none; }
-  .lv[data-side="net"] .p-info { display:none; }
+  .lv:is([data-side="net"], [data-side="hint"]) .p-info { display:none; }
   .lv-tabs .tab-main { display:none; }
   .goal-chip { display:block; }
 }
@@ -684,8 +683,8 @@ button { cursor:pointer; }
   .lv-tabs .tab-main { display:flex; }
   .lv[data-tab="main"] .p-info, .lv[data-tab="main"] .p-net { display:none; }
   .lv[data-tab="info"] .p-main, .lv[data-tab="info"] .p-net { display:none; }
-  .lv[data-tab="net"] .p-main, .lv[data-tab="net"] .p-info { display:none; }
-  .lv[data-tab="info"] .p-info, .lv[data-tab="net"] .p-net { display:flex !important; }
+  .lv:is([data-tab="net"], [data-tab="hint"]) .p-main, .lv:is([data-tab="net"], [data-tab="hint"]) .p-info { display:none; }
+  .lv[data-tab="info"] .p-info, .lv:is([data-tab="net"], [data-tab="hint"]) .p-net { display:flex !important; }
 }
 @media (max-width:819px) {
   :root { --hud-w:104px; }

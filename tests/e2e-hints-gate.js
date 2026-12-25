@@ -5,8 +5,8 @@
 // Plain node script like tests/e2e.js: exits non-zero when any check fails.
 // For every level, on a phone (390×844, touch taps) and on a desktop (1440×900, mouse clicks):
 // open the level through the level select (?unlockall=1&nostory=1&fast=1), reveal every hint, and check that
-//   - the hint card lists the level's 3 hints in order, and no hint hands over the answer (答案);
-//   - the card stays inside the canvas area, and every hint can be read there: scrolled into view it sits
+//   - the hint card lists clues in order, with any complete reference gated behind the sixth reveal;
+//   - the card stays inside its panel, and every hint can be read there: scrolled into view it sits
 //     inside the card and nothing (fail card, tutorial bubble) covers it;
 //   - on the desktop, the open card leaves the middle of lamp Y in view (LAMP_IN_VIEW_DESKTOP levels), and on all
 //     16 levels at 1440×900 and 1024×768 it covers no output lamp at all (lampsClear, fix-board DP-6);
@@ -42,7 +42,10 @@ if (ONLY && !PARTS.includes(ONLY)) { console.error('unknown part --only=' + ONLY
 const want = n => !ONLY || ONLY === n;
 const MAIN_IDS = ['mos-1', 'mos-2', 'mos-3', 'mos-4', 'mos-5', 'gate-1', 'gate-2', 'gate-3', 'gate-4', 'gate-5', 'gate-6', 'gate-7',
   'gate-8', 'add-1', 'add-2', 'add-3', 'alu-1', 'alu-2', 'alu-3', 'alu-4', 'alu-5', 'alu-6', 'alu-7',
-  'seq-1', 'seq-2', 'seq-3', 'seq-4', 'seq-5', 'seq-6', 'seq-7', 'can-1', 'can-2', 'can-3', 'can-4', 'can-5', 'can-6'];
+  'seq-1', 'seq-2', 'seq-3', 'seq-4', 'seq-5', 'seq-6', 'seq-7', 'can-1', 'can-2', 'can-3', 'can-4', 'can-5', 'can-6',
+  'spi-1', 'spi-2', 'spi-3', 'spi-4', 'spi-5', 'cpu-1', 'cpu-2', 'cpu-3', 'cpu-4', 'cpu-5', 'cpu-6', 'cpu-7',
+  'vhdl-1', 'vhdl-2', 'vhdl-3', 'vhdl-4', 'fpga-1', 'fpga-2', 'fpga-3', 'fpga-4', 'mc-1', 'mc-2', 'mc-3', 'mc-4',
+  'mod-1', 'mod-2', 'mod-3', 'mod-4', 'mod-5'];
 // v1.2: every level of the build, the side levels (支线练习关) too: read from the page before the first check
 // (CONTRACT §13: the per-level checks of hints, goal chips and last rows cover side levels)
 const LEVEL_IDS = MAIN_IDS.slice();
@@ -215,17 +218,19 @@ async function playLevel(browser, id, w, h, touchy) {
     if (!(await visible(page, '[data-testid=hint]')) && await visible(page, '.lv-tabs .tab-main')) { await press('.lv-tabs .tab-main'); await sleep(200); }
     check((await state(page)).level === id, tag + ': the level opens from the level select');
     const hints = await dbg(page, id => SPICE.LEVELS.find(l => l.id === id).hints, id);
-    check(hints.length === 3, tag + ': 3 hints', hints.length);
-    hints.forEach((t, i) => check(!/答案/.test(t), tag + ': hint ' + (i + 1) + ' does not hand over the answer (no 答案)', t));
+    check([3, 6].includes(hints.length), tag + ': standard or extended hints', hints.length);
+    hints.slice(0, 5).forEach((t, i) => check(!/答案/.test(t), tag + ': no answer in clue ' + (i + 1), t));
+    check(await page.locator('.hint-stats').count() === 0, tag + ': cumulative hint stats live on level select only');
     await revealAll(page, press, hints.length);
     check((await state(page)).hintsShown === hints.length, tag + ': every hint revealed', (await state(page)).hintsShown);
+    check(await visible(page, '[data-testid=hint-answer]') === (hints.length === 6), tag + ': reference only on the sixth reveal');
     const m = await measure(page, hints);
     if (!check(m.open, tag + ': the hint card is open')) return;
-    check(m.items.every(x => x.found), tag + ': the card lists all 3 hints', m.text);
+    check(m.items.every(x => x.found), tag + ': the card lists every revealed hint', m.text);
     check(m.order.every((p, i) => p >= 0 && (i === 0 || p > m.order[i - 1])), tag + ': in order', m.order);
     check(!/null|undefined/.test(m.text), tag + ': no stray null/undefined in the card');
     check(m.card.x >= m.wrap.x - 0.5 && m.card.r <= m.wrap.r + 0.5 && m.card.y >= m.wrap.y - 0.5 && m.card.b <= m.wrap.b + 0.5,
-      tag + ': the card stays inside the canvas area', { card: m.card, wrap: m.wrap });
+      tag + ': the card stays inside its panel', { card: m.card, wrap: m.wrap });
     check(m.card.r <= m.vw + 0.5 && m.card.b <= m.vh + 0.5 && m.card.x >= -0.5 && m.card.y >= -0.5, tag + ': the card is on screen', m.card);
     m.items.forEach((x, i) => {
       if (!x.found) return;
@@ -241,9 +246,13 @@ async function playLevel(browser, id, w, h, touchy) {
         tag + ': hint ' + (i + 1) + ' leaves no one or two characters alone on its last row', rows[rows.length - 1]));
     }
     if (!touchy && w === 1440 && LAMP_IN_VIEW_DESKTOP.includes(id)) {
+      const board = await page.locator('.canvas-wrap').boundingBox();
+      check(board && board.x + board.width <= m.card.x + 0.5, tag + ': the card stays clear of the whole board');
       const lamps = await dbg(page, ([sel, id]) => {
         const c = document.querySelector(sel).getBoundingClientRect(), ed = SPICE.UI.debug.editor();
-        return SPICE.LEVELS.find(l => l.id === id).outputs.map(o => {
+        const level = SPICE.LEVELS.find(l => l.id === id);
+        if (level.mode === 'stage' || level.bus) return [];
+        return level.outputs.map(o => {
           const r = ed.getScreenRect('output:' + o);
           if (!r) return { lamp: o, missing: true };
           const x = r.x + r.w / 2, y = r.y + r.h / 2;
@@ -271,7 +280,7 @@ async function playLevel(browser, id, w, h, touchy) {
 }
 
 // DP-6: on a desktop the open hint card, with every hint shown, covers no part of any output lamp (nor of an
-// input switch), on every level, with and without the fail panel. The card still sits inside the canvas area.
+// input switch), on every level, with and without the fail panel. The card stays inside the sidebar.
 async function lampsClear(browser, w, h) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1 });
   const page = await ctx.newPage();
@@ -301,6 +310,10 @@ async function lampsClear(browser, w, h) {
           if (!cardEl || cardEl.hidden) return { open: false };
           const R = e => { const b = e.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom].map(Math.round); };
           const c = R(cardEl), wrap = R(cardEl.closest('.canvas-wrap') || cardEl.parentNode);
+          if (L.mode === 'stage' || L.bus) {
+            const board = R(document.querySelector('.canvas-wrap'));
+            return { open: true, shown: SPICE.UI.debug.state().hintsShown, card: c, wrap, board };
+          }
           const g = t => { const r = ed.getScreenRect(t); return r ? [r.x, r.y, r.x + r.w, r.y + r.h].map(Math.round) : null; };
           const hit = a => !a || (a[0] < c[2] && c[0] < a[2] && a[1] < c[3] && c[1] < a[3]);
           const outs = L.outputs.map(o => ({ name: o, rect: g('output:' + o) })), ins = L.inputs.map(o => ({ name: o, rect: g('input:' + o) }));
@@ -308,9 +321,12 @@ async function lampsClear(browser, w, h) {
             lamps: outs.filter(o => hit(o.rect)), switches: ins.filter(o => hit(o.rect)), nOut: outs.length };
         }, [CARD, id]);
         if (!check(r.open && r.shown === n, tag + ': the card is open with every hint', r)) continue;
-        check(r.nOut > 0 && r.lamps.length === 0, tag + ': the hint card covers no output lamp', r);
-        check(r.switches.length === 0, tag + ': the hint card covers no input switch', r);
-        check(r.card[0] >= r.wrap[0] && r.card[2] <= r.wrap[2] && r.card[1] >= r.wrap[1] && r.card[3] <= r.wrap[3], tag + ': the card stays inside the canvas area', r);
+        if (r.board) check(r.board[2] <= r.card[0], tag + ': the hint card is clear of the whole work area', r);
+        else {
+          check(r.nOut > 0 && r.lamps.length === 0, tag + ': the hint card covers no output lamp', r);
+          check(r.switches.length === 0, tag + ': the hint card covers no input switch', r);
+        }
+        check(r.card[0] >= r.wrap[0] && r.card[2] <= r.wrap[2] && r.card[1] >= r.wrap[1] && r.card[3] <= r.wrap[3], tag + ': the card stays inside its panel', r);
       }
     }
     await dbg(page, () => { SPICE.UI.debug.gotoLevel('add-3'); });
@@ -338,7 +354,8 @@ async function goalChipClear(browser, w, h, touchy) {
   try {
     await page.goto(PAGE_URL);
     await page.waitForSelector('[data-testid=title-screen]', { timeout: 10000 });
-    const ids = await dbg(page, () => SPICE.LEVELS.map(l => l.id));
+    // Only component boards have individual pin geometry. The full work area of other levels is checked above.
+    const ids = await dbg(page, () => SPICE.LEVELS.filter(l => l.mode !== 'stage' && !l.bus).map(l => l.id));
     let shown = 0, beside = 0;
     for (const id of ids) {
       const r = await dbg(page, async id => {

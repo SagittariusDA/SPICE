@@ -415,7 +415,7 @@ test('every level has the required fields with sensible types', () => {
     assert.equal(new Set(lv.palette).size, lv.palette.length, lv.id + ' palette has no duplicates');
     assert.ok(lv.maxParts === null || (Number.isInteger(lv.maxParts) && lv.maxParts > 0), lv.id + ' maxParts');
     assert.ok(Array.isArray(lv.locked) && Array.isArray(lv.lockedWires), lv.id + ' locked arrays');
-    assert.ok(Array.isArray(lv.hints) && lv.hints.length === 3, lv.id + ' has exactly 3 hints');
+    assert.ok(Array.isArray(lv.hints) && [3, 6].includes(lv.hints.length), lv.id + ' has a standard or extended set of hints');
     lv.hints.forEach((h, i) => assert.ok(typeof h === 'string' && h.trim().length > 0, `${lv.id} hint ${i}`));
     assert.ok(Array.isArray(lv.tutorial), lv.id + ' tutorial array');
     assert.ok(Array.isArray(lv.wrong) && lv.wrong.length >= 2, lv.id + ' has >= 2 wrong solutions');
@@ -425,8 +425,8 @@ test('every level has the required fields with sensible types', () => {
   }
 });
 
-test('hints climb idea → method → nudge and never hand over the answer (v1.1 playtest rule)', () => {
-  // The player asked that the last hint be a nudge, not the optimal circuit. Each hint fits the phone
+test('clues are short and the full reference is reserved for the sixth step', () => {
+  // The full answer is rendered separately, on demand. Clue text fits on phones.
   // card (≤ 100 characters, checked at 390×844) and avoids screen-position words, which break when the
   // board is re-laid out.
   const position = /左边|右边|左侧|右侧|上面|下面|上方|下方|左上|右上|左下|右下/;
@@ -702,7 +702,7 @@ test('the CANCER and SPICE levels of the game are the design\'s, field by field 
   for (const d of design) {
     const lv = byId(d.id);
     assert.equal(lv.fact, BUILTIN_TEXT().levels[d.id].fact, d.id + ' history comes from the story pack');
-    for (const f of FIELDS) assert.deepEqual(lv[f], d[f], d.id + '.' + f);
+    for (const f of FIELDS) assert.deepEqual(f === 'hints' ? lv.hints.slice(0, d.hints.length) : lv[f], d[f], d.id + '.' + f);
     assert.deepEqual(extras[d.id] || [], d.extras, d.id + ': its other builds (tests/fixtures)');
   }
 });

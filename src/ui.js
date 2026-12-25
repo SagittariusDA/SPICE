@@ -180,7 +180,7 @@
     }
     if (changed) persist();
   }
-  function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S.save)); } catch (e) { /* storage full / private */ } }
+  function persist() { if (!S.save.hintStats) countHints(); try { localStorage.setItem(SAVE_KEY, JSON.stringify(S.save)); } catch (e) { /* storage full / private */ } }
   // a main level is open when it is the first one or the main level before it is passed; a side level when its
   // home is passed. ?unlockall=1 opens everything.
   function isOpen(l) {
@@ -195,6 +195,28 @@
   // leaving the level or reloading (清除进度 starts from none again)
   function savedHints(level) {
     return Math.min(hintCount(obj(S.save.hints)[level.id]), (level.hints || []).length);
+  }
+  // A reveal is permanent until progress is cleared. Reopening a card, switching tabs
+  // and copying the same answer are reads, not additional reveals.
+  const hasAnswer = level => (level.hints || []).length === 6 && level.solution != null;
+  function countHints() {
+    const zero = () => ({ hints: 0, answers: 0 });
+    const totals = { total: zero(), tiers: {} };
+    for (const level of levels()) {
+      const tier = totals.tiers[level.tier] || (totals.tiers[level.tier] = zero());
+      const n = savedHints(level);
+      for (const group of [tier, totals.total]) {
+        group.hints += n;
+        if (hasAnswer(level) && n === 6) group.answers++;
+      }
+    }
+    S.save.hintStats = totals;
+  }
+  function hintStats(tier, scope) {
+    const stats = S.save.hintStats, counts = tier ? stats.tiers[tier] : stats.total;
+    return h('div', { class: 'hint-stats', testid: 'hint-stats-' + (tier || 'total'), title: tx('ui.hint.countRule') },
+      h('span', { class: 'hint-stat' }, h('span', { 'aria-hidden': 'true', html: icon('bulb') }), tx(scope), tx('ui.hint.read'), h('b', { text: counts.hints })),
+      h('span', { class: 'hint-stat' }, tx('ui.hint.answers'), h('b', { text: counts.answers })));
   }
   // the next level of the main path (「继续游戏」 never lands on a side level)
   function nextPlayable() {
@@ -656,7 +678,8 @@
         h('span', { class: 'total', text: '★ ' + got + ' / ' + total }),
         SL.length ? h('span', { class: 'total side-total', testid: 'side-total', 'aria-label': tx('ui.select.sideTotalAria', { got: sideGot, total: SL.length * 3 }), text: tx('ui.select.sideTotal', { got: sideGot, total: SL.length * 3 }) }) : null,
         h('button', { class: 'btn btn-sm sel-story', testid: 'open-story-log', html: icon('scroll') + '<span>' + esc(tx('ui.storyLog.title')) + '</span>', onclick: e => { Sound.play('click'); openStoryLog(e.currentTarget); } })),
-      h('p', { class: 'sel-intro', text: tx('ui.select.intro') + (SL.length ? tx('ui.select.introSide') : '') }));
+      h('p', { class: 'sel-intro', text: tx('ui.select.intro') + (SL.length ? tx('ui.select.introSide') : '') }),
+      hintStats(null, 'ui.hint.total'));
     tiers().forEach((t, index) => {
       const ls = L.filter(l => l.tier === t.id);
       if (!ls.length) return;
@@ -702,7 +725,8 @@
           h('div', { class: 'era', text: t.era || '' }),
           t.blurb ? h('p', { text: t.blurb }) : null,
           h('div', { class: 'tier-stars' }, '★ ' + tg + ' / ' + ls.length * 3,
-            h('span', { class: 'tier-meter', 'aria-hidden': 'true' }, h('i', { style: { width: tg / (ls.length * 3) * 100 + '%' } })))),
+            h('span', { class: 'tier-meter', 'aria-hidden': 'true' }, h('i', { style: { width: tg / (ls.length * 3) * 100 + '%' } }))),
+          hintStats(t.id, 'ui.hint.tier')),
         row));
     });
     if (S.save.seen.epilogue) {
@@ -928,14 +952,13 @@
     const level = S.level;
     if (S.running) abortRun();
     flushCircuitSave();
-    const circuit = getCircuit(), hintOpen = !!(S.ref.hintCard && !S.ref.hintCard.hidden);
+    const circuit = getCircuit();
     closeResult();
     clearTimeout(S.nl.timer);
     if (S.ed) { try { if (typeof S.ed.destroy === 'function') S.ed.destroy(); } catch (e) { warn('Editor.destroy failed', e); } }
     S.ed = null; S.runMarks = {}; S.selection = null;
     S.nl = { dirty: false, focused: false, timer: 0, okText: null, errLines: [], errors: [] };
     mountLevel(level, circuit, S.levelToken);
-    if (hintOpen && (level.hints || []).length) { renderHintCard(false); S.ref.hintCard.hidden = false; updateHintBtn(); layoutCards(); }
     if (S.tut) showStep();
   }
 
@@ -985,7 +1008,7 @@
     // tabs (tablet / phone)
     const tabs = h('div', { class: 'lv-tabs', role: 'tablist' });
     R.tabs = {};
-    [['info', tx('ui.tab.info')], ['main', tabName(level, 'main')], ['net', tabName(level, 'net')]].forEach(([t, label]) => {
+    [['info', tx('ui.tab.info')], ['main', tabName(level, 'main')], ['net', tabName(level, 'net')], ['hint', tx('ui.tool.hint')]].forEach(([t, label]) => {
       const b = h('button', { class: 'tab tab-' + t, role: 'tab', 'data-tab': t, 'aria-selected': 'false', onclick: () => { Sound.play('click'); setTab(t); } },
         label, h('span', { class: 'dot' }));
       R.tabs[t] = b; tabs.appendChild(b);
@@ -994,6 +1017,7 @@
     const body = h('div', { class: 'lv-body' }, buildInfoPanel(level), buildMainPanel(level), buildNetPanel(level));
     const el = h('section', { class: 'lv' + (isAnalog(level) ? ' analog' : isStage(level) ? ' stage' : isBus(level) ? ' bus' : ''), testid: 'level-screen', 'data-tab': S.tab, 'data-side': S.side }, head, tabs, body);
     R.root = el;
+    R.hintDock = SPICE.HintDock.create({ R, h, tx, netName: tabName(level, 'net') });
     updateTabs();
     return el;
   }
@@ -1534,23 +1558,22 @@
     R.liveChip = h('div', { class: 'chip live-chip', 'aria-live': 'polite' });
     R.runChip = h('div', { class: 'chip run-chip', hidden: true });
     R.fail = h('div', { class: 'fail-msg', testid: 'fail-message', role: 'alert', hidden: true });
-    R.hintCard = h('div', { class: 'hint-card', testid: 'hint-card', hidden: true, role: 'note' });
     // the status line and the run badge share one row at the bottom: they can never cover each other
     R.chipRow = h('div', { class: 'chip-row' }, R.liveChip, R.runChip, isSeq(level) ? buildStepChip() : null);
-    const wrap = h('div', { class: 'canvas-wrap' }, host, R.goalChip, R.chipRow, R.hintCard, R.fail);
+    const wrap = h('div', { class: 'canvas-wrap' }, host, R.goalChip, R.chipRow, R.fail);
     R.canvasWrap = wrap;
     // the board is fitted between the 目标 chip and the status line: measured again whenever the canvas
     // area changes (the 零件栏 wrapped to another row, a tab was shown, the window was resized)
     if (typeof ResizeObserver !== 'undefined') {
-      const ro = new ResizeObserver(() => { if (S.ref.canvasWrap !== wrap) { ro.disconnect(); return; } syncInsets(); });
+      const ro = new ResizeObserver(() => {
+        if (S.ref.canvasWrap !== wrap) { ro.disconnect(); return; }
+        syncInsets();
+      });
       ro.observe(wrap); ro.observe(R.goalChip);
       // the fail card sits above the status line, however many lines that takes (style.css .fail-msg)
       const rc = new ResizeObserver(() => { if (S.ref.canvasWrap !== wrap) { rc.disconnect(); return; } syncChipHeight(); });
       rc.observe(R.chipRow);
     }
-    // touching a card brings it to the front (capture: before its own buttons act)
-    R.hintCard.addEventListener('pointerdown', () => frontCard('hint'), true);
-    R.fail.addEventListener('pointerdown', () => frontCard('fail'), true);
     // v1.1 f6 G1: the press that reaches the board folds the fail card; after a pan or zoom its buttons are placed again
     host.addEventListener('pointerdown', failBoardPress, true);
     host.addEventListener('pointerup', () => { const f = S.ref.fail; if (f && !f.hidden && f._compact) placeFail(); });
@@ -1600,20 +1623,21 @@
     // Tab is not captured here: Tab and Shift+Tab always leave the box (the parser takes any white space, so a
     // space does the same job as a tab character)
     R.nlStatus = h('div', { class: 'nl-status', testid: 'netlist-status', role: 'status', 'aria-live': 'polite' });
+    R.hintCard = h('div', { class: 'hint-card', testid: 'hint-card', hidden: true });
     const panel = h('section', { class: 'panel p-net', testid: 'netlist', 'aria-label': tx('ui.net.title') },
-      h('div', { class: 'panel-h' }, h('span', { class: 'pad magenta' }), isStage(level) ? tx(stageKey(level, 'title.net')) : tx('ui.net.title'), h('span', { class: 'sub', text: tx(isStage(level) ? 'stage.live' : isAnalog(level) ? 'ui.net.analog' : level.mode === 'switch' ? 'ui.net.switch' : 'ui.net.gate') }),
+      h('div', { class: 'panel-h' }, h('span', { class: 'net-name', text: isStage(level) ? tx(stageKey(level, 'title.net')) : tx('ui.net.title') }), h('span', { class: 'sub', text: tx(isStage(level) ? 'stage.live' : isAnalog(level) ? 'ui.net.analog' : level.mode === 'switch' ? 'ui.net.switch' : 'ui.net.gate') }),
         isStage(level) ? null : h('button', { class: 'btn btn-ghost btn-sm nl-help', html: icon('help') + '<span>' + esc(tx('ui.net.syntax')) + '</span>', 'aria-label': tx('ui.net.syntaxAria'), onclick: () => { Sound.play('click'); openManual('spice'); } })),
       h('div', { class: 'nl' }, R.nlHead, h('div', { class: 'nl-code' }, gutter, ta), R.nlFoot,
         // v1.7: the deck of a level in volts is a real one, from the title to .END: it can be taken along
         isAnalog(level) ? h('div', { class: 'nl-copy' }, h('button', { class: 'btn btn-ghost btn-sm', testid: 'copy-deck', html: icon('copy') + '<span>' + esc(tx('ui.net.copyAll')) + '</span>', onclick: copyDeck })) : null,
-        R.nlStatus));
+        R.nlStatus), R.hintCard);
     R.net = panel;
     return panel;
   }
 
   // tabs
-  // Which level layout is active: 'wide' (three columns), 'split' (canvas + 任务/网表 side column) or
-  // 'tabs' (one column, 任务/电路/网表). style.css decides with media queries; we read the result from the
+  // Which level layout is active: 'wide' (three columns), 'split' (canvas + 任务/网表/提示 side column) or
+  // 'tabs' (one column, 任务/电路/网表/提示). style.css decides with media queries; we read the result from the
   // tab bar's computed style so the two can never disagree.
   function layoutMode() {
     const R = S.ref;
@@ -1628,7 +1652,7 @@
   }
   function isPhone() { return layoutMode() === 'tabs'; }
   function setTab(t) {
-    if (t === 'info' || t === 'net') S.side = t;
+    if (t === 'info' || t === 'net' || t === 'hint') S.side = t;
     S.tab = t;
     updateTabs();
     const dot = S.ref.tabs && S.ref.tabs[t];
@@ -1640,27 +1664,44 @@
       const row = k != null && S.ref.rowAt && S.ref.rowAt[k];
       if (row && rowOutOfView(row.tr)) { try { row.tr.scrollIntoView({ block: 'center' }); } catch (e) { /* ignore */ } }
     }
-    requestAnimationFrame(() => edCall('resize'));
+    requestAnimationFrame(() => {
+      edCall('resize');
+      placeTutorial();
+      if (S.ref.fail && !S.ref.fail.hidden && S.ref.fail.offsetParent) placeFail();
+    });
   }
   function updateTabs() {
     const R = S.ref;
     if (!R.root) return;
     R.root.setAttribute('data-tab', S.tab);
     R.root.setAttribute('data-side', S.side);
-    const phone = isPhone();
-    for (const t in R.tabs) R.tabs[t].setAttribute('aria-selected', String(phone ? t === S.tab : t === S.side));
+    const mode = layoutMode(), wide = mode === 'wide', showHint = S.side === 'hint';
+    const active = wide ? (showHint ? 'hint' : 'net') : mode === 'tabs' ? S.tab : S.side;
+    for (const t in R.tabs) R.tabs[t].setAttribute('aria-selected', String(t === active));
+    if (active !== 'hint') {
+      const fresh = R.hintCard.querySelector('li.new');
+      if (fresh) fresh.classList.remove('new');
+    }
+    R.hintDock.sync(wide, showHint);
+    if (showHint && !R.hintCard.firstChild) {
+      renderHintCard(false);
+      scrollHintCard(R.hintCard.querySelector('li.answer'));
+    }
+    updateHintBtn();
   }
   // the panel (tab) a tutorial target lives in
   // (v1.6: an analog level has its sheet a second time under the board on a phone)
   function tabForTarget(target) { return target === 'netlist' ? 'net' : target === 'truth' && !(isAnalog(S.level) && UA.sheetInMain()) ? 'info' : 'main'; }
   // is that panel on screen in the current layout?
   function tabShown(want) {
+    if (want === 'net' && S.side === 'hint') return false;
     const mode = layoutMode();
     if (mode === 'wide') return true;
     if (mode === 'tabs') return S.tab === want;
     return want === 'main' || S.side === want;
   }
   function showTabFor(target) {
+    if (target === 'netlist' && S.side === 'hint') setTab('net');
     // make sure a tutorial target / failing truth table is actually on screen on small layouts
     const mode = layoutMode();
     if (mode === 'wide') return;
@@ -1756,7 +1797,7 @@
     const gone = circuitDiff(before, S.circuit || emptyCircuit());
     if (!gone.comps.length && !gone.wires.length) return;
     const el = toast(msg, {
-      action: tx('ui.undo'), ms: stay ? Infinity : UNDO_MS,
+      action: tx('ui.undo'), deleted: !stay, ms: stay ? Infinity : UNDO_MS,
       fn: () => { S.undo = null; if (S.level !== lvl || !S.ed || modalOpen()) return; restoreGone(lvl, gone); },
     });
     S.undo = el ? { el, lvl, gone, stay: !!stay } : null;
@@ -2624,24 +2665,24 @@
     const n = (lvl.hints || []).length;
     b.innerHTML = icon('bulb') + '<span class="lbl">' + esc(tx('ui.tool.hint')) + '</span>' + (n ? '<span class="cnt">' + S.hintsShown + '/' + n + '</span>' : '');
     b.disabled = !n;
+    b.setAttribute('aria-expanded', String(hintVisible()));
+  }
+  function hintVisible() {
     const card = S.ref.hintCard;
-    b.setAttribute('aria-expanded', card && !card.hidden ? 'true' : 'false');
+    return !!(card && !card.hidden && card.getClientRects().length);
   }
   function closeHintCard() {
     const card = S.ref.hintCard;
     if (!card || card.hidden) return;
     // the focus was in the card (keyboard, or a click on its ✕): it goes back to 「提示」, not to the page body
     const a = document.activeElement, had = !!a && (a === card || card.contains(a));
-    card.hidden = true;
-    updateHintBtn();
-    layoutCards();
-    placeTutorial();   // U1: the bubble that gave way to the card is back at once
+    S.side = 'net';
+    setTab(isPhone() ? 'main' : 'net');
     const b = S.ref.hint;
     if (had && b && b.isConnected && !b.disabled) { try { b.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
   }
-  // The card comes before the toolbar in the page, so Tab from 「提示」 would never reach it: the focus moves
-  // into it when it opens and after each reveal. To 「看第 k 条提示」; once every hint is shown, to the card
-  // itself (it scrolls with the arrow keys, and the next Tab is its ✕).
+  // Keyboard activation moves focus to the reveal button. Pointer users can scroll
+  // the page immediately, with no risk of an incidental Enter revealing the next hint.
   // Revealing a hint cannot be undone, so the key press that brought the focus here must not also press the
   // reveal button (a held or doubled Enter on 「提示」 used to show every hint):
   //  - the focus goes to the reveal button only when the card was opened, or the hint revealed, by keyboard
@@ -2686,15 +2727,9 @@
     const lvl = S.level; if (!lvl) return;
     const hints = lvl.hints || [];
     if (!hints.length) return;
-    const card = S.ref.hintCard;
     Sound.play('click');
-    if (!card.hidden) { closeHintCard(); showTabFor('hint'); return; }
-    renderHintCard(false);
-    card.hidden = false;
-    updateHintBtn();
-    showTabFor('hint');
-    frontCard('hint');
-    scrollHintCard(null);
+    if (hintVisible()) { closeHintCard(); return; }
+    setTab('hint');
     focusHintCard(byKeyboard(e));
   }
   function revealHint(e) {
@@ -2705,12 +2740,11 @@
     S.hintsShown++;
     if (!plainObj(S.save.hints)) S.save.hints = {};
     S.save.hints[lvl.id] = S.hintsShown;
+    countHints();
     persist();
     Sound.play('click');
     renderHintCard(true);
-    card.hidden = false;
     updateHintBtn();
-    frontCard('hint');
     focusHintCard(byKeyboard(e)); // the button that was pressed is gone (the card was built again)
     scrollHintCard(card.querySelector('li.new'));
   }
@@ -2718,54 +2752,11 @@
   // than the card starts at its first line instead
   function scrollHintCard(li) {
     const card = S.ref.hintCard; if (!card) return;
-    card.scrollTop = card.scrollHeight;
+    card.scrollTop = S.hintsShown ? card.scrollHeight : 0;
     if (!li) return;
     const hh = card.querySelector('.hh');
     const top = li.offsetTop - (hh ? hh.offsetHeight : 0) - 4;
     if (top < card.scrollTop) card.scrollTop = Math.max(0, top);
-  }
-  // ---- the two cards that float over the canvas: 提示 (top) and the fail message (bottom)
-  // Whichever was opened (or touched) last is on top. While both are open the hint card ends above the
-  // fail card when that leaves it a useful height; it scrolls inside itself either way (style.css).
-  function frontCard(which) {
-    const wrap = S.ref.hintCard && S.ref.hintCard.parentNode;
-    if (wrap) wrap.setAttribute('data-front', which);
-    layoutCards();
-    if (which === 'hint') placeTutorial();   // U1: the tutorial bubble moves off the card, or gives way to it
-  }
-  function layoutCards() {
-    const hc = S.ref.hintCard, f = S.ref.fail;
-    if (!hc || !f) return;
-    hc.style.maxHeight = '';
-    hc.style.right = '';
-    if (hc.hidden || !hc.isConnected) return;
-    const wb = hc.parentNode.getBoundingClientRect();
-    if (wb.width < 2 || wb.height < 2) return;
-    placeHintCard(hc, wb);
-    if (f.hidden) return;
-    const fb = f.getBoundingClientRect(), hb = hc.getBoundingClientRect();
-    if (fb.height < 2) return;
-    const room = fb.top - 8 - hb.top;
-    if (room >= 180) hc.style.maxHeight = Math.floor(room) + 'px';
-  }
-  // The hint card sits at the top right of the board, where the output lamps are. When the board is wide
-  // enough it moves left, clear of the lamp column (the hints talk about the lamps). On a narrow board
-  // (phones) it keeps its place: there is no room beside the lamps.
-  function placeHintCard(hc, wb) {
-    const lvl = S.level, ed = S.ed;
-    if (!lvl || !ed || typeof ed.getScreenRect !== 'function') return;
-    const rects = (kind, names) => (names || []).map(n => { try { return ed.getScreenRect(kind + ':' + n); } catch (e) { return null; } })
-      .filter(r => r && r.w > 0 && r.h > 0 && r.x + r.w > wb.left && r.x < wb.right && r.y + r.h > wb.top && r.y < wb.bottom);
-    const outs = rects('output', lvl.outputs);
-    if (!outs.length) return;
-    const GAP = 16, EDGE = 10;
-    const hb = hc.getBoundingClientRect();
-    const lampLeft = Math.min.apply(null, outs.map(r => r.x));
-    if (hb.right <= lampLeft - GAP) return;                      // already clear
-    const left = lampLeft - GAP - hb.width;                      // where the card's left edge would land
-    if (left < wb.left + EDGE) return;                           // no room: keep the default place
-    // right against the lamp column: as far from the input switches on the left as it can be
-    hc.style.right = Math.round(wb.right - (left + hb.width)) + 'px';
   }
   // Formula runs in a hint, such as 与非(A, B) or 非(非A 且 非B), must not break across lines: each run
   // goes in a nowrap span. The hint text itself stays plain data (li.textContent is the same string).
@@ -2792,7 +2783,7 @@
   }
   function renderHintCard(fresh) {
     const card = S.ref.hintCard, hints = S.level.hints || [];
-    const k = S.hintsShown, n = hints.length;
+    const k = S.hintsShown, n = hints.length, answer = hasAnswer(S.level);
     if (!card.hasAttribute('tabindex')) {
       card.tabIndex = -1; card.setAttribute('aria-label', tx('ui.tool.hint'));
       card.addEventListener('keydown', hintNextKey);
@@ -2804,13 +2795,30 @@
       h('div', { class: 'hh' }, h('span', { html: icon('bulb'), style: { width: '18px', height: '18px', display: 'inline-flex' } }), tx('ui.hint.head', { k: k, n: n }), h('span', { class: 'grow' }),
         h('button', { class: 'x', testid: 'hint-close', 'aria-label': tx('ui.hint.close'), html: icon('close'), onclick: closeHintCard })),
       k === 0 ? h('p', { class: 'hint-intro', text: tx('ui.hint.intro', { n: n }) })
-        : h('ol', null, hints.slice(0, k).map((t, i) => h('li', { class: fresh && i === k - 1 ? 'new' : '' }, hintTextNodes(t)))),
-      k < n ? h('button', { class: 'btn btn-amber btn-sm hint-next', testid: 'hint-next', text: tx('ui.hint.next', { n: k + 1 }), onclick: revealHint })
-        : h('p', { class: 'hint-end', text: tx('ui.hint.end') })]);
+        : h('ol', null, hints.slice(0, k).map((t, i) => h('li', { class: ((fresh && i === k - 1 ? 'new ' : '') + (answer && i === 5 ? 'answer' : '')).trim() }, hintTextNodes(t)))),
+      answer && k === 5 ? h('p', { class: 'hint-warn', text: tx('ui.hint.spoiler') }) : null,
+      k < n ? h('button', { class: 'btn btn-amber btn-sm hint-next', testid: 'hint-next',
+        text: answer && k === 5 ? tx('ui.hint.reveal') : tx('ui.hint.next', { n: k + 1 }), onclick: revealHint })
+        : answer ? answerPanel(S.level) : h('p', { class: 'hint-end', text: tx('ui.hint.end') })]);
+  }
+
+  // Serialize the actual three-star reference through the same editor as the player.
+  // The answer stays read-only and is only created after an explicit sixth reveal.
+  function answerPanel(lvl) {
+    const circuit = isStage(lvl) ? SPICE.Stage.circuitOf(lvl.solution) : lvl.solution;
+    const body = SPICE.toNetlist(lvl, circuit).body.trimEnd();
+    const status = h('span', { class: 'copy-status', role: 'status' });
+    const title = tx('ui.hint.solution', { net: tabName(lvl, 'net') });
+    return h('section', { class: 'hint-answer', testid: 'hint-answer' },
+      h('div', { class: 'answer-heading' }, h('strong', { text: title }),
+        h('button', { class: 'btn btn-sm', testid: 'hint-copy', text: tx('ui.hint.copy'),
+          onclick: async () => { status.textContent = tx(await copyText(body) ? 'ui.hint.copied' : 'ui.hint.copyFailed'); } })),
+      status, h('pre', { tabindex: '0', 'aria-label': title, text: body }),
+      h('p', { class: 'note', text: tx('ui.hint.note', { net: tabName(lvl, 'net') }) }));
   }
 
   // ------------------------------------------------------------------ run
-  function hideFail() { const f = S.ref.fail; if (f && !f.hidden) { f.hidden = true; layoutCards(); } }
+  function hideFail() { const f = S.ref.fail; if (f) f.hidden = true; }
   // The fail card never blocks the board (v1.1 f6 G1). Touches go through it to the board everywhere except its
   // own buttons, and the first press on the board folds it into a one-line strip; a window under FAIL_SHORT_PX
   // tall (a phone on its side) shows the strip from the start. 「展开」 on the strip brings the whole text back.
@@ -2831,26 +2839,15 @@
     f._compact = window.innerHeight < FAIL_SHORT_PX;
     placeFail();
     f.scrollTop = 0;
-    frontCard('fail');
   }
   function setFailCompact(on) {
     const f = S.ref.fail; if (!f || f.hidden || f._compact === !!on) return;
     f._compact = !!on;
     f.style.animation = 'none'; // folding and unfolding is not a new message: no entrance
     placeFail();
-    layoutCards();
   }
   // a press on the board folds the open card (the press itself has already gone through to the board)
-  // … except a press on the card while the hint card lies over it: that brings the fail card to the front, as before
-  function failBoardPress(e) {
-    const f = S.ref.fail; if (!f || f.hidden) return;
-    const wrap = f.parentNode, hc = S.ref.hintCard;
-    if (e && wrap && hc && !hc.hidden && wrap.getAttribute('data-front') !== 'fail') {
-      const b = f.getBoundingClientRect();
-      if (e.clientX >= b.left && e.clientX <= b.right && e.clientY >= b.top && e.clientY <= b.bottom) { frontCard('fail'); return; }
-    }
-    if (!f._compact) setFailCompact(true);
-  }
+  function failBoardPress() { setFailCompact(true); }
   // does the open card lie on a lamp that this step got wrong?
   function failHidesLamp(row) {
     const f = S.ref.fail; if (!f || f.hidden || f._compact) return false;
@@ -2946,6 +2943,7 @@
     return S.runPromise;
   }
   function refuseRunNetlist() {
+    if (S.side === 'hint') setTab('net');
     const e = (S.nl.errors || [])[0];
     hideFail();
     showFail(tx('ui.fail.netTitle'),
@@ -2973,7 +2971,6 @@
     tutEvent('ran', {});
     withdrawUndo(); // the tested circuit is the one that gets judged and saved: no 撤销 behind the verdict
     hideFail();
-    closeHintCard();
     PartTip.hide();
     S.circuit = getCircuit();
     let res;
@@ -4573,10 +4570,7 @@
       if (b && !modalOpen() && (!a || a === document.body)) { try { b.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
     }
   }
-  // v1.3 U1: the bubble gives way to the open hint card. Where the bubble cannot be placed clear of the card (a phone
-  // on its side: the card fills the middle of the board), the bubble, its ring and its arrow are hidden (class
-  // tut-yield, like tut-run) until the card is closed or there is room again. The bubble used to lie on the card and
-  // on 「看第 k 条提示」: the tap meant for the next hint pressed 「跳过这一步」 or 「关闭教程」.
+  // Keep tutorial controls out of the hint page. On phones the two views may share the entire screen.
   function tutYield(T, left, top, bw, bh) {
     const hc = S.ref.hintCard;
     let on = false;
@@ -5056,6 +5050,24 @@
     const back = D ? (D.logEl ? D.logEl.querySelector('[data-testid="dialogue-log-close"]') : D.next) : (o && o.isConnected && o.getClientRects().length ? o : null);
     if (back) { try { back.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
   }
+  // The spacing between rising edges is a period. All labels outside the trace
+  // remain normal localized text so the diagram also fits a small manual.
+  function clockGuide() {
+    const trace = '<svg viewBox="0 0 320 76" width="100%" aria-hidden="true" focusable="false">' +
+      '<g fill="none" stroke="currentColor" stroke-width="1" opacity=".25" stroke-dasharray="3 3">' +
+      '<path d="M22 29H308M22 64H308M52 19V71M158 19V71M264 19V71"/></g>' +
+      '<g font-size="13" fill="currentColor"><text x="6" y="33">1</text><text x="6" y="68">0</text></g>' +
+      '<g fill="none" stroke="var(--warn)" stroke-width="1.5"><path d="M52 21V13H82M128 13H158V21"/></g>' +
+      '<text x="105" y="17" text-anchor="middle" font-size="13" fill="var(--warn)">' + esc(tx('manual.clock.beat')) + '</text>' +
+      '<path d="M22 64H52V29H105V64H158V29H211V64H264V29H308" fill="none" stroke="var(--cyan)" stroke-linejoin="round" stroke-width="2.3"/>' +
+      '<path d="M46 50L52 40L58 50ZM152 50L158 40L164 50ZM258 50L264 40L270 50Z" fill="var(--warn)"/>' +
+      '<path d="M99 43L105 53L111 43ZM205 43L211 53L217 43Z" fill="var(--magenta)"/></svg>';
+    return h('figure', { class: 'clock-guide', testid: 'clock-guide' },
+      h('strong', { text: tx('manual.clock.title') }),
+      h('p', { text: tx('manual.clock.source') }),
+      h('div', { class: 'clock-trace', html: trace }),
+      h('figcaption', { text: tx('manual.clock.cycle') }));
+  }
   function manualSection(t) {
     const f = document.createDocumentFragment();
     const H = (txt, pad) => h('h3', null, h('span', { class: 'pad' + (pad ? ' ' + pad : '') }), txt);
@@ -5065,7 +5077,7 @@
       // v1.5: the levels with a memory (步骤表, clock button, 重新上电). On such a level this comes right after 目标,
       // for it is what the player opened 说明 for; everywhere else it follows 颜色.
       const sq = levels().find(isSeq), here = !!(S.level && isSeq(S.level));
-      const steps = sq ? h('section', { testid: 'manual-steps' }, H(tx('manual.steps')), lis('steps', 5, { tier: tierById(sq.tier).name })) : null;
+      const steps = sq ? h('section', { testid: 'manual-steps' }, H(tx('manual.steps')), lis('steps', 5, { tier: tierById(sq.tier).name }), clockGuide()) : null;
       // v1.6: the levels with volts, in the same way
       const hereV = isAnalog(S.level), hasV = levels().some(isAnalog);
       const volts = hasV ? h('section', { testid: 'manual-analog' }, H(tx('manual.analog')), lis('analog', 4)) : null;
@@ -5171,8 +5183,14 @@
         onclick: () => { if (toastEl) toastEl.remove(); toastEl = null; opt.fn && opt.fn(); },
       }));
     }
-    S.overlays.appendChild(toastEl);
-    placeToast(toastEl);
+    if (opt.deleted && S.ref.canvasWrap) {
+      toastEl.classList.add('toast-delete');
+      toastEl.firstElementChild.title = msg;
+      S.ref.canvasWrap.appendChild(toastEl);
+    } else {
+      S.overlays.appendChild(toastEl);
+      placeToast(toastEl);
+    }
     const el = toastEl;
     toastFor(opt.ms || 2400);
     return el;
@@ -5187,6 +5205,7 @@
   // On the level screen a toast sits at the bottom of the visible canvas, i.e. above the toolbar, so its
   // button can never cover 运行测试; elsewhere (or when the canvas tab is hidden) at the bottom of the screen.
   function placeToast(el) {
+    if (el.classList.contains('toast-delete')) return;
     const wrap = S.screen === 'level' && S.ref.main && S.ref.main.isConnected ? S.ref.main.querySelector('.canvas-wrap') : null;
     const r = wrap ? wrap.getBoundingClientRect() : null;
     if (!r || r.width < 2 || r.height < 2) return;
@@ -5276,9 +5295,9 @@
     if (S.film) { S.film.key(e); return; }
     if (e.key === 'Escape') {
       if (e.isComposing) return; // the key belongs to the input method
-      const open = () => !!(S.setEl || storyLogOpen() || S.manEl || S.dlg || (S.ref.hintCard && !S.ref.hintCard.hidden));
+      const open = () => !!(S.setEl || storyLogOpen() || S.manEl || S.dlg || (!S.resultEl && hintVisible()));
       if (open()) {
-        const sig = () => [!!S.setEl, storyLogOpen(), !!S.manEl, !!S.dlg, !!(S.dlg && S.dlg.logEl), !!(S.ref.hintCard && !S.ref.hintCard.hidden)].join();
+        const sig = () => [!!S.setEl, storyLogOpen(), !!S.manEl, !!S.dlg, !!(S.dlg && S.dlg.logEl), hintVisible()].join();
         const before = sig();
         escOther(e);
         if (sig() !== before) escClosedAt = performance.now();
@@ -5297,7 +5316,7 @@
       if (S.manEl) { closeManual(); return; }
       if (S.dlg && S.dlg.logEl) { closeDialogueLog(); return; }
       if (S.dlg) { dialogueEsc(e); return; }
-      if (S.ref.hintCard && !S.ref.hintCard.hidden) { closeHintCard(); return; }
+      if (hintVisible()) { closeHintCard(); return; }
     }
   }
   function onKeyRest(e) {
@@ -5331,7 +5350,7 @@
   function onResize() {
     if (S.setEl) S.setEl.querySelector('[data-testid=resolution-info]').textContent = resolutionDescription();
     clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(() => { updateTabs(); edCall('resize'); placeTutorial(); markRowEnds(); placeFail(); layoutCards(); }, 80);
+    resizeTimer = setTimeout(() => { updateTabs(); edCall('resize'); placeTutorial(); markRowEnds(); placeFail(); }, 80);
   }
 
   // ------------------------------------------------------------------ public API
@@ -5340,6 +5359,7 @@
     S.started = true;
     S.app = appEl || document.getElementById('app');
     S.save = loadSave();
+    countHints();
     restoreMissedStars();
     SPICE.Display.configure(S.save.settings);
     Sound.mix();

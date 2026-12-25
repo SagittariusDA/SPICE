@@ -1,0 +1,53 @@
+/* Both tabs live in the panel header on a desktop, in the existing tab row on a compact screen. */
+.p-net[data-layout="wide"] .panel-h { gap:8px; padding:5px 9px; min-height:51px; flex:none; }
+.p-net[data-layout="wide"] .net-name { display:none; }
+/* Keep both tab targets in the same place when the editor metadata is hidden. */
+.p-net[data-page="hint"] .panel-h > :not(.hint-tabs) { visibility:hidden; }
+.hint-tabs { display:flex; gap:5px; flex:1; min-width:0; }
+.hint-tab {
+  flex:1; min-height:40px; border:1px solid transparent; border-radius:6px; background:transparent;
+  color:var(--muted); padding:0 8px; cursor:pointer; font:600 14px var(--font-ui); white-space:nowrap;
+}
+.hint-tab:hover, .hint-card .x:hover { background:rgba(160,204,255,.1); color:var(--text); }
+.hint-tab[aria-selected="true"] { color:var(--magenta); border-color:rgba(249,112,203,.45); background:rgba(249,112,203,.09); }
+.hint-tab[data-tab="hint"][aria-selected="true"], .lv-tabs .tab-hint[aria-selected="true"] {
+  color:var(--warn); border-color:rgba(255,209,102,.52); background:rgba(255,209,102,.10);
+}
+.hint-card:focus-visible { outline:1px solid var(--warn); outline-offset:-2px; }
+@media (max-height:500px) and (orientation:landscape) {
+  .lv-tabs .tab { min-width:46px; padding:0 5px; }
+}
+@media (max-width:374px) {
+  .lv-tabs { gap:4px; padding-inline:6px; }
+  .lv-tabs .tab { padding-inline:3px; font-size:14px; }
+}
+
+.hint-card .hint-answer { padding:10px 0 2px; }
+.hint-answer .answer-heading { display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap; }
+.hint-answer strong { color:var(--warn); font-size:14px; }
+.hint-answer pre {
+  margin:8px 0; padding:10px; background:#080f21; color:#c8f5ff; border:1px solid var(--line);
+  border-radius:6px; font:13px/1.6 var(--font-mono); white-space:pre; overflow-x:auto;
+  user-select:text; -webkit-user-select:text; touch-action:pan-x pan-y;
+}
+.hint-answer .btn { min-height:40px; }
+.hint-answer .copy-status:empty { display:none; }
+.hint-answer .copy-status { display:block; font-size:12px; color:var(--cyan); margin-top:4px; }
+.hint-answer .note, .hint-card .hint-warn { font-size:13px; color:var(--muted); margin:6px 0 10px; line-height:1.55; }
+.hint-card .hint-warn { padding:9px 11px; border-left:2px solid var(--warn); background:rgba(255,209,102,.065); }
+.hint-stats { display:flex; align-items:center; gap:10px; flex-wrap:wrap; color:var(--muted); font-size:13px; line-height:1.5; font-variant-numeric:tabular-nums; }
+.hint-stats .hint-stat { display:inline-flex; gap:4px; align-items:center; }
+.hint-stats b { color:var(--text); font-weight:600; font-family:var(--font-mono); }
+.hint-stats svg { width:15px; height:15px; color:var(--warn); }
+.select-screen > .hint-stats { margin:-14px 0 20px; }
+.tier-info .hint-stats { margin-top:7px; }
+
+/* Reserve a row below the board, including in landscape next to the vertical toolbar. */
+.canvas-wrap:has(> .toast-delete) { margin-bottom:44px; }
+.canvas-wrap > .toast-delete {
+  display:flex; align-items:center; justify-content:center; position:absolute; inset:100% 0 auto;
+  width:100%; max-width:none; height:44px; transform:none; animation:none; border-radius:0;
+  padding:2px 10px; background:rgb(19,27,48); border:0; border-top:1px solid rgba(255,209,102,.4); box-shadow:none;
+}
+.toast-delete > span { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.toast-delete > .btn { flex:none; height:40px; }

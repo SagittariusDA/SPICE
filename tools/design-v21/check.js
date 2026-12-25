@@ -34,12 +34,12 @@ const cached = (L1, w1, L2, w2) => ({ L1: { roles: L1, ways: w1 }, L2: { roles: 
 const letters = (s) => Array.from(s.replace(/ /g, '')).map((c) => 'ABCDEF'.indexOf(c)), crew = (map, ask, turn) => ({ map: letters(map), ask: letters(ask || 'ABCDEF'), turn: !!turn });
 const table = (o) => { const w = {}; ['I', 'S', 'M'].forEach((s) => { w[s] = {}; ['read', 'write', 'get', 'inv'].forEach((e) => { const l = (o[s + '.' + e] || s).split(' '), to = l.pop(); w[s][e] = { say: l.join(' '), to }; }); }); return w; };
 const EXTRAS = {
-  'mc-1': [['both bypasses, nothing moved', 1, 5, 11, { cut: [1, 1, 1], by: [1, 1], order: range(8) }],
+  'mc-1': [['both bypasses, nothing moved', 2, 5, 11, { cut: [1, 1, 1], by: [1, 1], order: range(8) }],
     ['the next one only, the readings of both boards first', 3, 4, 11, { cut: [1, 1, 1], by: [1, 0], order: [0, 4, 5, 1, 2, 3, 6, 7] }],
     ['the one after next only, boards the other way round', 3, 4, 11, { cut: [1, 1, 1], by: [0, 1], order: [4, 0, 5, 1, 6, 2, 7, 3] }],
     ['the next one only, one line moved and one beat of waiting', 2, 4, 12, { cut: [1, 1, 1], by: [1, 0], order: [0, 1, 4, -1, 2, 3, 5, 6, 7] }]],
   'mc-2': [['the counter right, the book\'s near cache', 2, 6, 224, cached('ttttoo', 1, 'iittoo', 1)],
-    ['two ways at the counter', 1, 10, 167, cached('itttto', 1, 'itttoo', 2)],
+    ['two ways at the counter', 2, 10, 167, cached('itttto', 1, 'itttoo', 2)],
     ['four single pages at hand, each beside every line', 1, 26, 218, cached('tttttt', 4, 'iittoo', 1)]],
   'mc-3': [['every change into the ledger and called out', 2, 4, 113, table({ 'I.read': 'get S', 'I.write': 'inv wb S', 'S.write': 'inv wb S', 'S.inv': 'I' })],
     ['only the one who changed keeps a note', 2, 4, null, table({ 'I.read': 'get I', 'I.write': 'inv M', 'M.get': 'wb I', 'M.inv': 'I' })]],
@@ -243,7 +243,7 @@ part('texts');
 const len = (s) => Array.from(s).length, hintTexts = [];
 const WHERE = /左边|右边|左侧|右侧|左面|右面|上面|下面|上方|下方|上边|下边|左上|右上|左下|右下|顶部|底部|顶端|底端|旁边|中间的/;
 for (const lv of LEVELS) {
-  ok(len(lv.goal) <= 60 && !/[?:]/.test(lv.goal), lv.id + ' goal ' + len(lv.goal)); eq(lv.hints.length, 3, lv.id + ' hints');
+  ok(len(lv.goal) <= 60 && !/[?:]/.test(lv.goal), lv.id + ' goal ' + len(lv.goal)); eq(lv.hints.length, 6, lv.id + ' hints');
   const texts = [['goal', lv.goal]].concat(lv.hints.map((h, k) => ['hint ' + (k + 1), h]), lv.tutorial.map((t, k) => ['bubble ' + (k + 1), t.text]));
   texts.forEach(([n, s]) => { ok(!WHERE.test(s) && !/答案|元件|网络|上一关/.test(s), `${lv.id} ${n} has a word it must not have`); ok(!/\s=(?!\s)|(?<!\s)=\s/.test(s), `${lv.id} ${n}: blanks around =`); });
   lv.hints.forEach((h, k) => { ok(len(h) <= 100, `${lv.id} hint ${k + 1} is ${len(h)} characters`); hintTexts.push(h); }); lv.tutorial.forEach((t, k) => ok(len(t.text) <= 60, `${lv.id} bubble ${k + 1} is ${len(t.text)} characters`));
@@ -262,7 +262,7 @@ const STEPS = {
 let story = null; try { story = JSON.parse(cp.execSync('git show v17-integ:text/story.zh-CN.json', { cwd: ROOT, maxBuffer: 1 << 26, stdio: ['ignore', 'pipe', 'ignore'] }).toString()); } catch (e) { try { story = JSON.parse(fs.readFileSync(path.join(ROOT, 'text', 'story.zh-CN.json'), 'utf8')); } catch (x) { story = null; } }
 for (const lv of LEVELS) {
   const st = (story && story.levels && story.levels[lv.id]) || {}, prev = (story && story.levels && story.levels[lv.num > 1 ? 'mc-' + (lv.num - 1) : 'fpga-4']) || {}, tier = (story && [].concat(story.tiers || []).find((t) => t.id === 'mc')) || (story && story.tiers && story.tiers.mc) || {};
-  const read = [lv.goal].concat(lv.hints, lv.tutorial.map((t) => t.text), st.client || '', st.brief || '', (st.before || []).map((l) => l.text), (tier.intro || []).map((l) => l.text), prev.fact || '', (prev.after || []).map((l) => l.text));
+  const read = [lv.goal].concat(lv.hints.slice(0, 3), lv.tutorial.map((t) => t.text), st.client || '', st.brief || '', (st.before || []).map((l) => l.text), (tier.intro || []).map((l) => l.text), prev.fact || '', (prev.after || []).map((l) => l.text));
   STEPS[lv.id].forEach((re) => read.forEach((s) => ok(!re.test(s), `${lv.id}: the step hint 3 leaves is printed: ${s}`))); if (story) ok(st.brief, lv.id + ' has its story');
 }
 if (!story) say('no story text with tier mc found: the printed-step check read the level files only');

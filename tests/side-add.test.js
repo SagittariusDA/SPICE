@@ -427,7 +427,7 @@ test('side add: add-2s1 hint claims hold and the hinted circuit gets ★★★; 
 test('side add: add-2s2 hint claims hold and the hinted circuit gets ★★★; sloppy circuits get fewer stars', () => {
   says('add-2s2', 1, /先用 FA 把三票加起来：COUT S 这两位就是赞成的票数，比如 2 票是 10，1 票是 01/);
   says('add-2s2', 2, /T 要至少两票，就是票数为 10 或 11 的时候：这时 COUT 都是 1，T 直接接 COUT 就行。Q 只在 3 票时亮/);
-  says('add-2s2', 3, /Q 用三个开关自己算也能过关，可只有一颗星/, /再加一个门，2 个零件就能拿三颗星/);
+  says('add-2s2', 3, /Q 用三个开关自己算也能过关，延迟达标，能拿两颗星/, /再加一个门，2 个零件就能拿三颗星/);
   const lv = L('add-2s2');
   const faOut = t => SPICE.LIB.FA.eval([t.inputs.A, t.inputs.B, t.inputs.C]).map(Number);
   for (const t of lv.tests) {

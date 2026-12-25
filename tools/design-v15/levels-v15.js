@@ -171,8 +171,8 @@ module.exports = function build(SPICE) {
         '谁直接接 CLK，谁接非门？CLK=1 时 Q 跟着主走，那时主的门要关上，D 才进不来。3 个零件就能拿三颗星。',
       ],
       tutorial: [   // the first clock: the button's own tip needs a mouse, a phone has none
-        { text: 'CLK 是时钟。它从 0 变 1 的那一下叫上升沿，表里标着 ↑；从 1 变回 0 标着 ↓。', target: 'truth', until: 'next' },
-        { text: '时钟是个按钮：按住是 1，松开是 0，按一下就是一拍。按一下 CLK 试试。', target: 'input:CLK', until: 'toggled' },
+        { text: 'CLK 是 Clock 的缩写，指时钟信号。从 0 变 1 是上升沿 ↑，从 1 变回 0 是下降沿 ↓。', target: 'truth', until: 'next' },
+        { text: '平时由振荡器自动打拍子。这关先用按钮代替它，按住是 1，松开是 0。按一下 CLK 试试。', target: 'input:CLK', until: 'toggled' },
       ],
       fact: '早期的计算机拿声音记数：1949 年剑桥的 EDSAC 用 32 根水银延迟线当内存，数据是在水银里来回奔跑的声波脉冲。',
     }));

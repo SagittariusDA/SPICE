@@ -216,9 +216,12 @@ Story text is the owner's, in `text/story.zh-CN.json`; client, dialogues and 历
 - **Board**: lines A B C D at home, both tables empty. Cell 12 reads 0 for ever, cell 14 reads 1. C comes 3 ns late, each selector takes 1 ns.
 - **Tests**: 32 rows, all 16 inputs for 表决器, then for 比较器.
 - **Why it is a puzzle**: with the lines at home, cell 12 is the number 12 and has to be 1. Other wirings bring other numbers to the burnt cells. 10 of the 24 wirings work.
-- **Reference** C B A D: 2 lines moved, 4 ns. **Par** 2 / 4: nothing passes with fewer lines or in less time (all 24 tried). Swapping B and D passes as well with 2 lines, but C then sits in layer 3: 6 ns, two stars. All four moved (C D A B): 4 ns, one star.
+- **Reference** C B A D: 2 lines moved, 4 ns. **Par** 2 / 4: nothing passes with fewer lines or in less time (all 24 tried). Swapping B and D passes as well with 2 lines, but C then sits in layer 3: 6 ns, two stars. All four moved (C D A B) also earn two stars for passing in 4 ns.
 - **Wrong answers**: lines at home → 「比较器：ABCD = 1100（12）时 Y 该是 1，可它落在格 12。那一格烧坏了，读出来总是 0。」; D B C A → the same for cell 14 and the number 7; at least two votes → 「表决器：ABCD = 0011，2 票赞成，Y 该是 0，格 9 里填的是 1。」; greater than 10, or table two empty → 「比较器：ABCD = 1010，也就是 10，Y 该是 1，格 10 里填的是 0。」
 - **Hints**: ① 四根线各管一层选择器，拼起来就是格子的号码。换了线的层次，同一格就轮到另一组票，坏格碰上的数也就变了。 ② 坏的两格：格 12 读出来总是 0，格 14 总是 1。表决器怎么换都没事，只看比较器：让格 12 等到一个比 10 小的数，格 14 等到一个不小于 10 的数。 ③ 三颗星：只对调两根线，还得让最晚到的 C 少过几层选择器。C 该换到哪一层？ (the step left: next to Y)
+  ④ 12 和 14 写成二进制是 1100 和 1110，只差第三位。把影响大小判断的 A 挪到这一位，看看两格各会遇到哪个数。
+  ⑤ 让最晚到的 C 管离 Y 最近的那一层，跟 A 交换位置。格 12 就碰到 6，格 14 碰到 14，坏格读出的值刚好都能用。
+  ⑥ 两种用途都按 C、B、A、D 接 S1 到 S4。按这个顺序逐格填，表决器得到 0000000100010111，比较器得到 0000001100110011。
 - **Bubbles** (target / until): `tree`/next Y 是几，由四层选择器挑：一根线管一层，一层筛掉一半，最后剩下一格，格里的数就是 Y。 · `probe`/next 点 A、B、C、D 试拨几下，看亮着的路走到哪一格。 · `fill:vote`/`work:vote` 先填「表决器」：格子上写着谁投了赞成。三票以上的格子点成 1，别的留 0。 · `fill:cmp`/`work:cmp` 点「比较器」：还是这张表，接线不动，重填一遍。ABCD 拼成的数不小于 10 的都点成 1，坏格也照点。 · `line:0`/`work:swap` 格 12 烧坏了，写 1 也读出 0。点一层的线，再点另一层的线，两根就对调。 · `run`/ran 填好的数跟着线走。没有红叉了就点「运行测试」；还有，就再换两根。
 - **True to the story**: “扒开一看，全是选择器” (the tree is drawn), “重填十六个数就变成四位比较器” (same wiring, 16 new bits).
 
@@ -234,6 +237,9 @@ Story text is the owner's, in `text/story.zh-CN.json`; client, dialogues and 历
 - **Par** patch 6 / rewritten cells 0. Of 15 184 ways to have day and night in time (all lamps, both polarities of every slice), 12 878 have one star, 1 870 two, 436 three; no patch is smaller than 4. Straight on from hint 3 (night K3 = RX 异或 K2, K4 = K3 且 非 MOVE): patch 10, one star. K1 copies MOVE at night, K3 listens to RX: patch 5 with one cell, two stars.
 - **Wrong answers**: nothing changed → 「夜里灯得一直灭着。光线暗、没人，第 0 拍，灯亮了。」; lamp kept, three tables written at night → 「夜里和白天差 4 片（K2、K3、K4、引脚），重写要 5.6 秒。五秒一过，巡逻机器人就拐回来了。」; lamp not off → 「夜里灯得一直灭着。光线暗、没人、RX = 0，第 1 拍，灯亮了。」; TX not silent with somebody there → 「夜里，有人、RX = 0，第 1 拍：TX 该是 0，实际是 1。」; TX connected by day → 「白天不能往外发。没人，第 0 拍，TX 有了信号，巡检会听见。」; one beat too many → 「白天，光线暗、有人，第 0 拍：LAMP 该是 0，实际是 1。」; a loop → 「白天的图里，K2、K3 接成了一个圈，都在等对方先出结果。」
 - **Hints**: ① 先把两张图各自做对，再数要重写几片。变黄的就是两张图不一样的片，引脚那一片也算。 ② 官方的灯照原样留着，夜里至少要重写四片，来不及。夜里的钥匙是 T1 和 T0 相异：让白天的灯里先有一片算这个，夜里就省下这一片。 ③ K2 现在是“T1 或 T0”。T1、T0 都是 1 的那一拍，K1 已经管住了，K2 填什么，灯都一样亮。把 K2 换成哪一种，正好就是钥匙？ (the step left: 异或)
+  ④ 先改白天的 K2。把或换成异或，只有 11 那格不同，而那一格已经由 K1 保住了。先单独验一次灯。
+  ⑤ 夜里保留 K2。让 K3 看 RX 和 K2 是否相同。只有它们不同，而且没人经过，才该把 TX 拉高。
+  ⑥ 白天 K2 取异或。夜里只改 K3、K4 和引脚。K3 取 RX 与 K2 的同或，K4 取 MOVE 与 K3 的或非，TX 接 K4，灯灭。
 - **Bubbles**, all `next`: `slice:1` 芯片里是官方的节能灯，已经接好。每一片都是一张小表：听两根线，填四个格子。点一片就能改。 · `pic:night` 「夜里」只存和白天不一样的片。改过的片变黄，重写一片 1.4 秒。 · `counter` 重写的时候，没动过的片一拍不停。计数器全程在跑，它不能动。
 
 ### 4.3 fpga-3 把暴躁的闪电驯顺 · 追电俱乐部
@@ -243,9 +249,12 @@ Story text is the owner's, in `text/story.zh-CN.json`; client, dialogues and 历
 - **Rules** (`fpga.view.rules.gates`): 开关接到命令后 1 ns 才接通。雷在时总得有一路接着；交接时两路最多同开 1 ns；没雷时最多空开 2 ns；每个电容最多装 32。 A beat is 4 ns; the lines to G1 … G4 are 0, 2, 1, 0 ns long; a pin's delay is 0 to 3 ns. Two gates open at once share the energy.
 - **Tests**: ten strokes, five shapes, each at 9 and at 10 ns: 远雷, 中雷, 近雷, 长雷, 连闪 (12 ns long, energy per ns 2 to 12).
 - **Reference**: G1 beat 2, G2 beat 2 (its long line makes it 2 ns later), G4 beat 3, G3 beats 3 and 4 with delay 2: told [8,12) [10,14) [12,16) [15,23). Fullest capacitor 26.
-- **Par** delay steps 2 / fullest 28. All tables and delays tried: 600 plans pass, 562 with one star, 26 with two, 12 with three; no plan without any delay, none under a peak of 25. G3 with delay 1 passes with three stars too (1 / 28). In the order G1 G2 G3 G4 it takes five steps: one star. G1 taking the tail as well: 2 / 31, two stars.
+- **Par** delay steps 2 / fullest 28. All tables and delays tried: 600 plans pass, 310 with one star, 278 with two, 12 with three; no plan without any delay, none under a peak of 25. G3 with delay 1 passes with three stars too (1 / 28). In the order G1 G2 G3 G4 it takes five steps and still earns the peak-load bonus. G1 taking the tail as well: 2 / 31, two stars.
 - **Wrong answers**: one beat for each gate → 「第 1 次（远雷，9 ns 到）：12 ns 时没有一路接通，雷直接进了板子，烧了。」; the whole plan half a beat (2 ns) early → 「第 2 次（远雷，10 ns 才到）：G1 开得太早，空等超过 2 ns，电容漏电。」, half a beat late → 「第 1 次（远雷，9 ns 到）：9 ns 时没有一路接通，…烧了。」 (the story's “快半拍漏电，慢半拍炸板”, checked); one gate for all → 「…G1 的电容超过 32，鼓包了。它分到的这一段太重。」; two gates for a whole beat → 「…G2 和 G3 还同时开着，两个电容互相倒电。交接最多重叠 1 ns。」; the last one too long → 「…雷已经过去，G3 还开着，到 23 ns 空开超过 2 ns，电容漏电。」
 - **Hints**: ① 把雷切成四段，一段一路。前一路关上的那一刻，后一路要已经接通。命令到了还要 1 ns 才接通，所以后一路得提前 1 ns 下令。 ② 延迟档能让一路晚到，板上的长线也能：G2 本来就晚 2 ns，G3 晚 1 ns。让长线去接前一路的班，延迟档就省下来了。雷头最重，头两路每路只接几纳秒。 ③ 三颗星：G1 和 G2 都开第 2 拍，G4 开第 3 拍，延迟都是 0，交接正好各叠 1 ns。剩下的雷尾全归 G3，它开第 3、4 两拍。它该延迟几档？ (left: 1 or 2)
+  ④ 把 G3 和 G4 都放在第 3 拍开始。就算不加延迟，G3 这条线也会比 G4 晚到 1 ns。先把这一格算进去。
+  ⑤ 每拍 4 ns，想留 1 ns 交接，两路开头得错开 3 ns。长线已经替你等了 1 ns，剩下的再用引脚补。
+  ⑥ G1、G2 只开第 2 拍，G4 只开第 3 拍。G3 连开第 3、4 拍，延迟填 2。其余三路的延迟全填 0。
 - **Bubbles**: `cell:0:2`/`work:opened` 一列是一路开关，一行是一拍，4 ns。点一格，这一路就在这一拍打开，闪电流进它的电容。 · `bar:0`/next 斜线那 1 ns 还没接通。板上线长的，整条会自己往后挪：先看清它几时真的接通。 · `delay:1`/next 点「延迟」，整列再晚 1、2、3 ns。十次雷各看一遍，红色标着哪一纳秒出了事。
 
 ### 4.4 fpga-4 闪电不听谁指挥 · 六节旧 LEG 电池 · boss
@@ -258,6 +267,9 @@ Story text is the owner's, in `text/story.zh-CN.json`; client, dialogues and 历
 - **Par** 15 / 2: 15 is the least possible (8 → 2 pulses, 7 → 2, 9 → 3, 6 → 2, 8 → 2, 10 with two sips → 4); with the buffer at 1 no plan exists. Every plan tried: 861 198 with 15 pulses, 10 587 of them with the buffer at 2 or less. Every plan that passes clicks 15 to 19 times: the story's “咔哒连跳十余下”.
 - **Wrong answers**: board 3 in beat 0 → 「第 0 拍：三号板还在从灯板改写成充电板，五号电池这时接不上。」; B6 at once with 4 → 「第 1 拍：设计费电池空得太久，头两口每口只能给 1 格。」; 2 + 2 on one board → 「…一号板一拍里接了两节电池，换挡要歇 1 格，合计 5 格，超过了 4 格。」; 4 of 3 → 「第 0 拍：来电 3 格，缓冲里有 0 格，三块板却要 4 格。不够分，电压塌了。」; a board idle in the peak → 「第 2 拍：还有 6 格没人要，缓冲只装得下 4 格，撑爆了。」; too much for one → 「第 6 拍：一号电池充过头了，它只装得下 10 格。」; one short → 「雷暴过去了，三号电池只有 9 格，没有充满 10 格。」; 21 small pulses → 「保护闸跳了 21 下。闸老了，一场雷暴最多经得起 19 下。」
 - **Hints**: ① 先算每节还差几格，再看每拍来电几格。来得多的第 2、3 拍，缓冲只能替你留 4 格，三块板都得忙起来。 ② 一下最宽 4 格，少跳几下，就得每一下都开宽。一块板一拍只接一节才开得到 4 格。设计费电池头两口只能各给 1 格，越早喂完这两口，后面越宽裕。 ③ 最少十五下：B6 开 1、1、4、4，在第 1、2、3、6 拍；B5 的两个 4 在第 4、5 拍；第 2、3 拍另两块板也全开 4 格。第 0 拍只来 3 格，哪节电池正好用得上一个 3？ (left: B2, 7 = 3 + 4; 453 plans of three stars fit the hint, 330 of them with a 3 in beat 0)
+  ④ B2 缺 7 格。第 0 拍先给它 3 格，第 3 拍补 4 格。中间两拍留给同一块板上的 B1，正好各充 4 格。
+  ⑤ 第 2、3 拍让 B3 各吃 4 格，它只差 1 格。第 5 拍先给 B4 充 4 格。剩下那一点，可以放在第 6 拍一起补。
+  ⑥ 照下表从第 0 拍填到第 7 拍。第 6 拍给 B3、B4、B6 分别补 1、2、4 格。第 7 拍全关，六节都正好充满。
 - **Bubbles**: `brush`/`work:pulse` 先选脉宽，再点表里的一拍：那一拍就给那节电池充这么多。同样的宽度再点一次，收回。 · `board:P1`/next 一块板带两节电池。一拍只接一节，最宽 4 格；两节都接，换挡要歇 1 格。 · `buffer`/next 来电没用完，先进缓冲，最多存 4 格。不够用，电压就塌；存不下，缓冲就爆。
 
 ## 5. The live text
