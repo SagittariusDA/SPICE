@@ -65,7 +65,7 @@
     });
     const cells = st.pins.map((p, k) => Array.from({ length: st.beats }, (_, b) => { const x = h('span', { class: 'bx' }); return { x, b: btn('st-cell g' + k + (b % 2 ? ' odd' : ''), () => { api.sound('toggle'); api.set(edit.toggle(level, api.get(), k, b), { merge: 'g' + k + b }); }, x) }; }));
     const board = h('div', { class: 'st-board' }, heads.map((x) => x.b), cells.map((c) => c.map((x) => x.b)), svg);
-    const box = h('div', { class: 'st st-gates' }, h('div', { class: 'st-top' }, stepper, state), board, h('p', { class: 'st-rules', text: t('view.rules.gates') }));
+    const box = h('div', { class: 'st-panel st-gates' }, h('div', { class: 'st-top' }, stepper, state), board, h('p', { class: 'st-rules', text: t('view.rules.gates') }));
     host.append(box);
 
     function layout() {
@@ -183,7 +183,7 @@
     const grid = h('div', { class: 'st-grid', style: '--rows:' + n }, corner, boards, heads.map((x) => x.e), rows.map((r) => [r.e, r.cells.map((c) => c.b)]));
     const brushes = Array.from({ length: st.wide }, (_, i) => { const b = btn('st-w', () => pick(i + 1), h('i', { class: 'pulse', style: 'width:' + (i + 1) / st.wide * 100 + '%' }), h('b', { text: i + 1 })); b.setAttribute('aria-label', t('view.brushAria', { n: i + 1 })); return b; });
     const clicks = h('span'), peak = h('span'), state = h('div', { class: 'st-state', role: 'status' }, clicks, peak), brushEl = h('div', { class: 'st-widths', role: 'group', 'aria-label': t('view.brush') }, h('span', { class: 'lb', text: t('view.brush') }), brushes);
-    const box = h('div', { class: 'st st-boards' }, grid, h('div', { class: 'st-brush' }, brushEl, state), h('p', { class: 'st-rules', text: t('view.rules.boards') }));
+    const box = h('div', { class: 'st-panel st-boards' }, grid, h('div', { class: 'st-brush' }, brushEl, state), h('p', { class: 'st-rules', text: t('view.rules.boards') }));
     host.append(box);
     function pick(w) { brush = w; api.sound('click'); paint(); }
     const onKey = (e) => { const w = +e.key; if (w >= 1 && w <= st.wide && !e.ctrlKey && !e.metaKey && !e.altKey && host.offsetParent && !/^(INPUT|TEXTAREA|SELECT)$/.test((e.target && e.target.tagName) || '')) pick(w); };

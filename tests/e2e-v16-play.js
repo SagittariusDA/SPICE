@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// SPICE：静电纪元 — playing the analog levels (tier CANCER, v1.6) in the built game: the value strip, the scan bar, every
+// SPICE — playing the analog levels (tier CANCER, v1.6) in the built game: the value strip, the scan bar, every
 // screen size, the 任务 panel, the guide of can-1, the part card, and all six levels by hand
 // (docs/DESIGN-v16-analog.md §5, docs/CONTRACT.md §8 'The analog board').
 //   node build.js && node tests/e2e-v16-play.js [--only <part>[,<part>…]] [--shots <folder>] [-v]
@@ -8,7 +8,7 @@
 // than two minutes by itself:
 //   layout    thirteen screen sizes, six levels: nothing overlaps, nothing is cut, the board as large as it can be, the
 //             goal beside the parts, fingers find their buttons
-//   task      the 任务 panel: goal, star lines with 「现在」, the sheet; the brief once it is written; the dot on its tab
+//   task      the 任务 panel: goal, star lines with 「现在」, the sheet; the built-in brief and its fallback; the dot on its tab
 //   strip     the value strip: a new part, − and ＋, held down, the slider, keys, sound; parts without a value; the sheet
 //             that a short phone lays over the board
 //   scan      the scan bar: one place a line, opening value, ▶ and ⏸, its words, a supply tapped on the board
@@ -250,7 +250,8 @@ async function task() {
     const say = (e) => (e ? e.textContent.replace(/\u00a0/g, ' ') : null), D = SPICE.UI.debug, L = SPICE.LEVELS.find((l) => l.id === D.state().level), A = SPICE.analog, I = SPICE.I18N, m = A.run(L, D.getCircuit()).metrics, p = document.querySelector('.p-info .scroll');
     return { kids: Array.from(p.children).map((e) => e.className.split(' ')[0]), goal: say(p.querySelector('.goal .txt')), level: L.goal, stars: Array.from(p.querySelectorAll('.an-goals .st')).map((e) => e.children.length), words: Array.from(p.querySelectorAll('.an-goals .w')).map(say),
       par: [L.par.parts ? I.t('ui.goal.parts', { n: L.par.parts }) : I.t('ui.goal.noParts'), I.t('ui.goal.power', { p: A.show(L.par.power, 'W') })], now: Array.from(p.querySelectorAll('.an-goals .now')).map(say), over: Array.from(p.querySelectorAll('.an-goals .now')).map((e) => e.classList.contains('over')),
-      want: [I.t('ui.goal.now', { v: String(m.parts) }), m.power == null ? '' : I.t('ui.goal.now', { v: A.show(m.power, 'W') })], rows: say(p.querySelector('.an-sheet .note')), n: I.t('ui.paper.rows', { n: A.lines(L).length }), brief: say(p.querySelector('.brief p')) };
+      want: [I.t('ui.goal.now', { v: String(m.parts) }), m.power == null ? '' : I.t('ui.goal.now', { v: A.show(m.power, 'W') })], rows: say(p.querySelector('.an-sheet .note')), n: I.t('ui.paper.rows', { n: A.lines(L).length }), brief: say(p.querySelector('.brief p')),
+      client: say(p.querySelector('.brief .who b')), wantClient: L.client, wantBrief: L.brief };
   });
   for (const size of [DESK, PHONE]) {
     section('task  the 任务 panel (' + size.tag + ')');
@@ -258,7 +259,8 @@ async function task() {
       for (const id of ['can-1', 'can-2', 'can-3', 'can-4', 'can-5', 'can-6']) {
         await dbg(o.page, (id) => SPICE.UI.debug.gotoLevel(id), id); o.level = id; await sleep(80);
         const a = await panel(o); await put(o, 'solution'); const b = await panel(o);
-        check(a.kids.join() === 'goal,an-goals,truth' && a.goal === a.level && a.rows === a.n, id + ' ' + size.name + ': goal, star lines, sheet, and no empty brief', a);
+        check(a.kids.join() === 'brief,goal,an-goals,truth' && a.goal === a.level && a.rows === a.n, id + ' ' + size.name + ': brief, goal, star lines and sheet in order', a);
+        check(a.client && a.client === a.wantClient && a.brief && a.brief === a.wantBrief, id + ' ' + size.name + ': the client and brief match the level', a);
         check(a.stars.join() === '2,3' && a.words.join() === a.par.join() && a.now.join() === a.want.join(), id + ' ' + size.name + ': 「★★ ' + a.words[0] + '」 「★★★ ' + a.words[1] + '」, now ' + a.now[0], a);
         check(b.now.join() === b.want.join() && !b.over.includes(true), id + ' ' + size.name + ': with the reference 「' + b.now.join('」 「') + '」, both green', b);
       }
@@ -275,10 +277,10 @@ async function task() {
       const t = await tab();
       check(size === DESK ? !t : t && t.dot && t.on === 'false', o.label + ': after a failure ' + (size === DESK ? 'there are no tabs to mark' : 'the tab 任务 has a dot'), t);
       if (t) { await o.P.tap(mid(await box(o, '.lv-tabs .tab-info'))); await sleep(120); const u = await tab(); check(!u.dot && u.on === 'true' && !!await box(o, T('paper')), o.label + ': opened, the dot is gone and the sheet is there', u); await shot(o, 'task'); }
-      // once the story is written, its block comes back by itself, before the goal
-      await dbg(o.page, () => { const L = SPICE.LEVELS.find((l) => l.id === 'can-2'); L.client = 'X'; L.brief = 'XYZ'; return SPICE.UI.debug.gotoLevel('can-2'); }); await sleep(80);
+      // A level without either field must still omit the empty block.
+      await dbg(o.page, () => { const L = SPICE.LEVELS.find((l) => l.id === 'can-2'); L.client = ''; L.brief = ''; return SPICE.UI.debug.gotoLevel('can-2'); }); await sleep(80);
       p = await panel(o);
-      check(p.kids.join() === 'brief,goal,an-goals,truth' && p.brief === 'XYZ', o.label + ': a level with a client and a brief shows them', [p.kids, p.brief]);
+      check(p.kids.join() === 'goal,an-goals,truth' && p.brief === null, o.label + ': no empty brief when both fields are absent', [p.kids, p.brief]);
     });
   }
 }

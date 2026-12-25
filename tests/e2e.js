@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// SPICE：静电纪元 — end-to-end browser playthrough (integration).
+// SPICE — end-to-end browser playthrough (integration).
 //   node build.js && node tests/e2e.js
 // Plain node script (not a node:test suite): exits non-zero when any check fails.
 // Opens dist/SPICE-MVP.html?fast=1 in headless Chromium and:
@@ -10,7 +10,7 @@
 //   5. gate-mode placement + wiring with the real mouse; netlist typing (two-way sync)
 //   6. reload → progress, stars and saved circuits persist
 //   7. touch contexts (390×844 phone, 1024×768 tablet): wire mos-1 with taps, run, pass; then play
-//      every other tutorial level (mos-2/3/4, gate-1, add-1) with taps and finish it by hand
+//      the other circuit tutorials with taps and finish them by hand
 //   8. layout + review regressions: run button visible/clickable at tablet, small-laptop and landscape
 //      phone sizes; tutorial vs. phone tabs; ✕ badge vs. pin taps; tutorial resume; hint card; run with a
 //      broken netlist; undo toasts; mute during dialogue; result card on short screens
@@ -33,7 +33,7 @@ const { chromium } = require('playwright');
 
 const ROOT = path.resolve(__dirname, '..');
 const DIST = process.env.SPICE_DIST || path.join(ROOT, 'dist', 'SPICE-MVP.html'); // SPICE_DIST: test another build
-const MAIN_COUNT = 41, LAST_MAIN = 'spi-5'; // v1.7: seven tiers; the last main level, whose 完成 plays the ending
+const MAIN_COUNT = 65, LAST_MAIN = 'mod-5'; // the finale follows the last modern computer task
 const PAGE_URL = pathToFileURL(DIST).href + '?fast=1'; // file:///…/dist/SPICE-MVP.html?fast=1
 const SHOTS = path.join(ROOT, 'shots');
 const VERBOSE = process.argv.includes('-v');
@@ -77,6 +77,15 @@ function watch(page, label) {
   return problems;
 }
 const dbg = (page, fn, arg) => page.evaluate(fn, arg);
+// A workshop style once stretched these icons over the surrounding panel and blocked taps.
+const starsInRows = (page, selector, count) => dbg(page, ([sel, n]) => {
+  const stars = [...document.querySelectorAll(sel)];
+  return stars.length === n && stars.every(el => {
+    const r = el.getBoundingClientRect(), row = el.parentElement.getBoundingClientRect();
+    return r.width > 0 && r.height > 0 && r.left >= row.left - 0.5 && r.right <= row.right + 0.5 &&
+      r.top >= row.top - 0.5 && r.bottom <= row.bottom + 0.5;
+  });
+}, [selector, count]);
 const state = page => dbg(page, () => SPICE.UI.debug.state());
 // ed.getScreenRect(target) of the live editor (client coordinates)
 const edRect = (page, target) => dbg(page, t => {
@@ -133,16 +142,20 @@ async function desktop(browser) {
     // r4 R-7: a fresh save has nothing to clear, so the red 清除进度 button is not there yet
     check(!(await page.$('[data-testid=reset-progress]')), 'title: no 清除进度 button on a fresh save');
     const meta = await dbg(page, () => ({
-      levels: SPICE.LEVELS.map(l => ({ id: l.id, mode: l.mode, solution: l.solution, wrong: l.wrong, inputs: l.inputs, outputs: l.outputs, palette: l.palette })),
+      levels: SPICE.LEVELS.map(l => ({
+        id: l.id, mode: l.mode, inputs: l.inputs, outputs: l.outputs, palette: l.mode === 'stage' ? [] : l.palette,
+        solution: l.mode === 'stage' ? SPICE.Stage.circuitOf(l.solution) : l.solution,
+        wrong: l.wrong.map(w => ({ why: w.why, circuit: l.mode === 'stage' ? SPICE.Stage.circuitOf(w.work) : w.circuit })),
+      })),
       main: SPICE.MAIN_LEVELS.map(l => l.id),
       fast: SPICE.UI.debug.state().fast,
       fx: SPICE.FX && SPICE.FX.status ? SPICE.FX.status() : null,
     }));
     levels.push(...meta.levels);
     // v1.2: `levels` holds the main path and the side levels (支线练习关); what goes level by level below covers all
-    // of them, what is said of progress (41 关, ★ 123; v1.6: 36 关, ★ 108; v1.5: 30 关, ★ 90; v1.4: 23 关, ★ 69; v1.3: 16 关, ★ 48) is the main path's
+    // of them. The progress counter covers the 65 main levels only (195 stars).
     const MAIN_N = meta.main.length;
-    check(MAIN_N === MAIN_COUNT && meta.main[MAIN_N - 1] === LAST_MAIN, MAIN_COUNT + ' main levels defined, the last one ' + LAST_MAIN + ' (v1.6: the CANCER tier)', [MAIN_N, meta.main[MAIN_N - 1]]);
+    check(MAIN_N === MAIN_COUNT && meta.main[MAIN_N - 1] === LAST_MAIN, MAIN_COUNT + ' main levels defined, the last one ' + LAST_MAIN, [MAIN_N, meta.main[MAIN_N - 1]]);
     check(levels.filter(l => meta.main.includes(l.id)).length === MAIN_N && levels.length >= MAIN_N, 'LEVELS holds them all (and ' + (levels.length - MAIN_N) + ' side levels)');
     check(meta.fast === true, '?fast=1 picked up');
     await sleep(900); // let the title logo power on
@@ -245,6 +258,7 @@ async function desktop(browser) {
       await dbg(page, id => SPICE.UI.debug.gotoLevel(id), L.id);
       await page.waitForSelector('[data-testid=level-screen]');
       check((await state(page)).level === L.id, L.id + ': gotoLevel', (await state(page)).level);
+      if (L.id === 'can-1') check(await starsInRows(page, '.an-goals .st', 2), 'each analog star group stays in its own goal row');
       for (const t of L.palette) {
         if (!(await page.$('[data-testid=palette-' + t + ']'))) check(false, L.id + ': palette-' + t + ' button exists');
       }
@@ -533,8 +547,9 @@ async function touch(browser, vp, name) {
       await page.tap('.lv-tabs .tab-main');
     }
 
-    section(name + ': every tutorial level played with taps (finish by hand from the reference, run)');
-    const tutLevels = await dbg(page, () => SPICE.LEVELS.filter(l => l.tutorial.length && l.id !== 'mos-1').map(l => ({ id: l.id, mode: l.mode, solution: l.solution })));
+    // This driver uses component and pin taps. Bus and stage controls have dedicated touch suites (e2e-cpu through e2e-mod).
+    section(name + ': circuit tutorials played with taps (finish by hand from the reference, run)');
+    const tutLevels = await dbg(page, () => SPICE.LEVELS.filter(l => !l.bus && l.mode !== 'stage' && l.tutorial.length && l.id !== 'mos-1').map(l => ({ id: l.id, mode: l.mode, solution: l.solution })));
     for (const L of tutLevels) await tutorialByTouch(page, L, name);
   } catch (e) {
     check(false, name + ' flow threw', String(e && e.stack || e));
@@ -1142,7 +1157,8 @@ async function fixBoard(browser) {
 // the level with `circuit` (or its reference circuit) on the board, run to its verdict
 const runWith = (page, id, circuit) => dbg(page, ([id, c]) => {
   SPICE.UI.debug.gotoLevel(id);
-  SPICE.UI.debug.setCircuit(c || SPICE.LEVELS.find(l => l.id === id).solution);
+  const l = SPICE.LEVELS.find(level => level.id === id);
+  SPICE.UI.debug.setCircuit(c || (l.mode === 'stage' ? SPICE.Stage.circuitOf(l.solution) : l.solution));
   return SPICE.UI.debug.run().then(r => ({ passed: r.passed, stars: r.stars, m: r.metrics, par: r.par }));
 }, [id, circuit]);
 
@@ -1296,10 +1312,11 @@ async function round4(browser) {
           fits: card.scrollHeight <= card.clientHeight + 1 && card.scrollWidth <= card.clientWidth + 1, focus: (document.activeElement || {}).getAttribute && document.activeElement.getAttribute('data-testid'),
           role: card.getAttribute('role'), label: card.getAttribute('aria-label') };
       });
-      check(/试玩版到此结束/.test(info.text) && info.total === total + '/' + total, name + ': it says 试玩版到此结束 and ★ ' + total + ' / ' + total, info);
-      check(/下一层级[^。]*微处理器/.test(info.text) && /v1\.7(?!\d)/.test(info.text), name + ': one line about what comes next, and the version', info.text);
+      check(/主线到此结束/.test(info.text) && info.total === total + '/' + total, name + ': it says 主线到此结束 and ★ ' + total + ' / ' + total, info);
+      check(/搭出了一台计算机/.test(info.text) && /v2\.0(?!\d)/.test(info.text), name + ': the closing line and the version', info.text);
       check(inView(info.card, [w, hh]) && info.fits && inView(info.log, [w, hh]) && inView(info.ok, [w, hh]) && info.log.h >= 40 && info.ok.h >= 40 && !overlaps(info.log, info.ok),
         name + ': the card fits the screen without scrolling; 剧情回顾 and 选择关卡 are in view, 40 px or taller', info);
+      check(await starsInRows(page, '[data-testid=end-total] .st', 1), name + ': the star stays in the total row');
       check(info.focus === 'end-levels' && info.role === 'dialog' && !!info.label, name + ': a dialog with the focus on 选择关卡', info);
       const hud = await domRect(page, '[data-testid=mute]');
       check(!hud || !overlaps(hud, info.card), name + ': the card is clear of the HUD buttons', { hud, card: info.card });
@@ -1315,7 +1332,7 @@ async function round4(browser) {
       check(!(await page.$('[data-testid=end-card]')) && st.screen === 'select' && !st.result, name + ': Esc closes it; the level list is underneath', { screen: st.screen, result: st.result });
       // R-6: the footer follows the stars (every level has ★★★ here)
       const note = await page.textContent('[data-testid=ending-note] span');
-      check(/未完待续。下一层级：微处理器。/.test(note), name + ': the footer keeps 「未完待续。下一层级：微处理器。」', note);
+      check(/十二个层级走完了/.test(note), name + ': the footer keeps 「十二个层级走完了」', note);
       check(!/拿满三星/.test(note) && new RegExp('全部 ' + total + ' 颗星').test(note), name + ': at ★ ' + total + '/' + total + ' the footer congratulates, and no longer asks for three stars everywhere', note);
       // the card opens again from the footer; a click beside it closes it; 剧情回顾 opens the log
       await press(page, touchy, '[data-testid=open-end-card]');
@@ -1365,12 +1382,12 @@ async function round4(browser) {
       await page.waitForSelector('[data-testid=title-screen]', { timeout: 10000 });
       await press(page, touchy, '[data-testid=open-levels]');
       const note2 = await page.textContent('[data-testid=ending-note] span');
-      check(/还差 3 颗星/.test(note2) && /拿满三星/.test(note2) && /下一层级：微处理器。/.test(note2), name + ': at ★ ' + (total - 3) + '/' + total + ' the footer says 3 stars are missing', note2);
+      check(/还差 3 颗星/.test(note2) && /拿满三星/.test(note2) && /十二个层级走完了/.test(note2), name + ': at ★ ' + (total - 3) + '/' + total + ' the footer says 3 stars are missing', note2);
       await press(page, touchy, '[data-testid=open-end-card]');
       const t2 = await dbg(page, () => ({ total: document.querySelector('[data-testid=end-total]').textContent.replace(/\s+/g, ''), text: document.querySelector('[data-testid=end-card] .res-card').textContent }));
-      check(t2.total === (total - 3) + '/' + total && /还差 3 颗星/.test(t2.text), name + ': and the end card counts ★ ' + (total - 3) + ' / ' + total, t2);
+      check(t2.total === (total - 3) + '/' + total && /还有 3 颗星没拿到/.test(t2.text), name + ': and the end card counts ★ ' + (total - 3) + ' / ' + total, t2);
       await sleep(450);
-      await shot(page, 'r4-end-' + name + '-45');
+      await shot(page, 'r4-end-' + name + '-' + (total - 3));
       // leaving the screen closes the card
       await dbg(page, () => SPICE.UI.debug.showTitle());
       check(!(await page.$('[data-testid=end-card]')) && !(await state(page)).result, name + ': going to the title closes the end card');
@@ -1451,8 +1468,8 @@ async function round4(browser) {
       check(!(await page.$('[data-testid=reset-progress]')), 'a fresh title has no 清除进度 button');
       check(/开始游戏/.test(await page.textContent('[data-testid=start]')), 'and offers 开始游戏');
       const foot = await page.textContent('[data-testid=title-foot]');
-      check(/v1\.7(?!\d)/.test(foot) && /试玩版/.test(foot) && /从晶体管到\s*SPICE/.test(foot) && foot.includes('主线 ' + MAIN_COUNT + ' 关'), 'the title footer says v1.7, names the tiers that have levels and counts the main levels', foot);
-      check(await dbg(page, () => SPICE.UI.version) === '1.7.0', "SPICE.UI.version is '1.7.0'");
+      check(/v2\.0(?!\d)/.test(foot) && /试玩版/.test(foot) && /从晶体管到\s*现代计算机/.test(foot) && foot.includes('主线 ' + MAIN_COUNT + ' 关'), 'the title footer says v2.0, names the tiers that have levels and counts the main levels', foot);
+      check(await dbg(page, () => SPICE.UI.version) === '2.0.0', "SPICE.UI.version is '2.0.0'");
       const fr = await domRect(page, '[data-testid=title-foot]');
       check(fr && fr.x >= 0 && fr.x + fr.w <= 390.5 && fr.y + fr.h <= await dbg(page, () => Math.max(window.innerHeight, document.documentElement.scrollHeight)), 'the footer stays inside the page at 390×844', fr);
       await shot(page, 'r4-title-fresh');
