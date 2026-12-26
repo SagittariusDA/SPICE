@@ -29,7 +29,7 @@ ok(same(L.map((l) => l.title), ['先把接口说死', '它们同时干活', '拿
 const PLACE = /左边|右边|上面|下面|顶部|底部|旁边|中间的|最底下|左侧|右侧/;
 function texts(l) {
   ok(len(l.goal) <= 60 && !/[?:]/.test(l.goal), l.id + ' goal ' + len(l.goal));
-  ok(l.hints.length === (l.num === 1 ? 3 : 6) && l.hints.every((h) => len(h) <= 100), l.id + ' hints ' + l.hints.map(len));
+  ok(l.hints.length === (l.num === 1 ? 4 : 6) && l.hints.every((h) => len(h) <= 100), l.id + ' hints ' + l.hints.map(len));
   ok(l.tutorial.every((t) => len(t.text) <= 60), l.id + ' bubbles ' + l.tutorial.map((t) => len(t.text)));
   const all = [l.goal, ...l.hints, ...l.tutorial.map((t) => t.text), ...(l.spec || []), ...l.tests.map((t) => (t.name || '') + (t.note || '')), ...l.wrong.map((w) => w.why)];
   all.forEach((s) => ok(!/元件|网络|答案/.test(s) && !PLACE.test(s) && !/\S=\s|\s=\S/.test(s), l.id + ' wording: ' + s));
@@ -93,6 +93,19 @@ for (const l of L) {
   until.forEach((u) => ok(!E.reached(l, l.start, u) && E.reached(l, l.solution, u), l.id + ' tutorial waits for ' + u));
   l.tutorial.forEach((t) => { const m = /^(block|cell|row|add):(\w+)(?:\.(\w+)(?:\.(\w+))?)?$/.exec(t.target); ok(/^(run|pic|strip|cards|next)$/.test(t.target) || (m && E.blocks(l, l.solution).some((b) => b.id === m[2])), l.id + ' target ' + t.target); });
 }
+// The exercises use different interfaces, patrols and faults. Run their actual starts
+// so the shared string check also observes the messages used only on these boards.
+for (const lv of L) for (const i of [1, 2]) {
+  const id = lv.id + 's' + i;
+  require(src('levels/' + id + '.js'));
+  const l = SPICE._levelDefs.find(t => t.id === id);
+  ok(l.parent === lv.id && l.hints.length === 3 && l.hints.every(s => len(s) <= 100 && !PLACE.test(s)), id + ' practice hints');
+  const first = E.judge(l, l.start), best = E.judge(l, l.solution);
+  ok(!first.passed && first.message.length > 0, id + ' starting verdict');
+  ok(best.passed && best.stars === 3, id + ' reference');
+  pictures(l, l.start, first, id + ' start');
+  pictures(l, l.solution, best, id + ' solution');
+}
 // states that move, come and go: every arrow follows
 {
   const l = byId['vhdl-2'], w = l.solution, moved = E.edit(l, w, { do: 'move', block: 'A', row: 1, by: 1 }), turned = E.edit(l, E.edit(l, w, { do: 'move', block: 'B', row: 1, by: 1 }).work, { do: 'move', block: 'B', row: 1, by: 1 });
@@ -117,7 +130,7 @@ wrong('vhdl-4', (w) => { w.body[2] = W('red', "'0'", 'mine', '/=', 'other', "'0'
 const typed = (id, from, to, line, words) => { const l = byId[id], t = E.text(l, l.solution).replace(from, to), p = E.parse(l, t); ok(p.errors.length === 1 && p.errors[0].line === t.split('\n').findIndex((x) => x.includes(line)) + 1 && p.errors[0].message.includes(words), id + ' typed: ' + JSON.stringify(p.errors)); };
 typed('vhdl-1', 'RST;', 'RSTT;', 'RSTT', '没有叫“RSTT”的信号');
 typed('vhdl-1', 'end INSIDE;', 'end OUTSIDE;', 'OUTSIDE', '写死的');
-typed('vhdl-2', 'when A2 => if', 'when A7 => if', 'A7', '该是 A2');
+typed('vhdl-2', 'when A2 => if', 'when A7 => if', 'A7', '应为 A2');
 typed('vhdl-3', 'OUTAGE(6)', 'OUTAGE(60)', 'OUTAGE(60)', '1 到 20');
 typed('vhdl-4', 'S1 <= ALM or WHO;', 'S1 <= ALM;', 'S1 <= ALM;', '不在这一关的卡片里');
 typed('vhdl-1', 'S1 <= \'1\'', 'S1 <= @', '@', '看不懂“@”');
@@ -174,7 +187,7 @@ for (const id of ['vhdl-1', 'vhdl-4']) {
   const conds = ['always', 'near', 'away', 'B0', 'B1', 'B2'], arrow = []; conds.forEach((c) => range(3).forEach((t) => arrow.push([c, t])));
   const rows = [[[]], arrow.map((a) => [a]), []]; arrow.forEach((a) => arrow.forEach((b) => rows[2].push([a, b])));
   let less = 0, tried = 0; const five = [];
-  const near = ['000000', '0011111111', '01100000000', '000110001100', '0111000000111'], want = near.map(P.wantTrack);
+  const near = ['000000', '0011111111', '01100000000', '000110001100', '0111000000111'], want = near.map(track => P.wantTrack(track));
   const machine = (r) => r.map((s, i) => ({ f: 'state', v: 2 - i, c1: s[0] ? s[0][0] : null, t1: s[0] ? s[0][1] : null, c2: s[1] ? s[1][0] : null, t2: s[1] ? s[1][1] : null }));
   const good = (work) => near.every((x, i) => same(P.track(work, x).got, want[i])) && !P.everyPatrol(work);
   for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) for (let c = 0; c < 3; c++) {

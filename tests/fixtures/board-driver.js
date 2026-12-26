@@ -56,7 +56,7 @@ function hands(page, P) {
     const cv = document.querySelector('[data-testid=canvas]').getBoundingClientRect();
     if (p.x < cv.left + m || p.x > cv.right - m || p.y < cv.top + m || p.y > cv.bottom - m) return false;
     const e = document.elementFromPoint(p.x, p.y);
-    return !!e && e.tagName === 'CANVAS';
+    return e === SPICE.UI.debug.editor().canvas; // The temporary analog printout is another canvas.
   }, [p, m]);
   // drag the view by (dx, dy) px with one finger (or the mouse) on empty board
   const pan = async (dx, dy) => {
@@ -68,7 +68,7 @@ function hands(page, P) {
         const ex = x + dx, ey = y + dy;
         if (ex < cv.left + 8 || ex > cv.right - 8 || ey < cv.top + 8 || ey > cv.bottom - 8) continue;
         const e = document.elementFromPoint(x, y);
-        if (!e || e.tagName !== 'CANVAS') continue;
+        if (e !== ed.canvas) continue;
         if (ed._hitTest(x - cv.left, y - cv.top, ptype).kind !== 'empty') continue;
         const d = Math.hypot(x - (cv.left + cv.right) / 2, y - (cv.top + cv.bottom) / 2);
         if (d < bd) { bd = d; best = { x, y }; }
@@ -90,7 +90,9 @@ function hands(page, P) {
       let dx = tx - p.x, dy = 0;
       if (p.y < cv.y + m + 30) dy = cv.y + m + 60 - p.y; else if (p.y + (fy || 0) > cv.y + cv.height - m - 30) dy = cv.y + cv.height - m - 60 - p.y - (fy || 0);
       if (Math.abs(dx) < 1 && Math.abs(dy) < 1) { if (p.x < cv.x + 100) dx = 90; else dy = 40; }   // under one of the UI's chips: any move helps; from under 「‹ N」 at the edge only one to the side
-      dx = Math.max(-220, Math.min(220, dx)); dy = Math.max(-160, Math.min(160, dy));
+      // A drag must be shorter than the visible board, leaving space to start on an empty patch.
+      const stepY = Math.min(160, cv.height * 0.45);
+      dx = Math.max(-220, Math.min(220, dx)); dy = Math.max(-stepY, Math.min(stepY, dy));
       await pan(dx, dy);
     }
     throw new Error('could not bring (' + wx + ', ' + wy + ') into view');

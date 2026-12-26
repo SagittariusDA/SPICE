@@ -20,10 +20,12 @@
     'vhdl.block.bench.laws': '规矩：每一拍都查',
     'vhdl.block.books.port': '接法 port map',
     'vhdl.block.books.body': '一边的账房 architecture',
+    'vhdl.block.rule': '两条都成立，走前一条；都不成立，站着不动。',   // small, beside 甲机 and 乙机
+    'vhdl.block.round': '一圈 {n} 拍',   // small, beside 倒霉事
     'vhdl.block.empty': '还没有卡片，点「＋」加一张。',
     'vhdl.block.full': '这里最多放 {n} 张。',
     'vhdl.head.name': '名字', 'vhdl.head.mode': '方向', 'vhdl.head.wires': '线数',
-    'vhdl.head.state': '状态', 'vhdl.head.power': '耗电', 'vhdl.head.if': '要是', 'vhdl.head.go': '就去', 'vhdl.head.elsif': '再要是',
+    'vhdl.head.state': '状态', 'vhdl.head.power': '耗电', 'vhdl.head.if': '要是', 'vhdl.head.go': '就去', 'vhdl.head.elsif': '不然要是',
     'vhdl.head.one': '一号账房', 'vhdl.head.two': '二号账房',
     'vhdl.wires': '{n} 根',
     'vhdl.none': '—',
@@ -34,7 +36,7 @@
     'vhdl.card.gate': '一个门', 'vhdl.card.gate.tip': '两个信号过一个门。',
     'vhdl.card.reg': '寄存器', 'vhdl.card.reg.tip': '时钟跳起来的那一下抄一次，然后记住一整拍。',
     'vhdl.card.log': '记一页', 'vhdl.card.log.tip': '该记的那一拍，把 EV 抄成最新一页，最旧的一页翻出去。',
-    'vhdl.card.state': '状态', 'vhdl.card.state.tip': '一个状态：站在这里耗多少电，看见什么就去哪里。没写的情况，就站着不动。',
+    'vhdl.card.state': '状态', 'vhdl.card.state.tip': '一个状态：站在这里耗多少电，看见什么就去哪里。两条都成立，走前一条；都不成立，站着不动。',
     'vhdl.card.outage': '连续断网', 'vhdl.card.outage.tip': '断网 n 拍。之后一直断着，直到「联网」。',
     'vhdl.card.online': '联网', 'vhdl.card.online.tip': '联网 n 拍。之后一直连着，直到「连续断网」。',
     'vhdl.card.jitter': '时钟抖动', 'vhdl.card.jitter.tip': '接下来 n 拍每拍只有 6 ns，平常是 10 ns。别的都不动。',
@@ -44,17 +46,20 @@
     'vhdl.card.law': '规矩', 'vhdl.card.law.tip': '每当前一拍怎么样，这一拍就必须怎么样。',
     'vhdl.beats': '{n} 拍',
 
+    // ---------------------------------------------------------------- vhdl-4: what a name stands for (small, under the name)
+    'vhdl.note.ev': '要记的事', 'vhdl.note.other': '对方的账', 'vhdl.note.mine': '自己的账', 'vhdl.note.red': '红灯', 'vhdl.note.lamp': '{side}的灯',
+
     // ---------------------------------------------------------------- the strip: what a word of a card is
     'vhdl.slot.n': '名字', 'vhdl.slot.m': '方向', 'vhdl.slot.w': '线数',
     'vhdl.slot.y': '写进', 'vhdl.slot.a': '前一个', 'vhdl.slot.op': '什么门', 'vhdl.slot.b2': '后一个', 'vhdl.slot.x': '送出', 'vhdl.slot.z': '否则',
     'vhdl.slot.cmp': '怎么比', 'vhdl.slot.d': '抄谁', 'vhdl.slot.we': '什么时候记',
-    'vhdl.slot.v': '耗电', 'vhdl.slot.c1': '要是', 'vhdl.slot.t1': '就去', 'vhdl.slot.c2': '再要是', 'vhdl.slot.t2': '就去',
+    'vhdl.slot.v': '耗电', 'vhdl.slot.c1': '要是', 'vhdl.slot.t1': '就去', 'vhdl.slot.c2': '不然要是', 'vhdl.slot.t2': '就去',
     'vhdl.slot.count': '几拍', 'vhdl.slot.on': '每当', 'vhdl.slot.must': '必须',
-    'vhdl.if.near': '来了', 'vhdl.if.away': '没来', 'vhdl.if.always': '总是', 'vhdl.if.at': '{s} 时',
+    'vhdl.if.near': '在', 'vhdl.if.away': '不在', 'vhdl.if.always': '总是', 'vhdl.if.at': '{s} 时',
     'vhdl.on.rst': '掉过电', 'vhdl.on.off': '断着网', 'vhdl.on.on': '连着网', 'vhdl.on.good': '来了好暗号', 'vhdl.on.bad': '来了畸形暗号', 'vhdl.on.any': '时钟一跳',
     'vhdl.must.zero': 'CNT = 0', 'vhdl.must.up': 'CNT 多 1', 'vhdl.must.open': 'DOOR = 1', 'vhdl.must.shut': 'DOOR = 0',
     'vhdl.law.say': '每当{on}，下一拍 {must}',
-    'vhdl.strip.none': '点一张卡，它的词就排在这里。', 'vhdl.strip.fixed': '这张卡没有可换的词。',
+    'vhdl.strip.none': '点一张卡，它的词就排在这里。',
     'vhdl.up': '往前挪', 'vhdl.down': '往后挪', 'vhdl.cut': '删掉', 'vhdl.less': '减 1', 'vhdl.more': '加 1',
 
     // ---------------------------------------------------------------- stars
@@ -64,7 +69,7 @@
     'vhdl.star.arrows': '箭头 ≤ {n} 条', 'vhdl.star.arrows.name': '箭头',
     'vhdl.star.cards': '卡片 ≤ {n} 张', 'vhdl.star.cards.name': '卡片',
     'vhdl.star.beats': '两块都抓到 ≤ {n} 拍', 'vhdl.star.beats.name': '抓全用的拍数',
-    'vhdl.star.late': '改动当拍就亮灯（晚 {n} 拍）', 'vhdl.star.late.name': '亮灯晚几拍',
+    'vhdl.star.late': '亮灯延迟 ≤ {n} 拍（当拍就亮）', 'vhdl.star.late.name': '亮灯延迟',
 
     // ---------------------------------------------------------------- what is wrong before anything runs (the words of a VHDL compiler)
     'vhdl.err.noName': '复位脚还没起名字。',
@@ -89,22 +94,22 @@
     'vhdl.err.noLaws': '还没有规矩：板子做什么都不算错。先写一条。',
 
     // ---------------------------------------------------------------- what a run says
-    'vhdl.run.socket': '{board}第 {k} 行，{ins}：{lamp} 该是 {want}，实际是 {got}。',
-    'vhdl.run.socketMore': '{board}，{ins} 的时候：{lamp} 该是 {want}，实际是 {got}。',
+    'vhdl.run.socket': '{board}第 {k} 行，{ins}：{lamp} 应为 {want}，实际是 {got}。',
+    'vhdl.run.socketMore': '{board}，{ins} 的时候：{lamp} 应为 {want}，实际是 {got}。',
     'vhdl.run.socketOk': '三块板子 {n} 种情况全对。',
-    'vhdl.run.states': '“{name}”第 {k} 拍，巡逻机{near}：耗电该是 {want}，实际是 {got}。',
+    'vhdl.run.states': '“{name}”第 {k} 拍，巡逻机{near}：耗电应为 {want}，实际是 {got}。',
     'vhdl.run.near1': '在', 'vhdl.run.near0': '不在',
     'vhdl.run.statesMore': '换个来去的次序',
     'vhdl.run.statesOk': '巡逻机怎么来、怎么去，都试过了，一拍不差。',
     'vhdl.run.wronged': '冤枉了 {n} 号：第 {k} 拍它没守“{law}”，可规格书没这么说。',
     'vhdl.run.wrongedTop': '冤枉了 {n} 号：第 {k} 拍，断网时 CNT 数过了 12。规格书只管到 12，再往后各走各的。',
     'vhdl.run.slipBatch': '{n} 号还没被抓到。看看波形，试验里有没有出现委托人说的那种交接？',
-    'vhdl.run.slip3': '3 号混过去了。装上门以后：断网第 8 拍，时钟一抖，CNT 从 7 掉回 0。',
+    'vhdl.run.slip3': '3 号混过去了。装上门以后：断网断到一半，有一拍时钟一抖，CNT 就掉回 0。',
     'vhdl.run.slip5': '5 号混过去了。装上门以后：有人把暗号的两半念反了，下一拍就掉电，从此谁来都不开门。',
     'vhdl.run.late5': '5 号怕的那个畸形暗号还没轮到：一圈太长，一万拍只喊了 {n} 个，一共有 254 个。',
     'vhdl.run.more': '还有 {n} 号也混过去了。',
     'vhdl.run.benchOk': '3 号第 {a} 拍露馅，5 号第 {b} 拍露馅，四块好板一次也没冤枉。',
-    'vhdl.run.page': '“{name}”第 {k} 拍：{side}该记着 {want}，实际是 {got}。',
+    'vhdl.run.page': '“{name}”第 {k} 拍：{side}应为 {want}，实际是 {got}。',
     'vhdl.run.false': '“{name}”第 {k} 拍：没人动过账，{side}的灯却亮了。',
     'vhdl.run.miss': '“{name}”第 {k} 拍：{hit}被改了一页，{side}的灯没亮。',
     'vhdl.run.missSelf': '“{name}”第 {k} 拍：{hit}被改了一页，{side}的灯没亮。它看的 OTHER 就是自己的账。',
@@ -118,10 +123,10 @@
     'vhdl.mark.ok': '合格', 'vhdl.mark.caught': '抓到', 'vhdl.mark.slipped': '混过去', 'vhdl.mark.wronged': '冤枉',
 
     // ---------------------------------------------------------------- reading typed text
-    'vhdl.read.fixed': '这里是写死的，该是 {want}。',
+    'vhdl.read.fixed': '这里是写死的，应为 {want}。',
     'vhdl.read.end': '文本到这里就断了，还缺 {want}。',
     'vhdl.read.word': '看不懂“{got}”。',
-    'vhdl.read.want': '这里该是 {want}，写的是“{got}”。',
+    'vhdl.read.want': '这里应为 {want}，写的是“{got}”。',
     'vhdl.read.name': '没有叫“{got}”的信号。',
     'vhdl.read.stmt': '这一句不在这一关的卡片里。',
     'vhdl.read.many': '这里最多 {n} 张卡。',
@@ -129,12 +134,12 @@
     'vhdl.read.more': '写到这里就该完了，后面多出来“{got}”。',
 
     // ---------------------------------------------------------------- pictures and sheets
-    'vhdl.pic.beat': '第 {k} 拍', 'vhdl.pic.near': '巡逻机', 'vhdl.pic.power': '耗电', 'vhdl.pic.want': '该是', 'vhdl.pic.got': '实际',
+    'vhdl.pic.beat': '第 {k} 拍', 'vhdl.pic.prev': '前一拍', 'vhdl.pic.next': '后一拍', 'vhdl.pic.near': '巡逻机', 'vhdl.pic.power': '耗电', 'vhdl.pic.want': '期望', 'vhdl.pic.got': '实际',
     'vhdl.pic.start': '上电', 'vhdl.pic.boards': '六块送检的板子', 'vhdl.pic.beats': '已经灌了 {n} 拍', 'vhdl.pic.more': '其余 {n} 种，一起试',
     'vhdl.pic.event': '这一拍', 'vhdl.pic.alarm': '告警', 'vhdl.pic.who': '身份', 'vhdl.pic.chat': '闲聊', 'vhdl.pic.none': '没事', 'vhdl.pic.key': '钥匙 {n}', 'vhdl.pic.hit': '被改',
     'vhdl.pic.spec': '规格书', 'vhdl.pic.light': '该亮', 'vhdl.pic.dark': '该灭',
     'vhdl.sheet.title': '测试',
-    'vhdl.sheet.board': '据点', 'vhdl.sheet.rst': '复位', 'vhdl.sheet.code': '喊话', 'vhdl.sheet.key': '自家', 'vhdl.sheet.want': '该是', 'vhdl.sheet.got': '实际',
+    'vhdl.sheet.board': '据点', 'vhdl.sheet.rst': '复位', 'vhdl.sheet.code': '喊话', 'vhdl.sheet.key': '自家', 'vhdl.sheet.want': '期望', 'vhdl.sheet.got': '实际',
     'vhdl.wave.RST': '掉电', 'vhdl.wave.LINK': '联网', 'vhdl.wave.CODE': '暗号', 'vhdl.wave.JIT': '抖动', 'vhdl.wave.CNT': 'CNT', 'vhdl.wave.DOOR': 'DOOR',
   });
   if (typeof module !== 'undefined' && module.exports) module.exports = SPICE;

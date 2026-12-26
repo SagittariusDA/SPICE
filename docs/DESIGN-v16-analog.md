@@ -13,6 +13,12 @@ green band on it is the goal, a pencil line is the circuit as it stands, and 「
 **让曲线走进绿带**. A resistor, a capacitor and a transistor have a value: tap the part, slide, and the whole pencil
 line answers at once. The netlist beside the board is a deck that a real SPICE runs as it is, and prints the same sheet.
 
+## v2.1
+
+The loads in can-4, can-5 and spi-2 are 调谐板, 放大板 and 备份板. Can-1 measures the voltage with the lamp disconnected. In spi-5 the three-inverter ring with one feedback resistor and a grounded capacitor misses the clock specification for all 221 available pairs. The test in `tests/hints-steps.test.js` runs those circuits.
+
+A passing circuit earns one star. Part count and average power each earn another star independently. The historical notes below are design references. The released dialogue, briefs and archive entries come from the owner's `text/story.zh-CN.json`.
+
 ## 0. The two tiers in two tables
 
 **Tier 6 「CANCER」: the curve** (what a circuit does at every voltage; v1.6)
@@ -32,19 +38,19 @@ line answers at once. The netlist beside the board is a deck that a real SPICE r
 |---|---|---|---|---|---|---|---|
 | 1 | spi-1 | 充电要时间 (guided) | 0 → 40 µs (21): through 2.5 V at 8.5–12 µs | R 1k–100k (13), C 100p–100n (19) | – | 47k, 330p, 191 µW | 2 / 200 µW |
 | 2 | spi-2 | 滤掉嗡嗡声 | 0 → 40 µs, 100 kHz, 1 kΩ load (41): 7–8.5 V from 3 µs | R 100–10k (13), D, C 1n–1u (19) | – | D, 68n, 122 mW | 2 / 160 mW |
-| 3 | spi-4 | 上电复位 | 0 → 400 µs (41): > 4.5 V to 60 µs, < 0.5 V from 250 µs | R 1k–100k (13), C 100p–100n (19), INV | **POR** | 100k, 2.2n, INV, 610 µW | 3 / 650 µW |
-| 4 | spi-3 | 停不下来的圈 | 0 → 2 µs (41 + 3 measured): period 0.45–0.55 µs, 0.5 … 4.5 V | INV | – | five INV, 6.09 mW | 5 / 6.5 mW |
+| 3 | spi-3 | 停不下来的圈 | 0 → 2 µs (41 + 3 measured): period 0.45–0.55 µs, 0.5 … 4.5 V | INV | – | five INV, 6.09 mW | 5 / 6.5 mW |
+| 4 | spi-4 | 上电复位 | 0 → 400 µs (41): > 4.5 V to 60 µs, < 0.5 V from 250 µs | R 1k–100k (13), C 100p–100n (19), INV | **POR** | 100k, 2.2n, INV, 610 µW | 3 / 650 µW |
 | 5 | spi-5 | 自己的时钟 (boss) | 0 → 50 µs (41 + 3 measured): period 11–13 µs, 0.5 … 4.5 V | INV, R 10k–1meg (13), C 22p–10n (17) | **CLKGEN** | 47k, 100p, two INV, 913 µW | 4 / 1.1 mW |
 
-- Tier ids and level prefixes `can`, `spice`. Names on screen 「CANCER」 and 「SPICE」, years 「1969 — 1971 年」 and
+- The tier ids and level prefixes are `can` and `spi`. Names on screen are 「CANCER」 and 「SPICE」, years 「1969 — 1971 年」 and
   「1973 — 1975 年」.
-- **Stars**: ★ every line in the band; ★★ also no more parts than par; ★★★ also no more average power than par (§4.5).
+- **Stars**. Passing every check earns the first star. Part count and average power each award one more star independently (§4.5).
 - **The slope.** can-1 is guided; can-2 is the same board with a load; then one new part per level (diode, zener,
   transistor), and the boss brings tier 1's transistors back in volts. spi-1 is guided again (the capacitor); then one
-  capacitor on a diode, one on an inverter, inverters alone, and all of it in the boss. No reference has more than five
+  capacitor on a diode, inverters alone, an inverter on a timing circuit, and all of it in the boss. No reference has more than five
   parts, and every value can be worked out from the goal and the part cards (§2, §3: “the way to the value”).
 - **What the tiers hand on**: `INV` (can-6: the gate of tiers 2–5 with its real switching point and its real delay),
-  `POR` (spi-4) and `CLKGEN` (spi-5), the reset and the clock of tier 8's processor.
+  `POR` (spi-4) and `CLKGEN` (spi-5). The last two are saved in the parts library. They do not appear on a later board.
 - Engine work: fourteen items (§7), ten for v1.6 and three for v1.7, one for both.
 
 ## 1. History (verified dates)
@@ -95,9 +101,9 @@ in the game; the two below are not.
 | can-5 | 1954 年，贝尔实验室的埃伯斯和莫尔用几条公式写出了三极管的脾气。直到今天，SPICE 里参数填得最少的三极管，用的还是它。 (63) |
 | can-6 | SPICE 起初只认得双极型三极管。霍奇斯教授从贝尔实验室来到伯克利，要开课讲 MOS 管电路，MOS 模型一个周末就加了进去。 (64) |
 | spi-1 | 1973 年 4 月，伯克利的内格尔和佩德森发表了 SPICE。它由 CANCER 改进而来，从第一天起就谁都可以免费拿去用。 (63) |
-| spi-2 | 1895 年底，波拉克为“整流桥”申请了英国专利：四只单行道元件围成一圈，正负两半都用得上。1896 年他又发明了电解电容。今天的充电器里，两样都还在。 (76) |
-| spi-4 | 1970 年代，8080 处理器常配一颗小芯片 8224：一半当时钟，一半管上电复位。没有它们，处理器醒来都不知道从哪儿开始。 (63) |
+| spi-2 | 1895 年底，波拉克为“整流桥”申请了英国专利：四只“单行道”围成一圈，正负两半都用得上。1896 年他又发明了电解电容。今天的充电器里，两样都还在。 (76) |
 | spi-3 | 早期的 SPICE 没有屏幕可看，曲线由行式打印机一行行打出来，每行一个星号。1959 年的 IBM 1403 一分钟就能打 600 行。 (69) |
+| spi-4 | 1970 年代，8080 处理器常配一颗小芯片 8224：一半当时钟，一半管上电复位。没有它们，处理器醒来都不知道从哪儿开始。 (63) |
 | spi-5 | 1975 年，内格尔在博士论文里写出 SPICE2，从此设计芯片离不开它。2011 年，IEEE 把 SPICE 列为电气工程的里程碑。 (68) |
 
 - CANCER: era 「1969 — 1971 年」, blurb
@@ -113,7 +119,7 @@ into OUT's symbol. Bands, sources, wrong circuits and hints are in `levels-v16.j
 stand in §11. In the netlists below a backtick ends a line of the body.
 
 ### 2.1 can-1 分压器 (guided)
-- **Goal** 「电池 BAT 从 0 升到 9 V，OUT 始终是它的三分之一：9 V 时正好给 3 V 的灯用。」 Test: BAT 0 → 9 V in steps of
+- **Goal** 「电池 BAT 从 0 升到 9 V，OUT 始终是它的三分之一：9 V 时正好 3 V。」 Test: BAT 0 → 9 V in steps of
   0.5 V; the band is BAT ÷ 3, ± 50 mV at 0 V, ± 150 mV at 9 V.
 - **零件栏** **R** 1k · 2k · 5k · 10k · 20k · 50k · 100k Ω (starts at 10k). A 1-2-5 list, so that a third is exactly a
   third in the first level.
@@ -186,7 +192,7 @@ After bubble 8 the pencil line runs beside the band (10 k over 10 k: a half); on
 | 电池那只二极管放反了 | D1 里的电流超过 10 A，等于短路：这条路上没有电阻挡着 |
 
 ### 2.4 can-4 稳压管 → NPN
-- **Goal** 「电池 BAT 新的时候 9 V，用旧了只剩 6 V。收音机接在 OUT 上，不管电池新旧，都要留在 4.95–5.25 V。」 BAT 6 → 9
+- **Goal** 「电池 BAT 新的时候 9 V，用旧了只剩 6 V。调谐板接在 OUT 上，不管电池新旧，都要留在 4.95–5.25 V。」 BAT 6 → 9
   V in 0.25 V, a radio of 1 kΩ on OUT.
 - **零件栏** **R** 10 · 15 · 22 · 33 · 47 · 68 · 100 · 150 · 220 · 330 · 470 · 680 · 1k Ω (starts at 470); D; DZ.
 - **Reference** `D1 0 OUT DZ` `R1 BAT OUT 150` → 2 parts, 125 mW. **Par 2 / 130 mW.** Also: a smaller resistor (100):
@@ -199,12 +205,12 @@ After bubble 8 the pencil line runs beside the band (10 k over 10 k: a half); on
 |---|---|
 | 稳压管直接跨在电池上：没有电阻挡着，等于短路 | D1 里的电流超过 10 A，等于短路：这条路上没有电阻挡着 |
 | 稳压管放反了：它像普通二极管一样把 OUT 压在 0.7 V | BAT = 6 V 时 OUT 应在 4.95–5.25 V，实际 0.75 V |
-| 电阻太大：电池新的时候还行，掉到 7 V 就喂不饱收音机 | BAT = 6 V 时 OUT 应在 4.95–5.25 V，实际 4.08 V |
+| 电阻太大：电池新的时候还行，掉到 7 V 就喂不饱调谐板 | BAT = 6 V 时 OUT 应在 4.95–5.25 V，实际 4.08 V |
 | 用两个电阻分压：电池掉多少，OUT 就跟着掉多少 | BAT = 6 V 时 OUT 应在 4.95–5.25 V，实际 3.4 V |
 | 稳压管串在路上：OUT 总比电池低 5.1 V | BAT = 6 V 时 OUT 应在 4.95–5.25 V，实际 0.94 V |
 
 ### 2.5 can-5 小电流管大电流
-- **Goal** 「收音机放大了音量，电流从 5 mA 涨到 50 mA。电池是 9 V，OUT 要始终留在 4.2–4.7 V。」 BAT stays at 9 V; the
+- **Goal** 「收音机放大了音量，放大板的电流从 5 mA 涨到 50 mA。电池是 9 V，OUT 要始终留在 4.2–4.7 V。」 BAT stays at 9 V; the
   test draws 5 → 50 mA in 2.5 mA.
 - **零件栏** **R** 100 · 150 · 220 · 330 · 470 · 680 · 1k · 1.5k · 2.2k · 3.3k · 4.7k · 6.8k · 10k Ω (starts at 1k); D;
   DZ; NPN.
@@ -250,7 +256,7 @@ After bubble 8 the pencil line runs beside the band (10 k over 10 k: a half); on
 ## 3. Tier 7 「SPICE」
 
 The sheet now runs down in time, from the moment the power comes on: every capacitor is empty at 0 (`UIC`). VDD is on
-the board from spi-4 on, where OUT also carries the 2 pF of a probe (`CPROBE`, 关卡自带).
+the board from spi-3 on, where OUT also carries the 2 pF of a probe (`CPROBE`, 关卡自带).
 
 ### 3.1 spi-1 充电要时间 (guided)
 - **Goal** 「0 时刻 IN 从 0 跳到 5 V。OUT 要慢慢爬上去，大约 10 µs 时过一半（2.5 V）。」 21 lines, 0 → 40 µs; the band
@@ -306,7 +312,24 @@ After bubble 7 (10 kΩ, 10 nF) the line is far too flat; C alone reaches the ban
 | 电容接在二极管前面：线圈自己晃，电容帮不上忙 | 通电后 5 µs 时 OUT 应在 7–8.5 V，实际 0 V |
 | 用电阻代替二极管：正的负的都过来，平均是 0 | 通电后 40 µs 时 OUT 应在 7–8.5 V，实际 −1.97 V |
 
-### 3.3 spi-4 上电复位 → POR
+### 3.3 spi-3 停不下来的圈
+- **Goal** 「没有任何输入，OUT 要自己一直翻下去：一个来回 0.45–0.55 µs，高到 4.5 V 以上，低到 0.5 V 以下。」 41 lines, 0
+  → 2 µs, without a band; below them three measured lines: 周期, 高电平, 低电平.
+- **零件栏** INV. **Reference** `X1 OUT N1 INV` `X2 N1 N2 INV` `X3 N2 N3 INV` `X4 N3 N4 INV` `X5 N4 OUT INV` → 5 parts,
+  6.09 mW, period 494.1 ns. **Par 5 / 6.5 mW.**
+- **New**: a loop that never comes to rest, and the measured lines. seq-1's two gates in a ring were a memory; an odd
+  number is an oscillator. **The way to the value**: 0.5 µs ÷ (2 × 50 ns) = 5. A breather before the boss: one kind of
+  part.
+
+| wrong circuit | what the player reads |
+|---|---|
+| 一只反相器接回自己：停在 2.5 V 不动 | OUT 停在 2.5 V 不动：没有一直翻下去 |
+| 两只围成圈：记住一位，停住了 | OUT 停在 0 V 不动：没有一直翻下去 |
+| 四只围成圈：偶数只总能安定下来 | OUT 停在 0 V 不动：没有一直翻下去 |
+| 三只围成圈：翻是翻了，太快 | OUT 的周期应在 0.45–0.55 µs，实际 0.29 µs |
+| 七只围成圈：太慢 | OUT 的周期应在 0.45–0.55 µs，实际 0.69 µs |
+
+### 3.4 spi-4 上电复位 → POR
 - **Goal** 「一通电，RST 先高于 4.5 V，至少撑满 60 µs；最晚 250 µs 低于 0.5 V，以后不再变。」 41 lines, 0 → 400 µs;
   nothing is checked between 60 and 250 µs.
 - **零件栏** **R** 1k · 1.5k · 2.2k · 3.3k · 4.7k · 6.8k · 10k · 15k · 22k · 33k · 47k · 68k · 100k Ω (starts at 10k);
@@ -327,23 +350,6 @@ After bubble 7 (10 kΩ, 10 nF) the line is far too flat; C alone reaches the ban
 | 电容太小：7 µs 就松手了 | 通电后 20 µs 时 RST 应高于 4.5 V，实际 0 V |
 | 电容太大：250 µs 还没松手 | 通电后 250 µs 时 RST 应低于 0.5 V，实际 4.5 V |
 | 接了两只反相器：RST 从低变高 | 通电后 10 µs 时 RST 应高于 4.5 V，实际 0 V |
-
-### 3.4 spi-3 停不下来的圈
-- **Goal** 「没有任何输入，OUT 要自己一直翻下去：一个来回 0.45–0.55 µs，高到 4.5 V 以上，低到 0.5 V 以下。」 41 lines, 0
-  → 2 µs, without a band; below them three measured lines: 周期, 高电平, 低电平.
-- **零件栏** INV. **Reference** `X1 OUT N1 INV` `X2 N1 N2 INV` `X3 N2 N3 INV` `X4 N3 N4 INV` `X5 N4 OUT INV` → 5 parts,
-  6.09 mW, period 494.1 ns. **Par 5 / 6.5 mW.**
-- **New**: a loop that never comes to rest, and the measured lines. seq-1's two gates in a ring were a memory; an odd
-  number is an oscillator. **The way to the value**: 0.5 µs ÷ (2 × 50 ns) = 5. A breather before the boss: one kind of
-  part.
-
-| wrong circuit | what the player reads |
-|---|---|
-| 一只反相器接回自己：停在 2.5 V 不动 | OUT 停在 2.5 V 不动：没有一直翻下去 |
-| 两只围成圈：记住一位，停住了 | OUT 停在 0 V 不动：没有一直翻下去 |
-| 四只围成圈：偶数只总能安定下来 | OUT 停在 0 V 不动：没有一直翻下去 |
-| 三只围成圈：翻是翻了，太快 | OUT 的周期应在 0.45–0.55 µs，实际 0.29 µs |
-| 七只围成圈：太慢 | OUT 的周期应在 0.45–0.55 µs，实际 0.69 µs |
 
 ### 3.5 spi-5 自己的时钟 (boss) → CLKGEN
 - **Goal** 「造一个时钟：CLK 自己翻，一拍 12 µs（11–13 µs），高到 4.5 V 以上，低到 0.5 V 以下。」 41 lines, 0 → 50 µs,
@@ -487,7 +493,7 @@ After bubble 7 (10 kΩ, 10 nF) the line is far too flat; C alone reaches the ban
 - Value lists: 1-2-5 in can-1, E6 afterwards, widths in steps of 1.6. At most 19 steps, so that a finger finds them.
 
 ### 4.5 Stars
-★ passes; ★★ parts ≤ par; ★★★ also average power ≤ par (`starsFor`; same order as today: ★★★ needs ★★).
+`starsFor` counts each bonus on a pass, giving 1 + (parts ≤ par) + (average power ≤ par). A failed run earns zero.
 - **Average power** is what all supplies deliver together, averaged over the lines of the curve or over the time of the
   waveform. It is honest: it falls out of the same run, the loads are the same for everybody, and it is what the
   trade-offs of these tiers are about (a stiff divider, a zener at full battery, a wide inverter, a big capacitor all
@@ -547,7 +553,7 @@ one the sheet shows.
 | the board's picture at one line | ≤ 0.1 ms | ≤ 0.12 ms |
 | spi-1, spi-2, spi-4 | 0.2–2 ms | ≤ 2.9 / 5.3 ms |
 | spi-3, spi-5 | 4–11 ms | ≤ 14.5 / 20.2 ms |
-| dearest runaways (rings of 3 … 21 inverters in spi-4/4/5) | 13–50 ms | ≤ 108 / 108 ms (worst single run 159) |
+| dearest runaways (rings of 3 … 21 inverters in spi-3/4/5) | 13–50 ms | ≤ 108 / 108 ms (worst single run 159) |
 | 24 random parts, the board's limit | ≤ 20 ms, ≤ 21 ms with the live curve (29 while other jobs ran) | not measured; 6 × 29 = 0.17 s |
 
 So a DC board can solve at every tick of a slider, and a run is over before its first line is printed. Rule for the live
@@ -916,8 +922,8 @@ first test of E2 greps for it.
 | can-6 翻转点 | 21 | 2, 101 µW | 2 / 170 µW | 2 / 4 / 36 | 22 % | 21 % at 63u/25u (in) | 4 + 2 other builds | 0.05 ms |
 | spi-1 充电要时间 | 21 | 2, 191 µW | 2 / 200 µW | 3 / 13 / 247 | 28 % | 28 % at 47k/330p (in) | 4 + 2 other builds | 0.21 ms |
 | spi-2 滤掉嗡嗡声 | 41 | 2, 122 mW | 2 / 160 mW | 2 / 8 / 19 | 18 % | 4 % at 47n (out) | 5 + 2 other builds | 0.56 ms |
-| spi-4 上电复位 | 41 | 3, 610 µW | 3 / 650 µW | 5 / 23 / 247 | 59 % | 12 % at 33k/3.3n (out) | 5 + 3 other builds | 0.96 ms |
 | spi-3 停不下来的圈 | 44 | 5, 6.09 mW | 5 / 6.5 mW | 1 / 1 / 1 | 44 % | – | 5 + 0 other builds | 9.5 ms |
+| spi-4 上电复位 | 41 | 3, 610 µW | 3 / 650 µW | 5 / 23 / 247 | 59 % | 12 % at 33k/3.3n (out) | 5 + 3 other builds | 0.96 ms |
 | spi-5 自己的时钟 | 44 | 4, 913 µW | 4 / 1.1 mW | 6 / 9 / 221 | 36 % | 20 % at 150k/33p (in) | 5 + 3 other builds | 4.3 ms |
 
 ★★★/pass/values: of all pairs of values in the reference's wiring, how many earn three stars, how many pass, how many
@@ -938,8 +944,8 @@ parts than par passes, in any level:
 | can-5 | ≤ 2 | 2726 / 6206 | none |
 | can-6 | ≤ 1 | 59 / 334 | none |
 | spi-1, spi-2 | ≤ 1 | 7 / 37, 11 / 41 | none |
-| spi-4 | ≤ 2 | 76 / 1853 | none |
 | spi-3 | ≤ 4 | 762 / 762 | none |
+| spi-4 | ≤ 2 | 76 / 1853 | none |
 | spi-5 | ≤ 3 | 683 / 22 476 | none |
 
 With exactly par's number of parts (`--par`), what else passes:
@@ -954,8 +960,8 @@ With exactly par's number of parts (`--par`), what else passes:
 | can-6 | 5412 / 194 832 | 16 (8) | the inverter: four width pairs, each with D and S of a transistor either way round |
 | spi-1 | 21 / 1708 | 13 (3) | R into C |
 | spi-2 | 78 / 1866 | 8 (2) | diode into C |
-| spi-4 | 791 / 108 135 | 25 (5) | the reference's wiring: 23; an inverter with its input on GND instead of the resistor: 2 (4.4 and 6.2 mW, ★★) |
 | spi-3 | 5383 / 5383 | 3 (1) | the ring of five; two tangles at 9.8 mW (★★) |
+| spi-4 | 791 / 108 135 | 25 (5) | the reference's wiring: 23; an inverter with its input on GND instead of the resistor: 2 (4.4 and 6.2 mW, ★★) |
 | spi-5 | 9556 / 1 954 142 (19 min) | 29 (18) | the reference's loop: 9, listed twice (its two inner nets can be numbered either way); the same loop with CLK at the first inverter: 8; a third inverter, tied to itself, instead of the resistor: 3 (4.2 mW, ★★) |
 
 So the parts pars are proven minima, and no odd circuit earns three stars.
@@ -968,61 +974,102 @@ CPU throttling (4×, 6×) on a shared server; how the levels *feel* needs the ow
 
 | level | title | goal (characters) |
 |---|---|---|
-| can-1 | 分压器 | 电池 BAT 从 0 升到 9 V，OUT 始终是它的三分之一：9 V 时正好给 3 V 的灯用。 (49) |
+| can-1 | 分压器 | 电池 BAT 从 0 升到 9 V，OUT 始终是它的三分之一：9 V 时正好 3 V。 (44) |
 | can-2 | 带上负载 | OUT 接着一排灯。灯一盏盏点亮，电流从 0 涨到 1.2 mA，OUT 要一直留在 2.6–3.4 V。 (53) |
 | can-3 | 谁高听谁的 | 电网 GRID 从 0 升回 9 V，电池 BAT 一直是 6 V。谁高就由谁供电，OUT 只比它低约 0.7 V。 (58) |
-| can-4 | 稳压管 | 电池 BAT 新的时候 9 V，用旧了只剩 6 V。收音机接在 OUT 上，不管电池新旧，都要留在 4.95–5.25 V。 (62) |
-| can-5 | 小电流管大电流 | 收音机放大了音量，电流从 5 mA 涨到 50 mA。电池是 9 V，OUT 要始终留在 4.2–4.7 V。 (55) |
+| can-4 | 稳压管 | 电池 BAT 新的时候 9 V，用旧了只剩 6 V。调谐板接在 OUT 上，不管电池新旧，都要留在 4.95–5.25 V。 (62) |
+| can-5 | 小电流管大电流 | 收音机放大了音量，放大板的电流从 5 mA 涨到 50 mA。电池是 9 V，OUT 要始终留在 4.2–4.7 V。 (59) |
 | can-6 | 翻转点 | 造一只在正中间翻的反相器：IN 到 2.25 V 为止，OUT 都高于 4 V；从 2.75 V 起，OUT 都低于 1 V。 (63) |
 | spi-1 | 充电要时间 | 0 时刻 IN 从 0 跳到 5 V。OUT 要慢慢爬上去，大约 10 µs 时过一半（2.5 V）。 (51) |
 | spi-2 | 滤掉嗡嗡声 | 线圈 AC 每 10 µs 在正负 9 V 之间晃一个来回。从第 3 µs 起，OUT 要稳稳留在 7–8.5 V。 (58) |
-| spi-4 | 上电复位 | 一通电，RST 先高于 4.5 V，至少撑满 60 µs；最晚 250 µs 低于 0.5 V，以后不再变。 (54) |
 | spi-3 | 停不下来的圈 | 没有任何输入，OUT 要自己一直翻下去：一个来回 0.45–0.55 µs，高到 4.5 V 以上，低到 0.5 V 以下。 (62) |
+| spi-4 | 上电复位 | 一通电，RST 先高于 4.5 V，至少撑满 60 µs；最晚 250 µs 低于 0.5 V，以后不再变。 (54) |
 | spi-5 | 自己的时钟 | 造一个时钟：CLK 自己翻，一拍 12 µs（11–13 µs），高到 4.5 V 以上，低到 0.5 V 以下。 (57) |
 
 No goal uses a screen position or a half-width `?` or `:`. Pin names: BAT, GRID, IN, AC, OUT, RST, CLK.
 
-## 10. Story slots: interfaces now, text later
+## 10. Story
 
-**As built (v1.6).** The owner's script of act II came while this was being built: `tools/story-from-markdown.js --hook can`
-put it into `text/story.zh-CN.json`. It has an opening, a closing scene and four levels; the game has six levels. A scene stands
-where the board does what it talks about (`PLACE` in the tool): script can-1 (a line with nothing on it draws current) at can-1
-分压器, can-2 (the solver jumps to and fro at a diode) at can-3 谁高听谁的, can-3 (one small line commands a whole city) at can-5
-小电流管大电流, can-4 (an old code at the bottom of the log) at can-6 翻转点. The dialogues, clients and blurb are the owner's
-word for word; the 题面 of these four were adapted to the boards. can-2 and can-4 are empty slots: 8, with the 8 of tier 5 16.
-The plan it was built from:
+The owner supplies the two complete chapters in `text/story.zh-CN.json`.
+The load names, hints and goal labels follow the corresponding commissions.
+The next chapter after spi-5 is 微处理器. The epilogue follows mod-5.
 
-The v1.5 mechanism (CONTRACT §10), nothing new in code:
-- **Keys** in `text/story.zh-CN.json`: `tiers.can`, `tiers.spi` = `{ name, era, blurb, intro: [], outro: [] }`;
-  `levels.can-1` … `can-6`, `levels.spi-1` … `spi-5` =
-  `{ client: "", brief: "", before: [], after: [], fact: "<§1.3>" }`. Written now: name, era, blurb, fact.
-- **待补**: 26 slots with v1.6 (tier intro and outro + 6 levels × client, brief, before, after), 22 more with v1.7: 48.
-  They count as 待补 in `check-text`, never as errors; the game skips them.
-- `TIER_KEYS`, `LEVEL_PREFIXES` + `can`, `spi`; `TIER_MODES` + `['can', 'analog']`, `['spi', 'analog']`;
-  `PART_OF_TIER` `can: 5, spi: 5` (one hand-over for the rewrite); prompt and README: the new keys, and two
-  sentences on what these tiers are about, so that a writer keeps pin names and numbers.
-- `LAST_EPILOGUE_LINE` 「未完待续 · 下一层级：SPICE」 with v1.6, 「未完待续 · 下一层级：微处理器」 with v1.7;
-  `ui.select.ending`, `ui.end.next` alike.
+## 11. Hints
 
-## 11. Hints (中文; ≤ 100 characters each, checked; hint 3 leaves one real step)
+First three clues and the step that remains for the player. The last column is for reviewers only.
 
 | level | 1 | 2 | 3 | the step hint 3 leaves |
 |---|---|---|---|---|
 | can-1 | 两个电阻从 BAT 串到 GND，流过它们的是同一股电流。电阻大的那个，两端的电压也大：电压按电阻分家。 | OUT 接在两个电阻相连的地方，量到的是接 GND 那个电阻两端的电压。点一下电阻，换一档数值，看铅笔线怎么动。 | OUT 只拿三分之一，剩下的电压都归接 BAT 的那个电阻。它该是另一个的几倍？比例对了，再看功率：电阻越大，电流越小。 | the resistor to BAT is twice the one to GND (and both large: ★★★) |
 | can-2 | 灯要从 OUT 拿电流，这股电流也得流过接 BAT 的那个电阻。它两端的电压一变大，OUT 就往下掉。 | 电阻越小，灯的电流造成的下掉越少。比例照「分压器」那一关，两个电阻一起往小调，铅笔线就慢慢变平。 | 电阻越小，从电池白白流到 GND 的电流也越大。线不用完全放平：从最小的电阻往回调，调到哪一档还留在带子里？ | the largest pair that still holds the band: 680 Ω and 330 Ω (470 and 220 also earn ★★★) |
 | can-3 | 二极管是单行道：A 比 K 高出约 0.7 V，电流才过得去；反过来就堵死。两个电源直接接在一起，会互相顶着短路。 | 先让 GRID 经过一只二极管通到 OUT：电网高的时候已经对了。电网掉到 0，这只二极管就堵住，OUT 也不会倒流回电网。 | 电网停了，OUT 跟着掉到 0，得由电池接班。可电池直接接上 OUT，电网再高，OUT 也被按在 6 V。电池和 OUT 之间缺什么？ | the battery needs its own diode to OUT |
-| can-4 | 稳压管反着用才稳压：K 接电压高的一头，A 接 GND。电压一超过 5.1 V，它就放电流过去，把多出来的压住。 | 稳压管不能直接跨在电池上，前面要有个电阻：电池多出来的电压都落在电阻两端。OUT 接在电阻和稳压管相连的地方。 | 最难的是电池只剩 6 V 时：电阻两端只有 0.9 V 可用，收音机照样要吃 5 mA。电阻最大能是多少？再大，稳压管就没电可压了。 | R ≤ 0.9 V ÷ 5 mA: the largest step below 176 Ω is 150 Ω |
-| can-5 | 收音机要 50 mA，靠电阻硬喂太费电。三极管能放大电流：基极 B 进一份，集电极 C 就放过一百份，都从发射极 E 流出去。 | 先用电阻和稳压管定出 5.1 V 的一个点。这个点只出得起一点点电流，千万别拿它直接喂收音机。大电流走另一条路：C 接电池，E 接 OUT。 | 三极管导通时，E 总比 B 低 0.7 V 左右。OUT 要在 4.2–4.7 V，B 该待在几伏？接好以后把电阻往大调：基极只要那一小份。 | the base goes to the 5.1 V point between resistor and zener (then a large resistor) |
+| can-4 | 稳压管反着用才稳压：K 接电压高的一头，A 接 GND。电压一超过 5.1 V，它就放电流过去，把多出来的压住。 | 稳压管不能直接跨在电池上，前面要有个电阻：电池多出来的电压都落在电阻两端。OUT 接在电阻和稳压管相连的地方。 | 最难的是电池只剩 6 V 时：电阻两端只有 0.9 V 可用，调谐板照样要吃 5 mA。电阻最大能是多少？再大，稳压管就没电可压了。 | R ≤ 0.9 V ÷ 5 mA: the largest step below 176 Ω is 150 Ω |
+| can-5 | 放大板要 50 mA，靠电阻硬喂太费电。三极管能放大电流：基极 B 进一份，集电极 C 就放过一百份，都从发射极 E 流出去。 | 先用电阻和稳压管定出 5.1 V 的一个点。这个点只出得起一点点电流，千万别拿它直接喂放大板。大电流走另一条路：C 接电池，E 接 OUT。 | 三极管导通时，E 总比 B 低 0.7 V 左右。OUT 要在 4.2–4.7 V，B 该待在几伏？接好以后把电阻往大调：基极只要那一小份。 | the base goes to the 5.1 V point between resistor and zener (then a large resistor) |
 | can-6 | IN 往上升，NMOS 越拉越狠，PMOS 越来越松。两边力气一样大的那一刻，OUT 就翻过去。一样宽的两只管子，翻得太早。 | 管子越宽，力气越大。同样宽度，PMOS 的力气只有 NMOS 的五分之二：它天生吃亏，得靠宽度补回来。 | 要让两只管子在 2.5 V 势均力敌，PMOS 该是 NMOS 的几倍宽？比例对的搭配有好几对；翻转的一瞬间两只都通，管子越窄，漏掉的电越少。 | the PMOS 2.5 times as wide as the NMOS (and both narrow: ★★★) |
 | spi-1 | 电容像一只水桶：灌进电流，电压才慢慢升上来。电阻像水管，越大流得越慢。 | IN 经过电阻通到 OUT，电容从 OUT 接到 GND。充到一半大约要 0.7 × R × C 这么久，电阻和电容谁大一倍，时间就长一倍。 | 10 kΩ 配 1 nF，0.7 × R × C 是 7 µs，还不够 10 µs。R × C 该是多少？凑得出来的搭配有好几对，电容越小，充一次电越省。 | R × C ≈ 15 µs (10 µs ÷ 0.7), made with a small C |
-| spi-2 | 线圈一会儿正，一会儿负。先用一只二极管，只放正的那一半过来。可是两个波峰之间没人供电，OUT 又掉到 0。 | 波峰过去以后，得有人接着给收音机供电：电容在波峰存下电，低谷时放出来。它要接在二极管后面，跨在 OUT 和 GND 之间。 | 电容掉的电压 = 电流 × 时间 ÷ C。收音机吃 8 mA 左右，两个波峰隔 10 µs，OUT 最多只能掉 1.2 V：C 至少要多大？太大也费电。 | C ≥ 8 mA × 10 µs ÷ 1.2 V = 67 nF: 68 nF |
-| spi-4 | 刚通电时电容是空的，两端 0 V，过一会儿才充满。「充电要时间」那一关的这段时间差，正好拿来计时。 | 电容的电压是慢慢爬的，RST 却要干脆。让它去推一只反相器：输入爬过 2.5 V 时，输出一下子翻到底。 | 通电时 RST 要高，反相器的输入就得先低后高：R 和 C 谁接 VDD，谁接 GND？再按 0.7 × R × C 算，让它在 60 和 250 µs 正中间翻最稳。 | R to VDD and C to GND (so the inverter's input starts low) |
+| spi-2 | 线圈一会儿正，一会儿负。先用一只二极管，只放正的那一半过来。可是两个波峰之间没人供电，OUT 又掉到 0。 | 波峰过去以后，得有人接着给备份板供电：电容在波峰存下电，低谷时放出来。它要接在二极管后面，跨在 OUT 和 GND 之间。 | 电容掉的电压 = 电流 × 时间 ÷ C。备份板吃 8 mA 左右，两个波峰隔 10 µs，OUT 最多只能掉 1.2 V：C 至少要多大？太大也费电。 | C ≥ 8 mA × 10 µs ÷ 1.2 V = 67 nF: 68 nF |
 | spi-3 | 「记住一位」那一关，两只门围成圈会咬住自己的尾巴，停在 0 或 1。想让它停不下来，就得让信号绕一圈回来时，总和原来相反。 | 反相器取一次反。圈里有偶数只，绕一圈又变回原样，安定了；有奇数只，绕一圈正好相反，永远安定不了。 | 每只反相器大约耽误 50 ns。OUT 从高到低，信号要绕一圈；再从低到高，又要绕一圈。一个来回要 0.5 µs，圈里该有几只？ | five inverters: one trip round takes 250 ns, one period two trips |
-| spi-5 | 「停不下来的圈」太快，要慢下来就得等电容充电。两只反相器排成一串：第二只的输出就是 CLK，总和第一只的输入同相。 | 电容从 CLK 接回第一只反相器的输入：CLK 一翻，就把输入狠狠推过去一把，于是翻得干脆，不会停在半路。 | 推过去以后，得有一个电阻把输入慢慢拉回来，等着翻下一次。它的另一头接哪里，才总是往反方向拉？一拍大约是 2.5 × R × C。 | the resistor's other end goes to the first inverter's output (CLK is in phase with the input, that one is not) |
+| spi-4 | 刚通电时电容是空的，两端 0 V，过一会儿才充满。「充电要时间」那一关的这段时间差，正好拿来计时。 | 电容的电压是慢慢爬的，RST 却要干脆。让它去推一只反相器：输入爬过 2.5 V 时，输出一下子翻到底。 | 通电时 RST 要高，反相器的输入就得先低后高：R 和 C 谁接 VDD，谁接 GND？再按 0.7 × R × C 算，让它在 60 和 250 µs 正中间翻最稳。 | R to VDD and C to GND (so the inverter's input starts low) |
+| spi-5 | 「停不下来的圈」加上电阻和接地的电容，要么太快，要么停住。电容刚过 2.5 V，圈一翻又把它放掉。试试把两只反相器排成一串：第二只的输出就是 CLK，总和第一只的输入同相。 | 电容从 CLK 接回第一只反相器的输入：CLK 一翻，就把输入狠狠推过去一把，于是翻得干脆，不会停在半路。 | 推过去以后，得有一个电阻把输入慢慢拉回来，等着翻下一次。它的另一头接哪里，才总是往反方向拉？一拍大约是 2.5 × R × C。 | the resistor's other end goes to the first inverter's output (CLK is in phase with the input, that one is not) |
 
-`levels-v16.js` lists for every level the phrasings that would print that step (`give`); `check.js` looks for them in
-the goal, all hints, the part texts and the 历史档案 before it. They move to `tests/steps/can.js` and `spice.js` with
-E9 and E12.
+`levels-v16.js` records the phrasing that would give the step away. See `tests/steps/can.js`
+and `tests/steps/spi.js` for the checks against the shipped puzzles.
+
+### Further clues and answers
+
+#### can-1 分压器
+
+4. BAT 和 OUT 之间接 20 kΩ，OUT 和地之间接 10 kΩ。总共 30 kΩ，10 kΩ 那只分到三分之一的电压。电池到 9 V，灯上正好是 3 V。
+
+#### can-2 带上负载
+
+4. BAT 和 OUT 之间接 680 Ω，OUT 和地之间接 330 Ω。把负载推到 1.2 mA，电压仍在要求的范围里。
+
+#### can-3 谁高听谁的
+
+4. 两只二极管的 A 分别接 GRID 和 BAT，两个 K 都接到 OUT。哪边电压高，哪边就供电，另一只会挡住回流。
+
+#### can-4 稳压管
+
+4. BAT 先经过 150 Ω 的电阻接到 OUT。稳压管反着接，K 接 OUT，A 接地。把电池从 9 V 调到 6 V，看看输出还能不能稳在 5 V 左右。
+
+#### can-5 小电流管大电流
+
+4. 先只看稳压管。带横杠的 K 脚接基极所在的点，A 脚接地。接反了，基极连 1 V 都到不了。
+5. 把负载调到 50 mA 再挑电阻。基极大约要 0.5 mA，电阻还得给稳压管留一点。试着算算 3.9 V 除以 4.7 kΩ。
+6. BAT 经 4.7 kΩ 电阻接基极和稳压管的 K，稳压管的 A 接地。NPN 的集电极接 BAT，发射极接 OUT。
+
+#### can-6 翻转点
+
+4. 把两只管子的栅极都接 IN，漏极都接 OUT。输入调到 2.5 V。如果 OUT 已经很低，拉高的那一边还不够强。
+5. 先选一只 10 µm 宽的 NMOS。PMOS 得选多宽，打个四折以后才抵得上这 10 µm？
+6. PMOS 接 VDD，宽 25 µm。NMOS 接地，宽 10 µm。两个漏极连到 OUT，两只栅极共用 IN。
+
+#### spi-1 充电要时间
+
+4. IN 经过 47 kΩ 的电阻接到 OUT，再从 OUT 接一只 330 pF 的电容到地。看波形爬到 2.5 V 的位置，约在 10.8 µs。
+
+#### spi-2 滤掉嗡嗡声
+
+4. 二极管的 A 接 AC，K 接 OUT。OUT 和地之间接一只 68 nF 的电容。波峰过去以后，电容会接着给负载供电。
+
+#### spi-3 停不下来的圈
+
+4. 一圈只翻转一次。一个完整周期要走两圈，所以每圈只能用掉 250 ns。先用这个数除以一只反相器的延迟。
+5. 最后一只的输出接回第一只的输入。要看波形，挑圈里现有的一根线分给 OUT，别再串一个反相器。
+6. 五只 INV 首尾相连，最后一只的输出同时接到第一只的输入和 OUT。五次翻转后极性相反，再走一圈回到原样。
+
+#### spi-4 上电复位
+
+4. 电容刚通电时还没充上电。让它一端接地，另一端接反相器的输入，电阻再从电源给这个点充电。
+5. 先选 100 kΩ。想在 155 µs 左右翻转，电容大约要 155 µs 除以 70 kΩ。注意选的是 nF 档。
+6. VDD 经 100 kΩ 接到 INV 的输入，输入再经 2.2 nF 接地。INV 输出接 RST，翻转时间约 154 µs。
+
+#### spi-5 自己的时钟
+
+4. 沿着两只反相器看过去。第一只的输出和它自己的输入总想往相反方向走，适合隔着电阻把输入慢慢拉回来。
+5. 先选 100 pF 的电容。把 12 µs 除以 2.5，再除以这个电容值。看看哪一档电阻离 48 kΩ 最近。
+6. 两只 INV 串联，第二只输出接 CLK。第一只输入和输出之间接 47 kΩ，第一只输入和 CLK 之间接 100 pF。
 
 ## 12. Risks and open questions (with recommendations)
 

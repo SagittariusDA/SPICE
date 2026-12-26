@@ -31,6 +31,12 @@
       { why: '乙账没锁：动完闸把两本账都改了', fail: 'books', work: w('logA logB cli cmp nod sw ret', { logB: 0 }) }
     ],
     unlocks: null,
+    tutorial: [
+      { text: '大门里的卡从 1 号念到「回」。先运行一次，看漏了什么。', target: 'run', until: 'ran' },
+      { text: '点 ‹ 或 › 一步一步看，看完点「接着改」。', target: 'edit', until: 'next', keep: ['prev', 'next'] },
+      { text: '点中一张卡，再点带＋的卡，就插在它后面。', target: 'card:0', until: 'next' },
+      { text: '点一条指令就给它上锁。锁上以后，只有内核能念。哪几条该锁？', target: 'lock:sw', until: 'next' },
+    ],
     hints: [
       '不走大门就能关灯的指令，全锁给内核。进了大门也别急着动闸：先想想该留下什么，该核对什么。',
       '锁上动闸、改模式位、关中断和记乙账。甲账归电网自己记，别锁。门里先记两本账，再对账、看点头、动闸、回。',

@@ -56,12 +56,19 @@
     if (work && typeof work.src === 'string') { const r = I.assemble(work.src); if (!r.errors.length && same(words({ rom: r.words }), rom)) return work.src; }
     return I.source(rom);
   }
+  // Keep physical line numbers for text edits and highlights. The list and jumps count
+  // statements from zero, including an instruction the player has not finished typing.
+  const statement = (line) => line.replace(/;.*$/, '').replace(/^\s*(?:[^\s:]+\s*:\s*)*/, '');
+  function lineNumbers(src) {
+    let pc = 0;
+    return I.half(String(src)).split(/\r?\n/).map((line) => statement(line) ? pc++ : '');
+  }
   function parse(level, src) {
     const r = I.assemble(src), errors = r.errors.map((e) => ({ line: e.line, message: B.say.typed(e) }));
     // an instruction this level does not have yet
     if (!errors.length) {
       const allowed = new Set(level.palette);
-      I.half(String(src)).split(/\r?\n/).forEach((l, i) => { const name = l.replace(/;.*$/, '').replace(/^\s*(?:[^\s:]+\s*:\s*)*/, '').split(/\s/)[0].toUpperCase(); if (I.BY_NAME.has(name) && !allowed.has(name)) errors.push({ line: i + 1, message: B.say.t('asm.err.nameHere', { line: i + 1, word: name }) }); });
+      I.half(String(src)).split(/\r?\n/).forEach((l, i) => { const name = statement(l).split(/\s/)[0].toUpperCase(); if (I.BY_NAME.has(name) && !allowed.has(name)) errors.push({ line: i + 1, message: B.say.t('asm.err.nameHere', { line: i + 1, word: name }) }); });
     }
     return errors.length ? { work: null, errors } : { work: { rom: words({ rom: r.words }), src: String(src) }, errors: [] };
   }
@@ -77,7 +84,7 @@
     return !!w && (m[1] === 'line' ? I.split(w).name === m[3] : I.show(w) === m[3]);
   }
 
-  SPICE.asm = { MACHINE, board, words, circuitOf, count };
+  SPICE.asm = { MACHINE, board, words, circuitOf, count, lineNumbers };
   SPICE.Stage.engine('asm', { empty: () => ({ rom: [] }), judge, text, parse, stars, reached });
   if (typeof module !== 'undefined' && module.exports) module.exports = SPICE;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -756,7 +756,8 @@
       if (this.fitScale * unit >= AUTO_BELOW_PX) return 0;
       // … and not past the scale at which the board is as tall as the canvas, unless that leaves the pins
       // under 20 px (a very short canvas: the view then pans up and down as well)
-      const tall = this.H > 0 ? (this.H - 2 * this._pad) / BOARD_H : Infinity;
+      const room = this.insets.side && this._insetOn ? this._areaH - 2 * this._vpad : this.H - 2 * this._pad;
+      const tall = this.H > 0 ? room / BOARD_H : Infinity;
       // A canvas that is short rather than narrow (the split layout in a 1024×600 window: the board's height is
       // what limits it, and the UI's chips lie on the canvas) gets no close-up past its height: showing less of
       // the board's width wins nothing there, and a taller board would put its top row of switches under the
@@ -796,6 +797,11 @@
           b[0] = Math.min(b[0], x - 14); b[2] = Math.max(b[2], x + 14);
         }
       }
+      // On a short board a row of gates can extend above or below all of the switches.
+      // Include those pins if they fit without reducing the minimum touch spacing.
+      const keep = b && !this._an && inner > 0 && (this.insets.top || this.insets.bottom)
+        ? [Math.min(rows[0], b[1] - 4), Math.max(rows[1], b[3] + 4)] : null;
+      if (keep) sMax = clamp(inner / (keep[1] - keep[0]), sMin, sMax);
       const one = this._focusId != null ? this.compById.get(this._focusId) : null;
       let s = sMax, cx = one ? one.x : BOARD_W / 2, edge = 0;   // edge: -1 = left-aligned, 1 = right-aligned
       if (b) {
@@ -804,6 +810,9 @@
         else if (sB >= sMin) { s = Math.min(sB, sMax); edge = 1; }
         else if (sC >= sMin) { s = Math.min(sC, sMax); cx = (b[0] + b[2]) / 2; }
       } else edge = -1;   // nothing placed yet: start at the inputs
+      // The CPU's locked parts are present before the player places anything.
+      // Start at the switch bank even if those parts alone span most of the canvas.
+      if (this._bus && !this._playerCount()) edge = -1;
       this.view.zoom = s / this.fitScale;
       this._updateScale();
       const vw = W / s, m = pad / s, lo = vw / 2 - m, hi = BOARD_W - vw / 2 + m;
@@ -814,7 +823,10 @@
       // line). Rows that need more room than there is go equally far under both.
       const { top, bottom } = this.insets;
       if (top || bottom) for (const words of [true, false]) {
-        const [y0, y1] = this._ioRows(words);
+        let [y0, y1] = this._ioRows(words);
+        if (keep && (keep[1] - keep[0]) * s <= inner + 0.01) {
+          y0 = Math.min(y0, keep[0]); y1 = Math.max(y1, keep[1]);
+        }
         const least = y1 - (this.H - bottom - this.oy) / s, most = y0 + (this.oy - top) / s;
         if (!(y1 > y0)) break;
         if (least > most && words) continue;
@@ -882,7 +894,8 @@
     // fit scale and view centre from the canvas size and the insets
     _layout() {
       const W = this.W, H = this.H;
-      const pad = this._pad = W < 520 ? 6 : 14;
+      // A low, wide analog canvas is limited by height. Match the margin used between its readouts.
+      const pad = this._pad = W < 520 ? 6 : (this._an && H < 360 ? 8 : 14);
       const fitIn = (h) => (W > 0 && h > 0 ? Math.max(0.05, Math.min((W - 2 * pad) / BOARD_W, (h - 2 * pad) / BOARD_H)) : 0);
       const full = fitIn(H);
       // between the chips: they already keep clear of the frame, so half the padding is enough there
@@ -1379,7 +1392,12 @@
           const off = offPx / sc;
           const spots = [[x1 + off, y0 - off], [mx, y0 - off], [x0 - off, y0 - off], [x1 + off, my],
             [x1 + off, y1 + off], [mx, y1 + off], [x0 - off, y1 + off], [x0 - off, my]];
-          if (this._an) spots.sort((p, q) => Math.hypot(p[0] - mx, p[1] - my) - Math.hypot(q[0] - mx, q[1] - my));
+          if (this._an) {
+            // A right-angle wire can lie exactly across the middle of the part. Try just beyond it
+            // before jumping to a corner that may be closer to the next part than to this one.
+            for (const x of [x0 - off, x1 + off]) for (const dy of [16, -16]) spots.push([x, my + dy / sc]);
+            spots.sort((p, q) => Math.hypot(p[0] - mx, p[1] - my) - Math.hypot(q[0] - mx, q[1] - my));
+          }
           for (const sp of spots) if (clear(c.x + sp[0], c.y + sp[1])) return { x: c.x + sp[0], y: c.y + sp[1] };
         }
         return second;
@@ -3179,7 +3197,11 @@
       const word = inside ? null : lay.parts.find(on), c = word ? this.compById.get(word.id) : near;
       if (pin) {
         let wins = !c || !!this.pending;
-        if (!wins && word) wins = pin.d <= (touch ? 10 : 7);
+        if (!wins && word) {
+          // The printed value selects the part. Only its touch padding yields to a nearby pin.
+          const ink = w[0] >= word.x && w[0] <= word.x + word.w && w[1] >= word.y && w[1] <= word.y + word.h;
+          wins = pin.d <= (ink ? 4 : touch ? 10 : 7);
+        }
         else if (!wins) { const b = this._boxOf(c), q = this.worldToScreen(c.x + (b[0] + b[2]) / 2, c.y + (b[1] + b[3]) / 2); wins = pin.d < Math.hypot(q[0] - sx, q[1] - sy) && (touch || pin.d <= PIN_HIT_PX * 0.55 || !inside); }
         if (wins) return { kind: 'pin', pin: { comp: pin.comp, pin: pin.pin } };
       }
@@ -3284,14 +3306,14 @@
       const wires = lay.curves.map((cv) => {
         if (!cv) return null;
         const b = [Infinity, Infinity, -Infinity, -Infinity];
-        for (let i = 0; i < cv.pts.length; i += 2) { b[0] = Math.min(b[0], cv.pts[i]); b[1] = Math.min(b[1], cv.pts[i + 1]); b[2] = Math.max(b[2], cv.pts[i]); b[3] = Math.max(b[3], cv.pts[i + 1]); }
+        for (const [x, y] of cv.pts) { b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], y); b[2] = Math.max(b[2], x); b[3] = Math.max(b[3], y); }
         return b;
       });
       const crossed = (r, k) => {
         const b = wires[k], p = lay.curves[k] && lay.curves[k].pts;
         if (!b || rectGap(r, b) > 0) return 0;
         let n = 0;
-        for (let i = 2; i < p.length && n < 3; i += 2) if (segHitsRect(p[i - 2], p[i - 1], p[i], p[i + 1], r)) n++;
+        for (let i = 1; i < p.length && n < 3; i++) if (segHitsRect(p[i - 1][0], p[i - 1][1], p[i][0], p[i][1], r)) n++;
         return n;
       };
       // how bad a place is: on a part, a pin, another word or the edge of the board, across a wire
@@ -3368,7 +3390,9 @@
           for (const t of [0.5, 0.3, 0.7]) {                           // beside it, close or a little farther away
             const p = cv.at(cv.len * t), q0 = cv.at(cv.len * t - 2), q1 = cv.at(cv.len * t + 2), dx = q1[0] - q0[0], dy = q1[1] - q0[1], d = Math.hypot(dx, dy) || 1;
             const nx = -dy / d, ny = dx / d, near = Math.abs(nx) * nw / 2 + Math.abs(ny) * nh / 2 + 9;
-            for (const off of [near, -near, near + 16, -near - 16]) spots.push([p[0] + nx * off - nw / 2, p[1] + ny * off - nh / 2, more + 30 + Math.abs(off) - near + Math.abs(t - 0.5) * 24, i]);
+            // At phone scale the voltage label may be wider than a short wire. Clear
+            // both parts by giving the label room to sit above their bodies.
+            for (const off of [near, -near, near + 16, -near - 16, near + 28, -near - 28]) spots.push([p[0] + nx * off - nw / 2, p[1] + ny * off - nh / 2, more + 30 + Math.abs(off) - near + Math.abs(t - 0.5) * 24, i]);
           }
         });
         const p = best(spots, nw, nh, null, wasNet.get(this.wires[n.wires[0]].id));

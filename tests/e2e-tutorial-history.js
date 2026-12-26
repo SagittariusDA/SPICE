@@ -194,16 +194,16 @@ async function program(p) {
     delete c.data;
     SPICE.UI.debug.setCircuit(c);
   });
-  await step(p, 2, 'counter and address');
-  await press(p, 'tutorial-next', 3);
-  for (const bit of [0, 3, 10]) await press(p, 'rom-bit-' + bit, 3);
+  // CPU-2 now teaches LINE and CLK separately. All four wires are already in this fixture.
+  await step(p, 4, 'counter, address, line and clock');
+  for (const bit of [0, 3, 10]) await press(p, 'rom-bit-' + bit, 4);
   const partial = await board(p);
-  await press(p, 'rom-bit-11', 4);
-  await key(p, 'Control+z', 3);
-  assert.deepEqual(await board(p), partial);
-  await key(p, 'Control+y', 4);
-  await press(p, 'clear', 0);
+  await press(p, 'rom-bit-11', 5);
   await key(p, 'Control+z', 4);
+  assert.deepEqual(await board(p), partial);
+  await key(p, 'Control+y', 5);
+  await press(p, 'clear', 0);
+  await key(p, 'Control+z', 5);
   console.log('Data-dependent ROM guide and editor history OK');
 }
 

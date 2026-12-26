@@ -46,19 +46,18 @@
   SPICE._levelDefs.push(level({
     id: 'seq-7', tier: 'seq', num: 7,
     title: '累加器',
-    goal: 'CLK 从 0 变 1 时：LD=1 装入 B；否则 EN=1 按 F 算 ACC 和 B，结果存回 ACC；LD、EN 都是 0 就不变。ACC 为 0 时 Z 亮。',
+    goal: 'CLK 从 0 变 1 时，LD=1 优先装入 B，否则 EN=1 就按 F 算 ACC 和 B，写回 ACC。两者为 0 时保持。ACC 为 0，Z 亮。',
     mode: 'gate',
     sequence: true, clocks: ['CLK'],
     inputs: ins, outputs: outs,
     groups: [{ name: 'F', bits: F, labels: { 0: '与', 1: '或', 2: '加', 3: '减' } }, { name: 'B', bits: B }, { name: 'ACC', bits: Q }],
     palette: ['ALU4', 'REG4', 'MUX', 'OR', 'NOR', 'NOT'],
     layout: ioLayout(ins, [110, 150, 230, 270, 310, 350, 410, 460, 510], outs, [130, 210, 290, 370, 500]),
-    // load 2, add 3 twice, subtract 8: 0, Z lights; 或 6, 与 13, one edge with LD = EN = 0 (keep); then load with EN
-    // still 1 (LD comes first, whatever F says), 1 − 14 borrows, load again. ACC goes through 8, 4 and 1 alone, so each
-    // wire of the zero detector counts, and the loads tell every two bits apart (tests/seq-steps.test.js)
-    tests: steps(ins, outs, [{}, { LD: 1, B: 2 }].concat(tick, { LD: 0, EN: 1, F: 2, B: 3 }, tick, tick, { F: 3, B: 8 }, tick,
-      { F: 1, B: 6 }, tick, { F: 0, B: 13 }, tick, { EN: 0, F: 1, B: 2 }, tick, { LD: 1, EN: 1, F: 2, B: 13 }, tick, { B: 1 }, tick,
-      { LD: 0, F: 3, B: 14 }, tick, { LD: 1, F: 2, B: 6 }, { CLK: 1 }), accumulator, { F: F, B: B }),
+    // 7 − 2, pause, − 4 leaves 1. Subtract the last one to light Z. Then test load priority, borrow,
+    // overflow and both logic operations. The one-hot results 1, 4, 2 and 8 exercise each bit of the zero detector.
+    tests: steps(ins, outs, [{ LD: 1, B: 7 }].concat(tick, { LD: 0, EN: 1, F: 3, B: 2 }, tick, { EN: 0 }, tick, { EN: 1, B: 4 }, tick, { B: 1 }, tick,
+      { LD: 1, B: 4 }, tick, { LD: 0, B: 6 }, tick, { F: 2, B: 4 }, tick, { LD: 1, EN: 0, B: 10 }, tick,
+      { LD: 0, EN: 1, F: 0, B: 13 }, tick, { F: 1, B: 7 }, { CLK: 1 }), accumulator, { F: F, B: B }),
     solution: circuit(parts, ok),
     wrong: [
       { why: 'REG4 的 LD 只接了 EN：EN=0 时装不进 B',

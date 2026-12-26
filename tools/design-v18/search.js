@@ -54,7 +54,7 @@ function circuits() {
   const G = ['NOT', 'NAND', 'AND', 'OR', 'NOR', 'XOR', 'MUX'];
   { // cpu-1: five codes; F1F0 does not matter when MV = 1
     const t0 = Date.now(), ops = [1, 2, 4, 5, 6], b = (k) => column(ops, (o) => o >> k & 1), all = full(5), care = column(ops, (o) => o !== 4);
-    say('cpu-1  F1, F0, MV for the five codes', cheapest(5, [b(2), b(1), b(0)], [{ v: column(ops, (o) => o < 4), care }, { v: column(ops, (o) => o === 2 || o === 6), care }, { v: column(ops, (o) => o === 4), care: all }], G, 12, 3e6), t0);
+    say('cpu-1  F1, F0, MV for the five codes', cheapest(5, [b(2), b(1), b(0)], [{ v: column(ops, (o) => o < 4), care }, { v: column(ops, (o) => o === 2 || o === 6), care }, { v: column(ops, (o) => o === 4), care: all }], level('cpu-1').palette, 12, 3e6), t0);
   }
   { // cpu-3: who listens (two bits), who speaks (two bits and NUM), every row
     let t0 = Date.now(); const r4 = [0, 1, 2, 3], r8 = [0, 1, 2, 3, 4, 5, 6, 7], P = level('cpu-3').palette.filter((g) => G.includes(g));
@@ -67,7 +67,7 @@ function circuits() {
      * one. A case with an unknown Z counts for both values. */
     const lv = level('cpu-4'), latch = new Set(), dff = new Set(), add = (set, op, z) => (z === 'X' ? [0, 1] : [z]).forEach((v) => set.add(op * 2 + v));
     for (const t of lv.tapes) for (const b of I.run(lv.data.XROM, t.tape, { expect: t.expect }).beats) { add(dff, b.w >> 8, b.before); add(latch, b.w >> 8, ['ADD', 'SUB', 'AND', 'OR'].includes(b.name) ? b.z : b.before); }
-    const jump = (x) => (x >> 1 & 7) === 7 && (x >> 4 & 1 || x & 1), test = (rows, what) => { const t0 = Date.now(), b = (k) => column(rows, (x) => x >> k & 1); say('cpu-4  LD, ' + what, cheapest(rows.length, [b(4), b(3), b(2), b(1), b(0)], [{ v: column(rows, jump), care: full(rows.length) }], G, 9, 2e7), t0); }, up = (s) => [...s].sort((a, b) => a - b);
+    const jump = (x) => (x >> 1 & 7) === 7 && (x >> 4 & 1 || x & 1), test = (rows, what) => { const t0 = Date.now(), b = (k) => column(rows, (x) => x >> k & 1); say('cpu-4  LD, ' + what, cheapest(rows.length, [b(4), b(3), b(2), b(1), b(0)], [{ v: column(rows, jump), care: full(rows.length) }], lv.palette, 9, 2e7), t0); }, up = (s) => [...s].sort((a, b) => a - b);
     test(Array.from({ length: 32 }, (_, i) => i), 'all 32 cases of OP and Z'); test(up(latch), 'the ' + latch.size + ' cases of the tapes with a latch'); test(up(dff), 'the ' + dff.size + ' cases of the tapes with a DFF');
   }
 }

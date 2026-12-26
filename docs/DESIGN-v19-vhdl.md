@@ -1,7 +1,6 @@
 # Tier 9 「VHDL」 — design (v1.9)
 
-One stage, `mode: 'stage', stage: 'vhdl'` (CONTRACT §15), four levels, each a different use of it. This document, the engine and the levels are
-finished; what is left to build is one view file and its style sheet (§3, §8).
+Four VHDL workbenches use `mode: "stage"` and `stage: "vhdl"` (CONTRACT §15). The view, the engines and the card editor ship with the game. A passing result earns one star, with one additional star for each independent limit.
 
 | file | state |
 |---|---|
@@ -9,7 +8,7 @@ finished; what is left to build is one view file and its style sheet (§3, §8).
 | `src/i18n/zh-CN/vhdl.js` | done: every word of the stage (`vhdl.*`), the two sections of 说明, tab names |
 | `src/levels/vhdl-1.js` … `vhdl-4.js` | done: puzzle data (story text stays in `text/story.zh-CN.json`) |
 | `tools/design-v19/check.js` | done: `node tools/design-v19/check.js` exits 0; with `GHDL=<binary>` a real compiler checks every text and every verdict |
-| `src/stages/vhdl-view.js`, `src/styles/stage-vhdl.css` | **to build**, from §3 |
+| `src/stages/vhdl-view.js`, `src/styles/stage-vhdl.css` | editor, replay, card descriptions and diagrams (§3) |
 
 ## 1. The idea
 
@@ -135,6 +134,8 @@ State of the view: `sel = { block, row, slot } | null`. It is not part of the wo
 | 删掉 | `edit(cut)`; the card that `at` names is chosen. No question: 撤销 brings it back |
 | the picture | nothing |
 
+Selecting a card or keyword shows its description in the editor on touch and mouse devices. Named signal explanations include MINE, OTHER and RED. In the state table, when both conditions hold the first wins. The guide builds machine 乙 before the player finishes 甲.
+
 The strip without a choice says `vhdl.strip.none`; a card without exchangeable words (掉电毛刺, 畸形暗号, 好暗号) says `vhdl.strip.fixed`. Both rows scroll
 sideways when they are too long (phone: 6 words of 「当…否则」); the three buttons ↑ ↓ 删掉 keep their place at the right, 44 px each. The chosen word is
 scrolled into sight. `label` stands small above the word in the first row; `note` small under a choice (pins: 按钮, 天线, 拨码开关, 灯).
@@ -171,17 +172,15 @@ Accessibility: words are `<button>`s with `aria-label` = label + word; the chose
    (180 ms, a red edge that stays until the next change); resolve.
 2. Otherwise `F = frames(level, work, result.stage)`, one picture every `min(110, ms / F.length)` ms: draw `scene(level, work, result.stage, at)` and
    flash **all cards of its `lit` at the same moment** (background `--cyan-dim`, 60 % of the step). `ms` = 0 or reduced motion: only the last.
-3. The last picture stays, with its red marks when it failed, until the next `update`.
+3. A failure keeps its red marks. In the state and book diagrams, use ‹ and › to inspect earlier beats through the first mismatch. The first edit ends replay. The result card names the two metrics and shows the judge’s final sentence. The test-bench report gives the two detection beats and the number of intact boards.
 
 `frames` ends at the beat that went wrong. A verdict itself takes 1–20 ms on a desk computer (the first one, the slowest, is the bench of vhdl-3), a whole run ≤ 1.2 s.
 
-`target(name)`: `block:<id>` (title and table), `cell:<block>.<row>.<slot>`, `row:<block>.<row>`, `add:<block>.<form>`, `strip`, `pic`; scroll it into sight
-first. Put these names into `data-target` when the cards are drawn, then `target` is one `querySelector`.
+`target(name)` resolves the visible cell, row, strip, picture or card group. On a phone the editor reveals the requested target before positioning the guide. Keep sticky controls and the strip clear. The test-bench counter also gives the number of beats in a round.
 
 ### 3.5 The sheet in the 任务 panel: `sheet`
 
-One dumb table from `sheet()`: `spec` as a list under the title `vhdl.pic.spec`; `heads` + `cells` as a table (vhdl-1); `lines` as rows of single characters
-in the mono font, `bad` = the red one (vhdl-2: 12 beats × 22 px + 56 px label = 320 px, fits the phone); else `title` and `text`. `ok`: null –, true ✓, false ✕.
+The sheet shows the current specification, the expected and actual values and the first discrepancy. The two-machine trace gives the beat and marks the discrepancy in red. Text errors use 「应为 …，实际是 …」.
 
 **As built** (src/stages/vhdl-view.js, src/styles/stage-vhdl.css). The engine got three things for the view: `tidy(level, work)` makes an old or odd saved work
 readable, `todo(level, work, name)` names the next cell a guided step still asks for (the ring goes there), and `scene()` says before a run which board or day to
@@ -222,37 +221,44 @@ All: `unlocks: null`, no side level. The owner's briefs stand unchanged. In the 
 | GO 还是 in | 修理铺：板子上的 GO 是灯，等人送信号；插口的 GO 是 in，也在等。 |
 | CODE 只有一根线 | 修理铺：板子上的 CODE 是 4 根线，插口的 CODE 是 1 根，接不上。 |
 | 接地会的板子还空着一只脚 | 接地会：KEY 还没接。 |
-| 电池铺的“喊话”和“自家”接反了 | 电池铺第 2 行，重来 = 0，自家 = 3，喊话 = 0：绿灯 该是 1，实际是 0。 |
+| 电池铺的“喊话”和“自家”接反了 | 电池铺第 2 行，重来 = 0，自家 = 3，喊话 = 0：绿灯 应为 1，实际是 0。 |
 | 里面还没写 | 里面还一句都没有。 |
-| 只认自家暗号；忘了复位 | 修理铺第 1 行，RST = 1，CODE = 5，KEY = 10：GO 该是 1，实际是 0。 |
+| 只认自家暗号 | 修理铺第 1 行，RST = 1，CODE = 5，KEY = 10：GO 应为 1，实际是 0。 |
+| 忘了复位 | 修理铺第 1 行，RST = 1，CODE = 5，KEY = 10：GO 应为 1，实际是 0。 |
 | 里面读了 GO | GO 是 out，只出不进，里面读不到它。先写进中间信号，再送出去。 |
 | 两句都写 GO | GO 有两句同时在写，撞车了。一个信号只归一句管。 |
 | 读了没人写的 S2 | S2 没有人写，读出来是 U（未知）。 |
 
-Hints (57, 68, 71 characters):
+**Stars**　★ 通过全部测试 · ★ 语句 ≤ 2 句 · ★ 延迟 ≤ 10 级
+
+**Hints**
+
 1. 先看插口：四只脚里哪只往外送，哪两只要四根线。三个据点的脚名字不同，看它接的是按钮、天线还是灯，就知道对上哪一行。
 2. GO 有三个理由是 1：没人喊话（CODE 是 0000）、暗号对上、按着复位。一张卡只问一件事，否则后面可以写另一个信号，让它接着问。
-3. 两句就够：一句写进 S1，另一句写 GO，“否则”接 S1。复位不用专门问，它本身就是 1。想拿第三颗星，看哪一句算得慢，它该先算还是最后算？
+3. 两句就够：一句写进 S1，另一句写 GO，“否则”接 S1。复位不用专门问，它本身就是 1。想把延迟降下来，看哪一句算得慢，它该先算还是最后算？
+4. RST 是一位输入，CODE、KEY 是四位输入，GO 是一位输出。让 S1 在 CODE 全为 0 时置 1，其余时候跟着 RST。CODE 与 KEY 相等时 GO 置 1，否则跟着 S1。
 
-Bubbles (the ports are guided, the inside is the player's):
+**Guide**
 
-| | text | target | until |
+| bubble | text | points at | goes on when |
 |---|---|---|---|
-| 1 | 三块板子，三个老板，同一只复位脚叫了三个名字。先把插口说死。 | block:port | next |
-| 2 | 给复位脚定一个名字，只能用英文字母。点这里，再挑一个。 | cell:port.0.n | work:named |
-| 3 | GO 接的是灯，信号往外送：把方向改成 out。 | cell:port.3.m | work:out |
-| 4 | 暗号是四位数：CODE 和 KEY 都改成 4 根线。 | cell:port.1.w | work:wide |
-| 5 | 接地会的板子上，复位按钮叫 CLR。把它填进来。 | cell:port.0.b2 | work:club0 |
-| 6 | 其余的照着接：天线 RX 是听来的暗号，拨码开关 ID 是自家的。 | cell:port.1.b2 | work:club |
-| 7 | 电池铺的脚写着“重来”“喊话”“自家”“绿灯”，照样接上。 | cell:port.0.b3 | work:store |
-| 8 | 插口说死了，再写里面。加一张「当…否则」。 | add:body.when | work:card |
-| 9 | 一句就是一块电路：条件成立，送前一个值；不成立，送“否则”后面的。 | row:body.0 | next |
-| 10 | “否则”后面也能写信号名，接到另一句上。写好了点「运行测试」。 | cards | ran |
+| 1 | 三块板子，三个老板，同一只复位脚叫了三个名字。先把插口说死。 | `block:port` | `next` |
+| 2 | 给复位脚定一个名字，只能用英文字母。点这里，再挑一个。 | `cell:port.0.n` | `work:named` |
+| 3 | GO 接的是灯，信号往外送：把方向改成 out。 | `cell:port.3.m` | `work:out` |
+| 4 | 暗号是四位二进制数：CODE 和 KEY 都改成 4 根线。 | `cell:port.1.w` | `work:wide` |
+| 5 | 接地会的板子上，复位按钮叫 CLR。把它填进来。 | `cell:port.0.b2` | `work:club0` |
+| 6 | 其余的照着接：天线 RX 是听来的暗号，拨码开关 ID 是自家的。 | `cell:port.1.b2` | `work:club` |
+| 7 | 电池铺的脚写着“重来”“喊话”“自家”“绿灯”，照样接上。 | `cell:port.0.b3` | `work:store` |
+| 8 | 插口说死了，再写里面。加一张「当…否则」。 | `add:body.when` | `work:card` |
+| 9 | 一句就是一块电路：条件成立，送前一个值；不成立，送“否则”后面的。 | `row:body.0` | `next` |
+| 10 | “否则”后面也能写信号名，接到另一句上。写好了点「运行测试」。 | `cards` | `ran` |
+
+**Reference verdict**　三块板子 1536 种情况全对。
 
 ### 5.2 vhdl-2 它们同时干活
 
 - Client 接地会据点. Brief (owner's): 写一套拟态伪装状态机：平时装成节能灯微耗一点合规噪声电，巡逻机接近时切入休眠，离开后平滑恢复，避开“用电空洞”断暖警报。
-- Goal (60): 「耗电=底数+噪声。噪声每三拍冒一次 1，不停。底数从 2 起：巡逻机在，每拍降 1 到 0；走了，冒一次升 1 到 2。」
+- Goal (59): 「耗电=底数+噪声。噪声每三拍冒一次 1。底数从 2 起：巡逻机在，每拍减 1，减到 0；走了，冒一次加 1，加到 2。」
 - In: NEAR (is the patrol there), sampled at the clock edge. Out: POWER = what machine 甲 draws + what machine 乙 draws. The curve never lies flat at 0:
   that is the “用电空洞” of the story; it falls and rises by steps of 1: 平滑恢复.
 - A state: what it draws (0–3) and two arrows (要是 … 就去 …, 再要是 … 就去 …): 来了, 没来, 总是, or 「B2 时」 (the other machine stands there). The first
@@ -267,22 +273,38 @@ Bubbles (the ports are guided, the inside is the player's):
 
 | wrong answer | what the game says |
 |---|---|
-| 开局原样：不冒噪声 | “一直没来”第 3 拍，巡逻机不在：耗电该是 3，实际是 2。 |
-| 噪声两拍一冒 | “一直没来”第 2 拍，巡逻机不在：耗电该是 2，实际是 3。 |
-| 一开始就冒 | “一直没来”第 1 拍，巡逻机不在：耗电该是 2，实际是 3。 |
-| 巡逻机一来，2 直接掉到 0 | “来了不走”第 4 拍，巡逻机在：耗电该是 1，实际是 0。 |
-| 最低那个状态没防着 | “来了不走”第 7 拍，巡逻机在：耗电该是 0，实际是 1。 |
-| 往上走不等噪声 | “路过”第 5 拍，巡逻机不在：耗电该是 0，实际是 1。 |
-| 先看噪声，再看巡逻机 | “路过”第 4 拍，巡逻机不在：耗电该是 0，实际是 2。 |
+| 开局原样：不冒噪声 | “一直没来”第 3 拍，巡逻机不在：耗电应为 3，实际是 2。 |
+| 噪声两拍一冒 | “一直没来”第 2 拍，巡逻机不在：耗电应为 2，实际是 3。 |
+| 一开始就冒 | “一直没来”第 1 拍，巡逻机不在：耗电应为 2，实际是 3。 |
+| 巡逻机一来，2 直接掉到 0 | “来了不走”第 4 拍，巡逻机在：耗电应为 1，实际是 0。 |
+| 最低那个状态没防着：巡逻机还在，一冒就往上走 | “来了不走”第 7 拍，巡逻机在：耗电应为 0，实际是 1。 |
+| 往上走不等噪声 | “路过”第 5 拍，巡逻机不在：耗电应为 0，实际是 1。 |
+| 先看噪声，再看巡逻机 | “路过”第 4 拍，巡逻机不在：耗电应为 0，实际是 2。 |
 | 箭头只填了一半 | A0 有一条箭头只填了一半：要是什么，就去哪里，两样都得有。 |
 
-Hints (56, 68, 65):
+**Stars**　★ 通过全部测试 · ★ 状态 ≤ 6 个 · ★ 箭头 ≤ 8 条
+
+**Hints**
+
 1. 题目说的是两件事：一件每三拍冒一次，从不停；另一件看巡逻机的脸色。塞进一台机器要九个状态，分给两台，它们一起走。
 2. 乙机只管冒：三个状态围成一圈，只有最后一个耗电 1。甲机也是三个状态，耗电 2、1、0，巡逻机来了就往下走一个。没写箭头，就是原地不动。
 3. 往上走要等冒的那一拍。甲机看得见乙机站在哪：条件可以写乙机的状态。耗电 0 的那个状态还差一条：巡逻机还在，又赶上冒，它该怎么办？
+4. 只看乙机，排成 B0、B1、B2 再回 B0。三处的耗电依次填 0、0、1。别让巡逻机打断这个圈。
+5. 甲机写两条条件时先查巡逻机，再查 B2。底数降到 0 后若两件事同时发生，先写的那条必须把它留在 0。
+6. 甲机 A0、A1、A2 分别输出 2、1、0。巡逻机在时逐级降到底并保持。否则遇 B2 升一级，最高到 2。乙机每三拍循环。
 
-Bubbles: 一行是一个状态：站在这里耗多少电，看见什么就去哪里。没写，就站着不动。 (row:A.0) — 两台机器听同一个时钟：时钟一跳，两台一起走，谁也不等谁。 (block:B) —
-两台的耗电加起来，才是电网看到的数。 (pic); all `next`.
+**Guide**
+
+| bubble | text | points at | goes on when |
+|---|---|---|---|
+| 1 | 一行是一个状态：站在这里耗多少电，看见什么就去哪里。两条都成立，走前一条；都不成立，站着不动。 | `row:A.0` | `next` |
+| 2 | 乙机管噪声：每三拍冒一次，要三个状态。点「＋」加两个。 | `add:B.state` | `work:three` |
+| 3 | 冒的那一拍耗电 1：把最后一个状态的耗电改成 1。 | `cell:B.2.v` | `work:burst` |
+| 4 | 乙机谁也不看，一拍走一步：三行的条件都选「总是」。 | `cell:B.0.c1` | `work:ring` |
+| 5 | 两台机器听同一个时钟：时钟一跳，两台一起走，谁也不等谁。 | `block:B` | `next` |
+| 6 | 两台的耗电加起来，才是电网看到的数。 | `pic` | `next` |
+
+**Reference verdict**　巡逻机怎么来、怎么去，都试过了，一拍不差。
 
 ### 5.3 vhdl-3 拿一万个倒霉情况轰它
 
@@ -308,22 +330,37 @@ Bubbles: 一行是一个状态：站在这里耗多少电，看见什么就去�
 
 | wrong answer | what the game says |
 |---|---|
-| 拨两下开关，灯一亮就喊过关 | 3 号混过去了。装上门以后：断网第 8 拍，时钟一抖，CNT 从 7 掉回 0。还有 5 号也混过去了。 |
+| 拨两下开关，灯一亮就喊过关 | 3 号混过去了。装上门以后：断网断到一半，有一拍时钟一抖，CNT 就掉回 0。还有 5 号也混过去了。 |
 | 一条规矩也没有 | 还没有规矩：板子做什么都不算错。先写一条。 |
 | 什么也不灌 | 一件倒霉事也没灌，一万拍也是白走。 |
-| 断网断太久 | 冤枉了 2 号：第 15 拍，断网时 CNT 数过了 12。规格书只管到 12，再往后各走各的。 |
+| 断网断太久：好板子各走各的也算错 | 冤枉了 2 号：第 15 拍，断网时 CNT 数过了 12。规格书只管到 12，再往后各走各的。 |
 | 自己加的规矩：没人喊话门就得关 | 冤枉了 1 号：第 2 拍它没守“每当时钟一跳，下一拍 DOOR = 0”，可规格书没这么说。 |
-| 抖动早了一拍 | 3 号混过去了。装上门以后：断网第 8 拍，时钟一抖，CNT 从 7 掉回 0。 |
-| 畸形暗号和掉电之间隔了一拍；只查断网数数 | 5 号混过去了。装上门以后：有人把暗号的两半念反了，下一拍就掉电，从此谁来都不开门。 |
-| 一圈太长 | 5 号怕的那个畸形暗号还没轮到：一圈太长，一万拍只喊了 218 个，一共有 254 个。 |
+| 抖动早了一拍 | 3 号混过去了。装上门以后：断网断到一半，有一拍时钟一抖，CNT 就掉回 0。 |
+| 畸形暗号和掉电之间隔了一拍 | 5 号混过去了。装上门以后：有人把暗号的两半念反了，下一拍就掉电，从此谁来都不开门。 |
+| 只查断网数数，不查开门 | 5 号混过去了。装上门以后：有人把暗号的两半念反了，下一拍就掉电，从此谁来都不开门。 |
+| 只查复位 | 3 号混过去了。装上门以后：断网断到一半，有一拍时钟一抖，CNT 就掉回 0。还有 5 号也混过去了。 |
+| 一圈太长，畸形暗号喊不完 | 5 号怕的那个畸形暗号还没轮到：一圈太长，一万拍只喊了 218 个，一共有 254 个。 |
 
-Hints (52, 66, 77):
+**Stars**　★ 通过全部测试 · ★ 卡片 ≤ 7 张 · ★ 两块都抓到 ≤ 2400 拍
+
+**Hints**
+
 1. 先写规矩，再灌倒霉事。规格书里的每一句，都能写成一条“每当……就必须……”。没有规矩，灌什么都查不出来。
 2. 两块坏板都怕两件倒霉事凑到一起：3 号怕断网数数的时候时钟抖，5 号怕畸形暗号刚进来就掉电。事后还得来一次好暗号，才看得出门开不开。
 3. 规矩两条：断着网就得多 1，来了好暗号就得开门。畸形暗号要紧挨着掉电。3 号怕的是 CNT 从 7 跳到 8 的那一拍正好在抖：从掉电数起，断网该断几拍？
+4. 把这一轮的开头接到上一轮的结尾看。掉电之后的好暗号也占一拍。漏数这一拍，抖动就会晚到。
+5. 好暗号后再断网六拍，下一拍抖一下。把畸形暗号和掉电排在末尾，让下一轮的好暗号立刻去试门。
+6. 循环跑好暗号、断网六拍、抖一拍、畸形暗号、掉电。两条断言分别查断网时计数递增、好暗号之后开门。
 
-Bubbles: 规矩每一拍都查。哪块板子破了规矩，测试台就当场报错。 (block:laws) — 倒霉事从前往后灌，灌完一圈再来一圈，灌满一万拍。 (block:acts) —
-规格书没说死的地方，好板子也各走各的，别拿它立规矩。 (pic); all `next`.
+**Guide**
+
+| bubble | text | points at | goes on when |
+|---|---|---|---|
+| 1 | 规矩每一拍都查。哪块板子破了规矩，测试台就当场报错。 | `block:laws` | `next` |
+| 2 | 倒霉事从前往后灌，灌完一圈再来一圈，灌满一万拍。 | `block:acts` | `next` |
+| 3 | 规格书没说死的地方，好板子也各走各的，别拿它立规矩。 | `pic` | `next` |
+
+**Reference verdict**　3 号第 19 拍露馅，5 号第 2392 拍露馅，四块好板一次也没冤枉。
 
 ### 5.4 vhdl-4 不能只信一本账 (boss)
 
@@ -357,18 +394,31 @@ Bubbles: 规矩每一拍都查。哪块板子破了规矩，测试台就当场�
 | 还没接线 | 一号账房：OTHER 还没接。 |
 | 两边都写一号账 | 两边都往 BOOK1 上写，撞车了。 |
 | 自己看自己的账 | “改一号账”第 5 拍：一号账被改了一页，二号的灯没亮。它看的 OTHER 就是自己的账。 |
-| 只记告警 | “平常的一天”第 3 拍：一号账该记着 0 3 7，实际是 0 0 3。 |
+| 只记告警 | “平常的一天”第 3 拍：一号账应为 0 3 7，实际是 0 0 3。 |
 | 灯不记事：改回去就灭了 | “改一号账”第 7 拍：二号的灯自己灭了，两把钥匙还没一起按。 |
 | 一把钥匙就灭灯 | “一把钥匙，两把钥匙”第 8 拍：一号的灯自己灭了，两把钥匙还没一起按。 |
 | 没有灭灯的办法 | “改一号账”第 10 拍：两把钥匙一起按过了，二号的灯还亮着。 |
 | 灯自己等自己，没有寄存器 | RED 绕了一圈又在等自己，中间没有寄存器，谁也停不下来。 |
 
-Hints (42, 57, 63):
+**Stars**　★ 通过全部测试 · ★ 语句 ≤ 6 句 · ★ 亮灯延迟 ≤ 0 拍（当拍就亮）
+
+**Hints**
+
 1. 两边用同一个模块，接法交叉：自己记自己的账，看的是对方的账。跟自己对账，永远对得上。
 2. 账本那句要一个“该不该记”：告警或身份操作。灯有两个理由亮：两本不一样，或者刚才已经亮过。“刚才”得用寄存器记着。
 3. 六句够了。寄存器存的是灯，但两把钥匙一起按时要存 0：先用与非门看钥匙，再和灯合起来。想当拍就亮，灯该接在寄存器前头还是后头？
+4. 先沿两根账线查一遍。第一间的 MINE 和第二间的 OTHER 要接同一本账。若一间屋读的就是自己写的，怎么改都比不出差别。
+5. 把“不相等”直接送到红灯，别先等时钟。两本账一样时，才去看上一拍存下的灯。存下一拍之前再检查两把钥匙。
+6. 两间账房交叉读账，告警或身份操作触发记录。账不等立即亮红灯，否则沿用记忆位。记忆位在两把钥匙同时按下时清零。
 
-Bubbles: 同一个模块用两次：一号账房一个，二号账房一个。 (block:port) — 里面只写一遍，两边都照着做。 (block:body); both `next`.
+**Guide**
+
+| bubble | text | points at | goes on when |
+|---|---|---|---|
+| 1 | 同一个模块用两次：一号账房一个，二号账房一个。OTHER 是对方的账，MINE 是自己的账，RED 是自己的灯。 | `block:port` | `next` |
+| 2 | 里面只写一遍，两边都照着做。 | `block:body` | `next` |
+
+**Reference verdict**　改了 630 次账，每次对方都当场亮灯。
 
 ## 6. Where the game is simpler than the real thing
 
@@ -386,27 +436,18 @@ Bubbles: 同一个模块用两次：一号账房一个，二号账房一个。 (
 None. Titles without the bracket (as on the other tiers), briefs, dialogues and 历史档案 word for word. Checked against the levels: three names of the reset pin
 (vhdl-1), 一起通电干活 and Moore's output (vhdl-2), 两个隐藏虫子 and the 10 000 beats (vhdl-3), two books, 单方改动立即报错, 模拟篡改立刻爆红 (vhdl-4).
 
-## 8. Build plan
+## 8. Checks
 
-| piece | size | notes |
-|---|---|---|
-| `vhdl-view.js`: cards, strip, targets | ≈ 170 lines | plain DOM; redraw all of it on every `update` (≤ 60 nodes per card block, no diffing) |
-| `vhdl-view.js`: four pictures | ≈ 180 lines | SVG strings from `scene`; one function each |
-| `vhdl-view.js`: `play`, `sheet` | ≈ 60 lines | |
-| `stage-vhdl.css` | ≈ 90 lines | three parts, table grid per task, `h` < 340 |
-| browser check `tests/e2e-vhdl.js` | ≈ 90 lines | solve vhdl-1 by its bubbles and the other three by taps (the function `tap` of `check.js` gives the taps), 1440×900 and 390×844 |
+- `node tools/design-v19/check.js` tests the score limits, the VHDL reader and writer, the exhaustive traces and the six boards.
+- `node --test tests/workbenches.test.js` covers all four references, bad examples and alternate answers. It checks the priority of simultaneous conditions.
+- Build with `node build.js`, then run `node tests/e2e-vhdl.js` for the guided steps, failure replay, editing and real card selections on a desktop, a short laptop and three portrait phones. `node tests/e2e-workbenches.js` covers shared controls and the per-level help.
 
-No file is shared with another tier. For whoever joins the branches (v17-integ has the frame, this branch has not):
-- The lists of `tests/levels.test.js` (order, tiers, modes, SPEC, circuits, palettes, targets, 「」 words: add 当…否则) must skip `mode: 'stage'` or learn it; all tiers
-  9–12 need the same change once.
-- `tools/design-v19/check.js` uses the real `src/stage.js` if it is there and a stub if not.
-- The files were tried in a copy of v17-integ (3e5d737): it builds, `runLevel`, `toNetlist`, `parseNetlist` and the star lines work for all four levels.
 
 ## 9. Questions, decided
 
 1. One engine with four tasks or two kinds of stage? One: cards, strip and text are the same; a task is a list of blocks and a judge.
 2. Free text only? No: every level can be solved by tap; typing is read with the line and the word that is wrong.
 3. Is vhdl-1 only filling in? The ports are (that is the lesson, and they are guided); the inside has several right answers and two speeds.
-4. Limit of board 2: 12, not 9. With 9 every bench of seven cards would already have the shortest round, and ★★ and ★★★ would be one star.
-5. Should the bad boards be shown as bad? No: the sheet shows six numbers; the hints name 3 and 5, the messages only after a run.
+4. Board 2 stops at 12. This separates short programs from quick detection, so the two extra stars measure different things.
+5. The first failure describes the symptom. It leaves the exact counter value and stimulus sequence to be found. The reference verdict records the two detection beats.
 6. May the lamp of the attacked side be asked for? No: whoever can write that book can put out that lamp. It is the point of the level.

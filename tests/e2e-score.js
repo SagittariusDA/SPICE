@@ -173,6 +173,10 @@ async function music(browser) {
   await hear(p, 'ending');
   const at = await p.evaluate(() => soundTest.streams[0].currentTime);
   await get('dialogue-skip').click();
+  await p.waitForFunction(() => SPICE.UI.debug.state().dialogue?.total === SPICE.STORY.epilogue.length);
+  await hear(p, 'ending');
+  assert.ok(await p.evaluate(t => soundTest.streams[0].currentTime >= t, at));
+  await get('dialogue-skip').click();
   await get('end-card').waitFor();
   await hear(p, 'ending');
   assert.ok(await p.evaluate(t => soundTest.streams[0].currentTime >= t, at));

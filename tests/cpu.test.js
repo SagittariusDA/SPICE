@@ -158,13 +158,31 @@ describe('the program levels', () => {
       assert.ok(A.words(w).length <= 16);
     }
   });
+  it('numbers instructions from zero, skips comments, blank lines and bare labels, and keeps the bad instruction in place', () => {
+    const src = '  ; 注释\r\n起点：\r\n \r\n MOV R2, 3\r\nloop: OUT 5 ; beep\r\n  foo R1\r\nJMP loop';
+    assert.deepEqual(A.lineNumbers(src), ['', '', '', 0, 1, 2, 3]);
+    const err = Stage.parse(level('cpu-5'), src).errors[0];
+    assert.equal(err.line, 6);
+    assert.equal(A.lineNumbers(src)[err.line - 1], 2);
+  });
+  it('the first loop only advances with the correct registers, constants and destinations', () => {
+    const first = level('cpu-5'), e = Stage.engineOf(first);
+    const goals = first.tutorial.map(t => t.until).filter(u => u.startsWith('work:word:')).map(u => u.slice(5));
+    const rom = I.asm('MOV R2,3\nOUT 5\nSUB R2,1\nJZ 5\nJMP 1');
+    assert.equal(goals.length, 5);
+    for (const [i, bad] of ['MOV R0,3', 'OUT 0', 'SUB R1,1', 'JZ 4', 'JMP 0'].entries()) {
+      assert.equal(e.reached(first, { rom }, goals[i]), true);
+      const changed = rom.slice(); changed[i] = I.asm(bad)[0];
+      assert.equal(e.reached(first, { rom: changed }, goals[i]), false, bad);
+    }
+  });
   it('the guide asks for a line by its name and by its whole word', () => {
     const e = Stage.engine('asm'), w = { rom: I.asm('MOV R2,#3\nOUT #5\nSUB R2,#1') };
     assert.deepEqual(['line:2:SUB', 'line:1:SUB', 'word:0:MOV R2,#3', 'word:0:MOV R2,#4'].map((n) => e.reached(l, w, n)), [true, false, true, false]);
   });
   it('a typing error names its line; a program keeps the words the player typed', () => {
     const r = SPICE.parseNetlist(l, 'IN R0\nFOO R1'), ok = SPICE.parseNetlist(l, 'again: in r0 ; first\nJMP again');
-    assert.equal(r.circuit, null); assert.equal(r.errors[0].line, 2); assert.equal(r.errors[0].message, '没有 “FOO” 这条指令');   // the panel adds 「第 2 行：」
+    assert.equal(r.circuit, null); assert.equal(r.errors[0].line, 2); assert.equal(r.errors[0].message, '没有 “FOO” 这条指令');   // physical line 2, instruction address 1
     assert.equal(SPICE.toNetlist(l, ok.circuit).body, 'again: in r0 ; first\nJMP again');
   });
   it('a failed run says on which tape and beat, and where a pair outside the tapes went wrong', () => {

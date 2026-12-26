@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // SPICE — tier 8 「微处理器（汇编）」 (cpu-1 … cpu-7) played by hand in the built game (docs/CONTRACT.md §16).
-//   node build.js && NODE_PATH=$(npm root -g) node tests/e2e-cpu.js [cpu-1 cpu-5 …] [--size=phone|desktop] [--shots=<folder>] [-v]
-// Every press is a real pointer: the mouse at 1440×900, one finger at 390×844 (tests/fixtures/board-driver.js). For each level:
+//   node build.js && NODE_PATH=$(npm root -g) node tests/e2e-cpu.js [cpu-1 cpu-5 …] [--size=desktop,laptop,phone,phone664,phone553] [--shots=<folder>] [-v]
+// Every press is a real pointer: the mouse at 1440×900 and 1366×650, one finger at 390×844, 390×664 and 375×553
+// (tests/fixtures/board-driver.js). For each level:
 //   its guide followed as the bubbles say; a run of what stands there then, or of an empty board: the red card says why;
 //   from 清空 to the result card with ★★★ by hand; the verdict within 2 s; no errors in the console.
 'use strict';
@@ -15,7 +16,8 @@ const BASE = pathToFileURL(process.env.SPICE_DIST || path.join(__dirname, '..', 
 const ARG = process.argv.slice(2), VERBOSE = ARG.includes('-v'), opt = (n) => (ARG.find((a) => a.startsWith('--' + n + '=')) || '').split('=')[1];
 const ONLY = ARG.filter((a) => /^cpu-/.test(a)), SHOTS = opt('shots');
 const LEVELS = SPICE.LEVELS.filter((l) => l.tier === 'cpu' && (!ONLY.length || ONLY.includes(l.id)));
-const SIZES = [{ tag: 'desktop', w: 1440, h: 900 }, { tag: 'phone', w: 390, h: 844, touch: true }].filter((s) => !opt('size') || opt('size') === s.tag);
+const SIZES = require('./fixtures/stage-sizes.js').sizes
+  .filter((s) => !opt('size') || opt('size').split(',').includes(s.tag));
 const T = (id) => '[data-testid="' + id + '"]', I = SPICE.isa;
 
 let passed = 0; const failures = [];
@@ -71,7 +73,8 @@ async function program(o, words) {
 
 // ---------------------------------------------------------------- the guide: what each bubble asks for
 const WIRES = { 'cpu-1': [['IN:OP2.P', 'X1.A'], ['X1.Y', 'XALU.F1']], 'cpu-2': [['X1.Q', 'OUT:LINE.P'], ['IN:CLK.P', 'X1.CLK']] };
-async function bits(o, id, line) {   // the twelve switches of the program store
+async function bits(o, id, line) {   // the twelve switches of the program store; on a phone they may be folded to their caption
+  if (await visible(o.page, T('rom-fold')) && (await o.page.locator(T('rom-fold')).getAttribute('aria-expanded')) === 'false') await press(o, T('rom-fold'));
   const lv = LEVELS.find((l) => l.id === id), want = lv.solution.data.XROM[line];
   const now = await dbg(o.page, (k) => SPICE.UI.debug.getCircuit().data?.XROM?.[k], line) ?? lv.data.XROM[line];
   for (let b = 0; b < 12; b++) if (((want ^ now) >> (11 - b)) & 1) await press(o, T('rom-bit-' + b));
@@ -96,9 +99,19 @@ async function follow(o, lv) {
     else if (m[1] === 'stepped') for (let k = 0; k < +m[2]; k++) { await press(o, T('beat-step')); await sleep(120); }
     else if (step.until === 'work:line:0:MOV') await press(o, T('asm-card-MOV'));
     else if (step.until === 'work:word:0:MOV R2,#3') { await press(o, T('asm-d-R2')); await count(o, 3); }
-    else if (step.until === 'work:line:2:SUB') { await press(o, T('asm-card-OUT')); await count(o, 5); await press(o, T('asm-card-SUB')); await press(o, T('asm-d-R2')); await count(o, 1); }
+    else if (step.until === 'work:word:1:OUT #5') { await press(o, T('asm-card-OUT')); await count(o, 5); }
+    else if (step.until === 'work:word:2:SUB R2,#1') { await press(o, T('asm-card-SUB')); await press(o, T('asm-d-R2')); await count(o, 1); }
     else if (step.until === 'work:word:3:JZ 5') { await press(o, T('asm-card-JZ')); await count(o, 5); }
-    else if (step.until === 'work:word:4:JMP 1') { await press(o, T('asm-card-JMP')); await press(o, T('asm-line-1')); }
+    else if (step.until === 'work:word:4:JMP 1') {
+      await press(o, T('asm-card-JMP'));
+      const ready = await waitFor(page, () => {
+        const line = document.querySelector('[data-testid=asm-line-1]'), r = line.getBoundingClientRect();
+        return SPICE.UI.debug.state().tutorial?.target === 'line:1' && line.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+      }, null, 2000);
+      check(ready, at + ': the guide points at row 1, visible without scrolling');
+      await shot(o, lv.id + '-jump');
+      await press(o, T('asm-line-1'));
+    }
     else check(false, at + ': unknown kind of step', step.until);
   }
   check(await waitFor(page, () => !document.querySelector('[data-testid=tutorial]')), lv.id + ' ' + o.size.tag + ': the guide is gone after its last bubble');
@@ -127,6 +140,11 @@ async function follow(o, lv) {
       if (await visible(page, T('fail-close'))) await press(o, T('fail-close'));
       // from nothing to ★★★
       if (await page.locator(T('clear')).isVisible()) { await press(o, T('clear')); await sleep(200); }
+      if (await visible(page, T('tutorial-skip'))) {
+        await press(o, T('tutorial-skip'));
+        check(!(await state(page)).tutorial, name + ': the restarted guide can be dismissed');
+      }
+      if (await visible(page, '.lv-tabs .tab-main') && !await visible(page, T('run'))) await press(o, '.lv-tabs .tab-main');
       if (lv.mode === 'stage') {
         await program(o, lv.solution.rom);
         const got = await dbg(page, () => SPICE.UI.debug.getCircuit().work.rom);

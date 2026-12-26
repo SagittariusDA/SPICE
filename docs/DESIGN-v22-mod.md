@@ -1,15 +1,12 @@
 # v2.2 design: tier 12 「现代计算机」 (`mod-1` … `mod-5`), the last tier of the main line
 
-Status: ready to build. The engine, the words and the five level files are the shipping files and are finished; the view exists as a working
-sketch that already plays all five levels. What is left to write is the view, `src/stages/kernel-view.js` with
-`src/styles/stage-kernel.css` (§2.4, §7). `node tools/design-v22/check.js` proves the rest (21 227 checks, about 3 s, exit 0).
-English for the engineering, Chinese for everything a player reads; the Chinese below is printed from the engine.
+Implemented in `src/stages/kernel-{engine,view}.js` and `src/styles/stage-kernel.css`. The v2.1 release uses a shared stage header, a manual for the current level and an introduction on each of the five levels. The v22 in this filename identifies the design series.
 
 **What changes for the player.** Eleven tiers asked how a machine works; this one asks who may do what in it. Five mechanisms of a modern
 computer, one for each level, on one kind of stage: a page table, a gate into the kernel, a mover of blocks, one neuron, and the list of jobs of
 the last night. In each the player sets a few things by tapping, and 「运行测试」 lets the city loose on them.
 
-| # | id | title | what the player does | the new idea | par ★★ / ★★★ |
+| # | id | title | what the player does | the new idea | independent size / speed limits |
 |---|---|---|---|---|---|
 | 1 | `mod-1` | 一人一间屋，谁也别串门 (guided) | fills three page tables with four doors each | the same address leads everybody to another room, and a door that is not there cannot be opened | 6 rooms / 14 rights |
 | 2 | `mod-2` | 谁说了算，写死在硬件里 | locks instructions, puts the cards of the gate in order | only the kernel moves the switch, and nobody may come in between looking and acting | 7 cards / 4 beats without interrupts |
@@ -17,7 +14,7 @@ the last night. In each the player sets a few things by tapping, and 「运行�
 | 4 | `mod-4` | 一个不听电网话的助手 | turns four weights | a score instead of a rule; what fits four nights has to hold on forty others | 5 clicks / the hospital's places add up to 5 |
 | 5 | `mod-5` | 终战：把总开关还给全城 (boss) | puts twelve jobs in order, cuts six rights | priorities under restarts, then the least privilege again | nothing wiped / 50 s |
 
-No level has parts, a palette or anything to unlock (`unlocks: null`). ★ is a correct answer, ★★ needs the size within par, ★★★ the speed too.
+The levels have no parts palette or unlocks. Passing earns one star. Meeting the size limit and meeting the speed limit on that run each earn another star.
 
 ## 1. The idea of the tier
 
@@ -90,7 +87,7 @@ dot: `#` lit, `o` still wanted, `x` lit by mistake, `.` dark, `k` and `-` lit an
 
 | word | on | looks like |
 |---|---|---|
-| `on` | btn, card, cell, lock, room, tab, mark | chosen, or switched on: amber outline |
+| `on` | btn, card, cell, lock, room, tab, mark | a cyan outline marks the selection. Amber indicates a kernel-only lock or a warning. A failed check takes red. |
 | `off` | btn, room | nothing to do here now: dimmed, takes no tap (`aria-disabled`) |
 | `good`, `bad` | card, cell, room, row, tab, link, job, city, right, lock, wire, note | this moment is right / this is what went wrong: green / red outline |
 | `later` | card, link | not reached yet at the moment shown: dimmed |
@@ -101,10 +98,11 @@ dot: `#` lit, `o` still wanted, `x` lit by mistake, `.` dark, `k` and `-` lit an
 | `seat`, `ad`, `vent` | cell, head, wire | the colours of the three programs (blue, violet, green) as a line at the foot |
 | `lamp` + `lit`, `dark` | `mod-2` | a state of this moment, no button |
 | `lock` | `mod-2` | an instruction; with `on` only the kernel may read it |
-| `fill`, `clear`, `copy`, `from`, `to` | `mod-3` | the kinds of a command and the two frames of a copy: source dashed amber, target green |
+| `fill`, `clear`, `copy`, `from`, `to` | `mod-3` | command type and the two frames of a copy. The dashed frame is the source and the solid cyan frame is the destination. Both disappear on success. |
 | `row`, `er` | `mod-4` | a place; the hospital, in a warmer colour |
 | `spare`, `link` | `mod-4` | the spare power at the start and after each step |
 | `lane`, `job` + `wiped`, `old` | `mod-5` | a lane of three voting nodes; a job in it; thrown away by the clean-up, striped; from the run before, dimmed |
+| `card need` | `mod-5` | an amber dashed outline marks every direct prerequisite of the selected job |
 | `city` + `c-er` … `c-boss` | `mod-5` | the six signs of the city |
 | `right` + `vw`, `vr`, `v0` | `mod-5` | a right of the dispatcher: read and write, read only, none |
 | `head`, `label`, `title`, `name`, `num`, `score`, `turn`, `tick`, `value`, `caption`, `dim` | texts | headings, row names, numbers; `dim`: counts for nothing just now |
@@ -115,20 +113,19 @@ dot: `#` lit, `o` still wanted, `x` lit by mistake, `.` dark, `k` and `-` lit an
 
 **Hosts.** The true sizes in the frame are 758 × 756 (desk, 1440 × 900) and 376 × 420 (iPhone 13), smaller than the 900 × 700 and 376 × 440 of the
 brief. Under 720 px the engine lays out the narrow form. It never lays out for less than 420 px (narrow) or 560 px (wide) of height; on a lower host the page inside
-the stage is that high and the stage scrolls. Every button is at least 44 × 44 px on every host; `check.js` proves it for eight sizes.
+the stage is that high and the stage scrolls. `check.js` covers ten host sizes, including 357 × 300. Controls are at least 44 × 44 px.
 
-**What the view does.** The sketch does all of it but the easing, the sounds of a run and the line for screen readers:
+**View lifecycle**
 
 1. `mount`: a page inside the host with `position: relative; isolation: isolate` (without it the cards of a level lie over the frame's red card);
-   `ui = ui0(level)`; one click listener.
+   `ui = ui0(level)`. The drawing surface also listens to pointer events for mouse and touch drags.
 2. *paint*: `look(…)`, one element for each item, kept by its `id` from one paint to the next so that focus stays and changes can ease (120 ms on
    colour and place). Items with an `id` are `<button>`s in the order of the list. The dot screen is a canvas in device pixels.
 3. *a tap*: stop a running animation, `Object.assign(ui, tap(…).ui)`; if there is new work, `api.set(work, { merge })`; paint.
 4. `update(work)`: if it differs from the work on the stage, `ui.old = ui.result || ui.old`, `ui.result = ui.frame = null`; paint.
-5. `play(result, ms)`: show `result.frames` one after another, `min(110, ms ÷ count)` ms each, then `Object.assign(ui, ended(…))`, paint, resolve.
-   With `ms` 0 or `prefers-reduced-motion` go to the end at once. A tap, an edit or another run stops it and resolves it too. The frame hands
-   over the engine's own verdict here, not the one of `runLevel`.
-6. `target(name)`: the element with that `id`, for the bubbles. `resize`: paint. `destroy`: stop the timer.
+5. `play(result, ms)` shares the time budget between playback and the final frame. On success `mod-3` and `mod-5` reserve up to 400 ms for the finished picture or the lit city before the result card.
+   Reduced motion shows the last frame immediately. Changing the work stops playback.
+6. `target(name)` returns the visible control or its page tab. `guideRoom` keeps the paired controls in `keep` accessible as well.
 7. `sheet`: the table of `sheet(…)`; after a run a tap on a row shows its moment on the stage (`mod-2`: its first step). `ok` colours the row.
 
 **Sounds:** `place` for `add:` and `room:`, `delete` for `del`, `toggle` for every other change, `click` for a mere choice, `tick-soft` with each
@@ -142,7 +139,7 @@ everything that a tap on a dot does.
 
 | state | when | what stands on the stage |
 |---|---|---|
-| start | the first visit, 清空 | the level's start, its first thing chosen |
+| start | the first visit, 重来 | the level’s initial state with its first item selected |
 | work | after every tap | the new work at once. Nothing is judged while the player works; only `mod-4` works out the night that is open |
 | running | 运行测试 | the moments, about a second in all; the result card came 1.31–1.40 s after the tap in a copy of the real frame |
 | failed | the run failed | the moment that failed stays, in red; the frame's card says why; the next tap means what is shown |
@@ -157,7 +154,7 @@ width of the panel on the desk. The texts of the references are in §3.
 
 ### 2.6 说明
 
-Eight paragraphs, `mod.manual.1` … `.8`, in the order of the levels:
+The play page opens at the rules for the current level, followed by that level’s own star limits. The eight source paragraphs are grouped 1–2, 3–4, 5, 6–7 and 8.
 
 1. 页表：程序写的地址，头一位是门号，后三位原样带过去。门通到哪间屋，由这家自己的页表说了算。真机器一页也是 4096 个格子，用的正是地址的后三位。
 2. 门牌的末位：7 是读写，5 是只读，0 是不许进。跟 80386 页表项的低三位一个意思。敲错门，处理器当场叫内核，程序就停在那儿。
@@ -198,7 +195,7 @@ Size: rooms in use. Speed: rights given away, 1 for read only, 2 for read and wr
 ```
 
 Phone: the rooms in two rows of four, under them the three rights, then the table (doors 48 px high), then the line. Rooms and rights stand
-together over the table so that a bubble at a door hides neither. No wire there: the amber room shows where the door leads.
+together over the table. Both stay accessible while a guide points to a door. A cyan ring marks the room it leads to.
 
 **Taps.** A door: chosen; its room and its right light up, and the line says what the door is for. A room: the chosen door leads there; an open door keeps
 its right, a shut one opens to read only. A right: the chosen door gets it; 「不许进」 takes the room away too, and 「只读」 and 「读写」 are dimmed until
@@ -211,13 +208,14 @@ a room is chosen. The second line of a room lists who can enter it; its `tags` a
 
 **Goal** (43 characters): 给三家各发一张页表：本子一家一间，该共用的共用，没它事的门关上。哪家发疯都伤不着别人。
 
-**Stars:** ★ 通过全部测试 · ★★ 用到的屋子 ≤ 6 间 · ★★★ 给出去的权 ≤ 14（只读 1，读写 2）
+**Stars**　★ 通过全部测试 · ★ 用到的屋子 ≤ 6 间 · ★ 给出去的权 ≤ 14（只读 1，读写 2）
 
 **Hints**
 
 1. 三家写的是同一个地址。给每家一张自己的页表，同一扇门就能通到不同的屋子。先看谁的本子被谁盖掉了。
 2. 0 号门各通一间空屋，读写。1 号门三家通同一间字库，只读。氧气阀只有呼吸机要碰。点中一格，就能看到它干什么用。
 3. 还剩 3 号门。呼吸机在这儿写「让路」，座椅从自己的 3 号门去读。两家要看见同一句话，屋号该怎么填？谁写谁看，权也不一样。
+4. 座椅、广告和呼吸机的本子分别放在 1、4、5 号屋，各家自己读写。2 号字库都能看，谁也不能改。7 号氧气阀只给呼吸机读写。3 号「让路灯」由呼吸机读写，座椅只读，广告不许进。
 
 **Bubbles**
 
@@ -287,19 +285,16 @@ Size: cards in the gate. Speed: the longest time without interrupts, in cards.
 大门里的卡，从 1 号往后念
 [1 动闸      ] [2 回        ] [3           ] [4           ]            two rows of four, read along the row
 [5           ] [6           ] [7           ] [8           ]
-[＋记甲账][＋记乙账][＋关中断][＋对账][＋看点头][＋动闸][＋回][删掉]
+[＋动闸] [＋记甲账] [＋看点头] [＋关中断] [＋记乙账]
+[＋回]   [＋对账]   [往前]   [往后]   [删掉]
 动闸：闸真的动了
 ```
 
-Phone: the same from top to bottom; the eight places in two columns of four, read down the column; the buttons in two rows of four.
+On a phone the eight places form two columns of four, read down each column. The ten controls form two rows of five.
 
-**Taps.** A lock: on or off. A card: chosen. ＋: the new card goes in after the chosen one and is chosen, so a whole gate is seven taps in a row. 「删掉」:
-the chosen card goes.
+**Taps.** Each lock toggles and explains what it permits. Select a card and use ＋ to insert after it, 「往前」 or 「往后」 to move it, or the red outlined 「删掉」 to remove it. Following the palette in either direction gives a failing program.
 
-**The run and the walk through a trick.** The lamps show the state of the moment, the card that is read is green or red, and in the place of the
-buttons stands one line, 「6/9　王奶奶又摇了头。」. After a failed run the last step stays, with three buttons under it: 「上一步」, 「下一步」 and
-「接着改」. The last one goes back to the work with the card chosen after which somebody came in, so that ＋ puts a card into that gap. The line is one
-line high and stands over the frame's red card on both hosts. The sentences are `mod.g.s.*`.
+**Replay.** The lamps follow the selected moment. The failing step remains on screen. 「‹ 6/9 ›」 walks through the trace. 「接着改」 selects the card before the gap where the interrupt happened, so the next card goes into that gap.
 
 The shortest trick against `logA logB nod cli cmp sw ret`, as the game tells it:
 
@@ -318,13 +313,25 @@ other orders pass too (§4).
 
 **Goal** (42 characters): 给指令上锁，再排好大门里的卡：王奶奶点着头才关得了灯，两本账都记下，总管钻不了空子。
 
-**Stars:** ★ 通过全部测试 · ★★ 大门里的卡 ≤ 7 张 · ★★★ 关着中断的时间 ≤ 4 拍
+**Stars**　★ 通过全部测试 · ★ 大门里的卡 ≤ 7 张 · ★ 关着中断的时间 ≤ 4 拍
 
 **Hints**
 
 1. 不走大门就能关灯的指令，全锁给内核。进了大门也别急着动闸：先想想该留下什么，该核对什么。
 2. 锁上动闸、改模式位、关中断和记乙账。甲账归电网自己记，别锁。门里先记两本账，再对账、看点头、动闸、回。
 3. 看过的东西，动闸前还可能变：她会摇头，甲账会被擦掉。「关中断」插在哪张卡前头，看过的才作数，铃又等得最短？
+4. 如果先对账再关中断，铃声一响，甲账可能就被动过了。反过来，从记第一笔就关中断又会让铃等太久。
+5. 两本账可以先写好，再关中断。把对账、看点头和动闸放在一起，中间一次也别让人插手。
+6. 只锁记乙账、关中断、动闸和改模式。大门里依次记甲、记乙、关中断、对账、看点头、动闸、回。
+
+**Bubbles**
+
+| at | goes on when | text |
+|---|---|---|
+| `run` | `ran` | 大门里的卡从 1 号念到「回」。先运行一次，看漏了什么。 |
+| `edit` | `next` | 点 ‹ 或 › 一步一步看，看完点「接着改」。 |
+| `card:0` | `next` | 点中一张卡，再点带＋的卡，就插在它后面。 |
+| `lock:sw` | `next` | 点一条指令就给它上锁。锁上以后，只有内核能念。哪几条该锁？ |
 
 **Wrong answers, and what the game says**
 
@@ -385,10 +392,9 @@ Size: commands. Speed: beats; a command costs 1, and 1 more for each line drawn 
 1 条 2 拍          [− 2 宽 ＋] [− 1 高 ＋]
 ```
 
-Phone: the same, with dots of 13 px, the list in three columns of four, 「✕」 for 「删掉」 and no line of words. On a host of 860 px or more the four
-steppers stand in one row.
+The narrow layout keeps 「删掉」 in full. Hosts at least 860 px wide put the four steppers on one line.
 
-**Taps.** A dot: the first tap sets one corner of the chosen rectangle, the next the opposite corner. With 「到」 on, one tap puts the target of the
+**Drawing.** Drag between the corners with a finger or a mouse, or tap the two corners separately. A drag is one undo step. With 「到」 active, one tap places the target of a
 copy there. The steppers move and stretch by one dot; everything can be done with them alone (74 taps for the reference, against 15). ＋画, ＋擦 and ＋搬 put
 a new command after the chosen one, with the same rectangle; a copy starts one line further down with 「到」 on. 「↑」 and 「↓」 change the order.
 A command in the list: chosen, and **the screen shows the picture after it**, the later ones dimmed. So the player steps through his own work
@@ -401,13 +407,23 @@ pass 「100% · 离线 · 归你所有」 stands under the battery; these are th
 
 **Goal** (42 characters): 用画、擦、搬三种命令，照着暗影拼出一颗电池，一点不差。头两行是内核的自检行，碰不得。
 
-**Stars:** ★ 通过全部测试 · ★★ 命令 ≤ 5 条 · ★★★ 用时 ≤ 46 拍
+**Stars**　★ 通过全部测试 · ★ 命令 ≤ 5 条 · ★ 用时 ≤ 46 拍
 
 **Hints**
 
 1. 先画一整块，再把里面擦掉，外壳就有了。四格电长得一样，用不着一格一格画。
 2. 搬是从头一行往后一行一行做的，刚写下的行，后面还能再读到。第一格画好以后，往后错三行搬，一条命令就能铺出剩下的几格。
 3. 外壳里不用全擦空：先只擦头三行，画好第一格，再连壳一起往后错三行搬。这一条要多高，才铺得满里面，又不盖掉底边？
+4. 电池身从坐标 (4, 4) 开始，宽 8、高 15。先把这块画实。两边各留一列当外壳，擦掉里面最先用到的三行。
+5. 搬的时候把两边的壳一起带上。从第 5 行搬到第 8 行，最后要写到第 17 行。数一数，连头带尾一共几行？
+6. 先画电池头和外壳，再擦出 6 × 3 的空位，画好 4 × 2 的电量格。最后从 (4, 5) 搬 8 × 10 到 (4, 8)。
+
+**Bubbles**
+
+| at | goes on when | text |
+|---|---|---|
+| `px` | `next` | 点一条带＋的命令，再在屏幕上拖出一个方块。也可以先点一个角，再点它的对角。 |
+| `add:copy` | `next` | 「搬」要两头。先点「从」框好一块，再点「到」，在屏幕上点新位置。 |
 
 **Wrong answers, and what the game says**
 
@@ -468,13 +484,23 @@ goes when a run passes.
 
 **Goal** (44 characters): 给四个数各定一个权重，让助手排出切换先后：备用电不能成负数，急诊要赶在自己的电池用完前。
 
-**Stars:** ★ 通过全部测试 · ★★ 旋钮加起来 ≤ 5 格 · ★★★ 四夜里急诊的名次加起来 ≤ 5
+**Stars**　★ 通过全部测试 · ★ 旋钮加起来 ≤ 5 格 · ★ 四夜里急诊的名次加起来 ≤ 5
 
 **Hints**
 
 1. 总调度只看合规，急诊就总排在后头。先想想：哪个数越大越该往前，哪个越大越该往后，哪个根本不该算？
 2. 急诊那一行，急最大，所以「急」要给正的。可有的夜晚备用电不够，得让存电多的先来，「存电」也得给一点，但不能盖过「急」。
 3. 「急」+2，「存电」+1，合规 0，前三夜就过了。夜 4 急诊和仓库同分，急诊先切，备用电不够。比比两家的用电，那个旋钮该往哪头拧？
+4. 只看第 4 夜那两行。既然急诊和仓库已经同分，给用电乘上一个正数，只会让耗电多的那家更靠前。
+5. 让用电每多一格就扣一分。别急着把别的权重也改掉，回头再跑前三夜，检查急诊有没有错过最后期限。
+6. 按急、存电、用电、合规的顺序填 2、1、−1、0。用电少的一方在原本同分时排得更靠前。
+
+**Bubbles**
+
+| at | goes on when | text |
+|---|---|---|
+| `w0+` | `next` | 每处的四个数各乘自己的权重，加起来就是分数。分高的先切，同分照名单先后。 |
+| `box:spare:1` | `next` | 每切一处，备用电加上它的存电，减去它的用电，不能成负数。 |
 
 **Wrong answers, and what the game says**
 
@@ -534,14 +560,13 @@ Size: jobs thrown away. Speed: seconds until the last job is done. A pass also n
 [5 …            ] [6 限压 10 秒，限 20 秒  ] [7 … ]   [送电      读写]
 [9 …            ] [10 …           ] [11 …  ] [12 …]   [总用电量  读写]
 [最前]            [往前]            [往后]    [最后]    [各家开关] [作息记录] [屏幕]
-降级：要等双日志。
+降级 · 现代计算机：要等双日志。
 ```
 
 Phone: under the lanes and the city two tabs, 「名单」 and 「它的门牌」, one at a time; the list has three columns. After a failed run the tab opens where
 the failure lies.
 
-**Taps.** A job: chosen; the line says what it waits for. 「最前」, 「往前」, 「往后」, 「最后」 move it, and all moves of one job in a row are one undo step. A right: one step
-further, 不许 → 只读 → 读写 → 不许.
+**Taps.** Select a job to see its source tier and prerequisites. The matching cards get an amber dashed outline. On a desk this line sits beside 「名单」. The error remains at the failed deadline while another job is inspected. 「最前」「往前」「往后」「最后」 move it. Repeated moves of the same job make one undo step. Permissions cycle through 不许进 → 只读 → 读写 → 不许进.
 
 **The run.** A moment for every five seconds: the jobs grow along their lanes, what the clean-up catches turns striped, and the city answers.
 急诊 goes to 「本地供电」 with 接急诊, 路灯 to 「暖黄」 with 限压, 座椅 to 「弹开」 with 解锁程序, 机器人 to 「回桩」 with 作废旧令, 屏幕 to 「有电量」 with
@@ -554,13 +579,25 @@ the job or the right that the message names is marked, never everything that is 
 
 **Goal** (39 characters): 排好十二件活的先后，收好总调度的门牌：急诊不断电，60 秒内把它降级成供电所。
 
-**Stars:** ★ 通过全部测试 · ★★ 0 件活被清掉重来 · ★★★ 50 秒内全部做完
+**Stars**　★ 通过全部测试 · ★ 重来的活 ≤ 0 件 · ★ 全部做完 ≤ 50 秒
 
 **Hints**
 
 1. 每到整十秒，没做完的活从头再来。10 秒的活得在整十秒开工，5 秒的活要两件凑满一格，别留半格空着。
 2. 先做完四件 5 秒的，别的活都在等它们。20 秒前要限压，30 秒前要接急诊，急诊又等着并网。门牌只留供电所干活用得着的。
 3. 头 30 秒排好了，降级也跟着接急诊一起做。最后剩四件：作废旧令、自己的钟、物理开关、解锁程序。谁在等谁？哪两件得先上？
+4. 物理开关得等旧令作废。解锁还要等自己的钟。让旧令和时钟在同一轮开始，下一轮两件事就都能开工。
+5. 把前四件短活配成两对。限压和并网一起做，接急诊和降级一起做。门牌只留发电、送电和总用电量，想想哪一项只要能看。
+6. 按表排好十二件活，两路并行，50 秒收工。发电、送电可读写，总用电量只读。各家开关、作息记录和屏幕全部收回。
+
+**Bubbles**
+
+| at | goes on when | text |
+|---|---|---|
+| `run` | `ran` | 名单上十二件活，一层学来一件，现在照层级排着。先运行一次。 |
+| `box:lane:1` | `next` | 哪路空了，就从名单头上找第一件能做的。每到红线，没做完的活从头再来。 |
+| `job:hosp` | `next` | 点中一件活，看它在等谁，再用「往前」「往后」挪它。 |
+| `right:total` | `next` | 门牌点一下换一档，不许进、只读、读写。它干活要用的才留。 |
 
 **Wrong answers, and what the game says**
 
@@ -606,9 +643,9 @@ screen = -   ; 屏幕 不许
 
 | level | how it was searched | result |
 |---|---|---|
-| `mod-1` | every way to put the eight doors that are needed into six rooms, with every right (65 776 tables) | 7 pass: one with six rooms, six with seven, none with fewer. 14 rights are the least with six rooms. One door more than needed costs ★★★, a second copy of the font ★★ |
+| `mod-1` | every way to put the eight doors that are needed into six rooms, with every right (65 776 tables) | 7 pass: one with six rooms, six with seven, none with fewer. 14 rights are the least with six rooms. One extra right leaves two stars. The example with an extra copy of the font exceeds both limits and earns one star. |
 | `mod-2` | every sequence of up to seven cards behind the right locks (391 909); every one of the 32 settings of the locks | 18 sequences pass, all with seven cards: 4 with 4 beats, 6 with 5, 8 with 6. One setting of the locks passes. 「关中断」 as the first card gives ★★ |
-| `mod-3` | other ways by hand; the lower bound by a separate search, below | bar by bar 7 commands, 44 beats ★; one column cut in four 7 / 50 ★; the inside emptied first 5 / 52 ★★; the walls moved too, in two copies, 6 / 37 ★; the reference 5 / 46 ★★★ |
+| `mod-3` | other ways by hand; the lower bound by a separate search, below | bar by bar 7 commands, 44 beats ★★; one column cut in four 7 / 50 ★; the inside emptied first 5 / 52 ★★; the walls moved too, in two copies, 6 / 37 ★★; the reference 5 / 46 ★★★ |
 | `mod-4` | all 2401 settings of the knobs | 28 pass the four nights, 6 of them the forty too: `2 1 −1 0` ★★★; `3 2 0 0` and `2 1 −2 0` ★★; `3 2 −1 0`, `3 2 −2 0` and `3 2 −2 −1` ★ |
 | `mod-5` | the work is 20 beats on two lanes, so 50 seconds is the least; 20 000 random lists with the right table; all 729 tables of rights | 90.1 % of the lists fail, 1.9 % get ★, 5.6 % ★★, 2.5 % ★★★: it takes a plan, and there is more than one. One table of rights passes |
 
@@ -618,7 +655,7 @@ bring the picture closer. That is strong evidence and not a proof. A player who 
 
 Also proved: every reference is reached by taps alone; every wrong answer of §3 fails with its message; start and references go to the live text
 and back; the bubbles advance in their order; the goal has at most 60 characters, a hint 100, a bubble 60; no word for a place on the screen, none of the words the
-game avoids, 「」 only round words that stand on the stage; no button under 44 px, no overlap, no text that does not fit, in 13 916 layouts on eight hosts from 360 × 416 to 1100 × 760.
+game avoids, 「」 only round words that stand on the stage. The layout checks cover 17 494 cases on ten host sizes.
 `judge` takes under 1 ms on the machine it was measured on; the limit is 200 ms on a slow phone.
 
 ## 5. What is simplified, honestly
@@ -641,7 +678,7 @@ game avoids, 「」 only round words that stand on the stage; no button under 44
 1. **Layout and taps are in the engine.** They can be checked without a page, for every host and every state, and the view stays small. The price: a change of the looks that
    moves things is made in `look`, not in the style sheet.
 2. **No change of the 题面.** All five fit as the owner wrote them; dialogues and 历史档案 are untouched. The files hold no story text (`check.js` watches it).
-3. **`mod-1` is the guided level**, because the stage is new there. The other four begin with a start that fails and says why.
+3. **Each level has a guide.** The first introduces page tables, then the next four teach the lock controls, drawing, weights and scheduling respectively.
 4. **The dispatcher is a search, not a list of tricks.** A list would teach three holes. The search finds any hole, also one nobody thought of, and always the shortest way in.
 5. **He can lose, and the player can read why.** A trick can be walked through step by step; ten steps in one second cannot be read.
 6. **The cap of the battery is 2 dots wide.** With 4, cap and bars shared their columns and a neat answer had four commands.
@@ -650,37 +687,10 @@ game avoids, 「」 only round words that stand on the stage; no button under 44
 9. **The physical switch on the plug** (dialogue of `mod-4`) is not a part of the puzzle. A small drawing of it is welcome as decoration.
 10. **Colours** come from the frame's variables (`--good`, `--bad`, `--amber`, `--panel-2` …) and a few of the stage's own (`--k-…` in the sketch).
 
-## 7. Build plan
+## 7. Regression tests and playtesting
 
-| step | what | size |
-|---|---|---|
-| 1 | copy the sketch to `src/stages/kernel-view.js` and `src/styles/stage-kernel.css`; `node build.js`; play the five references (the taps are in `check.js`, section 2) | copy |
-| 2 | the view as it ships: easing, sounds of the run, status line, focus ring, the sheet's table in the frame's style | about 60 lines more |
-| 3 | the looks: one rule for each word of §2.3, the dots as a green phosphor, the city as six small signs with an icon, the door colours as chips in the rooms | about 80 lines of CSS |
-| 4 | a test that runs `tools/design-v22/check.js`, and one walk through the page: five references by taps and the six bubbles, desk and phone | about 60 lines |
-
-Steps 2 and 3 can go on after the first push: with step 1 alone the tier can be played from beginning to end.
-
-## 8. For whoever merges
-
-- The frame knows the tier already (`src/story.js`, `src/textpack.js` at `3e5d737`); nothing outside the files of §2.1 has to change.
-- **Unit tests**, compared in two copies of the frame at `3e5d737`, with and without these files (`logic`, `levels`, `hints-steps`, `i18n`, `textpack`, `side`,
-  `story-from-markdown`). `logic` is clean. What fails in addition is this; the tests ask it of any level, so other stage levels will meet it too:
-  - eight tests of `tests/levels.test.js` and `tests/hints-steps.test.js` as a whole read each level as a circuit (inputs, SPEC, `comps`, `wires`, a tutorial's targets).
-    They need to skip `mode: 'stage'`;
-  - one of the eight is the rule for quotes in hints and goals, which knows the words for 「」 from a list. For a stage the rule can be: the word is the value of a key of its
-    tier. `check.js` holds these levels to that;
-  - `tests/textpack.test.js` counts 41 main levels; there are five more now;
-  - `node tools/i18n.js export` has to run once after the merge.
-- `par.size` is 0 in `mod-5`. The frame handles it (`!= null`, `<=`); do not write `par.size || …`.
-- The frame's red card lies over the lower part of the stage until the player closes it. The sentence of a step in `mod-2` stands above it. On the phone it covers the
-  last row of doors in `mod-1`; the card names the door, and closing it shows the door in red.
-
-## 9. Open questions, with what I recommend
-
-1. **`api` cannot turn the phone to the tab 「机房」.** A tap on a row of the sheet puts its moment on the stage, but the player has to go there himself.
-   *Recommended:* leave it for the first version; later one call in the frame for all stages.
-2. **The result card says 「电路通过」 on levels without a circuit.** That is the frame's word. *Recommended:* 「测试通过」 for all stages.
-3. **`mod-4` answers while the knobs turn.** It could wait for the run instead. *Recommended:* keep it; seeing the scores move is how one learns what a weight is.
-4. **Difficulty** was reasoned and searched, not tried by people. *Recommended:* watch the first players in `mod-2` (locking 甲账) and `mod-3` (height of the copy); if they are
-   stuck, hint 2 is the place to say more, not the rules.
+- Run `node tools/design-v22/check.js` for the search, new guide targets, step conditions, text and layout checks. The zero limit on restarts in `mod-5` is intentional.
+- `node --test tests/workbenches.test.js` checks judging, alternate answers, replay, permissions and editing without a browser.
+- Build the game, then run `node tests/e2e-mod.js` and `node tests/e2e-workbenches.js`. These exercise mouse and touch input at five viewport sizes. Tapping a row in the test sheet returns a phone to the machine. Requirements and results stay together in the table. A folded error sits over the goal.
+- The final result reads 「测试通过」. The epilogue uses the skyline. Skipping the finale leads to that same scene. The end card retains 「试玩版」.
+- The score preview in `mod-4` changes while the weights turn. During human playtesting, watch for confusion about who may write 甲账 and how tall a copied rectangle can be.

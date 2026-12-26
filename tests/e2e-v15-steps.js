@@ -39,11 +39,11 @@ const COLS = {
   'seq-3': { ins: ['D', 'CLK'], outs: ['Q'], steps: 16, rises: 4 },
   'seq-4': { ins: ['D', 'LD', 'CLK'], outs: ['Q'], steps: 25, rises: 7 },
   'seq-5': { ins: ['D', 'LD', 'CLK'], outs: ['Q'], steps: 32, rises: 12 },
-  'seq-6': { ins: ['A', 'DI', 'WE', 'CLK'], outs: ['DO'], steps: 30, rises: 8 },
+  'seq-6': { ins: ['A', 'DI', 'WE', 'CLK'], outs: ['DO'], steps: 31, rises: 9 },
   'seq-7': { ins: ['F', 'B', 'LD', 'EN', 'CLK'], outs: ['ACC', 'Z'], steps: 32, rises: 11 },
 };
 const IDS = Object.keys(COLS);
-const SIZES = [{ tag: 'desktop', w: 1440, h: 900, touch: false }, { tag: 'phone', w: 390, h: 844, touch: true }];
+const SIZES = require('./fixtures/stage-sizes.js').sizes.filter(s => ['desktop', 'phone', 'phone664'].includes(s.tag));
 
 let passed = 0, failed = 0;
 const failures = [];
@@ -642,8 +642,12 @@ async function o(browser, size) {
   section('o  the 真值表 of the other levels has nothing of the 步骤表 (' + size.tag + ')');
   const P = await open(browser, size, 'unlockall=1&nostory=1&fast=1');
   try {
-    const ids = await P.page.evaluate(() => SPICE.LEVELS.filter(l => !l.sequence && l.mode !== 'analog').map(l => l.id));
-    check(ids.length === 65, 'the page has the 65 levels with a 真值表', ids.length);
+    // Compare the actual level ids. The 23 main levels and all their exercises use truth tables.
+    const { ids, expected } = await P.page.evaluate(() => ({
+      ids: SPICE.LEVELS.filter(l => !l.sequence && !l.bus && (l.mode === 'switch' || l.mode === 'gate')).map(l => l.id),
+      expected: SPICE.LEVELS.map(l => l.id).filter(id => /^(mos|gate|add|alu)-/.test(id)),
+    }));
+    check(expected.length === 71 && ids.join() === expected.join(), 'all levels in tiers 1–4 have a 真值表', { ids, expected });
     const bad = [];
     for (const id of ids) {
       await P.page.evaluate(id => { SPICE.UI.debug.closeOverlays(); SPICE.UI.debug.gotoLevel(id); }, id);
@@ -658,7 +662,7 @@ async function o(browser, size) {
     check(!bad.length, 'every one of them (' + size.tag + '): 真值表, its own words, no legend, no step cells, no sticky header', bad.slice(0, 2));
     // v1.6: a level in volts has neither table: its 任务 panel holds the 打印纸
     const volts = await P.page.evaluate(() => SPICE.LEVELS.filter(l => l.mode === 'analog').map(l => l.id)), badV = [];
-    check(volts.length === 6, 'the page has the six levels in volts', volts);
+    check(volts.length === 33, 'all eleven CANCER and SPICE boards and their 22 exercises use volts', volts);
     for (const id of volts) {
       await P.page.evaluate(id => { SPICE.UI.debug.closeOverlays(); SPICE.UI.debug.gotoLevel(id); }, id);
       const x = await P.page.evaluate(() => {

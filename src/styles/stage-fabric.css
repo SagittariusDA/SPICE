@@ -24,7 +24,7 @@
 
 /* ---------- the tree of fpga-1 ---------- */
 .fb .fb-tree { position:relative; flex:1 1 0; min-height:268px; }
-.fb.wide .fb-tree { min-height:430px; }
+.fb.wide .fb-tree { min-height:322px; }
 .fb-tree .w { fill:none; stroke:#2f4670; stroke-width:1.6; }
 .fb-tree .w.one { stroke:#2b8da6; }
 .fb-tree .w.road { stroke:#b4c6e4; stroke-width:3; }
@@ -169,3 +169,30 @@
 .canvas-wrap:has(> .canvas-host > .stage-fabric) > .fail-msg { top:4px; bottom:auto; max-height:calc(100% - 8px); }
 .canvas-wrap:has(> .canvas-host > .stage-fabric) > .fail-msg.compact { top:6px; bottom:auto; }
 @media (min-width:1200px) and (min-height:501px) { .canvas-wrap:has(> .canvas-host > .stage-fabric) > .fail-msg.compact { top:58px; } }
+
+/* On a short screen the selected slice and its live outputs stay within reach. */
+.fb .fb-tab.fb-cross { position:relative; }
+.fb .fb-tab.fb-cross::after { content:"×"; position:absolute; right:3px; top:-1px; color:#ff879b; font-size:16px; line-height:1; }
+.fb:not(.wide) .fb-cell .ix, .fb:not(.wide) .fb-cell .who { line-height:1; }
+.fb:not(.wide) .fb-cell .bit { font-size:18px; line-height:1; }
+.fb-slices .fb-strip { position:sticky; bottom:-6px; z-index:2; }
+.fb-slices.wide .fb-strip { bottom:-12px; }
+.fb-slices.wide .fb-scope { position:sticky; bottom:164px; z-index:2; background:#0a1730; box-shadow:0 0 0 5px #0a1730; }
+.fb-slices.wide .fb-map { min-height:236px; }
+.fb-slices:not(.wide) .fb-scope { position:sticky; bottom:158px; z-index:2; background:#0a1730; box-shadow:0 0 0 3px #0a1730; }
+.fb-table:not(.wide) .fb-lines { position:sticky; bottom:-6px; z-index:2; background:#0a1730; }
+@media (max-height:800px) and (min-height:501px) {
+  .fb-slices.wide { display:grid; grid-template-columns:minmax(0,5fr) minmax(0,6fr); grid-template-rows:auto auto minmax(236px,1fr) auto auto; }
+  .fb-slices.wide > .fb-top, .fb-slices.wide > .fb-job, .fb-slices.wide > .fb-map, .fb-slices.wide > .fb-strip { grid-column:1 / -1; }
+  .fb-slices.wide > .fb-probe { position:sticky; bottom:164px; z-index:2; background:#0a1730; box-shadow:0 0 0 5px #0a1730; }
+  .fb-slices.wide .fb-sw { flex-direction:column; gap:0; font-size:14px; }
+  .fb-slices.wide .fb-sw small { font-size:12px; }
+  .fb-slices.wide .fb-beat { gap:8px; } .fb-slices.wide .fb-scope { gap:5px; }
+}
+@media (max-height:500px) { .fb-slices .fb-strip, .fb-slices.wide .fb-scope, .fb-slices:not(.wide) .fb-scope { position:static; } }
+@media (max-width:760px) and (min-height:600px) { .fb-slices:not(.wide) > .fb-probe { position:sticky; bottom:205px; z-index:2; background:#0a1730; box-shadow:0 0 0 3px #0a1730; } }
+
+/* Eight truth-table buttons per row, even on a 375 px phone. */
+@media (max-width:380px) {
+  .fb-table:not(.wide) .fb-tree { margin-inline:-6px; }
+}

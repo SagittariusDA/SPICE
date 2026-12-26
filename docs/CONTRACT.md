@@ -27,7 +27,13 @@ can-1 … can-6, board mode `'analog'`: **analog levels**, on which a wire has a
 no side levels yet; design in `docs/DESIGN-v16-analog.md`, its data and its proof in `tools/design-v16/`). Its story is the
 owner's script too: four scenes for the six levels, at can-1, can-3, can-5 and can-6; can-2 and can-4 are empty slots (§10).
 Everything is ready for tier 7 「SPICE」 (v1.7: waveforms, `analysis.type: 'tran'`): its five levels are data in
-`tools/design-v16/levels-v16.js`; the tests run them, the game does not have them.
+  `tools/design-v16/levels-v16.js`. The notes above describe the v1.6 milestone.
+
+**v2.1** ships 65 main levels and 132 side levels across 12 tiers. Tiers 7–12 are SPICE, 微处理器, VHDL, FPGA,
+多核与存储层次 and 现代计算机. The full play order and star targets are in `docs/LEVELS.md`.
+The owner maintains the story pack. A win at mod-5 plays the closing dialogue and then a separate epilogue.
+Skipping the first does not mark the second seen. The chapter log includes the three films at the boundaries
+crossed by the player, including when loading a save from before films were added.
 
 ## 0. Files, ownership, load order
 
@@ -56,7 +62,7 @@ Everything is ready for tier 7 「SPICE」 (v1.7: waveforms, `analysis.type: 'tr
 | `build.js` | (exists) | inlines src into `dist/SPICE-MVP.html` |
 | `tests/logic.test.js` | logic agent | `node --test` unit tests |
 | `tests/levels.test.js` | levels agent | every reference solution passes, every wrong solution fails, data sanity |
-| `tests/e2e.js` | integration agent | Playwright: play all 16 levels in a real browser |
+| `tests/e2e.js` | integration agent | Playwright browser checks across all 197 levels |
 
 Browser load order (build.js): `i18n/zh-CN.js`, the language files (`text/i18n/<lang>.json`, inlined as `SPICE.I18N_PACKS`, §14), `i18n.js`, `logic.js`, `solver.js`, `analog.js` (v1.6), `levels/_lib.js`, every `levels/<id>.js` (any order: the
 assembler sorts them), the story text (`text/story.zh-CN.json`, inlined as `SPICE.STORY_TEXT`), `textpack.js`,
@@ -751,7 +757,7 @@ SPICE.LEVELS = [ {
   solution: { comps:[], wires:[ { id:'w1', a:{comp:'IN:A',pin:'P'}, b:{comp:'OUT:Y',pin:'P'} } ] },
   wrong: [ { why:'什么都没连', circuit:{comps:[],wires:[]} } ],   // ≥ 2, each must fail
   unlocks: null,                              // e.g. 'NAND' (shown on the result screen)
-  hints: ['…','…','…'],                        // 3 clues or 6 steps with an explicit reference solution at step 6
+  hints: ['…','…','…'],                        // 3 clues on a side level, 4 or 6 entries including the answer on the main path
   tutorial: [ { text:'…', target:'pin:IN:A.P', until:'wired' } ],   // optional step-by-step guide
   dialogueBefore: [ { who:'xiaofu', text:'…' } ],
   dialogueAfter:  [ { who:'delta',  text:'…' } ],
@@ -762,9 +768,12 @@ SPICE.STORY = { title:'SPICE', prologue:[…], tierIntro:{mos:[…],gate:[…],a
 ```
 
 **Hints**
-- **Every level** (`tests/levels.test.js`): 3 or 6 entries, each at most 100 characters. The first three move from the idea to a method and a nudge.
-  Harder levels have two additional clues, followed by a sixth explanation and the serialized reference solution.
-  The warning and the explicit button appear after the fifth reveal. Viewing or copying an answer never modifies the work or stars.
+- **Every level** (`tests/levels.test.js`) has three initial clues of up to 100 characters each. They lead from
+  the idea to a method and a nudge. Each of the 42 extended main levels has two further clues.
+  All 65 main levels have a separate final answer of up to 100 characters, at entry 4 or 6. The warning
+  and explicit reveal button appear after clue 3 or 5. The read-only solution under the answer comes
+  from the current reference. Viewing or copying never changes the work or stars.
+  A side level ends at clue 3. On loading older saves, cap its revealed count at 3 and recalculate both totals.
 - **For the first three clues, the original last-hint standard applies to mos-2, mos-3, mos-4, mos-5, gate-1, gate-2, gate-3, gate-4, gate-5, gate-6,
   gate-7, gate-8, add-1, add-2, add-3, alu-1, alu-2, alu-3, alu-4, alu-5, alu-6, alu-7, seq-1, seq-2, seq-3, seq-4,
   seq-5, seq-6, seq-7, can-1, can-2, can-3, can-4, can-5, can-6, spi-1, spi-2, spi-3, spi-4 and spi-5**, the first seven tiers' main levels except mos-1
@@ -825,11 +834,12 @@ data and clock in one step would be a race).
   has to keep that test green. Write the start for the eyes: the first ten steps (about what a phone shows of the
   步骤表 without scrolling; a few more while the level has no brief) show the idea of the level, the numbers that catch
   crossed wires come after them.
-- `src/levels/seq-*.js` and the design's data (`tools/design-v15/levels-v15.js`) are kept equal by the same test.
-- Board at 1024×600 (`tests/e2e-hints-gate.js`): the canvas is about 330 px tall and the board keeps all of it, so the
-  goal has to fit the goal chip on one line there (about 590 px at 12 px), or no switch, lamp or part of the reference
-  may lie above y = 90. The switches also keep clear of the live values line at the bottom (y ≤ 510): the clock button
-  is the lowest one, and it is the one pressed most.
+- The fixtures in `tools/design-v15/levels-v15.js` mirror the seven shipped step lists and the first three hints.
+  Seq-4 to seq-7 use 25, 32, 31 and 32 steps, with 7, 12, 9 and 11 rising edges respectively.
+- On a split screen the goal of a digital board goes beside the tabs. The editor reserves space for controls
+  inside its canvas, including the live value strip. Check the reference switches, lamps and parts after layout
+  and after a resize. On short portrait screens an overflowing goal opens in place with a tap.
+  Analog boards have their own folding goal and use the sheet beside the board or the temporary strip.
 - Room for the parts (`tests/e2e-v15-levels.js`, p): the parts of the reference, dropped one after another where the
   reference has them, stay there. A dropped part takes the nearest free spot on the grid of 20 that is 20 units clear
   of the others (§7 "Where a part may be"), so rows that are too tight send the last part to another column: four MUX
@@ -1697,8 +1707,8 @@ built-in text and writes `text/story.zh-CN.json`, pretty-printed; nothing is wri
   hints already seen are still on the card after leaving the level or reloading; 清除进度 forgets them.
   Formula runs in a hint (`与非(A, B)`, `非(非A 且 非B)`, `非B`: an optional operator name + a bracketed group, or 非 + a
   signal name) are rendered in `<span class="nobr">` (white-space: nowrap) so they never break across lines; the hint
-  text stays plain data and `li.textContent` is the hint string. A revealed sixth entry also shows a separate read-only
-  `hint-answer` with the current reference from `toNetlist`. The copy button uses only the editable body.
+  text stays plain data and `li.textContent` is the hint string. On a main level, the final entry (4 or 6)
+  also shows a read-only `hint-answer` with the current reference from `toNetlist`. The copy button uses only the editable body.
   The hint page stays in the right panel. `hint-tab-net` and `hint-tab-hint` switch pages without rebuilding
   either page or moving the hint over the board. On compact screens these two controls join the top tab row.
   Testing leaves the selected page available. Invalid editor input takes the player back to that editor.
@@ -1797,15 +1807,15 @@ built-in text and writes `text/story.zh-CN.json`, pretty-printed; nothing is wri
     `open-end-card`, which opens it again when every level is passed. It closes with either button, a press
     beside the card, any screen change, and Esc wherever the focus is (its own capture-phase key handler on the
     document, removed by `closeResult`; while 设置 or 剧情回顾 is open over it, Esc closes that one first). Its
-    line counts the passed levels (「16 关全部通过」, or 「已通过 n / 16 关」 with `?unlockall=1`); it uses the result overlay's slot (`debug.state().result`
+    line counts the passed levels (「65 关全部通过」, or 「已通过 n / 65 关」 with `?unlockall=1`); it uses the result overlay's slot (`debug.state().result`
     is true while it is open). Its words are interface text in ui.js, not part of the story text pack.
-  - The closing note's last sentence follows the stars: 「全部 48 颗星都到手了，干得漂亮。」 at full stars, otherwise
+  - The closing note's last sentence follows the stars: 「全部 195 颗星都到手了，干得漂亮。」 at full stars, otherwise
     「还差 n 颗星：回头把每一关都拿满三星吧。」.
   - `reset-progress` (清除进度) is rendered only when the save has something to clear (any key in `done`, `seen`,
     `circuits` or `hints`); a fresh title has no such button. After a clear the 撤销 toast is the way back.
-  - Version: `SPICE.UI.version` = `'1.7.0'` (v1.7); the title footer (`title-foot`) and the end card show 「v1.6」. The footer
+  - Version: `SPICE.UI.version` = `'2.1.0'`. The title footer (`title-foot`) and the end card keep 「试玩版」 and 「v2.1」. The footer
     names the first and the last tier that has main levels (`{first}`, `{last}`, from `SPICE.TIERS`) and counts the levels from the
-    data: 「从晶体管到 SPICE　·　主线 41 关，支线 42 关」 (the side part only when the game has side levels).
+    data: 「从晶体管到现代计算机　·　主线 65 关，支线 132 关」 (the side part only when the game has side levels).
 - **Side levels** (v1.2, §13 "Runtime as built"): ui.js `isSide`, `mainLevels`, `sidesOf`, `homeOf`, `nextMain`,
   `prevMain`, `nextAfter`, `isOpen`, `levelNo`. The transition below plays only from a main level to the next main
   level through 「下一关」; never into or out of a side level.
@@ -1814,13 +1824,15 @@ built-in text and writes `text/story.zh-CN.json`, pretty-printed; nothing is wri
   `prev.unlocks`); overlay testid `transition`; skipped with `?fast=1`, a short fade with reduced motion; a click/tap
   or Esc skips it (that Esc is consumed: no other key handler sees it); never blocks input longer than 1.5 s. Its
   canvas backing store is at most about 2 MP, and no frame uses `shadowBlur` (the glows are sprites made at the start).
-  When the next level's 零件栏 does not offer `prev.unlocks` (gate-3 unlocks OR, gate-4 forbids it: the only such
-  pair), ui.js passes `badge: '<short name> 已入库'` and the part lands on a badge inside the overlay (testid
+  When the next level's 零件栏 does not offer `prev.unlocks` (e.g. gate-3 unlocks OR and gate-4 forbids it), ui.js passes `badge: '<short name> 已入库'` and the part lands on a badge inside the overlay (testid
   `transition-badge`, after the last 零件栏 button, or at the top of the board when there is no room), not in the
   零件栏 (v1.4: alu-3 → alu-4 with CMP4 is the second such pair). At the top of the board the badge lands **below
   the 目标 chip** when it would touch it (`opts.avoid`, review P3-10: on a phone the chip lies across the top of the
   board and the badge covered half of the next level's goal); no button gets `tr-await`. Same length, same skip, same 1.5 s limit; with reduced motion there is no badge,
-  only the fade. A level that unlocks nothing keeps the plain fade.
+  only the fade. Thirteen main-path pairs use this badge. The full list lives in `tests/e2e-transition.js`.
+  When a workbench leads to the next main level, `ui-stage.js` captures the title and a preview of the
+  player's current program or configuration from the engine, even when its text tab is closed.
+  The chip fades away if no new part was earned.
 - **Tutorial bubble** (ui.js `showStep`, `tutReveal`, `placeTutorial`, `tutDockPlace`): when a step shows (and
   when the player comes back to its tab, the phone is turned, or the tabs come or go) its target is brought into view
   once: a DOM target is scrolled to the middle of its scrolling box (`block: center`; a target taller than the box:
@@ -2031,7 +2043,7 @@ card goes 下一关 → the next side level of the same home, else the main leve
 side count (支线 a / b). Old v1.1 saves load unchanged. Text pack: level ids come from the built-in file (no fixed
 list of 16); side entries take `client`, `brief`, `fact`, `keep`; `before`/`after` on a side level is a warning
 (ignored); a complete file must have every side id; play order is the sorted `SPICE.LEVELS` order. There is no
-import in the game (§10): side text, like all text, comes from the files at build time. A pack with the 16 main
+import in the game (§10): side text, like all text, comes from the files at build time. A pack with the 65 main
 levels only (a rewrite made from `text/story.zh-CN.json` alone) still checks and merges with
 `tools/check-text.js`; the side levels keep the text of their `text/side-*.json`.
 
@@ -2062,7 +2074,7 @@ levels only (a rewrite made from `text/story.zh-CN.json` alone) still checks and
   level. Its result card: 下一关 → the next side level of the same home, else the main level after the home (完成 →
   the level list when there is none); no 新零件 block, no 支线练习 block, 历史档案 only with a fact; no transition. A card
   with no block still has the cue `result-more` when it is cut on a small screen (「还有更多」).
-- 「继续游戏」, `?level=`, the end of the game and the end card (「16 关全部通过」, ★ a / 48) go by the main path; the end
+- 「继续游戏」, `?level=`, the end of the game and the end card (「65 关全部通过」, ★ a / 195) go by the main path; the end
   card adds `end-side` 「支线 a / b：…」.
 - Tests: `tests/e2e-side.js` (the game's side levels, or the fixture build when it has none; `--fixtures` forces the
   fixtures), `tests/steps/*.js` merged by `tests/hints-steps.test.js`, and
@@ -2071,9 +2083,10 @@ levels only (a rewrite made from `text/story.zh-CN.json` alone) still checks and
 
 **v1.3 layout fixes (branch v13-fix-ui; details in `docs/NOTES-v13-fix-ui.md`).**
 - Level header: the crumb is two pieces, `.crumb-no` (「晶体管 02 · 支线 1」, key `ui.level.crumb`) and `.crumb-client`
-  (testid `crumb-client`, 「委托：…」, key `ui.level.client`); the client takes a second row where both do not fit.
+  (testid `crumb-client`, 「委托：…」, key `ui.level.client`). The client wraps below a long number.
+  At narrow widths the tier and practice number can also wrap, leaving the title and corner controls clear.
 - Netlist: the first comment line of a side level reads 「<层级> 02 · 支线 1 · <关名>」 (`ui.level.sideNo`), like the
-  header; `.SUBCKT` keeps the id (`GATE7S1`).
+  header on circuit puzzles. `.SUBCKT` keeps the id (`GATE7S1`). Workbenches show the engine's own listing.
 - Tutorial bubble: it does not lie on the canvas 目标 chip (the chip counts like the goal of the 任务 panel), and it keeps
   off the open hint card; where no place is clear of the card (a phone on its side) the bubble, ring and arrow are
   hidden (class `tut-yield` on the layer) until the card closes.
@@ -2205,7 +2218,7 @@ key resolves, files in sync), `tests/e2e-i18n.js` (picker, switch in place, fall
 language, `<html lang>`, the pseudo language on every screen: no Chinese left, no overflow), sample
 `tests/fixtures/i18n/en.json` (29 hand-made strings; not a translation).
 
-## 15. Stages (v1.8, tiers 9 to 12) — `SPICE.Stage` (src/stage.js), src/ui-stage.js
+## 15. Stages (v1.8 onward, cpu-5 to cpu-7 and tiers 9 to 12) — `SPICE.Stage` (src/stage.js), src/ui-stage.js
 
 A level that is not a board of parts has `mode: 'stage', stage: '<kind>'`. Files of a kind, picked up by the build by their names:
 `src/stages/<kind>-engine.js` (pure, Node and page), `src/stages/<kind>-view.js` (page), `src/styles/stage-<kind>.css`, `src/i18n/zh-CN/<tier>.js`
@@ -2223,7 +2236,14 @@ A level that is not a board of parts has `mode: 'stage', stage: '<kind>'`. Files
 - `play` shows the verdict in about `ms` (≤ 1200; 0: at once); the frame waits at most ms + 400. An `update` during it means that the run was called off.
 - A pass earns one star plus independent stars for `metrics.size` within `par.size` and `metrics.speed` within `par.speed`. par: `level.par` or the numbers of `level.solution`.
 - A tutorial step's `target` is `run`, `netlist`, `truth` (the sheet), `hint` or a name for `target()`; `until: 'work:<name>'` asks `reached`.
-- Test: `tests/e2e-stage.js` (a toy stage registered in the page).
+- `重来` restores the level's starting work, including prefilled cards. Its undo offer sits in the toolbar while the board is visible, leaving controls on the stage usable. First-time guides follow undo and redo.
+  A player who dismisses a guide stays out of it. The manual opens with the rules for the active workbench.
+- On a short phone, a folded goal takes one row and expands on tap. The failure message uses the space above
+  the controls. Keep the first failing item visible or scroll it into view. A pass can put the engine's
+  `message` on the result card. mod-3 and mod-5 reserve up to 400 ms of the playback for the completed image.
+- Test with `tests/workbenches.test.js`, `tests/e2e-workbenches.js`, `tests/e2e-tutorial-history.js`,
+  `tests/e2e-stage.js` and the per-tier browser scripts. Use `SPICE.Stage.circuitOf(level.solution)`
+  for a workbench reference. The browser tests include 390×664, 375×553 and 1366×650.
 
 ## 16. Tier 微处理器 (v1.8): bus wires and programs — `SPICE.isa`, `SPICE.bus`, `SPICE.asm`
 
@@ -2286,6 +2306,9 @@ ADD, SUB, AND and OR set Z (the result is 0); the others leave it alone. IN wait
 - Beyond §15 the view has `guideRoom(step | { toast: true })` → `{ ban, … }` (what a bubble or a toast must not cover) and uses `api.event(name)`
   (something the guide waits for).
 - `data-fit` on `.asm`: `wide` (list and machine side by side), `tall` (phone: 改程序 / 看机器, `data-mode`), `low` (phone on its side).
+- Assembly addresses begin at 0. Blank lines, comments and standalone labels have no instruction address.
+  A parse error still identifies a physical source line. The card guide checks the opcode and operands.
+  Tapping an instruction on a narrow screen shows what it does and keeps the selected line in view.
 
 ### Steps of the guide
 `target`: `rom:XROM.3` (the twelve switches), `until`: `data:XROM.3` (line 3 is as in the reference), `work:line:2:SUB`, `work:word:4:JMP 1`, `stepped:4`.

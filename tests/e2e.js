@@ -1302,7 +1302,7 @@ async function round4(browser) {
           role: card.getAttribute('role'), label: card.getAttribute('aria-label') };
       });
       check(/主线到此结束/.test(info.text) && info.total === total + '/' + total, name + ': it says 主线到此结束 and ★ ' + total + ' / ' + total, info);
-      check(/搭出了一台计算机/.test(info.text) && /v2\.0(?!\d)/.test(info.text), name + ': the closing line and the version', info.text);
+      check(/搭出了一台计算机/.test(info.text) && /v2\.1(?!\d)/.test(info.text), name + ': the closing line and the version', info.text);
       check(inView(info.card, [w, hh]) && info.fits && inView(info.log, [w, hh]) && inView(info.ok, [w, hh]) && info.log.h >= 40 && info.ok.h >= 40 && !overlaps(info.log, info.ok),
         name + ': the card fits the screen without scrolling; 剧情回顾 and 选择关卡 are in view, 40 px or taller', info);
       check(await starsInRows(page, '[data-testid=end-total] .st', 1), name + ': the star stays in the total row');
@@ -1457,8 +1457,8 @@ async function round4(browser) {
       check(!(await page.$('[data-testid=reset-progress]')), 'a fresh title has no 清除进度 button');
       check(/开始游戏/.test(await page.textContent('[data-testid=start]')), 'and offers 开始游戏');
       const foot = await page.textContent('[data-testid=title-foot]');
-      check(/v2\.0(?!\d)/.test(foot) && /试玩版/.test(foot) && /从晶体管到\s*现代计算机/.test(foot) && foot.includes('主线 ' + MAIN_COUNT + ' 关'), 'the title footer says v2.0, names the tiers that have levels and counts the main levels', foot);
-      check(await dbg(page, () => SPICE.UI.version) === '2.0.0', "SPICE.UI.version is '2.0.0'");
+      check(/v2\.1(?!\d)/.test(foot) && /试玩版/.test(foot) && /从晶体管到\s*现代计算机/.test(foot) && foot.includes('主线 ' + MAIN_COUNT + ' 关'), 'the title footer says v2.1, names the tiers that have levels and counts the main levels', foot);
+      check(await dbg(page, () => SPICE.UI.version) === '2.1.0', "SPICE.UI.version is '2.1.0'");
       const fr = await domRect(page, '[data-testid=title-foot]');
       check(fr && fr.x >= 0 && fr.x + fr.w <= 390.5 && fr.y + fr.h <= await dbg(page, () => Math.max(window.innerHeight, document.documentElement.scrollHeight)), 'the footer stays inside the page at 390×844', fr);
       await shot(page, 'r4-title-fresh');

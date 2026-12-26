@@ -41,7 +41,8 @@
     const isDc = () => U.level.analysis.type === 'dc';
     const lib = (type) => (SPICE.LIB && SPICE.LIB[type]) || { name: type, short: type };
     /** A number and its unit never part at the end of a line. */
-    const nb = (s) => String(s == null ? '' : s).replace(/(\d) (?=[A-Za-zµΩ])/g, '$1\u00a0');
+    const nb = (s) => String(s == null ? '' : s).replace(/(\d) (?=[A-Za-zµΩ])/g, '$1\u00a0')
+      .replace(/V (?=以[上下])/g, 'V\u00a0');
     const setText = (el, s) => { if (el && el.textContent !== s) el.textContent = s; };
     /** A power in words; below 1 nW, where the sum of nothing ends up, it is 0 W, as on the part cards. */
     const watts = (p) => nb(A.show(Math.abs(p) < 1e-9 ? 0 : p, 'W'));
@@ -131,7 +132,7 @@
         h('div', { class: 'vs-t' }, E.vId, E.vName, E.vVal, E.vNow),
         h('div', { class: 'vs-c' }, E.down, E.slBox = h('div', { class: 'an-r' }, E.slider), E.up),
         E.vLive = h('div', { class: 'vs-live' }),
-        h('div', { class: 'vs-none', html: icon('tap') + '<span>' + esc(tx('ui.value.empty')) + '</span>' }));
+        h('div', { class: 'vs-none', html: icon('tap') + '<span>' + esc(tx(Object.keys(L.values || {}).length ? 'ui.value.empty' : 'ui.value.none')) + '</span>' }));
 
       E.play = h('button', { class: 'btn sc-b', testid: 'scan-play', onclick: () => { Sound.play('click'); if (U.play) stop(); else play(); } });
       E.scan = h('input', { type: 'range', class: 'an-range', testid: 'scan', min: 0, max: dc ? n - 1 : TIME_STEPS, step: 1, title: tx('ui.scan.tip'), 'aria-label': tx('ui.scan.aria', { name: A.place(L, 0).name }),
@@ -217,6 +218,12 @@
       U.mode = lay + ' ' + mode;
       const free = mode === 'flat' ? all - FLAT - FLAT_BAR - board : mode === 'tall' ? over - SHEET_MIN : over;
       foldGoal(lay === 'column' ? Math.floor((free - GOAL_BOX) / GOAL_LINE) : 0, w);
+      // With only the folded goal above a very short board, a warning in the bottom
+      // corner covers the second battery. Use the free end of the parts row instead.
+      const live = S.ref.liveChip;
+      const palette = lay === 'column' && !U.goalLines && w < 520 && S.ref.root.querySelector('.palette');
+      const target = palette || S.ref.chipRow;
+      if (live.parentNode !== target) target.insertBefore(live, palette ? null : S.ref.runChip);
       m.style.setProperty('--sheet-h', Math.max(SHEET_MIN, over - U.band) + 'px');
       if (lay === 'side') m.style.setProperty('--sheet-w', Math.round(Math.max(Math.min(170, w * 0.33), Math.min(320, w - ((all - FLAT_BAR - 12) / 0.6 + 12)))) + 'px');
       if (!hasPeek()) peek(false, 0); else if (U.guide) peek(true);

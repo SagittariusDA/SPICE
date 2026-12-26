@@ -86,7 +86,7 @@ play('mod-5', ['job:clamp', 'last', 'job:bank', 'last', 'job:hosp', 'last', 'job
 // ---- 4 the texts
 const POS = /左边|右边|左侧|右侧|左面|右面|上面|下面|上方|下方|上边|下边|左上|右上|左下|右下|顶部|底部|顶端|底端|旁边|中间的/, BAN = /元件|网络|答案/, eq = (s) => !/\S=\s|\s=\S/.test(s);
 for (const l of L) {
-  check([...l.goal].length <= 60 && !/[?:]/.test(l.goal), l.id + ': goal ' + [...l.goal].length); check(l.hints.length === (l.num === 1 ? 3 : 6) && l.hints.every((h) => [...h].length <= 100), l.id + ': hints ' + l.hints.map((h) => [...h].length));
+  check([...l.goal].length <= 60 && !/[?:]/.test(l.goal), l.id + ': goal ' + [...l.goal].length); check(l.hints.length === (l.num === 1 ? 4 : 6) && l.hints.every((h) => [...h].length <= 100), l.id + ': hints ' + l.hints.map((h) => [...h].length));
   for (const s of [l.title, l.goal].concat(l.hints, (l.tutorial || []).map((t) => t.text), l.wrong.map((w) => w.why))) check(!POS.test(s) && !BAN.test(s) && eq(s), l.id + ': ' + s);
   for (const s of [l.goal].concat(l.hints, (l.tutorial || []).map((t) => t.text))) {   // the game's rule for quotes: 「」 round a word that stands on the stage, “” round a word of the story
     for (const [, q] of s.matchAll(/「([^」]*)」/g)) check(Object.keys(S.I18N_ZH).some((k) => /^mod\./.test(k) && S.I18N_ZH[k] === q), l.id + ': 「' + q + '」 stands nowhere on the stage: ' + s);
@@ -100,6 +100,29 @@ for (const k in S.I18N_ZH) if (/^mod\./.test(k)) check(!BAN.test(S.I18N_ZH[k]) &
   const l = by('mod-1'); let work = E.empty(l), ui = E.ui0(l); const want = l.tutorial.filter((t) => /^work:/.test(t.until)).map((t) => t.until.slice(5)), seen = [];
   for (const s of ['room:4', 'cell:vent:0', 'room:5', 'cell:seat:1', 'right:r', 'cell:ad:1', 'right:r', 'cell:vent:1', 'right:r', 'cell:seat:2', 'right:-', 'cell:ad:2', 'right:-']) { const r = E.tap(l, work, ui, s); if (r.work) work = r.work; ui = Object.assign({}, ui, r.ui); while (want[seen.length] && E.reached(l, work, want[seen.length])) seen.push(want[seen.length]); }
   check(J(seen) === J(want), 'mod-1: the bubbles ' + seen); const at = new Set(E.look(l, work, Object.assign({ w: 376, h: 440 }, ui)).items.map((i) => i.id)); l.tutorial.forEach((t) => check(t.target === 'run' || at.has(t.target), 'mod-1: a target ' + t.target));
+}
+
+// On short phones an inactive page (the permissions of the last level) is reached through its tab.
+// Walk the opening run and the return to editing before testing the targets of the subsequent bubbles.
+for (const l of L.slice(1)) for (const [w, h] of [[357, 300], [376, 420], [800, 570]]) {
+  const work = E.empty(l), ui = Object.assign({ w, h }, E.ui0(l));
+  check(l.tutorial && l.tutorial.length >= 2, l.id + ': missing introduction');
+  for (const step of l.tutorial || []) {
+    const keys = new Set(['run']), counts = {};
+    for (const item of E.look(l, work, ui).items) {
+      const kind = item.k + ':' + item.c.split(' ')[0];
+      const n = counts[kind] = (counts[kind] || 0) + 1;
+      keys.add(item.id || kind + ':' + (item.n == null ? n : 'n' + item.n));
+    }
+    const where = l.id + ' ' + w + '×' + h;
+    check(keys.has(step.target) || keys.has('tab:' + step.target.split(':')[0]), where + ': missing ' + step.target);
+    for (const k of step.keep || []) check(keys.has(k), where + ': not visible alongside ' + step.target + ': ' + k);
+    if (step.until === 'ran') {
+      const r = E.judge(l, work);
+      check(!r.passed, where + ': the opening run should show the puzzle');
+      Object.assign(ui, { result: r }, E.ended(l, work, r));
+    } else if (step.target === 'edit') Object.assign(ui, E.tap(l, work, ui, 'edit').ui);
+  }
 }
 
 // ---- after a run that failed: what the stage shows is what the next tap means
@@ -129,7 +152,7 @@ function fits(l, work, ui, name) {
   for (let a = 0; a < on.length; a++) for (let b = a + 1; b < on.length; b++) { const p = on[a], q = on[b]; if (p.x < q.x + q.w && q.x < p.x + p.w && p.y < q.y + q.h && q.y < p.y + p.h) no('overlap ' + p.id + ' ' + q.id); }
   const ids = on.map((i) => i.id); if (new Set(ids).size !== ids.length) no('an id twice'); if (good) ok++; return r;
 }
-let looks = 0; const HOSTS = [[376, 420], [376, 600], [360, 416], [390, 500], [640, 300], [700, 560], [758, 756], [900, 700], [1100, 760]];
+let looks = 0; const HOSTS = [[357, 300], [376, 420], [376, 600], [360, 416], [390, 500], [640, 300], [700, 560], [758, 756], [900, 700], [1100, 760]];
 for (const l of L) for (const [w, h] of HOSTS) {
   const at = l.id + ' ' + w + '×' + h, ui0 = Object.assign({ w, h }, E.ui0(l)); const show = (work, ui, n) => { looks++; return fits(l, work, Object.assign({}, ui0, ui), at + ' ' + n); };
   for (const [n, work] of [['start', E.empty(l)], ['reference', l.solution]].concat(l.wrong.map((x, i) => ['wrong ' + (i + 1), x.work]))) {

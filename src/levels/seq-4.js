@@ -49,13 +49,11 @@
     groups: [{ name: 'D', bits: D }, { name: 'Q', bits: Q }],
     palette: ['DFF', 'MUX', 'AND', 'OR', 'NOT'],
     layout: ioLayout(ins, [130, 170, 210, 250, 370, 480], outs, rows),
-    // store 5, keep it (D says 9); store 9, and while CLK is still 1 change D and LD (nothing may happen: a gated
-    // clock would make an edge); keep 9 (D says 10), LD back to 1 while CLK is 1 (again no edge); store 10, keep it,
-    // store 5. The numbers held and stored tell every two bits apart and flip each bit both ways, so a crossed or
-    // forgotten wire always shows (tests/seq-steps.test.js)
-    tests: steps(ins, outs, [{}, { D: 5, LD: 1 }].concat(tick, { D: 9 }, { LD: 0 }, tick,
-      { LD: 1 }, { CLK: 1 }, { D: 14 }, { LD: 0 }, { CLK: 0 }, { D: 10 }, { CLK: 1 }, { LD: 1 }, { CLK: 0 }, tick,
-      { D: 9, LD: 0 }, tick, { D: 5, LD: 1 }, tick), register, { D: D }),
+    // Store 11 (1011) while the next question brings 5. Change D and LD while CLK is high: no extra edge.
+    // Store 5, then 13, then 4. The held and loaded values distinguish the four data wires.
+    tests: steps(ins, outs, [{}, { D: 11, LD: 1 }].concat(tick, { D: 5 }, { LD: 0 }, tick,
+      { LD: 1 }, { CLK: 1 }, { D: 10 }, { LD: 0 }, { CLK: 0 }, { D: 13 }, { CLK: 1 }, { LD: 1 }, { CLK: 0 }, tick,
+      { D: 2, LD: 0 }, tick, { D: 4, LD: 1 }, tick), register, { D: D }),
     solution: circuit(dff.concat(mux), ok),
     wrong: [
       { why: '没有 MUX：每个上升沿都存，LD 不起作用', circuit: circuit(dff, wires().concat(clock('IN:CLK.P'))) },

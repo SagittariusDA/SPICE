@@ -119,13 +119,13 @@ const PASS = {
   'seq-3': { same: [], missed: [] },
   'seq-4': { same: [], missed: [] },
   'seq-5': { same: ['X3.A x X3.B', 'X4.A x X4.B', 'X5.A x X5.B'], missed: [] },
-  'seq-6': { same: ['X4.A x X4.B', 'X5.A x X5.B', 'X3.A from X5.Y'], missed: ['X2.D1 from X1.Q2', 'X2.D0 from X1.Q1'] },
+  'seq-6': { same: ['X4.A x X4.B', 'X5.A x X5.B', 'X3.A from X5.Y'], missed: [] },
   'seq-7': {
     same: ['X1.A3 x X1.B3', 'X7.A x X7.B',   // the top bit of ACC and of B: the same sum, difference, 与 and 或 in four bits
       // the zero detector: any order of the four bits (and of its two halves)
       'X8.A x X8.B', 'X8.A x X9.A', 'X8.A x X9.B', 'X8.B x X9.A', 'X8.B x X9.B', 'X9.A x X9.B', 'X10.A x X10.B',
       'X10.B x X8.A', 'X10.B x X8.B', 'X10.A x X9.A', 'X10.A x X9.B'],
-    missed: ['X3.B from X1.C', 'X4.B from X1.Y0', 'X9.B from X6.Y']
+    missed: ['X3.S from X10.Y', 'X4.A from IN:B1.P', 'X6.S from X5.Y']
   }
 };
 for (const id of IDS) {

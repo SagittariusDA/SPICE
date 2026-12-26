@@ -786,7 +786,7 @@ describe('the sheet and the scan bar', () => {
     const say = (id, x) => { const p = A.place(lvOf(id), x); return p.name + ' = ' + p.value; };
     assert.deepEqual([say('can-1', 4.5), say('can-2', 0.3e-3), say('can-5', 27.5e-3), say('spi-3', 0.5e-6), say('spi-2', 3e-6)], ['BAT = 4.5 V', '负载电流 = 0.3 mA', '负载电流 = 27.5 mA', 't = 0.5 µs', 't = 3 µs']);
     assert.deepEqual(DESIGN.map((l) => A.supplies(l).map((s) => s.name + ' ' + s.kind + (s.swept ? ' *' : '')).join(', ')), ['BAT battery *', 'BAT battery', 'GRID battery *, BAT battery', 'BAT battery *', 'BAT battery', 'IN battery *', 'IN step', 'AC sine', '', '', '']);
-    assert.deepEqual(DESIGN.map((l) => A.loads(l).map((s) => s.id + ' ' + s.name + (s.swept ? ' *' : '')).join(', ')), ['', 'OUT:OUT 灯 *', 'OUT:OUT 收音机', 'OUT:OUT 收音机', 'OUT:OUT 收音机 *', '', '', 'OUT:OUT 收音机', '', '', '']);
+    assert.deepEqual(DESIGN.map((l) => A.loads(l).map((s) => s.id + ' ' + s.name + (s.swept ? ' *' : '')).join(', ')), ['', 'OUT:OUT 灯 *', 'OUT:OUT 收音机', 'OUT:OUT 调谐板', 'OUT:OUT 放大板 *', '', '', 'OUT:OUT 备份板', '', '', '']);
     assert.equal(A.supplies(lvOf('can-3'))[1].id, 'IN:BAT');
   });
   it('at(): the nearest line that was solved, the nearest step that was taken; without a result only its place', () => {

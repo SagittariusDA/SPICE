@@ -60,7 +60,7 @@
       { text: '三块板子，三个老板，同一只复位脚叫了三个名字。先把插口说死。', target: 'block:port', until: 'next' },
       { text: '给复位脚定一个名字，只能用英文字母。点这里，再挑一个。', target: 'cell:port.0.n', until: 'work:named' },
       { text: 'GO 接的是灯，信号往外送：把方向改成 out。', target: 'cell:port.3.m', until: 'work:out' },
-      { text: '暗号是四位数：CODE 和 KEY 都改成 4 根线。', target: 'cell:port.1.w', until: 'work:wide' },
+      { text: '暗号是四位二进制数：CODE 和 KEY 都改成 4 根线。', target: 'cell:port.1.w', until: 'work:wide' },
       { text: '接地会的板子上，复位按钮叫 CLR。把它填进来。', target: 'cell:port.0.b2', until: 'work:club0' },
       { text: '其余的照着接：天线 RX 是听来的暗号，拨码开关 ID 是自家的。', target: 'cell:port.1.b2', until: 'work:club' },
       { text: '电池铺的脚写着“重来”“喊话”“自家”“绿灯”，照样接上。', target: 'cell:port.0.b3', until: 'work:store' },

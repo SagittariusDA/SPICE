@@ -4,8 +4,10 @@
 'use strict';
 const fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
+const { pointer } = require('./fixtures/board-driver.js');
 const PAGE = require('node:url').pathToFileURL(process.env.SPICE_DIST || path.join(__dirname, '..', 'dist', 'SPICE-MVP.html')).href + '?unlockall=1';
-const SHOTS = process.argv[2] && process.argv[2] !== '-' ? process.argv[2] : null, ONLY = (process.argv[3] || '1,1s1,1s2,2,2s1,2s2,3,3s1,3s2,4,4s1,4s2,5s1,5s2,5').split(',').map(x => x.includes('s') ? x : Number(x)), VIEWS = (process.argv[4] || 'desk,phone').split(',');
+const OPT = require('./fixtures/stage-sizes.js').views;
+const SHOTS = process.argv[2] && process.argv[2] !== '-' ? process.argv[2] : null, ONLY = (process.argv[3] || '1,1s1,1s2,2,2s1,2s2,3,3s1,3s2,4,4s1,4s2,5s1,5s2,5').split(',').map(x => x.includes('s') ? x : Number(x)), VIEWS = process.argv[4] ? process.argv[4].split(',') : Object.keys(OPT);
 if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
 let ok = 0, bad = 0;
 const check = (c, m) => { if (c) ok++; else { bad++; console.log('FAIL ' + m); } return !!c; };
@@ -33,12 +35,11 @@ const WAY = {
   4: [...times(2, 'w0+'), 'w1+', 'w2-', ...times(3, 'w3-')],
   5: ['job:clamp', 'last', 'job:bank', 'last', 'job:hosp', 'last', 'job:patch', 'last', 'job:inv', 'last', 'job:clock', 'last', 'job:sw', 'last', 'job:unlock', 'last', 'job:books', 'up', 'tab:right', 'right:total', 'right:total', 'right:homes', 'right:hours', 'right:screen'],
 };
-const OPT = { desk: { viewport: { width: 1440, height: 900 } }, phone: { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true } };
 
 (async () => {
   const browser = await chromium.launch();
   for (const view of VIEWS) {
-    const touch = view === 'phone', ctx = await browser.newContext(OPT[view]), page = await ctx.newPage(), errs = [];
+    const touch = !!OPT[view].hasTouch, ctx = await browser.newContext(OPT[view]), page = await ctx.newPage(), errs = [];
     page.on('pageerror', e => errs.push(String(e))); page.on('console', m => { if (/error|warning/.test(m.type())) errs.push(m.text()); });
     const shot = (name) => SHOTS && page.screenshot({ path: path.join(SHOTS, name + '-' + view + '.png') });
     const state = () => page.evaluate(() => SPICE.UI.debug.state());
@@ -76,25 +77,89 @@ const OPT = { desk: { viewport: { width: 1440, height: 900 } }, phone: { viewpor
       });
       check(!r.length, view + ' ' + what + ': ' + r.slice(0, 6).join(' | '));
     };
-    const run = async (sel) => { await press(T('run'), 'run'); await page.waitForSelector(sel, { timeout: 4000 }); };
+    const run = async (sel, id) => {
+      const t0 = Date.now();
+      await press(T('run'), 'run');
+      if (id === 'mod-3' || id === 'mod-5') {
+        await page.waitForSelector('.stage-kernel [data-now="won"]', { timeout: 2000 });
+        const at = Date.now();
+        check(!await page.$(T('result-pass')), view + ' ' + id + ': the picture comes before the verdict');
+        await shot(id + '-4-lit');
+        await page.waitForSelector(sel, { timeout: 2000 });
+        check(Date.now() - at >= 280, view + ' ' + id + ': the lit picture stays in view');
+      } else await page.waitForSelector(sel, { timeout: 4000 });
+      check(Date.now() - t0 < 2000, view + ' ' + (id || 'failure') + ': verdict took ' + (Date.now() - t0) + ' ms');
+    };
+    const guide = async (id, k) => {
+      await page.waitForFunction(k => SPICE.UI.debug.state().tutorial?.index === k, k, { timeout: 3000 });
+      await page.waitForTimeout(400);
+      const q = await page.evaluate(() => {
+        const t = SPICE.UI.debug.state().tutorial, r = SPICE.UI.debug.targetRect(t.target), b = document.querySelector('[data-testid=tutorial]').getBoundingClientRect();
+        const f = document.querySelector('[data-testid=fail-message]:not([hidden])')?.getBoundingClientRect();
+        const free = a => b.left >= a.right || b.right <= a.left || b.top >= a.bottom || b.bottom <= a.top;
+        return { name: t.target, r, ok: !!r && r.x >= 0 && r.y >= 0 && r.x+r.w <= innerWidth + 1 && r.y+r.h <= innerHeight + 1 &&
+          free({left:r.x, right:r.x+r.w, top:r.y, bottom:r.y+r.h}) && (!f || free(f)) };
+      });
+      check(q.ok, view + ' ' + id + ' guide ' + k + ' needs a visible target and verdict ' + JSON.stringify(q));
+      await shot(id + '-guide-' + (k+1));
+    };
+    const advance = async () => { await press(T('tutorial-next'), 'advance'); await page.waitForTimeout(280); };
+    // Drawing by touch and by tapping the corners must leave identical work. Try the drag in reverse.
+    const draw = async () => {
+      await item('add:fill', 'draw');
+      const canvas = page.locator('.stage-kernel [data-id=px]');
+      await canvas.scrollIntoViewIfNeeded();
+      const b = await canvas.boundingBox(), dot = (x,y) => ({ x:b.x+(x+.5)*b.width/16, y:b.y+(y+.5)*b.height/20 });
+      const hand = await pointer(page, touch);
+      await hand.drag(dot(11,18), dot(4,4));
+      const shape = () => page.evaluate(() => SPICE.UI.debug.getCircuit().work.ops[1]);
+      const op = await shape();
+      check(op && op.x === 4 && op.y === 4 && op.w === 8 && op.h === 15, view + ' mod-3: drag from corner to corner ' + JSON.stringify(op));
+      await shot('mod-3-drag');
+      await press(T('undo'), 'undo the drag');
+      check(JSON.stringify(op) !== JSON.stringify(await shape()), view + ' mod-3: undo the drag in one step');
+      await item('px:4:4', 'first corner'); await item('px:11:18', 'second corner');
+      check(JSON.stringify(op) === JSON.stringify(await shape()), view + ' mod-3: the two corners match the drag');
+    };
 
     await page.goto(PAGE);
     check(await page.evaluate(() => SPICE.STORY.nextTier === null && SPICE.MAIN_LEVELS[SPICE.MAIN_LEVELS.length - 1].id === 'mod-5'), view + ': the main line ends with mod-5, no tier is to come');
     for (const n of ONLY) {
       const id = 'mod-' + n, what = id;
-      await page.evaluate(([id, t]) => SPICE.UI.debug.gotoLevel(id, { tutorial: t }), [id, n === 1]); await page.waitForTimeout(250);
-      if (n === 1) { check(await page.isVisible(T('tutorial')), view + ' mod-1: the guide'); await shot(id + '-0-guide'); }
+      await page.evaluate(id => SPICE.UI.debug.gotoLevel(id, { tutorial: true }), id); await page.waitForTimeout(250);
+      if (typeof n === 'number') await guide(id, 0);
+      else check(!(await state()).tutorial, view + ' ' + id + ': practice opens ready for play');
+      if (n === 3 || n === 4) { await advance(); await guide(id, 1); await advance(); }
       await looks(id + ' start'); await shot(id + '-1-start');
       await run(T('fail-message')); check((await page.textContent(T('fail-message'))).trim().length > 8, view + ' ' + id + ': the first run says what went wrong'); await page.waitForTimeout(120);
       await looks(id + ' after a run that failed'); await shot(id + '-2-failed');
+      if (n === 2 || n === 5) {
+        await guide(id, 1);
+        if (n === 2) {
+          await item('prev', id); await item('next', id); await item('edit', id);
+        }
+        await advance(); await guide(id, 2);
+        if (n === 5) {
+          await item('job:hosp', id);
+          check(await page.locator('.m-patch .need').count() === 3, view + ': hospital dependencies lit');
+          check(await page.locator('.m-patch .c-er.bad').count() === 1, view + ': hospital failure still visible');
+        }
+        await advance(); await guide(id, 3);
+        if (n === 5 && await page.$('.stage-kernel [data-id="tab:right"]')) {
+          await item('tab:right', id); await guide(id, 3);
+          await advance(); await item('tab:list', id);
+        } else await advance();
+      }
+      if (n !== 1 && await page.isVisible(T('fail-close'))) await press(T('fail-close'), id + ' close verdict');
+      if (n === 3) await draw();
       let k = 0;
-      for (const step of WAY[n]) {
-        if (step[0] === '>') { await page.waitForTimeout(650); const i = (await state()).tutorial; check(i && i.index === +step.slice(1), view + ' mod-1: the guide stands at ' + step + ', got ' + JSON.stringify(i && i.index)); await shot(id + '-3-bubble' + step.slice(1)); continue; }
+      for (const step of (n === 3 ? WAY[n].slice(3) : WAY[n])) {
+        if (step[0] === '>') { await guide(id, +step.slice(1)); continue; }
         if (step === 'tab:right' && !(await page.$('.stage-kernel [data-id="tab:right"]'))) continue;   // a tab only where the two halves do not fit side by side
         if (!(await item(step, what))) { await shot(id + '-X-' + (++k)); }
       }
       await looks(id + ' answered'); await shot(id + '-4-answer');
-      await run(T('result-pass')); await page.waitForTimeout(250); await shot(id + '-5-result');
+      await run(T('result-pass'), id); await page.waitForTimeout(250); await shot(id + '-5-result');
       const s = (await state()).save.done[id], card = await page.textContent('.res-card');
       check(s && s.stars === 3, view + ' ' + id + ': three stars, got ' + JSON.stringify(s)); check(/测试通过/.test(card) && !/电路通过/.test(card), view + ' ' + id + ': the card says 测试通过');
     }
@@ -102,14 +167,31 @@ const OPT = { desk: { viewport: { width: 1440, height: 900 } }, phone: { viewpor
     if (ONLY.includes(5)) {
       const talk = await page.evaluate(() => { const l = SPICE.LEVELS.find(x => x.id === 'mod-5'), s = SPICE.STORY; return l.dialogueAfter.concat((s.tierOutro || {}).mod || [], s.epilogue).map(x => x.text); });
       await press(T('next'), 'finish'); await page.waitForSelector(T('dialogue'), { timeout: 5000 }); await page.waitForTimeout(500); await shot('end-1-talk');
-      const heard = []; let quiet = 0;
+      const heard = []; let rooftop = false;
       for (let i = 0; i < 400 && !(await page.$(T('end-card'))); i++) {
-        const t = await page.evaluate(() => { const s = SPICE.UI.debug.state().dialogue; return s ? JSON.stringify(s) : ''; }); if (t && heard[heard.length - 1] !== t) heard.push(t);
-        const b = await page.$(T('dialogue-next')); if (b) { await (touch ? b.tap({ timeout: 800 }) : b.click({ timeout: 800 })).catch(() => {}); } else quiet++;
-        await page.waitForTimeout(25); if (i === 60) await shot('end-2-later');
+        const current = await page.evaluate(() => {
+          const d = SPICE.UI.debug.state().dialogue;
+          return d && !d.typing && {
+            text: document.querySelector('.dlg-text').textContent,
+            end: d.total === SPICE.STORY.epilogue.length,
+            skyline: !!document.querySelector('.illustrated .scene-art[data-artwork=skyline]'),
+          };
+        });
+        if (current) {
+          if (current.end) {
+            check(current.skyline, view + ': the rooftop scene shows the skyline at line ' + heard.length);
+            if (!rooftop) { await page.waitForTimeout(350); await shot('end-2-rooftop'); rooftop = true; }
+          }
+          heard.push(current.text);
+        }
+        const b = await page.$(T('dialogue-next'));
+        if (b) await (touch ? b.tap({ timeout: 1200 }) : b.click({ timeout: 1200 }));
+        await page.waitForTimeout(40);
       }
       check(await page.$(T('end-card')), view + ': the end card stands after the epilogue'); await page.waitForTimeout(400); await shot('end-3-card');
-      check(heard.length >= talk.length, view + ': every line was shown (' + heard.length + ' of ' + talk.length + ')');
+      const clean = text => text.replace(/\s/g, '');
+      check(rooftop && heard.length === talk.length && talk.every((t,i) => clean(heard[i]) === clean(t)),
+        view + ': every closing line in order (' + heard.length + ' of ' + talk.length + ')');
       const st = await state(); check(st.save.seen.epilogue === true, view + ': the epilogue is marked as seen');
       const end = await page.textContent('.end-card'); check(!/敬请期待|未完/.test(end), view + ': the end card promises no more tiers'); console.log(view + ' end card: ' + end.replace(/\s+/g, ' ').slice(0, 260));
       await press(T('end-levels'), 'end card'); await page.waitForTimeout(500); check((await state()).screen === 'select', view + ': back at the levels');

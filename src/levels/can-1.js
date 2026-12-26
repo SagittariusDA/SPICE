@@ -18,7 +18,7 @@
   SPICE._levelDefs.push(level({
     id: 'can-1', tier: 'can', num: 1,
     title: '分压器',
-    goal: '电池 BAT 从 0 升到 9 V，OUT 始终是它的三分之一：9 V 时正好给 3 V 的灯用。',
+    goal: '电池 BAT 从 0 升到 9 V，OUT 始终是它的三分之一：9 V 时正好 3 V。',
     mode: 'analog', rails: 'gnd',
     inputs: ['BAT'], outputs: ['OUT'], palette: ['R'],
     sources: { BAT: { dc: 9 } }, analysis: an,

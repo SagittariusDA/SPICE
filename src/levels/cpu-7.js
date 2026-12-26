@@ -35,7 +35,10 @@
       '相等时，刚减完的 R0 已经是 0，要报的是 R1。正差直接再减，负差要先恢复 R0，再从 R1 里减掉它。',
       '先减再判零，用副本的最高位判断差的正负。负差分支做一次 ADD 和一次 SUB。两数相等时输出 R1，再读下一对。'
     ],
-    tutorial: [],
+    tutorial: [
+      { text: 'AND 逐位做与运算。想单看哪一位，就让另一个数只有那一位是 1。', target: 'card:AND', until: 'next' },
+      { text: 'OR 逐位做或运算。和 AND 一样，结果全是 0 时，Z 才会亮。', target: 'card:OR', until: 'next' },
+    ],
   }));
 
   if (typeof module !== 'undefined' && module.exports) module.exports = SPICE;

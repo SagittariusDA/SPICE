@@ -277,7 +277,8 @@ async function k(browser) {
       // every level with numbers on the board (the fixture's and, once the tier is in the game, all of its levels)
       const grouped = await dbg(page, () => SPICE.LEVELS.filter(l => l.sequence || (Array.isArray(l.groups) && l.groups.length)).map(l => l.id));
       const seq = await dbg(page, () => SPICE.LEVELS.filter(l => l.sequence).map(l => l.id));
-      check(seq.length === 7, 'the seven sequence levels are in the game', seq);
+      check(seq.filter(id => id.startsWith('seq-')).length === 21 && ['cpu-2', 'cpu-3', 'cpu-4'].every(id =>
+        [id, id + 's1', id + 's2'].every(k => seq.includes(k))), 'all timing and sequential CPU boards include their exercises', seq);
       const ids = Object.keys(FIX.ids).map(ID).concat(grouped).filter((id, i, a) => a.indexOf(id) === i);
       for (const id of ids) {
         await goto(page, id);
@@ -328,7 +329,9 @@ async function k(browser) {
           check(!f.bad.length, id + ' (' + view + '): ' + f.n + ' bracket(s) clear of everything', f.bad.slice(0, 8));
           if (seq.includes(id)) {
             const io = await ioClear(page);
-            check(!io.bad.length && io.clocks === (/^seq-[12]$/.test(id) ? 0 : 1), id + ' (' + view + '): switches, ' + io.clocks + ' clock button, lamps and names clear of each other and 20 units from the reference\'s parts', io);
+            // The latch family and the two-microphone selector have no edge input.
+            const expectedClocks = /^seq-[12](?:s[12])?$/.test(id) || id === 'cpu-3s1' ? 0 : 1;
+            check(!io.bad.length && io.clocks === expectedClocks, id + ' (' + view + '): switches, ' + io.clocks + ' clock button, lamps and names clear of each other and 20 units from the reference\'s parts', io);
             if (view === 'whole board') { const under = await underChips(page); check(!under.length, id + ' (whole board): nothing of the finished circuit lies under the goal or the values line', under); }
           }
           if (view !== 'whole board' || !size.touch) check(JSON.stringify(f.moved) === JSON.stringify(sol), id + ': the reference circuit\'s parts stay where the level put them', [f.moved, sol].map(x => x.slice(0, 4)));
@@ -567,7 +570,7 @@ async function z(browser) {
     const { ctx, page, problems } = await open(browser, PHONE);
     try {
       section('z phone 390×844: which empty boards open in the close-up');
-      const ids = await dbg(page, () => SPICE.LEVELS.map(l => [l.id, l.tier]));
+      const ids = await dbg(page, () => SPICE.LEVELS.filter(l => !SPICE.Stage.is(l)).map(l => [l.id, l.tier]));
       const whole = [], close = [], bad = [];
       for (const [id, tier] of ids) {
         await goto(page, id);
@@ -575,7 +578,7 @@ async function z(browser) {
         const px = f.units * v.fit;
         const want = px < 22;
         if (v.focused !== want || v.dense !== want) bad.push([id, 'pitch ' + px.toFixed(1) + ' px in the whole view', v]);
-        if (['alu', 'seq'].indexOf(tier) < 0 && (v.focused || Math.abs(v.scale - v.fit) > 1e-6)) bad.push([id, 'a level outside tiers 4 and 5 is not shown whole', v]);
+        if (['alu', 'seq', 'cpu'].indexOf(tier) < 0 && (v.focused || Math.abs(v.scale - v.fit) > 1e-6)) bad.push([id, 'a level outside ALU, timing and CPU is not shown whole', v]);
         if (v.focused) {
           close.push(id);
           if (f.units * v.scale < 22 - 1e-6) bad.push([id, 'close-up, and still under 22 px', f.units * v.scale]);
@@ -585,9 +588,9 @@ async function z(browser) {
         } else whole.push(id);
       }
       check(!bad.length, 'an empty board opens in the close-up exactly when its switches or lamps would be under 22 px apart in the whole view; tiers 1–3 and tier 6 are shown whole', bad.slice(0, 6));
-      check(close.length >= 8 && close.includes('alu-1') && close.includes('alu-7') && close.every(id => /^(alu|seq)-/.test(id)), 'the close-up boards are boards of tiers 4 and 5 with banks (' + close.join(', ') + ')', close);
+      check(close.length >= 8 && close.includes('alu-1') && close.includes('alu-7') && close.every(id => /^(?:(alu|seq)-|cpu-(?:1(?:s[12])?|[34])$)/.test(id)), 'only dense ALU, timing and CPU boards start in close-up (' + close.join(', ') + ')', close);
       check(JSON.stringify(close.filter(id => /^seq-/.test(id))) === '["seq-4","seq-5","seq-6","seq-7"]', 'v1.5: of tier 5 the four levels with 4-bit numbers open in the close-up, seq-1 … seq-3 whole', close);
-      check(whole.includes('gate-1') && whole.includes('add-3') && whole.includes('mos-5') && whole.filter(id => /^can-/.test(id)).length === 6, 'gate-1, add-3, mos-5 and the six boards in volts are among the ' + whole.length + ' boards shown whole', whole);
+      check(whole.includes('gate-1') && whole.includes('add-3') && whole.includes('mos-5') && whole.filter(id => /^(can|spi)-/.test(id)).length === 33, 'gate-1, add-3, mos-5 and all 33 analog boards are among the ' + whole.length + ' boards shown whole', whole);
       console.log('  close-up from the start: ' + close.join(', '));
 
       // the close-up is the editor's own view: 「适配」 shows the whole board, a cleared board comes back to the close-up

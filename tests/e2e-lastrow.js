@@ -155,7 +155,11 @@ async function open(browser, w, h, touch, flags, label, save) {
 
 // the reference circuit on the board, run, the result card up
 async function pass(page, id, tag) {
-  await dbg(page, id => { const L = SPICE.LEVELS.find(l => l.id === id); SPICE.UI.debug.setCircuit(L.solution); SPICE.UI.debug.run(); }, id);
+  await dbg(page, id => {
+    const l = SPICE.LEVELS.find(l => l.id === id);
+    SPICE.UI.debug.setCircuit(l.mode === 'stage' ? SPICE.Stage.circuitOf(l.solution) : l.solution);
+    SPICE.UI.debug.run();
+  }, id);
   const up = await waitFor(page, () => SPICE.UI.debug.state().result && !!document.querySelector('.res-card'), null, 10000);
   await sleep(250);
   return check(up, tag + ': the reference circuit passes and the result card shows');

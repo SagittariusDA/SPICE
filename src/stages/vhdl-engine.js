@@ -51,6 +51,12 @@
     if (level.task === 'books') return CHANNEL.concat(inner(4));
     return work.port.map((p, i) => ({ id: ROLES[i], name: p.n || 'UNNAMED', w: p.w, m: p.m })).concat(inner(3));
   }
+  /** What a name of vhdl-4 stands for, in a word or two: the small print under a choice and in the port table ('' for a name that needs none). */
+  const NOTES = {
+    alm: () => T('pic.alarm'), who: () => T('pic.who'), k1: () => T('pic.key', { n: 1 }), k2: () => T('pic.key', { n: 2 }), ev: () => T('note.ev'), other: () => T('note.other'), mine: () => T('note.mine'), red: () => T('note.red'),
+    BOOK1: () => T('book.1'), BOOK2: () => T('book.2'), RED1: () => T('note.lamp', { side: T('side.1') }), RED2: () => T('note.lamp', { side: T('side.2') }),
+  };
+  const noteOf = (id) => (NOTES[id] ? NOTES[id]() : '');
   const isConst = (r) => /^['"]/.test(r);
   const sigOf = (sigs, r) => (isConst(r) ? { id: r, name: r, w: r.length - 2, m: 'const' } : sigs.find((s) => s.id === r));
   const nameOf = (sigs, r) => sigOf(sigs, r).name;
@@ -364,7 +370,7 @@
       return { cells: [i ? word(signals(level, work)[i].name) : slot('n', c.n || T('name.ask')), slot('m', c.m), slot('w', T('wires', { n: c.w }))]
         .concat(level.boards.map((b, k) => slot('b' + (k + 1), showPin(pinOf(level, k, c['b' + (k + 1)]))))) };
     }
-    if (level.task === 'books' && block === 'port') return { cells: [word(PINS[i].name), word(T('wires', { n: PINS[i].w })), slot('u1', c.u1 || none()), slot('u2', c.u2 || none())] };
+    if (level.task === 'books' && block === 'port') return { cells: [Object.assign(word(PINS[i].name), { note: noteOf(PINS[i].id) }), word(T('wires', { n: PINS[i].w })), slot('u1', c.u1 || none()), slot('u2', c.u2 || none())] };
     if (c.f === 'state') {
       const to = (t) => (t == null ? none() : letter(block, t));
       return { cells: [word(letter(block, i)), slot('v', String(c.v)), slot('c1', ifSay(c.c1)), slot('t1', to(c.t1)), slot('c2', ifSay(c.c2)), slot('t2', to(c.t2))] };
@@ -382,11 +388,16 @@
     if (level.task === 'states') return [T('head.state'), T('head.power'), T('head.if'), T('head.go'), T('head.elsif'), T('head.go')];
     return null;
   }
-  /** Everything between the picture and the strip: [{ id, kind: 'table' | 'code', title, heads, rows: [{ cells: [{ s, t }], code }], add: [{ f, t, note }], full }] */
+  /** The small print beside a heading: how two arrows of a state are read (a table has no room for it in its rows), how long one round of mishaps is. */
+  const captionOf = (level, work, id) => (level.task === 'states' ? T('block.rule') : id === 'acts' && work.acts.length ? T('block.round', { n: work.acts.reduce((n, a) => n + (a.n || 1), 0) }) : '');
+  /** Everything between the picture and the strip: [{ id, kind: 'table' | 'code', title, caption, heads, rows: [{ cells: [{ s, t, note }], code, note }], add: [{ f, t, note }], full }].
+   *  note: what a card does, in a sentence; the view shows it in the card that is chosen. */
   function blocks(level, work) {
+    const tip = (f) => T('card.' + f + '.tip');
     return BLOCKS[level.task].map((b) => ({
-      id: b.id, kind: b.kind, title: T('block.' + level.task + '.' + b.id), heads: headsOf(level, b.id), rows: work[b.id].map((c, i) => rowOf(level, work, b.id, i)),
-      add: (b.add || []).map((f) => ({ f, t: T('card.' + f), note: T('card.' + f + '.tip') })), full: b.max != null && work[b.id].length >= b.max ? T('block.full', { n: b.max }) : '',
+      id: b.id, kind: b.kind, title: T('block.' + level.task + '.' + b.id), caption: captionOf(level, work, b.id), heads: headsOf(level, b.id),
+      rows: work[b.id].map((c, i) => Object.assign(rowOf(level, work, b.id, i), b.kind === 'code' ? { note: tip(c.f) } : null)),
+      add: (b.add || []).map((f) => ({ f, t: T('card.' + f), note: tip(f) })), full: b.max != null && work[b.id].length >= b.max ? T('block.full', { n: b.max }) : '',
     }));
   }
   /** The words of a card that can be exchanged, with what they mean. */
@@ -407,7 +418,7 @@
       if (s === 'm') return pick(['in', 'out', 'buffer']);
       if (s === 'w') return pick([1, 2, 4, 8].map((n) => ({ v: n, t: T('wires', { n }) })));
       if (/^b/.test(s)) return pick(level.boards[+s[1] - 1].pins.map((p) => ({ v: p.n, t: p.t || p.n, note: p.what })));
-      return pick(NETS.filter((n) => n.w === PINS[at.row].w).map((n) => n.id));
+      return pick(NETS.filter((n) => n.w === PINS[at.row].w).map((n) => ({ v: n.id, t: n.id, note: noteOf(n.id) })));
     }
     if (c.f === 'state') {
       const mine = at.block, there = other(mine), nil = { v: null, t: none() };
@@ -417,7 +428,7 @@
     }
     if (s === 'n') return count(1, 20);
     if (s === 'on' || s === 'must') return pick(Object.keys(s === 'on' ? ON : MUST).map((k) => ({ v: k, t: T(s + '.' + k) })));
-    const sigs = signals(level, work), list = (f) => sigs.filter(f).map((x) => ({ v: x.id, t: x.name })), lit = (l) => l.map((x) => ({ v: x, t: x }));
+    const sigs = signals(level, work), list = (f) => sigs.filter(f).map((x) => ({ v: x.id, t: x.name, note: noteOf(x.id) })), lit = (l) => l.map((x) => ({ v: x, t: x }));
     if (s === 'op') return pick(Object.keys(OPS));
     if (s === 'c') return pick(['=', '/=']);
     if (s === 'a' && c.f === 'when') return pick(list(() => true));
@@ -688,7 +699,7 @@
   const DOC = {
     socket: (level) => [HEAD + 'entity NOSYNC is                     -- 防同步板：对外的插口\n  port (\n', PORTS, '  );\nend NOSYNC;\n\narchitecture INSIDE of NOSYNC is     -- 里面怎么做\n  signal S1, S2, S3 : std_logic;\nbegin\n', BODY, 'end INSIDE;\n']
       .concat(...level.boards.map((b, k) => [boardHead(b), plug(k + 1), '  );\nend BOARD;\n'])),
-    states: () => [HEAD + 'entity LAMP is\n  port (\n    CLK   : in  std_logic;\n    NEAR  : in  std_logic;               -- 巡逻机：1 来了，0 没来\n    POWER : out integer range 0 to 6     -- 电网看到的耗电\n  );\nend LAMP;\n\narchitecture TWO_MACHINES of LAMP is\n',
+    states: () => [HEAD + 'entity LAMP is\n  port (\n    CLK   : in  std_logic;\n    NEAR  : in  std_logic;               -- 巡逻机：1 在，0 不在\n    POWER : out integer range 0 to 6     -- 电网看到的耗电\n  );\nend LAMP;\n\narchitecture TWO_MACHINES of LAMP is\n',
       TYPES, '  signal A : STATE_A := A0;\n  signal B : STATE_B := B0;\n  signal PA, PB : integer range 0 to 3;\nbegin\n'].concat(machine('A'), machine('B'), [levels('A'), levels('B'), '  POWER <= PA + PB;\nend TWO_MACHINES;\n']),
     bench: (level) => [HEAD + 'entity BENCH is                      -- 测试台：没有脚，自己就是全部\nend BENCH;\n\narchitecture TEST of BENCH is\n'
       + '  constant KEY : std_logic_vector(7 downto 0) := x"A5";   -- 好暗号\n  signal CLK, RST, DOOR : std_logic := \'0\';\n  signal LINK : std_logic := \'1\';\n  signal CODE : std_logic_vector(7 downto 0) := x"00";\n  signal CNT  : integer range 0 to 15;\n  signal BEATS : integer := 0;\n'
@@ -971,7 +982,13 @@
   // ------------------------------------------------------------------ the frame
   const STARS = { socket: ['lines', 'delay'], states: ['states', 'arrows'], bench: ['cards', 'beats'], books: ['lines', 'late'] };
   const stars = (level) => STARS[level.task].map((k, i) => { const limit = level.par[i ? 'speed' : 'size']; return { label: T('star.' + k, { n: limit }), limit, name: T('star.' + k + '.name') }; });
-  const DONE = {   // what the tutorial of vhdl-1 waits for
+  /** vhdl-2: 乙机 alone draws 0, 0, 1 and starts again, whatever the patrol and 甲机 do. */
+  function hums(work) {
+    let s = 0;
+    const beat = (v) => { const at = s; s = go(work, 'B', at, 0, 0); return work.B[at].v === v && [0, 1].every((near) => work.A.every((a, i) => go(work, 'B', at, near, i) === s)); };
+    return [0, 0, 1].every(beat) && s === 0;
+  }
+  const DONE = {   // what the guides of vhdl-1 and vhdl-2 wait for
     named: (l, w) => !!w.port[0].n && LEGAL(w.port[0].n),
     out: (l, w) => w.port[3].m !== 'in',
     wide: (l, w) => w.port[1].w === 4 && w.port[2].w === 4,
@@ -979,12 +996,19 @@
     club: (l, w) => ROLES.every((r, i) => { const p = pinOf(l, 1, w.port[i].b2); return p && p.r === r; }),
     store: (l, w) => ROLES.every((r, i) => { const p = pinOf(l, 2, w.port[i].b3); return p && p.r === r; }),
     card: (l, w) => w.body.length > 0,
+    three: (l, w) => w.B.length >= 3,
+    burst: (l, w) => (w.B.length >= 3 && w.B[2].v === 1) || hums(w),
+    ring: (l, w) => hums(w),
   };
   /** The cells such a step is about, and the first of them that is not right yet: { block, row, slot } or null. The bubble's ring goes there. */
-  const CELLS = { named: [[0, 'n']], out: [[3, 'm']], wide: [[1, 'w'], [2, 'w']], club0: [[0, 'b2']], club: [[1, 'b2'], [2, 'b2'], [3, 'b2']], store: [[0, 'b3'], [1, 'b3'], [2, 'b3'], [3, 'b3']] };
+  const CELLS = {
+    named: [[0, 'n']], out: [[3, 'm']], wide: [[1, 'w'], [2, 'w']], club0: [[0, 'b2']], club: [[1, 'b2'], [2, 'b2'], [3, 'b2']], store: [[0, 'b3'], [1, 'b3'], [2, 'b3'], [3, 'b3']],
+    burst: [[2, 'v']], ring: [[0, 'c1'], [1, 'c1'], [2, 'c1'], [0, 't1'], [1, 't1'], [2, 't1'], [0, 'v'], [1, 'v'], [2, 'v']],
+  };
   function todo(level, work, name) {
-    const c = (CELLS[name] || []).find(([row, s]) => (s === 'n' ? !DONE.named(level, work) : s === 'm' ? !DONE.out(level, work) : work.port[row][s] !== level.solution.port[row][s]));
-    return c ? { block: 'port', row: c[0], slot: c[1] } : null;
+    const block = level.task === 'states' ? 'B' : 'port', want = level.solution[block];
+    const c = (CELLS[name] || []).find(([row, s]) => (s === 'n' ? !DONE.named(level, work) : s === 'm' ? !DONE.out(level, work) : work[block][row] && work[block][row][s] !== want[row][s]));
+    return c ? { block, row: c[0], slot: c[1] } : null;
   }
   const engine = {
     empty: (level) => clone(level.start),

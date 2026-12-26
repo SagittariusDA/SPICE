@@ -142,16 +142,17 @@
 .lv-title h1 { letter-spacing:.04em; }
 /* Later titles reach eleven characters. A second line keeps the original names readable on small phones. */
 @media (max-width:480px) {
+  .lv-title h1 { white-space:normal; text-wrap:balance; overflow-wrap:anywhere; }
   .lv.stage .lv-title h1, .lv.bus .lv-title h1 {
     font-size:clamp(14px,4vw,17px); letter-spacing:normal; line-height:1.2;
-    white-space:normal; text-wrap:balance; overflow-wrap:anywhere;
   }
 }
-/* Keep the client and seven-character Act II titles beside the 44px back button. */
-@media (max-width:359px) {
+/* Keep side-level numbers and the client clear of the three corner buttons. */
+@media (max-width:389px) {
   .lv-head { padding-left:2px; gap:4px; }
   .lv-head > .btn-ghost { flex:0 0 44px; min-width:44px; padding-inline:0; }
-  .lv-title h1 { font-size:16px; letter-spacing:normal; }
+  .lv-title h1 { font-size:clamp(16px,4.6vw,17px); letter-spacing:normal; }
+  .lv-title .crumb .crumb-no { font-family:var(--font-ui); white-space:normal; word-break:keep-all; text-wrap:balance; }
 }
 .panel { border-color:#294563; box-shadow:0 5px 22px #02091742; }
 .panel-h { color:#f1f8ff; }

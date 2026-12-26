@@ -1,6 +1,6 @@
 /* Tier 12, the stage 'kernel' (docs/DESIGN-v22-mod.md §2.3): places and sizes come from kernel-engine.js, here is one rule for each word of an
-   item's `c`. The dark lab board, cards like the parts of the other tiers, amber for what is chosen, green and red for a run. */
-.stage-kernel { overflow:hidden auto; --k-on:#5df2a0; --k-kernel:#8aa4bd; --k-want:#2f8f72; --k-wrong:#ff5a6e; --k-off:#0a1626; --k-off3:#0d1b2f; --k-off2:#122238;
+   item's `c`. The dark lab board, cards like the parts of the other tiers, cyan for what is chosen, green and red for a run. */
+.stage-host.stage-kernel { overflow:hidden auto; overscroll-behavior:contain; --k-on:#5df2a0; --k-kernel:#8aa4bd; --k-want:#2f8f72; --k-wrong:#ff5a6e; --k-off:#0a1626; --k-off3:#0d1b2f; --k-off2:#122238;
   --k-seat:#6fb1ff; --k-ad:#d191ff; --k-vent:#4fdcc6; --k-card:linear-gradient(180deg,#16294c,#101f3c); --k-ease:.12s ease-out; }
 .k-page { position:relative; isolation:isolate; width:100%; min-height:100%; overflow:hidden;
   background:radial-gradient(#3a5a8638 1px,transparent 1.4px) 0 0/22px 22px,radial-gradient(120% 70% at 50% 0,#143058b3,transparent 70%); }
@@ -26,17 +26,19 @@
 
 /* ---- the words that every machine uses */
 .k-box.btn { background:linear-gradient(180deg,#1b4468,#153353); border-color:#3b6a92; }
-.k-box.btn.on { background:linear-gradient(180deg,#4a3a1b,#35291a); }
-.k-box.danger { background:linear-gradient(180deg,#4b2034,#381a2a); border-color:#8a3d55; color:#ffb3c0; }
+.k-box.btn.on { background:linear-gradient(180deg,#144459,#0d2b45); }
+.k-box.danger { background:#0a152b; border-color:#c4405c; color:#ff9db0; }                       /* taking something away: an outline, as in every tier */
+.k-box.turn .k-pic { transform:rotate(90deg); } .k-box.btn:is([data-id=next],[data-id=down],[data-id=last])[data-how=beside] { flex-direction:row-reverse; }   /* ‹ back, on › */
 .k-box.off { opacity:.38; cursor:default; }
 .k-box.slot { border-style:dashed; background:#0a152b66; } .k-box.slot sup { opacity:.6; }
-.k-box.tab { background:#0c1a34; } .k-box.tab.on { background:linear-gradient(180deg,#1f4066,#142b4a); } .k-box.tab.on::after { content:''; position:absolute; left:18%; right:18%; bottom:4px; height:3px; border-radius:2px; background:var(--amber); }
+.k-box.tab { background:#0c1a34; } .k-box.tab.on { background:linear-gradient(180deg,#1f4066,#142b4a); } .k-box.tab.on::after { content:''; position:absolute; left:18%; right:18%; bottom:4px; height:3px; border-radius:2px; background:var(--cyan); }
 .k-box.good { border-color:var(--good); box-shadow:inset 0 0 0 1px var(--good),0 0 14px #3dff9a33; }
 .k-box.bad { border-color:var(--bad); box-shadow:inset 0 0 0 1px var(--bad),0 0 16px #ff4d6d4d; }
-.k-box.on { border-color:var(--amber); box-shadow:inset 0 0 0 1px var(--amber),0 0 16px #ffc06038; }
+.k-box.on { border-color:var(--cyan); box-shadow:inset 0 0 0 1px var(--cyan),0 0 16px #53eaff38; }
 .k-box.on.bad { border-color:var(--bad); box-shadow:inset 0 0 0 1px var(--bad),0 0 16px #ff4d6d4d; }
 .k-box.later { opacity:.45; } .k-text.dim { opacity:.5; }
 .k-text.head b, .k-text.title b, .k-text.label b { color:#c3d3ec; font-weight:500; } .k-text.head { gap:5px; } .k-text.head .k-pic { color:inherit; }
+.k-text.title.said b { color:var(--text); font-weight:600; }
 .k-text.title, .k-text.name, .k-text.label { justify-content:flex-start; text-align:left; } .k-text.title .k-w, .k-text.name .k-w, .k-text.label .k-w { align-items:flex-start; }
 .k-text.tick, .k-text.num, .k-text.value b, .k-box.link b, .k-box.spare b, .k-text.head small { font-family:var(--font-mono); font-variant-numeric:tabular-nums; }
 .k-text.note .k-w { white-space:normal; } .k-text.note b { font-weight:500; color:#c3d3ec; text-wrap:balance; }
@@ -46,9 +48,9 @@
 /* ---- mod-1: doors, rooms, rights */
 .k-page .seat { --k-who:var(--k-seat); } .k-page .ad { --k-who:var(--k-ad); } .k-page .vent { --k-who:var(--k-vent); }
 .k-text.head.seat, .k-text.head.ad, .k-text.head.vent { color:var(--k-who); } .k-text.head.seat b, .k-text.head.ad b, .k-text.head.vent b { color:var(--k-who); font-weight:700; }
-.k-box.cell { border-bottom:3px solid var(--k-who); } .k-box.cell .k-pic { color:var(--k-who); } .k-box.cell.on { border-color:var(--amber); } .k-box.cell.good { border-color:var(--good); } .k-box.cell.bad { border-color:var(--bad); }
+.k-box.cell { border-bottom:3px solid var(--k-who); } .k-box.cell .k-pic { color:var(--k-who); } .k-box.cell.on { border-color:var(--cyan); } .k-box.cell.good { border-color:var(--good); } .k-box.cell.bad { border-color:var(--bad); }
 .k-box.cell.shut { background:#0a152b; border-color:#2a3d5e; border-bottom-color:color-mix(in srgb,var(--k-who) 45%,transparent); } .k-box.cell.shut b, .k-box.cell.shut .k-pic { color:#7f92b3; }
-.k-box.cell.shut.on { border-color:var(--amber); } .k-box.cell.shut.good { border-color:var(--good); } .k-box.cell.shut.bad { border-color:var(--bad); }
+.k-box.cell.shut.on { border-color:var(--cyan); } .k-box.cell.shut.good { border-color:var(--good); } .k-box.cell.shut.bad { border-color:var(--bad); }
 .k-box.cell.ro small { color:#8fd4ff; } .k-box.cell.rw small { color:#ffce8a; }
 .k-box.room.free { background:#0c1830; } .k-box.room.free .k-pic { color:#6f86ab; } .k-box.room.full .k-pic { color:var(--cyan); }
 .k-box.room.kernel { background:repeating-linear-gradient(-45deg,#1d1a35 0 8px,#17142b 8px 16px); opacity:.62; } .k-box.room.kernel .k-pic { color:var(--magenta); }
@@ -65,12 +67,13 @@
 .k-box.lamp.dark b { color:#8496b6; } .k-box.lamp.dark .k-pic { color:#4f6589; } .k-box.lamp.lit b { color:#a5f0ff; } .k-box.lamp.lit .k-pic { color:var(--cyan); filter:drop-shadow(0 0 6px #53eaff80); }
 .k-box.lamp.lit { border-color:#2c517c; }
 .k-box.lamp.IF.dark { border-color:#8a3d55; } .k-box.lamp.IF.dark b, .k-box.lamp.IF.dark .k-pic { color:#ff9db0; }
-.k-box.lock .k-pic { color:#6f86ab; } .k-box.lock.on { background:linear-gradient(180deg,#4b3818,#33280f); } .k-box.lock.on .k-pic, .k-box.lock.on small { color:var(--amber); } .k-box.lock.bad .k-pic, .k-box.lock.bad small { color:#ff8fa1; }
+.k-box.lock .k-pic { color:#6f86ab; } .k-box.lock.on:not(.bad) { border-color:#bb8c42; box-shadow:none; background:linear-gradient(180deg,#4b3818,#33280f); } .k-box.lock.on .k-pic, .k-box.lock.on small { color:var(--amber); } .k-box.lock.bad .k-pic, .k-box.lock.bad small { color:#ff8fa1; }
 .k-wires .read { stroke:var(--cyan); stroke-width:3; opacity:.75; }
-.m-gate .k-box.card { border-left:3px solid var(--cyan); } .m-gate .k-box.card.on { border-left-color:var(--amber); } .m-gate .k-box.card.good { border-left-color:var(--good); } .m-gate .k-box.card.bad { border-left-color:var(--bad); }
+.m-gate .k-box.card { border-left:3px solid var(--cyan); } .m-gate .k-box.card.on { border-left-color:var(--cyan); } .m-gate .k-box.card.good { border-left-color:var(--good); } .m-gate .k-box.card.bad { border-left-color:var(--bad); }
 
 /* ---- mod-3: the dot screen, commands */
-.k-bits { cursor:crosshair; touch-action:manipulation; border-radius:6px; box-shadow:0 0 0 3px #1b2f4e,0 0 0 4px #37537a,0 0 26px #3dff9a1f; }
+.k-bits { cursor:crosshair; touch-action:none; user-select:none; -webkit-user-select:none; border-radius:6px; box-shadow:0 0 0 3px #1b2f4e,0 0 0 4px #37537a,0 0 26px #3dff9a1f; }
+.k-bits.move { cursor:move; }
 .k-mark { border:2px solid var(--amber); border-radius:3px; pointer-events:none; box-shadow:0 0 0 1px #0008,0 0 10px #ffc06055; transition:left var(--k-ease),top var(--k-ease),width var(--k-ease),height var(--k-ease); }
 .k-mark.clear { border-color:#ff9db0; } .k-mark.from { border-style:dashed; } .k-mark.to { border-color:var(--cyan); } .k-mark:not(.on) { opacity:.75; }
 .k-mark .k-w { position:absolute; right:0; top:0; padding:0 4px; border-radius:0 0 0 4px; background:#0a1428e6; font-size:12px; line-height:1.35; } .k-mark.from b { color:var(--amber); } .k-mark.to b { color:var(--cyan); } .k-mark.to .k-w { top:auto; bottom:0; border-radius:4px 0 0; }
@@ -108,15 +111,19 @@
 /* ---- the table of tests */
 .k-table { width:100%; border-collapse:collapse; font-size:13px; line-height:1.4; } .k-table th { padding:6px 4px; text-align:left; font-weight:600; font-size:12px; color:var(--muted); border-bottom:1px solid var(--line); }
 .k-table td { padding:6px 4px; border-bottom:1px solid #22305a80; vertical-align:top; } .k-table .mark { width:20px; text-align:right; font-weight:700; }
-.k-table.three td:first-child { white-space:nowrap; } .k-table td { font-variant-numeric:tabular-nums; }
-.k-table .good td:last-child, .k-table:not(.three) .good td:nth-child(2) { color:var(--good); } .k-table .bad td { color:#ff8fa1; } .k-table .first { background:#ff4d6d26; box-shadow:inset 3px 0 0 var(--bad); }
+.k-table td:first-child { overflow-wrap:anywhere; } .k-table td { font-variant-numeric:tabular-nums; }
+.k-table .good td:last-child { color:var(--good); } .k-table .bad td { color:#ff8fa1; } .k-table .first { background:#ff4d6d26; box-shadow:inset 3px 0 0 var(--bad); }
 .k-table .go { cursor:pointer; } .k-table .go:focus-visible { outline:2px solid var(--cyan); outline-offset:-2px; } @media (hover:hover) { .k-table .go:hover { background:#39e6ff14; } } @media (pointer:coarse) { .k-table .go td { padding-block:12px; } }
 
 /* ---- the frame's red card: at the foot of this stage and flat, so that it hides as little as it can of what it speaks of */
 .canvas-wrap:has(.stage-kernel) > .fail-msg { bottom:6px; } .canvas-wrap:has(.stage-kernel) > .fail-msg.compact.at-top { bottom:auto; }
-.canvas-wrap:has(.stage-kernel) > .fail-msg:not(.compact) { align-items:center; gap:8px; padding:7px 4px 7px 12px; } .canvas-wrap:has(.stage-kernel) > .fail-msg:not(.compact) .tg { display:none; }
+.canvas-wrap:has(.stage-kernel) > .fail-msg:not(.compact) { align-items:center; gap:8px; padding:7px 4px 7px 12px; }
 .canvas-wrap:has(.stage-kernel) > .fail-msg:not(.compact) .t { font-size:14px; } .canvas-wrap:has(.stage-kernel) > .fail-msg:not(.compact) .d { margin-top:0; line-height:1.45; }
 
 @media (max-width:760px) { .stage-kernel small { font-size:12px; }
   .canvas-wrap:has(.stage-kernel) > .fail-msg:not(.compact) .t, .canvas-wrap:has(.stage-kernel) > .fail-msg:not(.compact) .d { display:inline; } .canvas-wrap:has(.stage-kernel) > .fail-msg:not(.compact) .t { margin-right:8px; } }
 @media (prefers-reduced-motion:reduce) { .k-page *, .k-page::before, .k-page::after { animation:none !important; transition:none !important; } }
+
+/* Dashed amber marks a prerequisite. Red continues to mark the missed deadline. */
+.m-patch .k-box.card.need { outline:2px dashed var(--amber); outline-offset:-4px; }
+.m-patch .k-box.card.on.bad { outline:2px solid var(--cyan); outline-offset:-5px; }

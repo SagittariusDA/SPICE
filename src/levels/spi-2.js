@@ -21,7 +21,7 @@
     mode: 'analog', rails: 'gnd',
     inputs: ['AC'], outputs: ['OUT'], palette: ['R', 'D', 'C'],
     sources: { AC: { sin: [0, 9, 100e3] } }, analysis: an, plot: { min: -10, max: 10, also: ['AC'] },
-    loadName: '收音机', loads: [{ type: 'R', id: 'RLOAD', a: 'OUT', b: '0', value: 1000 }],
+    loadName: '备份板', loads: [{ type: 'R', id: 'RLOAD', a: 'OUT', b: '0', value: 1000 }],
     layout: ioLayout(['AC'], [300], ['OUT'], [300]),
     values: { R: series(E6, 100, 10e3), C: series(E6, 1e-9, 1e-6) }, defaults: { R: 1e3, C: 10e-9 },
     tests: wave(an, 'OUT', (t) => (t >= 2.9e-6 ? [7, 8.5] : null)),
@@ -36,8 +36,8 @@
     ],
     hints: [
       '线圈一会儿正，一会儿负。先用一只二极管，只放正的那一半过来。可是两个波峰之间没人供电，OUT 又掉到 0。',
-      '波峰过去以后，得有人接着给收音机供电：电容在波峰存下电，低谷时放出来。它要接在二极管后面，跨在 OUT 和 GND 之间。',
-      '电容掉的电压 = 电流 × 时间 ÷ C。收音机吃 8 mA 左右，两个波峰隔 10 µs，OUT 最多只能掉 1.2 V：C 至少要多大？太大也费电。',
+      '波峰过去以后，得有人接着给备份板供电：电容在波峰存下电，低谷时放出来。它要接在二极管后面，跨在 OUT 和 GND 之间。',
+      '电容掉的电压 = 电流 × 时间 ÷ C。备份板吃 8 mA 左右，两个波峰隔 10 µs，OUT 最多只能掉 1.2 V：C 至少要多大？太大也费电。',
       '二极管的 A 接 AC，K 接 OUT。OUT 和地之间接一只 68 nF 的电容。波峰过去以后，电容会接着给负载供电。',
     ]
   }));

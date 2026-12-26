@@ -54,10 +54,9 @@
     groups: [{ name: 'D', bits: D }, { name: 'Q', bits: Q }],
     palette: ['REG4', 'ADD4', 'HA', 'XOR', 'NOT', 'AND', 'OR', 'MUX'],
     layout: Object.assign(ioLayout(ins, [130, 170, 210, 250, 370, 480], outs, [170, 270, 370, 470]), { VDD: { x: 700, y: 60 }, GND: { x: 880, y: 560 } }),
-    // load 0 and count 1, 2, 3, 4 (D already says 6 at the last one: it must not matter), load 6 and count 7, 8 (the
-    // long carry), load 3, load 15 and count over to 0, 1. The loads tell every two bits apart (tests/seq-steps.test.js)
-    tests: steps(ins, outs, [{}, { LD: 1 }].concat(tick, { LD: 0 }, tick, tick, tick, { D: 6 }, tick, { LD: 1 }, tick,
-      { LD: 0 }, tick, tick, { LD: 1, D: 3 }, tick, { D: 15 }, tick, { LD: 0 }, tick, { CLK: 1 }), counter, { D: D }),
+    // Start at the sentry's 13 and count 14, 15, 0, 1. Then 6 → 7 → 8, 3 → 4 and 10 → 11 exercise carries and loading.
+    tests: steps(ins, outs, [{}, { D: 13, LD: 1 }].concat(tick, { LD: 0 }, tick, tick, tick, tick, { LD: 1, D: 6 }, tick,
+      { LD: 0 }, tick, tick, { LD: 1, D: 3 }, tick, { LD: 0 }, tick, { LD: 1, D: 10 }, tick, { LD: 0 }, { CLK: 1 }), counter, { D: D }),
     solution: circuit([reg].concat(plus1, mux), ok),
     wrong: [
       { why: '最高位没接进位：7 加 1 得不到 8',

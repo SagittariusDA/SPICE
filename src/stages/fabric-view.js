@@ -117,7 +117,7 @@
       const wide = w >= WIDE; mark(box, { wide });
       if (!geo || geo.wide !== wide) { (wide ? tree : row).append(...lines.map((x) => x.b)); row.hidden = wide; }
       const W = tree.clientWidth, H = tree.clientHeight; if (geo && geo.W === W && geo.H === H && geo.wide === wide) return;
-      const G = wide ? 122 : 0, cw = (W - G) / half, ch = wide ? 88 : Math.max(50, Math.min(62, H * 0.158)), mid = H / 2, core = wide ? 84 : 54, b = (mid - ch - core / 2) / (depth - 1);
+      const G = wide ? 122 : 0, cw = (W - G) / half, ch = wide ? Math.max(62, Math.min(88, H * 0.205)) : Math.max(50, Math.min(62, H * 0.158)), mid = H / 2, core = wide ? 84 : 54, b = (mid - ch - core / 2) / (depth - 1);
       const mw = wide ? 50 : 36, mh = Math.max(12, Math.min(wide ? 26 : 19, b - 11)), k = mw * 0.18, xc = G + (W - G) / 2, x0 = xc + (wide ? 26 : 18), y0 = wide ? 13 : 9;
       const yc = (l) => ch + (depth - 1 - l + 0.5) * b, down = (i, l) => i >> (l - 1), Y = (low, y) => (low ? H - y : y);
       const xOf = (l, i) => { const n = 1 << (l - 1); return G + ((i % n) + 0.5) * half / n * cw; }, yOut = (l) => (l === depth ? ch : yc(l) + mh / 2);
@@ -133,6 +133,7 @@
       }
       const xy = x0 + mh + (wide ? 54 : 32), ry = wide ? 17 : 12;
       geo.wires[0] = [s('path', { class: 'w', d: 'M' + r1(x0 + mh) + ' ' + r1(mid) + 'H' + r1(xy - ry) })]; wires.append(geo.wires[0][0]);
+      let buttonY = mid;
       for (let l = 0; l < depth; l++) {
         geo.mux[l] = Array.from({ length: 1 << l }, (_, i) => {
           let pts, from, to;
@@ -146,8 +147,10 @@
         });
         // the line of the layer: from its button or tag through the selectors, round the edge and back through those of the lower half
         const xs = wide ? 104 : 22, right = W - 4 - (depth - 1 - l) * (wide ? 9 : 5), y = l ? yc(l) : mid;
-        geo.sel[l] = s('path', { class: 'sel', d: l ? bend([[xs, y], [right, y], [right, H - y], [xOf(l, (1 << l) / 2), H - y]], 6) : 'M' + xs + ' ' + r1(y) + 'H' + r1(x0) }); back.append(geo.sel[l]);
-        if (wide) Object.assign(lines[l].b.style, { left: '0px', top: r1(y - 23) + 'px' }); else { lines[l].b.style.left = lines[l].b.style.top = ''; const tx = s('text', { x: 12, y: r1(y + 4.5) }), g = s('g', { class: 'tag' }, s('rect', { x: 2, y: r1(y - 9), width: 20, height: 18, rx: 4 }), tx); front.append(g); geo.tags[l] = { g, tx }; }
+        buttonY = wide && l ? Math.min(y, buttonY - 48) : y;
+        const stem = buttonY === y ? [[xs, y]] : [[xs, buttonY], [112, buttonY], [112, y]];
+        geo.sel[l] = s('path', { class: 'sel', d: l ? bend([...stem, [right, y], [right, H - y], [xOf(l, (1 << l) / 2), H - y]], 6) : 'M' + xs + ' ' + r1(y) + 'H' + r1(x0) }); back.append(geo.sel[l]);
+        if (wide) Object.assign(lines[l].b.style, { left: '0px', top: r1(buttonY - 23) + 'px' }); else { lines[l].b.style.left = lines[l].b.style.top = ''; const tx = s('text', { x: 12, y: r1(y + 4.5) }), g = s('g', { class: 'tag' }, s('rect', { x: 2, y: r1(y - 9), width: 20, height: 18, rx: 4 }), tx); front.append(g); geo.tags[l] = { g, tx }; }
       }
       const yl = s('text', { class: 'y', x: r1(xy + ry + 8), y: r1(mid + (wide ? 6.5 : 5.5)) }), lamp = s('circle', { class: 'lamp', cx: r1(xy), cy: r1(mid), r: ry }), glow = s('circle', { class: 'glow', cx: r1(xy), cy: r1(mid), r: ry * 1.9 });
       geo.Y = { yl, lamp, glow };
@@ -158,9 +161,11 @@
     // ---------------------------------------------------------------- … and how it stands now
     function paint() {
       const pic = sh.pic, p = E.probe(level, work, pic, sh.probe), val = [];
+      const crosses = L.cells.filter(c => c.bad[pic]).length;
+      for (const p of chip.pics) tabs.by[p].classList.toggle('fb-cross', L.cells.some(c => c.bad[p]));
       tabs.show(pic); job.textContent = t('view.job.' + (chip.job ? chip.job + '.' : '') + pic).replace(/ = /g, '\u00a0=\u00a0'); code.textContent = (chip.rules || RULE)[pic] || '';
       state.replaceChildren(...(picked != null ? [h('span', { class: 'on', text: t('view.swapPick', { name: work.lines[picked] }) })]
-        : [h('span', { text: t('view.moved', { n: L.moved }) + ' · ' + t('view.slowest', { n: L.delay }) }), L.bad ? h('span', { class: 'bad', text: '× ' + t('view.crosses', { n: L.bad }) }) : null]).filter(Boolean));
+        : [h('span', { text: t('view.moved', { n: L.moved }) + ' · ' + t('view.slowest', { n: L.delay }) }), crosses ? h('span', { class: 'bad', text: '× ' + t('view.crosses', { n: crosses }) }) : null]).filter(Boolean));
       L.cells.forEach((c, i) => {
         const e = cells[i], v = c.stuck != null ? c.stuck : c[pic], cross = c.bad[pic], m = marks[pic + i];
         mark(e.b, { one: v, burnt: c.stuck != null, cross, here: i === p.cell, ok: m === 'ok', no: m === 'no' });
@@ -206,8 +211,18 @@
         if (k === 'line') { const r = lines.map((e) => e.b.getBoundingClientRect()), x = Math.min(...r.map((q) => q.left)), y = Math.min(...r.map((q) => q.top)); return { x, y, w: Math.max(...r.map((q) => q.right)) - x, h: Math.max(...r.map((q) => q.bottom)) - y }; }   // all four: two of them are to be tapped
         if (k === 'cell') return cells[+a] ? cells[+a].b : null;
         if (k === 'pic') return tabs.by[a] || null;
-        if (k === 'fill') return sh.pic !== a ? tabs.by[a] || null : tree;
+        if (k === 'fill') {
+          if (sh.pic !== a) return tabs.by[a] || null;
+          if (!geo || geo.wide) return tree;
+          // Two rows of switches flank the diagram. Keep the guide in the gap, clear of both rows.
+          const first = cells[0].b.getBoundingClientRect(), last = cells[7].b.getBoundingClientRect();
+          return { x: first.left, y: first.top, w: last.right - first.left, h: first.height };
+        }
         return null;
+      },
+      guideRoom(step) {
+        if (!geo || geo.wide || !/^fill:/.test(step.target)) return null;
+        return { ban: cells.slice(8).map(c => c.b).concat(tabs.el), soft: [], goal: 2, side: 0.3, own: 1 };
       },
       resize: again,
       destroy() { run = null; off(); delete sh.show; delete sh.open; },
@@ -394,7 +409,11 @@
         const [k, a] = String(name).split(':');
         if (k === 'slice') return cols[+a + 1] ? cols[+a + 1].b : null;
         if (k === 'counter') return cols[0].b;
-        if (k === 'pins') return cols[cols.length - 1].b;
+        if (k === 'pins') {
+          if (pic !== 'night') return tabs.by.night;
+          if (sel !== IO) return cols[cols.length - 1].b.querySelector('.hd');
+          return pop ? pop.querySelector('.fb-pop') : pins[0].b;
+        }
         if (k === 'pic') return tabs.by[a] || null;
         return { meter: state, strip, probe }[k] || null;
       },

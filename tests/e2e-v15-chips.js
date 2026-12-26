@@ -143,13 +143,13 @@ async function r(browser) {
   section('r  the sequential engine in the built page');
   const { ctx, page, problems } = await open(browser, DESK);
   try {
-    const res = await dbg(page, () => SPICE.LEVELS.filter(l => l.sequence).map(l => {
+    const res = await dbg(page, () => SPICE.LEVELS.filter(l => l.tier === 'seq' && l.sequence).map(l => {
       const t0 = performance.now();
       let r = null;
       for (let k = 0; k < 20; k++) r = SPICE.runLevel(l, l.solution);
       return { id: l.id, passed: r.passed, stars: r.stars, rows: r.rows.length, steps: r.rows.every((x, k) => x.step === k && !!x.state), ms: (performance.now() - t0) / 20 };
     }));
-    check(res.length === 7, 'the page has the seven sequence levels', res.map(x => x.id));
+    check(res.length === 21, 'seven sequence levels with two exercises each', res.map(x => x.id));
     res.forEach(x => {
       check(x.passed && x.stars === 3 && x.steps, x.id + ': the reference passes with three stars; every row has step and state', x);
       check(x.ms < 2, x.id + ': a run takes ' + x.ms.toFixed(2) + ' ms in the page (mean of 20)', x.ms);

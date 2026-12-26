@@ -3,7 +3,7 @@
   "format": "spice-i18n-source",
   "version": 1,
   "lang": "zh-CN",
-  "part": "10/18",
+  "part": "10/19",
   "strings": {
     "story.tier.adder.outro.1#e44701": { "zh": "我拿咱们那台小机器数了。电池箱这格 11，那格也是 11。加一块儿，110。", "where": "层级「半加器」收尾 第 1/15 句", "who": "小伏" },
     "story.tier.adder.outro.2#334d57": { "zh": "六节。这回只有一个数。", "where": "层级「半加器」收尾 第 2/15 句", "who": "Δ" },

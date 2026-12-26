@@ -101,7 +101,7 @@ function textCheck(lv) {
 
 /* ---------------------------------------------------------------- helpers */
 const outsOf = (r) => JSON.stringify(r.rows.map((x) => x.actual));
-const starsOf = (m, par) => { const le = (a, b) => b == null || (a != null && a <= b); return !le(m.cost, par.cost) ? 1 : !le(m.delay, par.delay) ? 2 : 3; };
+const starsOf = (m, par) => { const le = (a, b) => b == null || (a != null && a <= b); return 1 + Number(le(m.cost, par.cost)) + Number(le(m.delay, par.delay)); };
 const pinsOf = (t) => ({ ins: LIB[t].pins.filter((p) => p.dir === 'in').map((p) => p.name), outs: LIB[t].pins.filter((p) => p.dir === 'out').map((p) => p.name) });
 const adhoc = (base, tests, extra) => Object.assign({}, base, { id: base.id + '~t', palette: null, tests }, extra || {});
 const ms = (f) => { const t = []; for (let k = 0; k < 3; k++) { const t0 = process.hrtime.bigint(); f(); t.push(Number(process.hrtime.bigint() - t0) / 1e6); } return t.sort((a, b) => a - b)[1]; };

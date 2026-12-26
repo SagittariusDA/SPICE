@@ -183,10 +183,11 @@ module.exports = function build(SPICE) {
     const ins = D4.concat(['LD', 'CLK']), outs = Q4;
     const model = { init: () => null, step: (q, p, c) => (rise(p, c, 'CLK') && c.LD ? num(D4.map((n) => c[n])) : q), out: (q) => outNum(Q4, q) };
     const G = { D: D4 };
-    // the numbers stored (5, 9, 10, 5) and held flip every bit both ways and tell every two bits apart: no wire of the
-    // reference may be missing or crossed (the first list, 5 9 6 15 0, let 8 such circuits pass)
-    const script = [{}, { D: 5, LD: 1 }, ...pulse('CLK'), { D: 9 }, { LD: 0 }, ...pulse('CLK'), { LD: 1 }, { CLK: 1 }, { D: 14 }, { LD: 0 }, { CLK: 0 },
-      { D: 10 }, { CLK: 1 }, { LD: 1 }, { CLK: 0 }, ...pulse('CLK'), { D: 9, LD: 0 }, ...pulse('CLK'), { D: 5, LD: 1 }, ...pulse('CLK')];
+    // Store 11 (1011) while the next question brings 5. Change D and LD while CLK is high: no extra edge.
+    // Store 5, then 13, then 4. The held and loaded values distinguish the four data wires.
+    const script = [{}, { D: 11, LD: 1 }, ...pulse('CLK'), { D: 5 }, { LD: 0 }, ...pulse('CLK'),
+      { LD: 1 }, { CLK: 1 }, { D: 10 }, { LD: 0 }, { CLK: 0 }, { D: 13 }, { CLK: 1 }, { LD: 1 }, { CLK: 0 }, ...pulse('CLK'),
+      { D: 2, LD: 0 }, ...pulse('CLK'), { D: 4, LD: 1 }, ...pulse('CLK')];
     // 140 units a row (the lamps too): a MUX is 108 tall and a dropped part keeps 20 units from the others. The first
     // MUX 8 units lower: clear of the goal in a 1024×600 window; dropped there it lands on the grid, at 100
     const dff = [0, 1, 2, 3].map((i) => comp('X' + (i + 1), 'DFF', 640, 100 + 140 * i));
@@ -243,10 +244,9 @@ module.exports = function build(SPICE) {
       out: (q) => outNum(Q4, q),
     };
     const G = { D: D4 };
-    // load 0, count to 4, load 6 and count to 8 (the long carry), load 3, load 15 and count to 1. The first list spent two
-    // unchecked steps on 「unknown + 1」 and loaded only 0, 6 and 15: ten circuits with crossed load wires passed
-    const script = [{}, { LD: 1 }, ...pulse('CLK'), { LD: 0 }, ...pulse('CLK'), ...pulse('CLK'), ...pulse('CLK'), { D: 6 }, ...pulse('CLK'), { LD: 1 }, ...pulse('CLK'),
-      { LD: 0 }, ...pulse('CLK'), ...pulse('CLK'), { LD: 1, D: 3 }, ...pulse('CLK'), { D: 15 }, ...pulse('CLK'), { LD: 0 }, ...pulse('CLK'), { CLK: 1 }];
+    // Start at the sentry's 13 and count 14, 15, 0, 1. Then 6 → 7 → 8, 3 → 4 and 10 → 11 exercise carries and loading.
+    const script = [{}, { D: 13, LD: 1 }, ...pulse('CLK'), { LD: 0 }, ...pulse('CLK'), ...pulse('CLK'), ...pulse('CLK'), ...pulse('CLK'), { LD: 1, D: 6 }, ...pulse('CLK'),
+      { LD: 0 }, ...pulse('CLK'), ...pulse('CLK'), { LD: 1, D: 3 }, ...pulse('CLK'), { LD: 0 }, ...pulse('CLK'), { LD: 1, D: 10 }, ...pulse('CLK'), { LD: 0 }, { CLK: 1 }];
     // REG4 (LD = VDD) X1; incrementer NOT X2, HA X3, HA X4, XOR X5; load MUX X6..X9 (bit 3..0)
     const parts = [comp('X1', 'REG4', 700, 320), comp('X2', 'NOT', 260, 500), comp('X3', 'HA', 260, 380), comp('X4', 'HA', 260, 240), comp('X5', 'XOR', 260, 100),
       comp('X6', 'MUX', 460, 108), comp('X7', 'MUX', 460, 240), comp('X8', 'MUX', 460, 380), comp('X9', 'MUX', 460, 520)];
@@ -297,12 +297,11 @@ module.exports = function build(SPICE) {
       out: (w, c) => outNum(DO, w[c.A]),
     };
     const G = { DI: DI };
-    // write 5 into word 0 and 6 into word 1, read both; an edge with WE = 0, WE rising while CLK is 1, A changing while
-    // CLK is 1: nothing may be written; then 3, 9, 10, 5 in turn. (The first list began with word 1, 16 steps before word
-    // 0 was read, and let 42 circuits with one wrong wire pass, also LD0 = 非A and clocks gated with A)
-    const script = [{}, { DI: 5, WE: 1 }, ...pulse('CLK'), { A: 1, DI: 6 }, ...pulse('CLK'), { A: 0, WE: 0 }, { DI: 3 }, { CLK: 1 }, { WE: 1 }, { CLK: 0 },
-      { CLK: 1 }, { A: 1 }, { CLK: 0 }, { DI: 9 }, ...pulse('CLK'), { A: 0 }, { DI: 10 }, ...pulse('CLK'), { A: 1 }, { DI: 5 }, ...pulse('CLK'),
-      { WE: 0, DI: 14 }, ...pulse('CLK'), { A: 0 }];
+    // Day shift 2, night shift 4. Neither WE nor A changing while CLK is high may cause a write.
+    // The later writes distinguish each bit of each word, including cross-wires between the two banks.
+    const script = [{}, { DI: 2, WE: 1 }, ...pulse('CLK'), { A: 1, DI: 4 }, ...pulse('CLK'), { A: 0, WE: 0 }, { DI: 9 }, { CLK: 1 }, { WE: 1 }, { CLK: 0 },
+      { CLK: 1 }, { A: 1 }, { CLK: 0 }, { DI: 10 }, ...pulse('CLK'), { A: 0, DI: 7 }, ...pulse('CLK'), { A: 1, DI: 3 }, ...pulse('CLK'), { DI: 8 }, ...pulse('CLK'),
+      { WE: 0, DI: 1 }, ...pulse('CLK'), { A: 0 }];
     // word 0 X1, word 1 X2; LD logic NOT X3, AND X4 (word 0), AND X5 (word 1); read MUX X6..X9 (bit 3..0)
     const parts = [comp('X1', 'REG4', 460, 180), comp('X2', 'REG4', 460, 460), comp('X3', 'NOT', 240, 160), comp('X4', 'AND', 240, 280), comp('X5', 'AND', 240, 440),
       comp('X6', 'MUX', 720, 108), comp('X7', 'MUX', 720, 240), comp('X8', 'MUX', 720, 380), comp('X9', 'MUX', 720, 520)];
@@ -357,12 +356,11 @@ module.exports = function build(SPICE) {
       out: (q) => Object.assign(outNum(Q4, q), { Z: q == null ? null : q === 0 ? 1 : 0 }),
     };
     const G = { F: ['F1', 'F0'], B: B4 };
-    // load 2, + 3, + 3, − 8 = 0 (Z), 或 6, 与 13, keep, load with EN still 1 (LD first), load, 1 − 14 (borrow), load.
-    // ACC is 8, 4 and 1 alone at some step, so every wire of the zero detector counts. (The first list let 80 circuits with
-    // one wrong wire pass, three of the four zero-detector wires among them, and never had LD = EN = 1)
-    const script = [{}, { LD: 1, B: 2 }, ...pulse('CLK'), { LD: 0, EN: 1, F: 2, B: 3 }, ...pulse('CLK'), ...pulse('CLK'), { F: 3, B: 8 }, ...pulse('CLK'),
-      { F: 1, B: 6 }, ...pulse('CLK'), { F: 0, B: 13 }, ...pulse('CLK'), { EN: 0, F: 1, B: 2 }, ...pulse('CLK'), { LD: 1, EN: 1, F: 2, B: 13 }, ...pulse('CLK'), { B: 1 }, ...pulse('CLK'),
-      { LD: 0, F: 3, B: 14 }, ...pulse('CLK'), { LD: 1, F: 2, B: 6 }, { CLK: 1 }];
+    // 7 − 2, pause, − 4 leaves 1. Subtract the last one to light Z. Then test load priority, borrow,
+    // overflow and both logic operations. The one-hot results 1, 4, 2 and 8 exercise each bit of the zero detector.
+    const script = [{ LD: 1, B: 7 }, ...pulse('CLK'), { LD: 0, EN: 1, F: 3, B: 2 }, ...pulse('CLK'), { EN: 0 }, ...pulse('CLK'), { EN: 1, B: 4 }, ...pulse('CLK'), { B: 1 }, ...pulse('CLK'),
+      { LD: 1, B: 4 }, ...pulse('CLK'), { LD: 0, B: 6 }, ...pulse('CLK'), { F: 2, B: 4 }, ...pulse('CLK'), { LD: 1, EN: 0, B: 10 }, ...pulse('CLK'),
+      { LD: 0, EN: 1, F: 0, B: 13 }, ...pulse('CLK'), { F: 1, B: 7 }, { CLK: 1 }];
     // ALU4 X1, REG4 X2, load MUX X3..X6 (bit 3..0), OR X7 (REG4.LD), zero detector OR X8, OR X9, NOR X10
     const parts = [comp('X1', 'ALU4', 260, 320), comp('X2', 'REG4', 640, 220), comp('X3', 'MUX', 460, 108), comp('X4', 'MUX', 460, 240), comp('X5', 'MUX', 460, 380), comp('X6', 'MUX', 460, 520),
       comp('X7', 'OR', 640, 400), comp('X8', 'OR', 780, 400), comp('X9', 'OR', 780, 500), comp('X10', 'NOR', 640, 520)];
@@ -376,7 +374,7 @@ module.exports = function build(SPICE) {
     const ref = w.concat(['IN:CLK.P-X2.CLK'], ldOr, zero);
     MAIN.push(level({
       id: 'seq-7', num: 7, title: '累加器',
-      goal: 'CLK 从 0 变 1 时：LD=1 装入 B；否则 EN=1 按 F 算 ACC 和 B，结果存回 ACC；LD、EN 都是 0 就不变。ACC 为 0 时 Z 亮。',
+      goal: 'CLK 从 0 变 1 时，LD=1 优先装入 B，否则 EN=1 就按 F 算 ACC 和 B，写回 ACC。两者为 0 时保持。ACC 为 0，Z 亮。',
       inputs: ins, outputs: outs, clocks: ['CLK'],
       groups: [{ name: 'F', bits: ['F1', 'F0'], labels: { 0: '与', 1: '或', 2: '加', 3: '减' } }, { name: 'B', bits: B4 }, { name: 'ACC', bits: Q4 }],
       palette: ['ALU4', 'REG4', 'MUX', 'OR', 'NOR', 'NOT'],

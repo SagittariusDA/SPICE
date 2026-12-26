@@ -26,7 +26,7 @@
     return e;
   }
   const svg = (d) => '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + d + '"/></svg>';
-  const ICON = { reset: svg('M6 5v14M19 6l-9 6 9 6z'), step: svg('M6 6l9 6-9 6zM19 5v14'), play: svg('M4 6l8 6-8 6zM12 6l8 6-8 6z'), pause: svg('M8 5v14M16 5v14'), up: svg('M12 19V5M6 11l6-6 6 6'), down: svg('M12 5v14M6 13l6 6 6-6'), bin: svg('M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13'), aim: svg('M12 3v4M12 17v4M3 12h4M17 12h4M12 8a4 4 0 100 8 4 4 0 000-8') };
+  const ICON = { reset: svg('M6 5v14M19 6l-9 6 9 6z'), step: svg('M6 6l9 6-9 6zM19 5v14'), play: svg('M4 6l8 6-8 6zM12 6l8 6-8 6z'), pause: svg('M8 5v14M16 5v14'), up: svg('M12 19V5M6 11l6-6 6 6'), down: svg('M12 5v14M6 13l6 6 6-6'), bin: svg('M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13'), aim: svg('M12 3v4M12 17v4M3 12h4M17 12h4M12 8a4 4 0 100 8 4 4 0 000-8'), fold: svg('M6 9l6 6 6-6') };
   const num = (v) => (typeof v === 'number' ? String(v) : '?');
   // the colour family of an instruction (styles/cpu.css): what it does with the numbers
   const KIND = { NOP: 'no', MOV: 'mv', ADD: 'op', SUB: 'op', AND: 'op', OR: 'op', IN: 'io', OUT: 'io', JZ: 'go', JMP: 'go' };
@@ -215,7 +215,7 @@
    * 3. The board levels (ui.js)
    * ==================================================================== */
 
-  /** ctx: S (the state of ui.js), Sound, redraw() (simulateLive), tutEvent, setInputs(values) */
+  /** ctx: S (the state of ui.js), Sound, redraw() (simulateLive), tutEvent(name): something the guide waits for ('stepped:7') */
   function create(ctx) {
     const { S, Sound } = ctx;
     const is = (lv) => !!(lv && lv.bus), walks = (lv) => is(lv) && !!lv.tapes;
@@ -225,7 +225,7 @@
     // ---- cpu-1: the table of codes. A tap sets OP
     function codes(level) {
       const op = level.groups.find((g) => g.name === 'OP').bits;
-      return el('div', { class: 'pg-sec', testid: 'codes' }, el('div', { class: 'sec-h' }, el('span', { class: 'pad amber' }), t('ui.codes.title')),
+      return P.codes = el('div', { class: 'pg-sec', testid: 'codes' }, el('div', { class: 'sec-h' }, el('span', { class: 'pad amber' }), t('ui.codes.title')),
         el('div', { class: 'pg-codes' }, level.codes.map(([code, name, nick, does], i) => el('button', { type: 'button', class: 'pg-code ' + KIND[name], testid: 'codes-row-' + i, onclick: () => { if (S.running) return; op.forEach((b, k) => { S.inputs[b] = +code[k]; }); Sound.play('toggle'); ctx.redraw(); } }, el('b', { text: code }), el('strong', { text: name }), el('i', { text: nick }), el('span', { text: does })))));
     }
 
@@ -247,12 +247,18 @@
         Sound.play('toggle'); S.ed.setData(data);
       };
       P.bits = Array.from({ length: 12 }, (_, i) => el('button', { type: 'button', class: 'pg-bit', testid: 'rom-bit-' + i, onclick: () => flip(i) }));
+      P.wants = el('span', { class: 'wants', testid: 'rom-wants', text: t('ui.rom.wants', { text: I.show(level.solution.data.XROM[line]) }) });
       P.reads = el('span', { testid: 'rom-reads' });
       P.fields = F.map(() => el('em'));
       P.line = line;
-      return el('div', { class: 'pg-switches', testid: 'rom-switches' }, el('div', { class: 'cap' }, el('strong', { text: t('ui.rom.line', { n: line }) }), P.reads),
+      // on a phone held upright the three rows take half of the board: they fold to the caption, and the caption is the button (cpu.css)
+      P.fold = el('button', { type: 'button', class: 'pg-fold', testid: 'rom-fold', 'aria-label': t('ui.rom.switches', { n: line }), html: ICON.fold, onclick: () => { Sound.play('click'); fold(!P.shut); } });
+      P.switches = el('div', { class: 'pg-switches', testid: 'rom-switches' }, el('div', { class: 'cap' }, el('strong', { text: t('ui.rom.line', { n: line }) }), P.wants, P.reads, P.fold),
         F.map((f, k) => el('div', { class: 'grp' }, el('span', { class: 'n', text: t(f) }), el('div', { class: 'four' }, P.bits.slice(4 * k, 4 * k + 4)), P.fields[k])));
+      fold(true);
+      return P.switches;
     }
+    function fold(shut) { P.shut = shut; P.switches.classList.toggle('shut', shut); P.fold.setAttribute('aria-expanded', String(!shut)); }
     function renderStore() {
       const w = words(), at = S.sim && S.sim.bus && S.sim.bus.inside.XROM ? S.sim.bus.inside.XROM.line : null;
       (P.rom || []).forEach(({ k, row }) => {
@@ -264,7 +270,8 @@
         const x = w[P.line] || 0, said = B.say.fields(x), F = ['ui.rom.op', 'ui.rom.reg', 'ui.rom.num'];
         P.bits.forEach((b, i) => { const v = (x >> (11 - i)) & 1; b.textContent = v; b.classList.toggle('on', !!v); b.setAttribute('aria-pressed', String(!!v)); b.setAttribute('aria-label', t('ui.rom.bitAria', { field: t(F[i >> 2]), k: (i & 3) + 1, v })); });
         const said2 = t('ui.rom.reads', { text: '|' }).split('|');
-        P.reads.replaceChildren(...(x ? [said2[0], el('b', { text: I.show(x) }), said2[1] || ''] : [t('ui.rom.open')]));
+        P.wants.hidden = x === S.level.solution.data.XROM[P.line];   // said until it is done
+        P.reads.replaceChildren(...(x ? [said2[0], el('b', { text: I.show(x) }), said2[1] || ''] : []));
         P.fields.forEach((f, k) => { f.textContent = x ? said[k] : ''; });
       }
     }
@@ -273,11 +280,11 @@
     function sheet(level) {
       P.tapes = tapes(level, { pick: (i) => { if (S.running) return; Sound.play('click'); P.lit = true; P.result = null; P.walk.choose(i); } });
       const w = level.data.XROM;
-      P.lines = w.map((x, k) => el('div', { class: 'pg-pl ' + kindOf(x), testid: 'rom-line-' + k }, el('span', { class: 'no', text: k }), el('b', { text: I.show(x) }), el('span', { class: 'note', text: level.notes[k] })));
+      P.lines = w.map((x, k) => el('div', { class: 'pg-pl ' + kindOf(x), testid: 'rom-line-' + k }, el('span', { class: 'no', text: k }), el('span', { class: 'code', text: I.bits(x).slice(0, 4) }), el('b', { text: I.show(x) }), el('span', { class: 'note', text: level.notes[k] })));
       return el('div', { class: 'truth pg-sheet', testid: 'truth' }, P.tapes.node, el('div', { class: 'pg-sec' }, el('div', { class: 'sec-h' }, el('span', { class: 'pad' }), t('ui.prog.title')), el('div', { class: 'pg-prog' }, P.lines)));
     }
     function bar(level) {
-      const W = P.walk = walker({ level, z: false, sound: (n) => Sound.play(n), moved: () => { if (!P.quiet) { P.lit = true; ctx.redraw(); } } });
+      const W = P.walk = walker({ level, z: false, sound: (n) => Sound.play(n), moved: () => { if (!P.quiet) { P.lit = true; ctx.redraw(); if (P.walk.k) ctx.tutEvent('stepped:' + P.walk.k); } } });
       return el('div', { class: 'pg-foot' }, W.say, el('div', { class: 'pg-bar' }, W.buttons, el('span', { class: 'grow' }), W.regs, W.tapeBox));
     }
     /** The live board of cpu-4: the machine of the player on the chosen tape, at the beat the bar has walked to. An edit keeps the
@@ -335,10 +342,18 @@
       /** A clock button, a switch of cpu-4: they do what the bar does. */
       press(name) { const W = P.walk; W.pause(); if (name === 'CLK') W.step(); else if (name === 'RST') { W.reset(); Sound.play('toggle'); } else { W.choose((S.level.tapes.indexOf(W.tape) + 1) % S.level.tapes.length); Sound.play('toggle'); } },
       pause() { if (P.walk) P.walk.pause(); },
-      /** An element for the guide's target. */
-      target: (name) => (/^rom:/.test(name) && P.bits ? P.bits[0].closest('.pg-switches') : null),
-      /** What 说明 says on the levels of this tier: [{ name, n }], the strings manual.<name>, manual.<name>.1 … n. */
-      manual: (level) => (level && level.tier === 'cpu' ? [{ name: 'bus', n: 3 }, { name: 'asm', n: 6 }] : []),
+      /** An element for the guide's target: 'codes', 'rom:XROM.3' (the switches), 'step' (the whole bar: the bubble keeps off the
+       * sentence it asks the player to read). */
+      target: (name) => (name === 'codes' ? P.codes : name === 'step' ? P.walk && P.walk.stepButton.closest('.pg-foot') : /^rom:/.test(name) ? P.switches : null) || null,
+      /** The guide comes to a step. It opens the folded switches when it asks for them, and folds them when it goes on: the last
+       * wire needs the whole board. In between, and without a guide, the player opens and shuts them. */
+      guide(step) {
+        const on = /^rom:/.test(step.target || '');
+        if (P.switches && on !== !!P.asked) { P.asked = on; fold(!on); }
+      },
+      /** What 说明 says on the levels of this tier: [{ name, n }], the strings manual.<name>, manual.<name>.1 … n. The last line about
+       * the bus speaks of 「按位」, a button of the tables of cpu-1 … cpu-3. */
+      manual: (level) => (level && level.tier === 'cpu' ? [{ name: 'bus', n: is(level) && !level.tapes ? 4 : 3 }, { name: 'asm', n: 6 }] : []),
       /** Is the line filled in as the level wants it? ('data:XROM.3') */
       filled(what) { const m = /^data:(\w+)\.(\d+)$/.exec(what); if (!m) return null; const want = ((S.level.solution.data || {})[m[1]] || [])[+m[2]], c = S.circuit && S.circuit.data; return want !== undefined && !!c && ((c[m[1]] || [])[+m[2]] || 0) === want; },
       get walk() { return P.walk || null; },

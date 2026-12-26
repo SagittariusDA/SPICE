@@ -6,7 +6,7 @@
 // Plain node script like tests/e2e.js: exits non-zero when any check fails, 2 when a part does not exist. Every press is
 // a real pointer: the mouse at 1440×900, one finger on the phones (tests/fixtures/board-driver.js). Each part takes less
 // than two minutes by itself:
-//   layout    thirteen screen sizes, six levels: nothing overlaps, nothing is cut, the board as large as it can be, the
+//   layout    sixteen screen sizes, six levels: nothing overlaps, nothing is cut, the board as large as it can be, the
 //             goal beside the parts, fingers find their buttons
 //   task      the 任务 panel: goal, star lines with 「现在」, the sheet; the built-in brief and its fallback; the dot on its tab
 //   strip     the value strip: a new part, − and ＋, held down, the slider, keys, sound; parts without a value; the sheet
@@ -213,10 +213,10 @@ const flaws = (touch) => {
   }
   return { bad: Array.from(new Set(bad)), board: Math.round(size), sheet: ['paper-strip', 'paper'].map((x) => q('[data-testid=' + x + ']')).filter(seen).map((e) => r(e).h).map(Math.round)[0] || 0 };
 };
-const SIZES = [DESK, { name: 'laptop', w: 1280, h: 720 }, { name: 'xga', w: 1024, h: 768 }, { name: 'split1100', w: 1100, h: 800 }, { name: 'split', w: 900, h: 700 }, PHONE, { name: 'small', w: 375, h: 667, touch: true }, SHORT,
+const SIZES = [DESK, { name: 'laptop', w: 1280, h: 720 }, { name: 'laptop650', w: 1366, h: 650 }, { name: 'xga', w: 1024, h: 768 }, { name: 'split1100', w: 1100, h: 800 }, { name: 'split', w: 900, h: 700 }, PHONE, { name: 'phone664', w: 390, h: 664, touch: true }, { name: 'small', w: 375, h: 667, touch: true }, { name: 'phone553', w: 375, h: 553, touch: true }, SHORT,
   { name: 'tall', w: 412, h: 915, touch: true }, SIDE, SIDE667, { name: 'tablet', w: 768, h: 1024, touch: true }, { name: 'pad', w: 1024, h: 1366, touch: true }];
 // the least width of the board at each size, and of the sheet beside or under it (0: it comes over the board when it is wanted)
-const ROOM = { desk: [725, 200], laptop: [565, 200], xga: [588, 200], split1100: [640, 200], split: [490, 200], phone: [362, 110], small: [347, 0], short: [332, 0], tall: [384, 200], side: [428, 240], side667: [330, 230], tablet: [722, 140], pad: [978, 300] };
+const ROOM = { desk: [725, 200], laptop: [565, 200], laptop650: [495, 200], xga: [588, 200], split1100: [640, 200], split: [490, 200], phone: [362, 110], phone664: [362, 0], phone553: [310, 0], small: [347, 0], short: [332, 0], tall: [384, 200], side: [428, 240], side667: [330, 230], tablet: [722, 140], pad: [978, 300] };
 
 async function layout() {
   section('layout  what stands where, on ' + SIZES.length + ' screens');

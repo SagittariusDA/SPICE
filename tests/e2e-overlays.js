@@ -113,7 +113,7 @@ async function settle(page) {
 const LEVELS = ['mos-1', 'mos-2', 'mos-3', 'mos-4', 'gate-1', 'gate-7', 'add-1'];
 // the four sizes of the brief, then (repair round) three more where the first fix left the bubble on the
 // toolbar / 零件栏 or on the brief: a small phone on its side, a small phone upright, a laptop
-const SIZES = [[844, 390], [390, 844], [1024, 768], [1440, 900], [667, 375], [360, 640], [1280, 720]];
+const SIZES = [[844, 390], [390, 844], [1024, 768], [1440, 900], [667, 375], [360, 640], [1280, 720], [390, 664], [375, 553], [1366, 650]];
 
 (async () => {
   const browser = await chromium.launch();
@@ -143,8 +143,8 @@ const SIZES = [[844, 390], [390, 844], [1024, 768], [1440, 900], [667, 375], [36
         if (!m.tgtIn && m.target !== 'truth') bad.tgtOff.push(tag); // (a 真值表 can be taller than the window: its rows are checked below)
         if (m.tools) bad.tools.push(tag + ' ' + m.tools);
         // O-2: with a 任务 column beside the board, the bubble is over the board, not over brief / goal / 真值表
-        // (1024×768, mos-3 last step: no place is free of parts, so the bubble lies on the star goals and reaches
-        // 17 px into the last table row: a sliver of the table is allowed, the heading and tip around it too)
+        // The heading and tip may overlap. In the two-column layout the final row must remain legible.
+        if (w === 1024 && id === 'mos-3' && m.target === 'run') check(!m.table, tag + ': all rows visible before Run', m);
         if (wide && (m.brief || m.goal || m.table > 6000)) bad.reads.push(tag + ' ' + JSON.stringify({ brief: m.brief, goal: m.goal, table: m.table }));
         if (m.target === 'truth') {
           // O-1: every row of the table is on screen, clear of the bubble. An 8-row table (gate-7) is taller

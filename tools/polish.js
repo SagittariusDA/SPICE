@@ -7,6 +7,7 @@
 //   node tools/polish.js merge <file|folder> …  check, write the answer into the game's sources, then read the game
 //                                               again: exactly the polished texts may have changed, or all is put back
 //
+//   --kit=DIR selects a separate set of parts and manifest for a particular build. Export creates a new directory.
 // Options: --force (merge texts whose source changed after the export, too), --verbose (check: list every note).
 //
 // A part is plain text a person can read. 〔tag〕 names a text (「mos-1 题面」, 「mos-1 提示 2」, 「net.err.fetNodes」) or a
@@ -19,8 +20,6 @@ const { spawnSync } = require('child_process');
 
 const ROOT = path.join(__dirname, '..');
 const DIR = path.join(ROOT, 'text', 'polish');
-const TODO = path.join(DIR, 'todo');
-const MANIFEST = path.join(DIR, 'manifest.json');
 const I18N = require('./i18n.js');
 const TextPack = require('../src/textpack.js').TextPack;
 
@@ -38,7 +37,7 @@ const NUM = '一二三四五六七八九十'.split('');
 const nth = (n) => (n <= 10 ? NUM[n - 1] : '十' + NUM[n - 11]);
 
 // The longest text that still fits where it shows (measured from 360×640 to 1440×900), per kind of text.
-const LIMIT = { line: 60, 题面: 150, 目标: 80, 教程: 70, 提示: 130, 答案: 150, 历史档案: 120, 简介: 90 };
+const LIMIT = { line: 60, 题面: 150, 目标: 80, 教程: 70, 提示: 100, 答案: 100, 历史档案: 120, 简介: 90 };
 
 // words that must stay, what a level's own words mean, the words on its workbench, what each scene is about: the 参考 lines
 const { KEEP, LEVEL, SCREEN, ABOUT } = require('./polish-notes.js');
@@ -148,10 +147,16 @@ function partText(f) {
   });
   return out.join('\n') + '\n';
 }
-function exportAll() {
+function exportAll(kit) {
   const c = collect();
+  const TODO = path.join(kit || DIR, 'todo'), MANIFEST = path.join(kit || DIR, 'manifest.json');
+  // A second export must not replace files that someone may already be editing.
+  if (kit) {
+    fs.mkdirSync(kit);
+    fs.mkdirSync(path.join(kit, 'done'));
+  }
   fs.mkdirSync(TODO, { recursive: true });
-  fs.readdirSync(TODO).filter((n) => /^\d\d-.*\.txt$/.test(n)).forEach((n) => fs.unlinkSync(path.join(TODO, n)));
+  if (!kit) fs.readdirSync(TODO).filter((n) => /^\d\d-.*\.txt$/.test(n)).forEach((n) => fs.unlinkSync(path.join(TODO, n)));
   const files = {}, marks = {};
   c.files.forEach((f) => {
     fs.writeFileSync(path.join(TODO, f.name), partText(f));
@@ -247,7 +252,11 @@ function checkText(u, now, ctx) {
     if (card && now[0].text.indexOf(card[0]) !== 0) err('第一句应该以“' + card[0] + '”开头。');
   } else {
     const max = LIMIT[u.field];
-    if (max && size(text) > max) warn('有 ' + size(text) + ' 字，超过 ' + max + ' 字，画面上放不下。');
+    if (max && size(text) > max) {
+      // The last answer is stored in hints too. Match the level check before writing a draft.
+      if (u.field === '提示' || u.field === '答案') err('有 ' + size(text) + ' 字，超过关卡提示的 ' + max + ' 字上限。');
+      else warn('有 ' + size(text) + ' 字，超过 ' + max + ' 字，画面上放不下。');
+    }
     const a = tokens(old), b = tokens(text);
     const lost = [...a].filter((t) => !b.has(t)), more = [...b].filter((t) => !a.has(t) && !ctx.tokensOf(u).has(t));
     if (lost.length) (u.field === '题面' ? err : warn)('少了这些数字或名字：' + lost.join('、') + '。');
@@ -294,8 +303,11 @@ function listFiles(args) {
   return out;
 }
 // read and check every file → { c, texts: Map, errors, warnings, stale }
-function review(args, quiet) {
-  const c = collect(), ctx = context(c), manifest = fs.existsSync(MANIFEST) ? JSON.parse(fs.readFileSync(MANIFEST, 'utf8')) : { files: {}, marks: {} };
+function review(args, quiet, kit) {
+  const source = path.join(kit || DIR, 'manifest.json');
+  const manifest = kit || fs.existsSync(source) ? JSON.parse(fs.readFileSync(source, 'utf8')) : { files: {}, marks: {} };
+  if (!manifest.files || !manifest.marks) throw new Error('原文清单不完整，请检查 ' + source);
+  const c = collect(), ctx = context(c);
   const all = new Map(), errors = [], warnings = [], stale = [];
   listFiles(args).forEach((file) => {
     let body;
@@ -392,7 +404,7 @@ function readGame() {
   return JSON.parse(r.stdout);
 }
 function merge(args, opts) {
-  const r = review(args);
+  const r = review(args, false, opts.kit);
   if (r.errors.length) { console.error('\n没有写入任何文件。'); return 1; }
   const c = r.c, skip = new Set(opts.force ? [] : r.stale), todo = new Map();
   r.texts.forEach((now, tag) => { const u = c.units.get(tag); if (!skip.has(tag) && !same(u, now)) todo.set(tag, u.lines ? now : unbroken(now, u.raw)); });
@@ -427,12 +439,24 @@ function merge(args, opts) {
 
 function main(argv) {
   const opts = { force: argv.includes('--force') }, args = argv.filter((a) => !a.startsWith('--')), cmd = args.shift();
-  if (cmd === 'export') return exportAll();
-  if ((cmd === 'check' || cmd === 'merge') && args.length) {
-    try { return cmd === 'check' ? (review(args).errors.length ? 1 : 0) : merge(args, opts); } catch (e) { console.error(e.message); return 1; }
+  const kits = argv.filter(a => a === '--kit' || a.startsWith('--kit='));
+  if (kits.length) {
+    const dir = kits[0].slice('--kit='.length);
+    if (kits.length !== 1 || !dir.trim()) { console.error('请用 --kit=文件夹 指定一份润色包。'); return 1; }
+    opts.kit = path.resolve(dir);
+  }
+  try {
+    if (cmd === 'export') return exportAll(opts.kit);
+    if (cmd === 'check' && args.length) return review(args, false, opts.kit).errors.length ? 1 : 0;
+    if (cmd === 'merge' && args.length) return merge(args, opts);
+  } catch (e) {
+    if (cmd === 'export' && opts.kit && e.code === 'EEXIST') console.error('这个文件夹已经存在，请换一个新名字。');
+    else console.error(e.message);
+    return 1;
   }
   console.log(['用法：', '  node tools/polish.js export                 导出待润色的文字到 text/polish/todo/',
-    '  node tools/polish.js check <文件或文件夹>   检查交回来的文字，不改游戏', '  node tools/polish.js merge <文件或文件夹>   检查，然后写进游戏的源文件'].join('\n'));
+    '  node tools/polish.js check <文件或文件夹>   检查交回来的文字，不改游戏', '  node tools/polish.js merge <文件或文件夹>   检查，然后写进游戏的源文件',
+    '  三条命令均可加 --kit=文件夹 选择单独的润色包，导出时用新文件夹。'].join('\n'));
   return cmd ? 1 : 0;
 }
 module.exports = { collect, partText, parse, tidy, checkText, context, review, LIMIT, isSentence, main };

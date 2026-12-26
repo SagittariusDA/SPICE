@@ -429,14 +429,14 @@ test('every level has the required fields with sensible types', () => {
 });
 
 test('clues are short and the full reference is reserved for the last step', () => {
-  // The full answer is rendered separately, on demand. Clue text fits on phones.
-  // card (≤ 100 characters, checked at 390×844) and avoids screen-position words, which break when the
-  // board is re-laid out.
+  // Hints survive changes in layout and route. A player can reach a side level from level select.
   const position = /左边|右边|左侧|右侧|上面|下面|上方|下方|左上|右上|左下|右下/;
   for (const lv of L()) {
     lv.hints.forEach((h, i) => {
       assert.ok(!/答案/.test(h), `${lv.id} hint ${i + 1} must not give or announce the answer: “${h}”`);
       assert.ok([...h].length <= 100, `${lv.id} hint ${i + 1} is ${[...h].length} characters (≤ 100)`);
+      assert.ok(!/上一关|前一关|上个关卡|第[一二三四五六七八九十0-9]+关/.test(h), `${lv.id} hint ${i + 1} should name the level it refers to`);
+      assert.ok(!/元件|网络/.test(h), `${lv.id} hint ${i + 1} should use 零件 and 节点`);
       assert.ok(!position.test(h), `${lv.id} hint ${i + 1} uses a screen-position word: “${h}”`);
     });
   }
@@ -536,7 +536,7 @@ test('the sequence rule itself: the designed steps of seq-1 … seq-7 pass it, a
     levels = require(path.join(design, 'levels-v15.js'))({ LIB, _lv: SPICE._lv }).MAIN;
     assert.deepEqual(levels.map(l => l.id), SEQ_ORDER);
     for (const lv of levels) assert.deepEqual(sequenceProblems(lv), [], lv.id + ' (design data)');
-    assert.deepEqual(levels.map(l => l.tests.length), [13, 16, 16, 25, 32, 30, 32], 'the step counts of DESIGN-v15 §0');
+    assert.deepEqual(levels.map(l => l.tests.length), [13, 16, 16, 25, 32, 31, 32], 'the step counts of DESIGN-v15 §0');
     assert.deepEqual(levels.map(l => l.clocks), [[], [], ['CLK'], ['CLK'], ['CLK'], ['CLK'], ['CLK']]);
   }
   // a small level of its own: D CLK → Q, the D flip-flop's steps

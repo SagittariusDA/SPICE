@@ -26,22 +26,22 @@ function gameLevels() {
 
 function build(opts) {
   opts = opts || {};
-  const dist = require(path.join(ROOT, 'build.js')).build({ quiet: true });
   const levels = gameLevels(), out = opts.out || OUT;
-  let html = fs.readFileSync(dist, 'utf8');
+  require(path.join(ROOT, 'build.js')).build({ quiet: true, out });
   const defs = (opts.extra ? opts.extra(copy(levels)) : []).map((lv, i) => {
     if (IDS.includes(lv.id)) throw new Error('the game has a level ' + lv.id + ' of its own');
     delete lv.wrong;
     return Object.assign(lv, { num: 40 + i, client: lv.client || 'xiaofu', brief: lv.brief || lv.goal, fact: lv.fact || '', dialogueBefore: [], dialogueAfter: [], tutorial: [] });
   });
   if (defs.length) {
+    let html = fs.readFileSync(out, 'utf8');
     const mark = '<script>\n/* ==== levels.js ==== */';
     if (html.split(mark).length !== 2) throw new Error('the built page has no levels.js script to put the test levels before');
     const code = '(function (S) { ' + JSON.stringify(defs).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029') +
       '.forEach(function (d) { S._levelDefs.push(d); }); })(SPICE);';
     html = html.replace(mark, () => '<script>\n/* ==== TEST FIXTURE: test boards ==== */\n' + code + '\n</script>\n' + mark);
+    fs.writeFileSync(out, html);
   }
-  fs.writeFileSync(out, html);
   return { file: out, extra: defs.map((d) => d.id) };
 }
 

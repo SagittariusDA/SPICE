@@ -45,8 +45,9 @@
       '按下表分区，固定依次询问电池铺、仓库、地下室、修理铺、俱乐部、急诊间。这样第 35 秒就能拼完整张图。'
     ],
     tutorial: [
-      { text: '一格是一个街区，数字是要算几秒。先选一处，再点街区，就归它算。写着名字的是各家自己的街区。', target: 'map', until: 'work:give', keep: ['strip'] },
-      { text: '挨着别家的街区，算完要在总线上喊一声。听齐了，才能把自己的街区拼起来。', target: 'chart', until: 'next' },
+      { text: '一格是一个街区，数字是要算几秒。有名字的不能让给别人。挨着别家的会带个圆点，算完得排队上总线喊一声。', target: 'map', until: 'next' },
+      { text: '选一家，再点没有名字的街区，就归它算。试着换一家来算这一格。', target: 'block:2', until: 'work:give', keep: ['strip'] },
+      { text: '总线上一声 2 秒。听齐再拼，每格 1 秒。', target: 'chart', until: 'next' },
       { text: '几处同时要喊，总线就按这个先后问。点一下名字，它往前挪一位；点头一个，它排到最后。', target: 'ask', until: 'next' },
     ],
   }));

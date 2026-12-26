@@ -4,8 +4,8 @@
  * that has to turn into another one while it runs; only what differs is written, 1.4 s for a slice. The lamp that is in the chip
  * at the start is right, but of all lamps of five tables it is the one that no night in time can grow from (tools/design-v20/
  * search.js tries all). The insight: K2 may be T1 XOR T0 instead of T1 OR T0, and that is the key of the night. Every plan in
- * time writes exactly 3 slices = 4.2 s. Par: a patch of 6 / no cell of a table in it: day and night differ in wires alone.
- * Hint 3 leaves the table that takes the place of OR. */
+ * time writes exactly 3 slices = 4.2 s. Par: a patch of 8 (one table written anew at night) / no cell of a table in it: day and
+ * night differ in wires alone. Hint 3 leaves the two slices of the day that are stored the other way round. */
 (function (root) {
   'use strict';
   const SPICE = root.SPICE = root.SPICE || {};
@@ -39,9 +39,11 @@
       day: day(put(LAMP, { 2: KEY, 4: cell('K1', 'K3', '1000'), 5: cell('DARK', 'K4', '0010') })),
       night: night({ 3: cell('RX', 'K2', '1001'), 4: cell('MOVE', 'K3', '1000') }, TX('K4'))
     },
-    par: { size: 6, speed: 0 },    // everything the reload changes: pickers, cells, pins; of that the cells of tables
+    par: { size: 8, speed: 0 },    // everything the reload changes: pickers, cells, pins; of that the cells of tables
     also: [
       { why: '只把 K2 的“或”换成“异或”，夜里重写 K3、K4 和引脚：换得完，补丁大一些', stars: 1, work: { day: day(EASY), night: night(RELAY, TX('K4')) } },
+      { why: '同一盏灯，夜里 K3 只换一根线，K4 换成“或非”：补丁 8 处，动了四个格子', stars: 2,
+        work: { day: day(EASY), night: night({ 3: cell('RX', 'K2', '1001'), 4: cell('MOVE', 'K3', '1000') }, TX('K4')) } },
       { why: '夜里让 K1 照抄 MOVE，K3 改听 RX：补丁 5 处，还动了一个格子', stars: 2,
         work: { day: day(put(LAMP, { 2: KEY, 3: cell('MOVE', 'K2', '0110'), 4: cell('K1', 'K3', '0100'), 5: cell('DARK', 'K4', '0010') })), night: night({ 1: cell('MOVE', 'T0', '0011'), 3: cell('RX', 'K2', '0110') }, TX('K4')) } }
     ],
@@ -55,16 +57,18 @@
       { why: '两片互相等', work: { day: day(put(LAMP, { 2: cell('T1', 'K3', '0111') })), night: night({}, null) }, says: 'slices.loop' }
     ],
     hints: [
-      '先把两张图各自做对，再数要重写几片。变黄的就是两张图不一样的片，引脚那一片也算。',
-      '官方的灯照原样留着，夜里至少要重写四片，来不及。夜里的钥匙是 T1 和 T0 相异：让白天的灯里先有一片算这个，夜里就省下这一片。',
-      'K2 现在是“T1 或 T0”。T1、T0 都是 1 的那一拍，K1 已经管住了，K2 填什么，灯都一样亮。把 K2 换成哪一种，正好就是钥匙？',
-      '先改白天的 K2。把或换成异或，只有 11 那格不同，而那一格已经由 K1 保住了。先单独验一次灯。',
-      '夜里保留 K2。让 K3 看 RX 和 K2 是否相同。只有它们不同，而且没人经过，才该把 TX 拉高。',
-      '白天 K2 取异或。夜里只改 K3、K4 和引脚。K3 取 RX 与 K2 的同或，K4 取 MOVE 与 K3 的或非，TX 接 K4，灯灭。'
+      '白天的图也归你改：灯照样亮就行，改它不算时间。官方的灯原样留着，夜里至少要重写四片，来不及。',
+      '夜里的钥匙是 T1 和 T0 相异。让白天的 K2 先算好它，夜里就省下一片：K2 现在是“T1 或 T0”，两根都是 1 的那一拍有 K1 管着，灯照样亮。',
+      '三颗星，夜里只换线，格子和白天一样：K3 改听 RX，K4 改听 MOVE，K4 出来的正好和 TX 相反。白天哪两片一起反过来写，灯照样亮，夜里 TX 也就对了？',
+      '先把 K2 的 11 格改成 0。试试白天，灯还对吗？夜里要让 K3 看 RX 和 K2 是否相同，再由 K4 拦住有人经过的那几拍。',
+      '白天把 K4 的四格全翻过来，再让 K5 看反过来的 K4。这样白天的灯不变，夜里也不用重填格子了。',
+      '白天按 00、01、10、11 的顺序填：K2 填 0110，K4 填 1000，K5 填 0010。夜里把 K3、K4 的第一根线换成 RX、MOVE，LAMP 不接，TX 接 K4。'
     ],
+    // the target 'pins' goes ahead of the player: the tab 「夜里」, the slice of the pins, the picker of LAMP, the open list
     tutorial: [
-      { text: '芯片里是官方的节能灯，已经接好。每一片都是一张小表：听两根线，填四个格子。点一片就能改。', target: 'slice:1', until: 'next' },
-      { text: '「夜里」只存和白天不一样的片。改过的片变黄，重写一片 1.4 秒。', target: 'pic:night', until: 'next' },
+      { text: '芯片里是官方的节能灯。一片是一张小表：听两根线，填四个格子。点一片，它的表就在这里，点一下就改。', target: 'strip', until: 'next' },
+      { text: '白天的图也归你改：灯照样亮就行，改它不算时间。', target: 'pic:day', until: 'next' },
+      { text: '打开「夜里」，点写着 LAMP 的那一片，把 LAMP 换成「不接」。改过的片变黄，一片重写 1.4 秒。', target: 'pins', until: 'work:differs' },
       { text: '重写的时候，没动过的片一拍不停。计数器全程在跑，它不能动。', target: 'counter', until: 'next' }
     ]
   }));

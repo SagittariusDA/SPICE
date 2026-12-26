@@ -946,7 +946,7 @@ test('hint steps: can-3 claims hold and the hinted circuit gets ★★★', () =
 test('hint steps: can-4 claims hold and the hinted circuit gets ★★★', () => {
   says('can-4', 1, /稳压管反着用才稳压：K 接电压高的一头，A 接 GND/);
   says('can-4', 2, /稳压管不能直接跨在电池上，前面要有个电阻/, /OUT 接在电阻和稳压管相连的地方/);
-  says('can-4', 3, /电池只剩 6 V 时：电阻两端只有 0\.9 V 可用，收音机照样要吃 5 mA/, /再大，稳压管就没电可压了/);
+  says('can-4', 3, /电池只剩 6 V 时：电阻两端只有 0\.9 V 可用，调谐板照样要吃 5 mA/, /再大，稳压管就没电可压了/);
   const frame = ['IN:BAT.P-R1.1', 'R1.2-OUT:OUT.P'], at = (v, zener) => run('can-4', volt('can-4', [['R1', 'R'], ['D1', 'DZ']], frame.concat(zener), { R1: v }));
   const good = ['D1.K-OUT:OUT.P', 'D1.A-GND.P'];
   assert.equal(at(150, ['D1.A-OUT:OUT.P', 'D1.K-GND.P']).passed, false, 'H1: the other way round it is a plain diode');
@@ -961,7 +961,7 @@ test('hint steps: can-4 claims hold and the hinted circuit gets ★★★', () =
 
 test('hint steps: can-5 claims hold and the hinted circuit gets ★★★', () => {
   says('can-5', 1, /靠电阻硬喂太费电/, /基极 B 进一份，集电极 C 就放过一百份，都从发射极 E 流出去/);
-  says('can-5', 2, /先用电阻和稳压管定出 5\.1 V 的一个点/, /千万别拿它直接喂收音机/, /C 接电池，E 接 OUT/);
+  says('can-5', 2, /先用电阻和稳压管定出 5\.1 V 的一个点/, /千万别拿它直接喂放大板/, /C 接电池，E 接 OUT/);
   says('can-5', 3, /E 总比 B 低 0\.7 V 左右/, /B 该待在几伏/, /接好以后把电阻往大调：基极只要那一小份/);
   const ref = ['IN:BAT.P-R1.1', 'R1.2-D1.K', 'D1.A-GND.P', 'IN:BAT.P-Q1.C', 'Q1.E-OUT:OUT.P'], parts = [['R1', 'R'], ['D1', 'DZ'], ['Q1', 'NPN']];
   // H1: no resistor alone, no pair of resistors holds the band inside the par
@@ -1029,7 +1029,7 @@ test('hint steps: spi-1 claims hold and the hinted circuit gets ★★★', () =
 test('hint steps: spi-2 claims hold and the hinted circuit gets ★★★', () => {
   says('spi-2', 1, /先用一只二极管，只放正的那一半过来/, /两个波峰之间没人供电，OUT 又掉到 0/);
   says('spi-2', 2, /电容在波峰存下电，低谷时放出来/, /接在二极管后面，跨在 OUT 和 GND 之间/);
-  says('spi-2', 3, /电容掉的电压 = 电流 × 时间 ÷ C/, /收音机吃 8 mA 左右，两个波峰隔 10 µs，OUT 最多只能掉 1\.2 V/, /太大也费电/);
+  says('spi-2', 3, /电容掉的电压 = 电流 × 时间 ÷ C/, /备份板吃 8 mA 左右，两个波峰隔 10 µs，OUT 最多只能掉 1\.2 V/, /太大也费电/);
   const outs = r => r.rows.filter(q => q.t > 3e-6).map(q => q.actual.OUT), low = r => Math.min(...outs(r)), high = r => Math.max(...outs(r));
   const bare = run('spi-2', circ([['D1', 'D']], ['IN:AC.P-D1.A', 'D1.K-OUT:OUT.P']));
   assert.ok(!bare.passed && Math.abs(low(bare)) < 0.01 && high(bare) > 7, 'H1: with the diode alone OUT is 0 between two peaks');
@@ -1091,6 +1091,12 @@ test('hint steps: spi-5 claims hold and the hinted circuit gets ★★★', () =
   assert.deepEqual([null, 'X2.Y', 'VDD.P', 'GND.P', 'X1.Y'].filter(end => at(end, 47e3, 100e-12).passed), ['X1.Y']);
   assert.equal(at('X1.Y', 47e3, 100e-12).stars, 3);
   const { R, C } = L('spi-5').values, pairs = pairsOf('spi-5', 'R1', 'C1', R, C);
+  // Reuse the three-inverter ring of spi-3, with one RC section at its input. None of the offered pairs meets the clock spec.
+  const ring = parts.concat([['X3', 'INV']]), loop = ['X1.Y-X2.A', 'X2.Y-X3.A', 'X3.Y-OUT:CLK.P', 'X3.Y-R1.1', 'R1.2-X1.A', 'X1.A-C1.1', 'C1.2-GND.P'];
+  for (const r of R) for (const c of C) {
+    const trial = run('spi-5', volt('spi-5', ring, loop, { R1: r, C1: c }));
+    assert.ok(!trial.passed && trial.wave, 'H1: the ring with R=' + r + ', C=' + c + ' runs but misses the spec');
+  }
   assert.ok(pairs.length >= 8);
   pairs.forEach(([r, c]) => near(at('X1.Y', r, c).measures.CLK.period, 2.5 * r * c, 0.05, 'H3: the period of ' + r + ' Ω and ' + c + ' F'));
   // H1, H2: CLK is high exactly while the input of the first inverter is, and each turn pushes that input past the supply

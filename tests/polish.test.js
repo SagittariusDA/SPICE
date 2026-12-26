@@ -69,3 +69,41 @@ test('the check stops what breaks the game or the story, and points at what need
   assert.ok(has(check(hint.tag, '看看画布左边的那个零件，它还缺一根线，先把它接上再说。').warnings, /方位词/));
   assert.ok(has(check(hint.tag, '再想一想，这里到底还差什么东西？想清楚了再动手，不用着急。').warnings, /少了这些数字或名字/));
 });
+
+test('a separate kit round-trips with its own manifest and never replaces a draft', (t) => {
+  const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
+  const { spawnSync } = require('node:child_process');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'spice-kit-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const dir = path.join(root, '一份 文字'), todo = path.join(dir, 'todo'), option = '--kit=' + dir;
+  const run = (...args) => spawnSync(process.execPath, [require.resolve('../tools/polish.js'), ...args],
+    { cwd: root, encoding: 'utf8', windowsHide: true });
+  const result = run('export', option);
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(fs.readdirSync(todo).sort(), C.files.map(f => f.name).sort());
+  const notes = path.join(dir, 'done', 'draft.txt');
+  fs.writeFileSync(notes, '留着这份草稿');
+  assert.equal(run('export', option).status, 1);
+  assert.equal(fs.readFileSync(notes, 'utf8'), '留着这份草稿');
+  const check = run('check', option, todo);
+  assert.equal(check.status, 0, check.stderr);
+  assert.match(check.stdout, /0 处错误，0 条提醒/);
+  const other = '--kit=' + path.join(root, '不存在');
+  for (const verb of ['check', 'merge']) assert.equal(run(verb, other, todo).status, 1);
+  const manifest = path.join(dir, 'manifest.json');
+  const data = JSON.parse(fs.readFileSync(manifest, 'utf8'));
+  const tag = Object.keys(data.marks).find(k => k.endsWith('提示 1'));
+  data.marks[tag] = 'old';
+  fs.writeFileSync(manifest, JSON.stringify(data));
+  fs.writeFileSync(notes, '〔' + tag + '〕\n' + unit(tag).zh + '试试。');
+  assert.deepEqual(P.review([notes], true, dir).stale, [tag]);
+});
+
+test('every hint, including the answer, respects the 100-character level limit', () => {
+  for (const field of ['提示', '答案']) {
+    const u = [...C.units.values()].find(x => x.field === field);
+    const atLimit = u.zh + '。'.repeat(100 - [...u.zh].length);
+    assert.deepEqual(check(u.tag, atLimit).errors, []);
+    assert.ok(has(check(u.tag, atLimit + '。').errors, /101 字.*100 字/));
+  }
+});

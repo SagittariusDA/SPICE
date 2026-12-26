@@ -53,7 +53,8 @@
     tutorial: [
       { text: '先选脉宽，再点表里的一拍：那一拍就给那节电池充这么多。同样的宽度再点一次，收回。', target: 'brush', until: 'work:pulse' },
       { text: '一块板带两节电池。一拍只接一节，最宽 4 格；两节都接，换挡要歇 1 格。', target: 'board:P1', until: 'next' },
-      { text: '来电没用完，先进缓冲，最多存 4 格。不够用，电压就塌；存不下，缓冲就爆。', target: 'buffer', until: 'next' }
+      { text: '来电没用完，先进缓冲，最多存 4 格。不够用，电压就塌；存不下，缓冲就爆。', target: 'buffer', until: 'next' },
+      { text: '设计费电池从没充过电，头两口每口只能给 1 格。', target: 'cell:5:1', until: 'next' }
     ]
   }));
 

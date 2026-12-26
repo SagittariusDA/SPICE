@@ -59,9 +59,9 @@
       '读空白时先要数，拿到抄本。改空白或抄本时喊「作废」，转成独占。独占时有人要数，就写回总账，退回抄本。听到「作废」一律清空。'
     ],
     tutorial: [
-      { text: '一格是一条规矩：小抄本是什么样、碰上什么事，就喊什么、变成什么。', target: 'rules', until: 'next' },
-      { text: '这是今天的流水，红的是有人念到了旧数。点那一列看看怎么回事。', target: 'chart', until: 'next', keep: ['strip'] },
-      { text: '「运行测试」不光跑今天的流水，还会试遍所有先后，专挑会出错的那一种。', target: 'run', until: 'next' },
+      { text: '一格是一条规矩，管喊什么、变成什么。「空白」没记数，「抄本」跟总账一样，「独占」只有自己记着。', target: 'rules', until: 'next' },
+      { text: '流水里，红色表示念到了旧数。点那一列看看。', target: 'chart', until: 'next', keep: ['strip'] },
+      { text: '「运行测试」不光跑今天的流水，还会试遍所有先后，专挑会出错的那一种。', target: 'run', until: 'ran' },
     ],
   }));
 })(typeof globalThis !== 'undefined' ? globalThis : this);

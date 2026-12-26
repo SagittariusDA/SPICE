@@ -270,7 +270,7 @@ async function card(browser) {
         over: q.x < a.right && q.x + q.w > a.left && q.y < a.bottom && q.y + q.h > a.top };
     });
     check(!r.over, w + ' × ' + hh + ': the card does not lie on Z', r);
-    check(r.text === '第 9 步：Z 应为 0，实际是 1' && !r.cut, w + ' × ' + hh + ': what went wrong is there in full', r);
+    check(r.text === '第 12 步：Z 应为 0，实际是 1' && !r.cut, w + ' × ' + hh + ': what went wrong is there in full', r);
     await shot(o, 'card-' + w);
     // the strip leaves the switch values out (they stand in the line below); it has all it says in view, so nothing to open
     if (r.compact) check(!r.title && r.toggle === false, w + ' × ' + hh + ': the strip is short, and there is nothing to open', r);
@@ -292,12 +292,18 @@ async function texts(browser) {
     await o.done('toolbar ' + w);
   }
   const o = await open(browser);
-  for (const [id, later] of [['seq-1', false], ['seq-5', true], ['seq-6', true], ['seq-7', true]]) {
+  for (const [id, later] of [['seq-1', false], ['seq-5', false], ['seq-6', false], ['seq-7', true], ['spi-4', false], ['spi-5', false], ['cpu-1', true]]) {
     await level(o, id); await solution(o, id); await o.page.click(T('run'));
     await o.page.waitForSelector(T('result-pass')); await sleep(300);
     const t = await dbg(o, () => { const b = document.querySelector('.res-unlock .later'); return b ? b.textContent : null; });
-    check(later ? /后面的层级/.test(t || '') : t === null, id + ': ' + (later ? 'the new part is for a later tier, and the card says so' : 'the new part is used in the next level: nothing to add'), t);
-    if (id === 'seq-5') await shot(o, 'part-later');
+    check(later ? /后面的关卡/.test(t || '') : t === null, id + ': ' + (later ? 'the new part is for a later tier, and the card says so' : 'no promise of fixed use on a later board'), t);
+    if (id === 'seq-6') {
+      check(await o.page.isVisible(T('practice')) && !await o.page.isVisible('.res-unlock .stored'), 'RAM2 is available in practice');
+      const parts = await dbg(o, () => SPICE.LEVELS.filter(l => l.parent === 'seq-6').map(l => l.palette.includes('RAM2')));
+      check(parts.length === 2 && parts.every(Boolean), 'both exercises actually use RAM2');
+    }
+    if (id.startsWith('spi-')) check(await o.page.isVisible('.res-unlock .stored'), id + ': the part is kept in the manual');
+    if (id === 'seq-7') await shot(o, 'part-later');
     await dbg(o, () => SPICE.UI.debug.closeOverlays());
   }
   await level(o, 'seq-6');

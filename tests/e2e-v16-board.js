@@ -189,11 +189,13 @@ async function v(browser) {
       for (let v = 0; v < 9; v += 0.25) if (!(L(v + 0.25) > L(v))) up.push(v);
       for (let v = -0.5; v >= -9; v -= 0.5) { const c = H.volt(v); if (!(c[0] > c[1] + 20 && c[2] > c[1] + 20 && L(v) < L(0) + 0.02)) down.push([v, c]); }
       const css = (n) => H.rgb(getComputedStyle(document.documentElement).getPropertyValue(n).trim());
-      return { zero: H.volt(0), five: H.volt(5), nine: H.volt(9), minus: H.volt(-5), cyan: css('--cyan'), up, down, low: L(0), l5: L(5), l9: L(9) };
+      const base = css('--wire0'), muted = css('--muted');
+      const slate = base.map((v, i) => Math.round(v * 0.48 + muted[i] * 0.52));
+      return { slate, zero: H.volt(0), five: H.volt(5), nine: H.volt(9), minus: H.volt(-5), cyan: css('--cyan'), up, down, low: L(0), l5: L(5), l9: L(9) };
     });
     check(H_far(ramp.five, ramp.cyan) <= 2, T + '5 V is the cyan of the game', ramp);
     check(same(ramp.nine, [255, 255, 255]), T + '9 V is white', ramp.nine);
-    check(ramp.zero[2] > ramp.zero[0] && ramp.low < 0.12, T + '0 V is a dark slate', ramp.zero);
+    check(same(ramp.zero, ramp.slate) && ramp.low < ramp.l5 / 3, T + '0 V matches a digital low wire and stays dark beside 5 V', ramp);
     none(ramp.up, T + 'from 0 to 9 V a higher voltage is brighter, step by step (reads without colour vision)');
     none(ramp.down, T + 'below 0 V it is magenta, and darker than 0 V');
     // the same wire at 0, 5 and 9 V
@@ -525,7 +527,7 @@ async function s(browser) {
         C: { on: [[0, -24], [0, 24], [-12, -6], [12, -6], [-12, 6], [12, 6]], off: [[5, 0], [-22, 3], [22, -3]] },
         D: { on: [[-26, 0], [26, 0], [-12, -9], [-12, 9], [12, -12], [12, 12], [0, -6.6]], off: [[0, -14], [0, 14], [20, 10], [-20, 10]] },
         DZ: { on: [[0, -26], [0, 26], [0, -12], [-9, 12], [9, 12], [-15, -8.4], [15, -15.6]], off: [[-15, -16], [15, -8], [14, 6]] },
-        NPN: { on: [[-24, 0], [-8, -12], [-8, 12], [6, -13], [20, -30], [20, 30], [6, 13], [15, 17], [30, 0]], off: [[10, 0], [-30, -20], [9, -17], [10, -8]], full: [[8.3, 16.6], [10.2, 11.7]] },
+        NPN: { on: [[-24, 0], [-8, -12], [-8, 12], [6, -13], [20, -30], [20, 30], [6, 13], [15, 17], [30, 0]], off: [[10, 0], [-30, -27], [9, -17], [10, -8]], full: [[8.3, 16.6], [10.2, 11.7]] },
         NMOS: { on: [[-28, 0], [-14, -14], [-14, 14], [-6, 0], [6, -16], [6, 16], [20, -28], [20, 28]], off: [[-22, 10], [-10, 9]] },
         PMOS: { on: [[-32, 0], [-14, -14], [-14, 14], [-6, 0], [6, -16], [6, 16], [20, -28], [20, 28], [-20, -5]], off: [[-20, 0], [-10, 9]] },
         INV: { on: [[-44, 0], [45, 0], [-26, -12], [-26, 12], [0, -13.6], [0, 13.6], [25, -5], [25, 5]], off: [[25, 0], [8, -20], [8, 20]] },
@@ -744,9 +746,10 @@ async function i(browser) {
       B.ed.selection = { kind: 'comp', id: 'R2' };
       const q = B.ed._badgeWorld(), p = B.ed.compById.get('R2');
       B.ed.selection = null;
-      return q && [(q.x - p.x) * B.ed.scale, (q.y - p.y) * B.ed.scale];
+      // The supply wire crosses the old badge position, directly beside R2.
+      return q && [(q.x - p.x) * B.ed.scale, (q.y - p.y) * B.ed.scale, Math.sqrt(H.curve('w1').dist2(q.x, q.y)) * B.ed.scale];
     }, HALF.three);
-    check(beside && beside[1] === 0 && beside[0] < 0 && beside[0] > -46, T + 'the ✕ of R2 stands right beside it, on the side without its words', beside);
+    check(beside && Math.abs(beside[1]) <= 17 && beside[0] < 0 && beside[0] > -46 && beside[2] >= 13, T + 'the ✕ of R2 stays beside R2, clear of its words and the supply wire', beside);
     if (!size.touch) {
       await page.evaluate(() => { B.show('can-2'); });
       await Pn.tap(await mid('comp:R2'));

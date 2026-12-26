@@ -21,7 +21,7 @@
   SPICE._levelDefs.push(level({
     id: 'vhdl-2', tier: 'vhdl', num: 2,
     title: '它们同时干活',
-    goal: '耗电=底数+噪声。噪声每三拍冒一次 1，不停。底数从 2 起：巡逻机在，每拍降 1 到 0；走了，冒一次升 1 到 2。',
+    goal: '耗电=底数+噪声。噪声每三拍冒一次 1。底数从 2 起：巡逻机在，每拍减 1，减到 0；走了，冒一次加 1，加到 2。',
     mode: 'stage', stage: 'vhdl', task: 'states',
     // near: is the patrol there in this beat; what the grid should see follows from the rule of the goal
     tests: [
@@ -39,7 +39,7 @@
       { why: '巡逻机一来，2 直接掉到 0', work: { A: [st(2, 'near', 1), st(0, 'away', 0)], B: noise }, says: '“来了不走”第 4 拍' },
       { why: '最低那个状态没防着：巡逻机还在，一冒就往上走', work: { A: [st(2, 'near', 1), st(1, 'near', 2, 'B2', 0), st(0, 'B2', 1)], B: noise }, says: '“来了不走”第 7 拍' },
       { why: '往上走不等噪声', work: { A: [st(2, 'near', 1), st(1, 'near', 2, 'away', 0), st(0, 'away', 1)], B: noise }, says: '“路过”第' },
-      { why: '先看噪声，再看巡逻机', work: { A: [st(2, 'near', 1), st(1, 'B2', 0, 'near', 2), st(0, 'near', 2, 'B2', 1)], B: noise }, says: '该是' },
+      { why: '先看噪声，再看巡逻机', work: { A: [st(2, 'near', 1), st(1, 'B2', 0, 'near', 2), st(0, 'near', 2, 'B2', 1)], B: noise }, says: '应为' },
       { why: '箭头只填了一半', work: { A: [st(2, 'near', null)], B: noise }, says: '只填了一半' },
     ],
     second: [
@@ -55,7 +55,10 @@
       '甲机 A0、A1、A2 分别输出 2、1、0。巡逻机在时逐级降到底并保持。否则遇 B2 升一级，最高到 2。乙机每三拍循环。'
     ],
     tutorial: [
-      { text: '一行是一个状态：站在这里耗多少电，看见什么就去哪里。没写，就站着不动。', target: 'row:A.0', until: 'next' },
+      { text: '一行是一个状态：站在这里耗多少电，看见什么就去哪里。两条都成立，走前一条；都不成立，站着不动。', target: 'row:A.0', until: 'next' },
+      { text: '乙机管噪声：每三拍冒一次，要三个状态。点「＋」加两个。', target: 'add:B.state', until: 'work:three' },
+      { text: '冒的那一拍耗电 1：把最后一个状态的耗电改成 1。', target: 'cell:B.2.v', until: 'work:burst' },
+      { text: '乙机谁也不看，一拍走一步：三行的条件都选「总是」。', target: 'cell:B.0.c1', until: 'work:ring' },
       { text: '两台机器听同一个时钟：时钟一跳，两台一起走，谁也不等谁。', target: 'block:B', until: 'next' },
       { text: '两台的耗电加起来，才是电网看到的数。', target: 'pic', until: 'next' },
     ]

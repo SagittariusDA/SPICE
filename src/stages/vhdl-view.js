@@ -3,7 +3,7 @@
  * From top to bottom: the picture (SVG), the cards (they scroll), and the strip: the words of the chosen card, and what the chosen word can be
  * exchanged for. What the cards say, what fits where and what a run shows comes from vhdl-engine.js; here is only how it looks and what a tap does.
  * The view keeps a few things of its own: sel (the chosen word), bad (the card the last run complained about), board and test (whose picture stands there
- * before a run: the board that is being wired, the day that went wrong last). */
+ * before a run: the board that is being wired, the day that went wrong last), film (the beats of the last run, to step through). */
 (function (root) {
   'use strict';
   const SPICE = root.SPICE = root.SPICE || {};
@@ -127,12 +127,13 @@
       out.push(...labels);
     });
     // the curve
-    const N = s.want.length, x0 = 6 + 2 * col + (big ? 30 : 16), x1 = W - (big ? 18 : 8), y1 = H - (big ? 50 : 40), y0 = big ? 40 : 29, w = (x1 - x0) / N, max = Math.max(3, ...s.want, ...(s.got || []));
+    const N = s.want.length, x0 = 6 + 2 * col + (big ? 30 : 16), x1 = W - (big ? 18 : 8), y1 = H - (big ? 50 : 40), y0 = big ? 40 : s.film ? 50 : 29, w = (x1 - x0) / N, max = Math.max(3, ...s.want, ...(s.got || []));
     const Y = (v) => y1 - (y1 - y0) * v / max, stair = (l) => l.map((v, i) => `${i ? 'L' : 'M'}${round(x0 + i * w)} ${round(Y(v))} H${round(x0 + (i + 1) * w)}`).join(' ');
     const upTo = s.got && s.beat != null ? s.beat + 1 : 0, wrong = s.got ? s.want.findIndex((v, i) => i < upTo && v !== s.got[i]) : -1;
     const head = '“' + s.name + '”', beat = s.beat == null ? '' : T('pic.beat', { k: s.beat + 1 }), hx = big ? x0 : x0 - 12;
     out.push(put(hx, big ? 21 : 16, head, 'name'));
-    if (beat && wide(head, 13) + wide(beat, 12) + 8 < x1 - hx) out.push(put(x1, big ? 21 : 16, beat, 'sub', 'end'));
+    if (s.film) s.go = { l: hx, r: W - x1, y: big ? 16 : 33 };   // on a phone in a line of its own: the name of a day can be long
+    else if (beat && wide(head, 13) + wide(beat, 12) + 8 < x1 - hx) out.push(put(x1, big ? 21 : 16, beat, 'sub', 'end'));
     for (let v = 0; v <= max; v++) out.push(line(`M${round(x0)} ${round(Y(v))} H${round(x1)}`, 'grid'), max < 5 || v % 2 === 0 ? put(x0 - 5, Y(v) + 4, v, 'axis', 'end') : '');
     s.near.forEach((v, i) => out.push(box(x0 + i * w + 1, y1 + 6, w - 2, 8, v ? 'near' : 'far', 2)));
     if (wrong >= 0) out.push(box(x0 + wrong * w, y0 - 5, w, y1 - y0 + 10, 'badcol', 3));
@@ -214,7 +215,8 @@
     });
     // the beat in the middle: what happens, and the two keys
     const ew = big ? 168 : 74, ex = mid - ew / 2, eh = big ? 62 : 42, e = s.event;
-    out.push(put(mid, top - (big ? 11 : 7), s.beat == null ? T('pic.event') : T('pic.beat', { k: s.beat + 1 }), 'sub', 'middle'));
+    if (s.film) s.go = { l: X[0] + bw / 2, r: X[0] + bw / 2, y: top - (big ? 16 : 11) };
+    else out.push(put(mid, top - (big ? 11 : 7), s.beat == null ? T('pic.event') : T('pic.beat', { k: s.beat + 1 }), 'sub', 'middle'));
     out.push(box(ex, top - 3, ew, eh, 'event' + (e && e.logged ? ' on' : ''), 7));
     if (e) out.push(put(e.n ? mid - (big ? 14 : 11) : mid, top + eh / 2 + 2, e.t, 'what' + (e.logged ? ' on' : ''), 'middle'), e.n ? put(mid + (big ? 26 : 18), top + eh / 2 + 3, e.n, 'ev' + (e.logged ? ' on' : ''), 'middle') : '');
     else out.push(put(mid, top + eh / 2 + 2, T('none'), 'sub', 'middle'));
@@ -237,16 +239,16 @@
     pic.dataset.target = 'pic'; strip.dataset.target = 'strip'; desk.dataset.target = 'cards';   // 'cards': the cards with their strip; a bubble about them keeps off both
     desk.append(cards, strip); box.append(pic, desk);
     host.append(box);
-    let work = E.tidy(level, level.start), sel = null, bad = null, board = 0, test = 2, shown = null, drawn = 0, size = [0, 0], run = null;
+    let work = E.tidy(level, level.start), sel = null, bad = null, board = 0, test = 2, shown = null, film = null, drawn = 0, size = [0, 0], run = null;
 
     // ---- the room: classes for the style sheet, and how high the picture is
     function measure() {
       const w = host.clientWidth, h = host.clientHeight;
       if (!w || !h || (w === size[0] && h === size[1])) return false;
       size = [w, h];
-      const big = w >= 600, low = h < 340, tall = !big && h >= 520;
+      const big = w >= 600, low = h < 285 || (big && h < 340), tall = !big && h >= 520;
       box.className = `vh vh-${level.task}${big ? ' wide' : ''}${low ? ' low' : ''}${tall ? ' tall' : ''}`;
-      const ph = low ? 0 : big ? Math.max(150, Math.min(level.task === 'bench' ? 224 : 206, Math.round(h * 0.3))) : tall ? Math.min(level.task === 'bench' ? 194 : 178, Math.round(h * (level.task === 'bench' ? 0.325 : 0.285))) : level.task === 'states' ? 146 : level.task === 'bench' ? Math.min(160, Math.round(h * 0.38)) : 130;
+      const ph = low ? 0 : h < 355 ? 116 : big ? Math.max(150, Math.min(level.task === 'bench' ? 224 : 206, Math.round(h * 0.3))) : tall ? Math.min(level.task === 'bench' ? 194 : 178, Math.round(h * (level.task === 'bench' ? 0.325 : 0.285))) : level.task === 'states' ? 146 : level.task === 'bench' ? Math.min(160, Math.round(h * 0.38)) : 130;
       pic.style.height = ph + 'px';
       return true;
     }
@@ -257,8 +259,22 @@
       if (!W || !H) { pic.replaceChildren(); return null; }
       const s = E.scene(level, work, result || null, frame || (result ? null : { board, test }));
       const spec = s.kind === 'jury' && !s.wave && !result ? level.spec || [] : null;
-      pic.innerHTML = DRAW[s.kind](s, W, H, spec) + (spec ? `<ol class="vh-spec">${spec.map((t) => `<li>${esc(t)}</li>`).join('')}</ol>` : '');
+      s.film = !!film;
+      pic.innerHTML = DRAW[s.kind](s, W, H, spec) + (spec ? `<ol class="vh-spec">${spec.map((t) => `<li>${esc(t)}</li>`).join('')}</ol>` : '') + (s.go ? stepper(s) : '');
       return s;
+    }
+    /** ‹ 第 7 拍 ›: the beats of the last run, one by one. What goes wrong in a beat was often done in the one before it. Each button is as high as the
+     *  picture and reaches to the middle, so that a finger finds it; the drawing says where the line stands (s.go). */
+    function stepper(s) {
+      const btn = (d, label, path) => `<button type="button" class="vh-go" data-go="${d}" aria-label="${esc(label)}"${film.list[film.i + d] ? '' : ' disabled'}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="${path}"/></svg></button>`;
+      return `<div class="vh-film${film.i === film.list.length - 1 && film.result.at ? ' bad' : ''}" style="left:${round(s.go.l)}px;right:${round(s.go.r)}px;--y:${round(s.go.y)}px">${btn(-1, T('pic.prev'), 'M10 3 5 8l5 5')}<output>${esc(T('pic.beat', { k: s.beat + 1 }))}</output>${btn(1, T('pic.next'), 'M6 3l5 5-5 5')}</div>`;
+    }
+    function step(d) {
+      if (!film || !film.list[film.i + d]) return;
+      film.i += d; shown = [film.result, film.list[film.i]];
+      api.sound('tick-soft'); drawPic(shown[0], shown[1]);
+      const e = pic.querySelector(`.vh-go[data-go="${d}"]:not(:disabled)`) || pic.querySelector('.vh-go:not(:disabled)');
+      if (e) e.focus({ preventScroll: true });
     }
 
     // ---- the cards
@@ -272,16 +288,16 @@
       const cls = `vh-row${isSel(b.id, r) ? ' on' : ''}${isBad(b.id, r) ? ' bad' : ''}`, data = `data-b="${b.id}" data-r="${r}" data-target="row:${b.id}.${r}"`;
       if (b.kind === 'table') {
         const labels = {}; E.slots(level, work, b.id, r).forEach((s) => { labels[s.s] = s.label; });
-        return `<div class="${cls} vh-grid" ${data}>` + row.cells.map((c) => { if (!c.s) return `<span class="vh-fix${mono(c.t)}">${esc(c.t)}</span>`; const w = word(b.id, r, c); return `<button type="button" class="vh-cell${w.cls}" ${w.data} aria-label="${esc(labels[c.s] + ' ' + c.t)}" aria-pressed="${isSel(b.id, r, c.s)}">${esc(c.t)}</button>`; }).join('') + '</div>';
+        return `<div class="${cls} vh-grid" ${data}>` + row.cells.map((c) => { if (!c.s) return `<span class="vh-fix${mono(c.t)}">${esc(c.t)}${c.note ? `<small>${esc(c.note)}</small>` : ''}</span>`; const w = word(b.id, r, c); return `<button type="button" class="vh-cell${w.cls}" ${w.data} aria-label="${esc(labels[c.s] + ' ' + c.t)}" aria-pressed="${isSel(b.id, r, c.s)}">${esc(c.t)}</button>`; }).join('') + '</div>';
       }
-      const own = b.id === 'body', say = row.cells.map((c) => c.t).join(' ');
+      const own = b.id === 'body', note = isSel(b.id, r) ? row.note : '', say = row.cells.map((c) => c.t).join(' ') + (note ? ' ' + note : '');
       return `<div class="${cls} vh-code" ${data} role="button" tabindex="0" aria-pressed="${isSel(b.id, r)}" aria-label="${esc(say)}"><span class="vh-say">`
         + row.cells.map((c) => { if (!c.s) return `<span class="vh-k${mono(c.t)}${c.t === ';' ? ' end' : ''}">${esc(c.t)}</span>`; const w = word(b.id, r, c); return `<span class="vh-w${w.cls}" ${w.data}>${esc(c.t)}</span>`; }).join('')
-        + `</span>${!own && row.code ? `<code>${esc(row.code).replace(') or ', ')<br>or ')}</code>` : ''}</div>`;
+        + `</span>${!own && row.code ? `<code>${esc(row.code).replace(') or ', ')<br>or ')}</code>` : ''}${note ? `<small class="vh-note">${esc(note)}</small>` : ''}</div>`;
     }
     function drawCards() {
       const y = cards.scrollTop;
-      cards.innerHTML = E.blocks(level, work).map((b) => `<section class="vh-block k-${b.kind} b-${b.id}" data-target="block:${b.id}"><h3${isBad(b.id, null) ? ' class="bad"' : ''}>${esc(b.title)}</h3>`
+      cards.innerHTML = E.blocks(level, work).map((b) => `<section class="vh-block b-${b.id}" data-target="block:${b.id}"><h3${isBad(b.id, null) ? ' class="bad"' : ''}>${esc(b.title)}${b.caption ? `<small>${esc(b.caption)}</small>` : ''}</h3>`
         + (b.heads ? `<div class="vh-heads vh-grid" aria-hidden="true">${b.heads.map((t) => `<span>${esc(t)}</span>`).join('')}</div>` : '')
         + b.rows.map((r, i) => rowHtml(b, r, i)).join('')
         + (!b.rows.length ? `<p class="vh-empty">${esc(T('block.empty'))}</p>` : '')
@@ -309,7 +325,7 @@
         strip.list = list;
       }
       strip.className = 'vh-strip' + (acts ? ' acts' : '');
-      strip.innerHTML = `<div class="vh-words">${words.map((w) => `<button type="button" class="vh-sw${w.s === sel.slot ? ' on' : ''}" data-word="${w.s}" aria-label="${esc(w.label + ' ' + w.t)}" aria-pressed="${w.s === sel.slot}"><small>${esc(w.label)}</small><b class="${mono(w.t).trim()}">${esc(w.t)}</b></button>`).join('') || `<p>${esc(T('strip.fixed'))}</p>`}</div>${acts}<div class="vh-opts" data-target="opts">${opts}</div>`;
+      strip.innerHTML = `<div class="vh-words">${words.map((w) => `<button type="button" class="vh-sw${w.s === sel.slot ? ' on' : ''}" data-word="${w.s}" aria-label="${esc(w.label + ' ' + w.t)}" aria-pressed="${w.s === sel.slot}"><small>${esc(w.label)}</small><b class="${mono(w.t).trim()}">${esc(w.t)}</b></button>`).join('')}</div>${acts}<div class="vh-opts" data-target="opts">${opts}</div>`;
       strip.querySelectorAll('.vh-words, .vh-opts').forEach((e, i) => { e.scrollLeft = x[i] || 0; });
       ['.vh-sw.on', '.vh-op.on'].forEach((q) => reveal(strip.querySelector(q)));
       edges(); room();
@@ -336,7 +352,7 @@
       drawCards(); drawStrip();
       if (key) { const e = [...box.querySelectorAll(`[${key[0]}]`)].find((x) => x.getAttribute(key[0]) === key[1]); if (e && e !== document.activeElement) e.focus({ preventScroll: true }); }
     }
-    const rest = () => { shown = null; drawPic(null, null); };
+    const rest = () => { shown = film = null; drawPic(null, null); };
 
     // ---- what a tap does
     /** Choose a card, or a word of it. Without a word: the one that was chosen before if this card has it, else its first. */
@@ -358,6 +374,7 @@
       const t = ev.target.closest('button, .vh-code, .vh-row');
       if (!t || t.disabled || !box.contains(t)) return;
       const d = t.dataset;
+      if (d.go) return step(+d.go);
       if (d.add) { api.sound('place'); change({ do: 'add', block: d.b, f: d.add, after: sel && sel.block === d.b ? sel.row : null }); return; }
       if (d.word) return tapWord(d.word);
       if (d.pick) { api.sound('click'); return pick(strip.list[+d.pick].v); }
@@ -400,15 +417,18 @@
       }
       if (where && level.task === 'states' && level.tests[where.row]) test = where.row;
       const F = E.frames(level, work, result), quick = !ms || calm();
+      film = null;
       if (!F.length) return Promise.resolve();
-      if (quick) { shown = [result, F[F.length - 1]]; drawPic(result, F[F.length - 1]); return Promise.resolve(); }
+      /** The last picture stays; where time passes from picture to picture the player can go back from it. */
+      const end = () => { if (F.length > 1 && /^(states|books)$/.test(level.task)) film = { result, list: F, i: F.length - 1 }; shown = [result, F[F.length - 1]]; drawPic(shown[0], shown[1]); };
+      if (quick) { end(); return Promise.resolve(); }
       const step = Math.min(110, ms / F.length);
       return new Promise((ok) => {
         const me = run = { done: ok, timer: 0, off: 0 };
         const t0 = performance.now();
         const go = (i) => {
           if (run !== me) return;
-          if (i >= F.length) { run = null; light([]); ok(); return; }
+          if (i >= F.length) { run = null; light([]); end(); ok(); return; }
           shown = [result, F[i]];
           const s = drawPic(result, F[i]);
           light((s && s.lit) || []);   // all of them at once: that is what the tier is about
@@ -433,16 +453,21 @@
     const watch = typeof ResizeObserver === 'function' ? new ResizeObserver(resize) : null;
     if (watch) watch.observe(host);
 
-    /** The element a bubble points at. A cell that is chosen hands over to the choices in the strip; a step about several cells goes from one to the next. */
+    /** The element a bubble points at. A cell that is chosen hands over to the choices in the strip; a step about several cells goes from one to the next.
+     *  The frame asks again and again but brings a target into sight only when its step begins: every further cell is brought into sight here, once each,
+     *  and after that the list is the player's to scroll. */
+    let asked = '';
     function target(name) {
-      const m = /^cell:(\w+)\.(\d+)\.(\w+)$/.exec(name);
+      const m = /^cell:(\w+)\.(\d+)\.(\w+)$/.exec(name), find = (q) => [...box.querySelectorAll('[data-target]')].find((e) => e.dataset.target === q) || null;
       if (m) {
-        const step = (level.tutorial || []).find((s) => s.target === name), c = (step && /^work:/.test(step.until) && E.todo(level, work, step.until.slice(5))) || { block: m[1], row: +m[2], slot: m[3] };
-        if (isSel(c.block, c.row, c.slot)) return strip.querySelector('.vh-opts') || strip;
-        name = `cell:${c.block}.${c.row}.${c.slot}`;
+        const now = (level.tutorial || []).find((s) => s.target === name), c = (now && /^work:/.test(now.until) && E.todo(level, work, now.until.slice(5))) || { block: m[1], row: +m[2], slot: m[3] };
+        const cell = `cell:${c.block}.${c.row}.${c.slot}`, e = find(cell);
+        if (cell !== asked) { asked = cell; reveal(e); }
+        return isSel(c.block, c.row, c.slot) ? strip.querySelector('.vh-opts') || strip : e;
       }
+      asked = '';
       if (name === 'pic' && !pic.clientHeight) return desk;
-      return [...box.querySelectorAll('[data-target]')].find((e) => e.dataset.target === name) || null;
+      return find(name);
     }
     measure(); draw(); rest();
     return { update, play, target, resize, destroy() { stop(); if (watch) watch.disconnect(); const w = host.closest('.canvas-wrap'); if (w) w.style.removeProperty('--vh-strip'); host.replaceChildren(); } };

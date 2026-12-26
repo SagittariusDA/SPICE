@@ -1,9 +1,6 @@
-# SPICE：静电纪元 — world, story and level design (MVP, 16 levels; tiers 4 to 7 at the end of 'Levels')
+# SPICE：静电纪元 — world, story and level design · v2.1
 
-All player-facing text is Simplified Chinese, short, warm and a little funny. Every level needs
-guidance (tutorial steps on the first levels of a tier, three progressive hints everywhere),
-a story reason, and a real-history note (`fact`). Use only well-established facts; if unsure of an
-exact date, leave the date out.
+The game has 65 main levels and 132 optional exercises across twelve tiers. Tiers 1–4 have 48 exercises. Each of the 42 main levels in tiers 5–12 unlocks two more. See [the exercise list](CONTRACT.md#13-side-levels-支线练习关-v12). Early setting notes below date from the original MVP. `text/story.zh-CN.json` supplies the current story. Each exercise has three clues. Only main levels offer a copyable three-star solution, on hint 4 (23 levels) or hint 6 (42 levels). Passing gives one star plus one per independent metric met in that run.
 
 ## The user's original setting (verbatim summary of their files)
 
@@ -129,8 +126,7 @@ ALU, 4-bit ALU. Table, goals and hints: `docs/DESIGN-v14-alu.md`.
 ### Tier `seq` 时序与存储器 (gate mode, sequence levels, v1.5)
 
 The circuits remember. `tests` are steps in order (the 步骤表 takes the place of the 真值表), what is stored at
-power-on is unknown (「?」), and CLK is a push button. Main line only, no side levels yet. The story is the owner's
-script of act II; it has scenes for seq-1 … seq-5, and those of seq-6 and seq-7 are still empty story slots. Data in
+power-on is unknown (「?」), and CLK is a push button. The seven main levels follow the owner’s script of act II. Data in
 `src/levels/seq-*.js`; design, proofs and what changed while building: `docs/DESIGN-v15-seq.md` (§2.9).
 
 | # | id | title | the player builds | in → out (steps) | 零件栏 | unlocks | par parts / cost / delay | the step hint 3 leaves |
@@ -140,27 +136,41 @@ script of act II; it has scenes for seq-1 … seq-5, and those of seq-6 and seq-
 | 3 | seq-3 | 主从触发器 | two D latches in a row, one of them on 非CLK | D CLK → Q (16) | DLATCH SR NOT AND OR NOR | DFF | 3 / 9 / 9 | which latch gets 非CLK |
 | 4 | seq-4 | 四位寄存器 | per bit a MUX picks D or the old Q into a DFF | D3‥D0 LD CLK → Q3‥Q0 (25) | DFF MUX AND OR NOT | REG4 | 8 / 48 / 9 | Q back into its own MUX |
 | 5 | seq-5 | 四位计数器 | Q + 1 (NOT, HA, HA, XOR) or D, by a MUX per bit, into REG4 | D3‥D0 LD CLK → Q3‥Q0 (32) | REG4 ADD4 HA XOR NOT AND OR MUX | CNT4 | 9 / 76 / 18 | Q0 itself is the carry into bit 1 |
-| 6 | seq-6 | 两格存储器 | two REG4, the write decoder, a read MUX per bit | A DI3‥DI0 WE CLK → DO3‥DO0 (30) | REG4 MUX AND OR NOT NOR | RAM2 | 9 / 111 / 9 | LD of word 0 = WE 且 非A |
+| 6 | seq-6 | 两格存储器 | two REG4, the write decoder, a read MUX per bit | A DI3‥DI0 WE CLK → DO3‥DO0 (31) | REG4 MUX AND OR NOT NOR | RAM2 | 9 / 111 / 9 | LD of word 0 = WE 且 非A |
 | 7 | seq-7 | 累加器 (tier boss) | REG4 → ALU4 → back into REG4, B by a MUX per bit, a zero flag | F1 F0 B3‥B0 LD EN CLK → Q3‥Q0 Z (32) | ALU4 REG4 MUX OR NOR NOT | ACC | 10 / 178 / 31 | REG4.LD = LD 或 EN |
 
 What makes them different to play: a loop is the point, not a mistake (seq-1); the clock must not be gated (seq-4: a
 gate in front of CLK makes extra edges); computing means "the stored number, changed, stored again" (seq-5, seq-7);
 an address picks a word twice, for reading at once and for writing at the edge (seq-6).
+The revised tests show 1011 stored in the register, a counter wrapping from 15 to 0, 2 and 4 at two addresses, and a balance of 7 − 2 − 4 = 1 followed by a subtraction to zero. See [the worked steps](DESIGN-v15-seq.md).
+
+### Tier `can` CANCER (DC sweeps)
+
+Each line of the printed sheet is a steady operating point. The two star limits count parts and average power over the sweep. See [the analog design](DESIGN-v16-analog.md).
+
+| id | title | sweep and requirement | parts available | parts / mean power |
+|---|---|---|---|---|
+| can-1 | 分压器 | 电池 BAT 从 0 升到 9 V，OUT 始终是它的三分之一：9 V 时正好 3 V。 | R | 2 / 1 mW |
+| can-2 | 带上负载 | OUT 接着一排灯。灯一盏盏点亮，电流从 0 涨到 1.2 mA，OUT 要一直留在 2.6–3.4 V。 | R | 2 / 125 mW |
+| can-3 | 谁高听谁的 | 电网 GRID 从 0 升回 9 V，电池 BAT 一直是 6 V。谁高就由谁供电，OUT 只比它低约 0.7 V。 | R D | 2 / 40 mW |
+| can-4 | 稳压管 | 电池 BAT 新的时候 9 V，用旧了只剩 6 V。调谐板接在 OUT 上，不管电池新旧，都要留在 4.95–5.25 V。 | R D DZ | 2 / 130 mW |
+| can-5 | 小电流管大电流 | 收音机放大了音量，放大板的电流从 5 mA 涨到 50 mA。电池是 9 V，OUT 要始终留在 4.2–4.7 V。 | R D DZ NPN | 3 / 265 mW |
+| can-6 | 翻转点 | 造一只在正中间翻的反相器：IN 到 2.25 V 为止，OUT 都高于 4 V；从 2.75 V 起，OUT 都低于 1 V。 | NMOS PMOS R | 2 / 170 µW |
 
 ### Tier `spi` SPICE (analog mode, waveforms, v1.7)
 
 The same parts as in tier CANCER, and time is in the game: the 打印纸 runs down in microseconds, the capacitor is the new
 part, and the player ends with a circuit that nobody pushes and that ticks by itself. One line of the sheet is a moment;
-some levels also measure the wave (一拍有多长). Main line only, no side levels yet; the story slots are empty. Data in
+some levels also measure the wave (一拍有多长). Main line only, with the story in the owner’s pack. Data in
 `src/levels/spi-*.js`, words in `tests/steps/spi.js`; design and proofs: `docs/DESIGN-v16-analog.md` (tiers 6 and 7
 were designed together), `tools/design-v16/`.
 
 | # | id | title | the player builds | what the sheet asks (lines) | 零件栏 | unlocks | par parts / power | the step hint 3 leaves |
 |---|---|---|---|---|---|---|---|---|
 | 1 | spi-1 | 充电要时间 (guided) | R into C | IN jumps to 5 V; OUT climbs and is half way at 10 µs (21) | R C (C is new here: `fresh`) | – | 2 / 200 µW | which R × C makes 0.7RC 10 µs, and which pair of it is cheap to charge |
-| 2 | spi-2 | 滤掉嗡嗡声 | D, then C beside the radio | AC swings ±9 V every 10 µs; OUT stays in 7–8.5 V from 3 µs on (41) | R D C | – | 2 / 160 mW | the smallest C that loses at most 1.2 V between two peaks |
-| 3 | spi-4 | 上电复位 | R up, C down, INV | RST high for at least 60 µs after power-on, low from 250 µs at the latest (41) | R C INV | POR | 3 / 650 µW | who goes to VDD, R or C; then the middle of 60 and 250 µs |
-| 4 | spi-3 | 停不下来的圈 | five INV in a ring | OUT turns by itself, once round in 0.45–0.55 µs, over 4.5 V and under 0.5 V (41, and 3 measured lines) | INV | – | 5 / 6.5 mW | how many inverters: one round is two trips |
+| 2 | spi-2 | 滤掉嗡嗡声 | D, then C across the backup board | AC swings ±9 V every 10 µs; OUT stays in 7–8.5 V from 3 µs on (41) | R D C | – | 2 / 160 mW | the smallest C that loses at most 1.2 V between two peaks |
+| 3 | spi-3 | 停不下来的圈 | five INV in a ring | OUT turns by itself, once round in 0.45–0.55 µs, over 4.5 V and under 0.5 V (41, and 3 measured lines) | INV | – | 5 / 6.5 mW | how many inverters: one round is two trips |
+| 4 | spi-4 | 上电复位 | R up, C down, INV | RST high for at least 60 µs after power-on, low from 250 µs at the latest (41) | R C INV | POR | 3 / 650 µW | who goes to VDD, R or C; then the middle of 60 and 250 µs |
 | 5 | spi-5 | 自己的时钟 (tier boss) | two INV, C across, R back | CLK beats every 11–13 µs, over 4.5 V and under 0.5 V (41, and 3 measured lines) | INV R C | CLKGEN | 4 / 1.1 mW | the other end of R goes where it always pulls the opposite way |
 
 After spi-5 a line printer's last page comes up (「作业结束」, `level.listing`, `src/listing.js`): every solved level of
@@ -170,31 +180,70 @@ real SPICE runs it as it is.
 
 What makes them different to play: time is an axis, so 「什么时候」 is part of the answer (spi-1, spi-4); a capacitor
 is a small tank and size costs power (spi-1, spi-2); an odd ring never comes to rest (spi-3, against the even ring
-of seq-1, which remembers); a slow pull and a fast push make a beat of a wanted length (spi-5). POR and CLKGEN go to
-tier 8, where the processor needs a reset and a clock.
+of seq-1, which remembers). A slow pull and a fast push produce a beat of the desired length (spi-5). POR and CLKGEN are stored as designs. The CPU boards use their own reset and clock inputs.
 
 ### Tier `cpu` 微处理器（汇编） (boards with bus wires, then programs, v1.8)
 
 The parts of tier 5 become a machine, and then the machine gets something to do. cpu-1 … cpu-4 are gate boards with thick
 wires (four lines in one); cpu-5 … cpu-7 are programs of instruction cards, and the machine of the four boards runs them in
-view, with the 汇编 text of the same words beside the list. Story and themes of cpu-1 … cpu-5: the owner's script of act III;
-cpu-6 and cpu-7 are ours, their story slots are empty (only the 历史档案 is written). Main line only. Data in
+view, with the 汇编 text of the same words beside the list. The seven levels use the story in the owner’s pack. Data in
 `src/levels/cpu-*.js`, the instruction set and the bus: CONTRACT §16; design and proofs: `docs/DESIGN-v18-cpu.md`,
 `tools/design-v18/`.
 
 | # | id | title | the player builds or writes | what is tested | 零件栏 / cards | unlocks | par | the step hint 3 leaves |
 |---|---|---|---|---|---|---|---|---|
-| 1 | cpu-1 | 给操作码起外号 (guided) | operation code → F1 F0 MV, one NOT and one NOR | OP A B → Y (15 rows) | NOT NAND AND OR NOR XOR MUX | DEC | cost 5 / delay 26 | MV = NOR(OP1, OP0) |
+| 1 | cpu-1 | 给操作码起外号 (guided) | operation code → F1 F0 MV, one NOT and one NOR | OP A B → Y (15 rows) | NOT NAND AND OR NOR XOR | DEC | cost 5 / delay 26 | MV = NOR(OP1, OP0) |
 | 2 | cpu-2 | 自己翻页的书 (guided) | CNT4 as program counter, RST into LD; line 3 of the program with twelve switches | RST, then LINE and R0 beat by beat (11 steps) | CNT4 REG4 NOT AND OR | PC | 60 / 15 | the number 3 behind 1001 0000 |
-| 3 | cpu-3 | 数据搬家公司 | who speaks (DEC24), who listens (gates), N through a BUF4 onto the bus | ten MOV, the value on BUS (10 steps) | BUF4 DEC24 NOT NAND AND OR NOR | RF | 30 / 9 | NUM also shuts up the registers: OFF |
-| 4 | cpu-4 | 学会看脸色拐弯 (boss of the board half) | Z kept in a DLATCH while CAL, LD of the program counter for JMP and JZ | a program of 14 lines on three tapes | DLATCH DFF MUX NOT NAND AND OR NOR XOR | CTL | 11 / 52 | LD = jump AND (OP3 OR the stored Z) |
+| 3 | cpu-3 | 数据搬家公司 | one DEC24 for EN, one for LD, N through BUF4 onto BUS (16 wires) | ten MOV, the value on BUS (10 steps) | BUF4 DEC24 NOT NAND AND NOR | RF | 33 / 9 | NUM also shuts up the registers: OFF |
+| 4 | cpu-4 | 学会看脸色拐弯 (boss of the board half) | Z kept in a DLATCH while CAL, LD of the program counter for JMP and JZ | a program of 16 lines on three tapes | DLATCH DFF NOT NAND AND OR | CTL | 11 / 52 | LD = jump AND (OP3 OR the stored Z) |
 | 5 | cpu-5 | 游泳馆的秘密客人 (guided) | twenty 5, then a 9: a loop with a counter | one tape, 21 reports | MOV ADD SUB OUT JZ JMP | – | 7 lines / 51 beats | the count: 10 |
 | 6 | cpu-6 | 用加法做乘法 | a × b by adding, pair after pair | three tapes, then all 76 pairs with a × b ≤ 15 | MOV ADD SUB IN OUT JZ JMP | – | 9 / 169 | b = 0 needs no test: 16 a is 0 in four bits |
 | 7 | cpu-7 | 更相减损 (tier boss) | the greatest common divisor by subtraction | four tapes, then all 64 pairs from 1 to 8 | all nine | – | 12 / 237 | b = b − a |
 
 What makes them different to play: a word is just bits until something reads it (cpu-1, cpu-2); one wire for everybody, so
 somebody has to be silent (cpu-3); a condition is a bit kept from an earlier beat (cpu-4); then no wire at all: the same
-machine, another list, another job (cpu-5 … cpu-7). ★★ = lines, ★★★ = beats over all tapes in the program levels.
+machine, another list, another job (cpu-5 … cpu-7). The two independent star limits count instructions and total beats over all tapes.
+
+### Tier `vhdl` VHDL · [design and verification](DESIGN-v19-vhdl.md)
+
+| id | title | goal | first metric | second metric | guide steps |
+|---|---|---|---|---|---|
+| vhdl-1 | 先把接口说死 | 给三块板子定一个插口。没人喊话（CODE = 0）、CODE = KEY 或按着复位，GO = 1；否则 GO = 0。 | 语句 ≤ 2 句 | 延迟 ≤ 10 级 | 10 |
+| vhdl-2 | 它们同时干活 | 耗电=底数+噪声。噪声每三拍冒一次 1。底数从 2 起：巡逻机在，每拍减 1，减到 0；走了，冒一次加 1，加到 2。 | 状态 ≤ 6 个 | 箭头 ≤ 8 条 | 6 |
+| vhdl-3 | 拿一万个倒霉情况轰它 | 六块板子里藏着两块坏的。写一个测试台，一万拍里把两块都抓出来，好板子一块也不冤枉。 | 卡片 ≤ 7 张 | 两块都抓到 ≤ 2400 拍 | 3 |
+| vhdl-4 | 不能只信一本账 | 告警和身份操作，两本账同一拍各记一页。一方被改，另一方当场亮红灯，一直亮到两把钥匙一起按下。 | 语句 ≤ 6 句 | 亮灯延迟 ≤ 0 拍（当拍就亮） | 2 |
+
+### Tier `fpga` FPGA · [design and verification](DESIGN-v20-fpga.md)
+
+| id | title | goal | first metric | second metric | guide steps |
+|---|---|---|---|---|---|
+| fpga-1 | 万能填空表 | 一张表填两次：先是四票里至少三票才亮，再是 ABCD 拼成的数不小于 10 才亮。两次的接线要一样。 | 挪动的线 ≤ 2 根 | 最慢的线 ≤ 4 ns | 6 |
+| fpga-2 | 白天合规，夜里变身 | 白天是节能灯：光线暗才亮，有人亮三拍，没人亮两拍。夜里灯灭，没人时 TX = RX 异或 T1 异或 T0。五秒内换完。 | 补丁 ≤ 8 处 | 补丁里改写的格子 ≤ 0 个 | 4 |
+| fpga-3 | 把暴躁的闪电驯顺 | 四路开关轮流接闪电：雷在时总有一路接着，最多同开 1 ns，没雷时最多空开 2 ns。十次都要过。 | 延迟合计 ≤ 2 档 | 最满的电容 ≤ 28 格 | 3 |
+| fpga-4 | 闪电不听谁指挥 | 八拍雷暴，每拍来电不一样多。排好每拍给谁充几格：电要够分，缓冲不能撑爆，六节都正好充满，闸最多跳十九下。 | 保护闸 ≤ 15 下 | 缓冲最高 ≤ 2 格 | 4 |
+
+### Tier `mc` 多核与存储层次 · [design and verification](DESIGN-v21-mc.md)
+
+| id | title | goal | first metric | second metric | guide steps |
+|---|---|---|---|---|---|
+| mc-1 | 别等锅刷完才切菜 | 八条指令 12 拍以内念完（原来要 32 拍），两块板报出来的数一个都不能错。 | 隔板和旁路 ≤ 4 个 | 念完 ≤ 11 拍 | 7 |
+| mc-2 | 常用工具放手边 | 给两级缓存派好页码的每一位：拿到的页都对，九成以上不用跑仓库。 | 同或门 ≤ 6 个 | 今天的活 ≤ 167 拍 | 4 |
+| mc-3 | 卖光了记得喊一声 | 填好规矩表：六处不管谁先谁后，都不许念到旧数；今天的流水 115 拍以内跑完。 | 要做事的规矩 ≤ 6 条 | 今天的流水 ≤ 88 拍 | 3 |
+| mc-4 | 全城点亮 | 把二十个街区分给六处一起算，排好总线先问谁，不到 40 秒吐出全图。 | 总线上喊话 ≤ 15 次 | 全图 ≤ 35 秒 | 4 |
+
+### Tier `mod` 现代计算机 · [design and verification](DESIGN-v22-mod.md)
+
+| id | title | goal | first metric | second metric | guide steps |
+|---|---|---|---|---|---|
+| mod-1 | 一人一间屋，谁也别串门 | 给三家各发一张页表：本子一家一间，该共用的共用，没它事的门关上。哪家发疯都伤不着别人。 | 用到的屋子 ≤ 6 间 | 给出去的权 ≤ 14（只读 1，读写 2） | 6 |
+| mod-2 | 谁说了算，写死在硬件里 | 给指令上锁，再排好大门里的卡：王奶奶点着头才关得了灯，两本账都记下，总管钻不了空子。 | 大门里的卡 ≤ 7 张 | 关着中断的时间 ≤ 4 拍 | 4 |
+| mod-3 | 我们的第一块大屏 | 用画、擦、搬三种命令，照着暗影拼出一颗电池，一点不差。头两行是内核的自检行，碰不得。 | 命令 ≤ 5 条 | 用时 ≤ 46 拍 | 2 |
+| mod-4 | 一个不听电网话的助手 | 给四个数各定一个权重，让助手排出切换先后：备用电不能成负数，急诊要赶在自己的电池用完前。 | 旋钮加起来 ≤ 5 格 | 四夜里急诊的名次加起来 ≤ 5 | 2 |
+| mod-5 | 终战：把总开关还给全城 | 排好十二件活的先后，收好总调度的门牌：急诊不断电，60 秒内把它降级成供电所。 | 重来的活 ≤ 0 件 | 全部做完 ≤ 50 秒 | 4 |
+
+In fpga-4 the board trips above **19** clicks. The additional star for the first metric requires at most **15**. The ending keeps 「试玩版」.
+
+### Board coordinates
 
 Positions: put reference-solution components at sensible world coordinates (board 1000×600, inputs
 at x≈70, outputs at x≈930, VDD top, GND bottom) so they look tidy when the editor loads them.

@@ -37,7 +37,7 @@
       { why: '还没接线', work: { port: [port(null, null), port(null, null), port(null, null)], body: [] }, says: '还没接' },
       { why: '两边都写一号账', work: { port: [port('BOOK2', 'BOOK2'), port('BOOK1', 'BOOK1'), port('RED1', 'RED2')], body: write.concat(lamp) }, says: '撞车' },
       { why: '自己看自己的账', work: { port: [port('BOOK1', 'BOOK2'), port('BOOK1', 'BOOK2'), port('RED1', 'RED2')], body: write.concat(lamp) }, says: 'OTHER 就是自己的账' },
-      { why: '只记告警', work: { port: cross(), body: [log('alm')].concat(lamp) }, says: '该记着' },
+      { why: '只记告警', work: { port: cross(), body: [log('alm')].concat(lamp) }, says: '一号账应为' },
       { why: '灯不记事：改回去就灭了', work: { port: cross(), body: write.concat(when('red', "'1'", 'mine', '/=', 'other', "'0'")) }, says: '自己灭了' },
       { why: '一把钥匙就灭灯', work: { port: cross(), body: write.concat(lamp[0], gate('S2', 'k1', 'nor', 'k2'), lamp[2], lamp[3]) }, says: '自己灭了' },
       { why: '没有灭灯的办法', work: { port: cross(), body: write.concat(when('red', "'1'", 'mine', '/=', 'other', 'S4'), reg('S4', 'red')) }, says: '还亮着' },
@@ -53,7 +53,7 @@
       '两间账房交叉读账，告警或身份操作触发记录。账不等立即亮红灯，否则沿用记忆位。记忆位在两把钥匙同时按下时清零。'
     ],
     tutorial: [
-      { text: '同一个模块用两次：一号账房一个，二号账房一个。', target: 'block:port', until: 'next' },
+      { text: '同一个模块用两次：一号账房一个，二号账房一个。OTHER 是对方的账，MINE 是自己的账，RED 是自己的灯。', target: 'block:port', until: 'next' },
       { text: '里面只写一遍，两边都照着做。', target: 'block:body', until: 'next' },
     ]
   }));

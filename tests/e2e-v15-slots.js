@@ -132,7 +132,8 @@ async function walkthrough(browser, phone) {
     assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
     await advance(p, id, phone);
     const end = id === 'alu-7' ? outro.slice(0, outro.findIndex(l => l.who === 'rewop')) : outro;
-    await read(p, [...levels[id].after, ...end, ...(last ? epilogue : [])], id + ' after');
+    await read(p, [...levels[id].after, ...end], id + ' after');
+    if (last) await read(p, epilogue, 'rooftop epilogue');
     await skipFilm(p, id);
   }
   await p.waitForSelector(T('end-card'));

@@ -5,7 +5,7 @@
 | 文件 | 使用位置 |
 | --- | --- |
 | [SPICE-Title-16x9.png](../posters/SPICE-Title-16x9.png) · [WebP](../posters/SPICE-Title-16x9.webp) | 主菜单，左侧给标题和按钮留空 |
-| [skyline.webp](skyline.webp) | 序章的城市全景、Rewop 的广播、尾声最后一幕 |
+| [skyline.webp](skyline.webp) | 序章的城市全景、Rewop 的广播、整段尾声 |
 | [skyline-portrait.webp](skyline-portrait.webp) | 同一场景的竖屏构图，转屏时自动切换 |
 | [workshop.webp](workshop.webp) | Δ 和小伏的地下室对白 |
 | [SPICE-Poster.png](../posters/SPICE-Poster.png) | 单独发布的竖版宣传海报 |

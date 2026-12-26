@@ -36,7 +36,7 @@
       '看 A、B 是 1、C 是 0 那一行：N1 N0 应该是 10，这时 FA 的 S、COUT 各是几？对上了，1 个零件就能拿三颗星。'
     ],
     tutorial: [
-      { text: '零件栏里多了一块 FA：上一关的全加器，现在装进了一块芯片。放一个 FA。', target: 'palette:FA', until: 'placed:FA' },
+      { text: '「全加器」里搭好的电路，现在封进了 FA。点零件栏里的 FA，放一个到画布上。', target: 'palette:FA', until: 'placed:FA' },
       { text: 'CIN 平时接低位送来的进位。这里它就是第三个输入：把开关 C 接到 CIN。', target: 'pin:X1.CIN', until: 'wire:IN:C.P-X1.CIN' },
       { text: '再接好 A、B 和两盏灯，点「运行测试」。', target: 'run', until: 'ran' }
     ]

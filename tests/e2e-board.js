@@ -538,7 +538,8 @@ async function b4(browser) {
     const { ctx, page, problems } = await open(browser, w, h, { touch });
     try {
       section('B-4 ' + w + '×' + h + ': the chips keep clear of the board frame');
-      const all = ids || await dbg(page, () => SPICE.LEVELS.map(l => l.id));
+      // The 20 workbenches have no canvas or world coordinates. Their header and target are checked in e2e-workbenches.
+      const all = ids || await dbg(page, () => SPICE.LEVELS.filter(l => !SPICE.Stage.is(l)).map(l => l.id));
       const bad = [], rowsOf = {}, denseIds = [];
       for (const id of all) {
         await goto(page, id);
@@ -567,7 +568,7 @@ async function b4(browser) {
         if (m.frame.top < m.canvas.top - 0.5 || m.frame.bottom > m.canvas.bottom + 0.5 || (!dense && (m.frame.left < m.canvas.left - 0.5 || m.frame.right > m.canvas.right + 0.5))) bad.push({ id, frameOutsideCanvas: m.frame });
       }
       check(!bad.length, 'on every level the 目标 chip and the status line are clear of the board frame, and the frame is inside the canvas (a dense board in its close-up: clear of every switch, lamp, rail and label; top and bottom inside)', bad);
-      check(denseIds.every(id => /^(alu|seq)-/.test(id)) && (w === 390 ? denseIds.length > 0 : denseIds.length === 0), 'boards in the close-up while empty: only boards of tiers 4 and 5, only on the phone (' + denseIds.length + ')', denseIds);
+      check(denseIds.every(id => /^(?:(alu|seq)-|cpu-[134](?:s[12])?$)/.test(id)) && (w === 390 ? ['alu-1', 'seq-4', 'cpu-1', 'cpu-1s1', 'cpu-1s2', 'cpu-3', 'cpu-4'].every(id => denseIds.includes(id)) : denseIds.length === 0), 'only dense ALU, sequential and CPU switch banks open in close-up on the phone (' + denseIds.length + ')', denseIds);
       if (w === 1024) {
         check(rowsOf['gate-8'] === 1, "gate-8 (8 parts): the 零件栏 fits in one row", rowsOf['gate-8']);
         check(rowsOf['add-3'] === 2, 'add-3 (11 parts) still wraps into two rows, and its chips are clear all the same', rowsOf['add-3']);

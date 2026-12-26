@@ -20,7 +20,7 @@
     id: 'cpu-4', tier: 'cpu', num: 4, title: '学会看脸色拐弯', mode: 'gate', bus: true, sequence: true, clocks: ['CLK'], boss: true,
     goal: '让机器会拐弯：JMP 一定跳到第 N 行；JZ 只有最近一次算出来是 0 才跳，中间隔着别的指令也不能忘。',
     inputs: ['RST', 'CLK'].concat(four('IN')), outputs: four('LINE').concat(four('OUT'), ['WR', 'RD']), groups: [bus('IN'), bus('LINE'), bus('OUT')],
-    palette: ['DLATCH', 'DFF', 'MUX', 'NOT', 'NAND', 'AND', 'OR', 'NOR', 'XOR'],
+    palette: ['DLATCH', 'DFF', 'NOT', 'NAND', 'AND', 'OR'],
     layout: ioLayout(['RST', 'CLK', 'IN'], [180, 240, 340], ['LINE', 'OUT', 'WR', 'RD'], [60, 180, 260, 320]),
     locked: [comp('XPC', 'PC', 240, 180), comp('XROM', 'ROM', 420, 200), comp('XEX', 'EX', 660, 220)],
     lockedWires: locked(['IN:RST.P-XPC.R', 'IN:CLK.P-XPC.CLK', 'IN:CLK.P-XEX.CLK', 'XPC.Q-XROM.A', 'XPC.Q-OUT:LINE.P', 'XROM.OP3-XEX.OP3', 'XROM.OP2-XEX.OP2', 'XROM.OP1-XEX.OP1', 'XROM.OP0-XEX.OP0', 'XROM.R-XEX.R', 'XROM.N-XEX.N', 'IN:IN.P-XEX.IN', 'XEX.OUT-OUT:OUT.P', 'XEX.WR-OUT:WR.P', 'XEX.RD-OUT:RD.P']),
@@ -45,7 +45,10 @@
       '把 OP2、OP1、OP0 取与，得到“是跳转”。一条路再看 OP3，另一条路看锁存的 Z。任一条成立都要装入新地址。',
       'DLATCH 用 CAL 保存 Z。后三位全为 1 时，只要 OP3 或存下的 Z 为 1，就拉高 LD。把地址 N 接到 D。'
     ],
-    tutorial: [],
+    tutorial: [
+      { text: 'EX 把前几关的零件装在了一起。点一下它，看 Z 和 CAL 说的是什么。', target: 'comp:XEX', until: 'next' },
+      { text: '按「走一拍」，走到第 7 行的 JZ，看看它会去哪里。', target: 'step', until: 'stepped:7' },
+    ],
   }));
 
   if (typeof module !== 'undefined' && module.exports) module.exports = SPICE;

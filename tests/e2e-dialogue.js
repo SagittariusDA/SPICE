@@ -358,8 +358,7 @@ const noHScroll = page => page.evaluate(() => document.documentElement.scrollWid
         ['prologue', 'epilogue'].forEach(k => { s.seen[k] = true; });
         SPICE.TIERS.forEach(t => { s.seen['tier:' + t.id + ':intro'] = true; s.seen['tier:' + t.id + ':outro'] = true; });
         SPICE.LEVELS.forEach(l => { s.seen['lvl:' + l.id + ':before'] = true; s.seen['lvl:' + l.id + ':after'] = true; });
-        // v1.5: finished means the last main level is passed too. (The opening scene of the last tier is still an empty
-        // slot; then an ending marked seen without that level is one of an older version, and the game drops the mark.)
+        // A finished save can also predate the movies. The crossed boundaries unlock their replays.
         SPICE.MAIN_LEVELS.forEach(l => { s.done[l.id] = s.done[l.id] || { stars: 1, metrics: null }; });
         localStorage.setItem('spice.save.v1', JSON.stringify(s));
       });
@@ -375,11 +374,15 @@ const noHScroll = page => page.evaluate(() => document.documentElement.scrollWid
           if (has(st.tierIntro[t.id])) out.push('tier:' + t.id + ':intro');
           SPICE.LEVELS.filter(l => l.tier === t.id).forEach(l => { if (has(l.dialogueBefore)) out.push('lvl:' + l.id + ':before'); if (has(l.dialogueAfter)) out.push('lvl:' + l.id + ':after'); });
           if (has(st.tierOutro[t.id])) out.push('tier:' + t.id + ':outro');
+          for (const film of SPICE.CUTS) {
+            const ends = SPICE.MAIN_LEVELS.filter(l => l.tier === t.id).at(-1);
+            if (film.after === t.id + '.outro' || (ends && film.after === ends.id)) out.push('film:' + film.id);
+          }
         });
         if (has(st.epilogue)) out.push('epilogue');
         return out;
       });
-      check(JSON.stringify(all.map(i => i.key)) === JSON.stringify(expectAll) && all.length >= 32, 'a finished save lists every scene in story order (' + all.length + ')', all.map(i => i.key));
+      check(JSON.stringify(all.map(i => i.key)) === JSON.stringify(expectAll) && all.filter(i => i.key.startsWith('film:')).length === 3, 'a finished save lists every scene in story order (' + all.length + ')', all.map(i => i.key));
       check(all[all.length - 1].label === '尾声' && all.some(i => /^门电路 03 · .+ · 开场$/.test(i.label)) && all.some(i => / · 过关$/.test(i.label)) && all.some(i => / · 收尾$/.test(i.label)),
         'labels like 「门电路 03 · 或门 · 开场」, 过关, 收尾, 尾声');
       check(!all.some(i => /网络|undefined|null/.test(i.label)), 'labels are clean');
@@ -642,7 +645,11 @@ const noHScroll = page => page.evaluate(() => document.documentElement.scrollWid
       const sceneOf = (page, fn) => page.evaluate(fn);
       // mos-1 passed, its after-scene never played (the page was closed on the result card)
       let { ctx, page } = await mk({ version: 1, done: { 'mos-1': { stars: 3, metrics: {} } }, circuits: {}, seen: { prologue: true, 'tier:mos:intro': true, 'lvl:mos-1:before': true, 'tut:mos-1': true }, settings: { sound: false, textSpeed: 'instant' } }, 'dp5');
-      const want = await sceneOf(page, () => { const L = SPICE.LEVELS; return { after: L[0].dialogueAfter.map(l => l.text), before: L[1].dialogueBefore.map(l => l.text) }; });
+      // The practice levels after mos-1 have no part in the scene on the main path.
+      const want = await sceneOf(page, () => ({
+        after: SPICE.MAIN_LEVELS.find(l => l.id === 'mos-1').dialogueAfter.map(l => l.text),
+        before: SPICE.MAIN_LEVELS.find(l => l.id === 'mos-2').dialogueBefore.map(l => l.text),
+      }));
       await page.click(T('start'));
       await page.waitForSelector(T('dialogue'));
       let st = await state(page);
@@ -705,11 +712,15 @@ const noHScroll = page => page.evaluate(() => document.documentElement.scrollWid
         await c0.close(); return sv;
       })(), 'dp5-end'));
       // Resume the actual finale after the last board, including the full epilogue.
-      const end = await sceneOf(page, () => { const L = SPICE.MAIN_LEVELS, last = L[L.length - 1], st = SPICE.STORY, all = last.dialogueAfter.concat((st.tierOutro || {})[last.tier] || [], st.epilogue || []); return { n: all.length, first: all[0].text }; });
+      const end = await sceneOf(page, () => { const L = SPICE.MAIN_LEVELS, last = L[L.length - 1], st = SPICE.STORY, all = last.dialogueAfter.concat((st.tierOutro || {})[last.tier] || []); return { n: all.length, first: all[0].text, epilogue: st.epilogue[0].text, count: st.epilogue.length }; });
       await page.click(T('start'));
       await page.waitForSelector(T('dialogue'));
       st = await state(page);
       check(st.screen === 'select' && st.dialogue.total === end.n && await shownText(page) === end.first, 'with every level passed, 继续游戏 plays the missed ending over the level list', { screen: st.screen, d: st.dialogue, want: end.n });
+      await page.click(T('dialogue-skip'));
+      await page.waitForFunction((n) => SPICE.UI.debug.state().dialogue?.total === n, end.count);
+      check(await shownText(page) === end.epilogue && !(await state(page)).save.seen.epilogue, 'skipping the victory dialogue starts the unseen epilogue');
+      await page.waitForSelector('.illustrated .scene-art[data-artwork=skyline]');
       await page.click(T('dialogue-skip'));
       await gone(page, 'dialogue');
       check((await state(page)).save.seen.epilogue === true, 'and marks the epilogue seen');

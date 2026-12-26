@@ -50,7 +50,7 @@
   /** The picture of an item; nth: which one of its kind on the page it is (from 1) */
   function picOf(i, nth, machine, work, narrow) {
     const c = i.c.split(' '), has = (w) => c.includes(w), [k, a] = (i.id || '').split(':');
-    if (k === 'add') return a;
+    if (k === 'add') return i.w < 90 && machine === 'gate' ? '' : a;                                        // seven names side by side on a phone: a picture has room beside none but the shortest
     if (machine === 'pages') {
       if (k === 'room') return narrow ? '' : a === '0' ? 'lock' : a === '7' ? 'valve' : 'door';
       if (k === 'cell') return has('rw') ? 'pen' : has('ro') ? 'eye' : 'bar';
@@ -59,7 +59,7 @@
     }
     if (machine === 'gate') {
       if (has('lamp')) return { A: 'logA', B: 'logB', nod: 'nod', IF: 'bell', lamp: 'house' }[c[1]];
-      return k === 'lock' ? (has('on') ? 'lock' : 'unlock') : k === 'card' ? work.gate[+a] : '';
+      return k === 'lock' ? (has('on') ? 'lock' : 'unlock') : k === 'card' ? work.gate[+a] : { up: 'up', down: 'down' }[k] || '';
     }
     if (machine === 'blit') return k === 'op' ? c[1] : '';
     if (machine === 'score') return has('name') ? c[1].slice(2) : has('spare') ? 'shop' : '';
@@ -90,7 +90,7 @@
   let live = null;                                        // the stage on the page: the table of tests beside it shows moments on it
   function mount(host, level, api) {
     const E = SPICE.Stage.engine('kernel'), page = el('div', 'k-page m-' + level.machine), wires = svg('svg', { class: 'k-wires', 'aria-hidden': 'true' }), say = el('div', 'k-say'), els = new Map();
-    let ui = E.ui0(level), work = E.empty(level), run = 0, timer = 0, done = null, quiet = false, ticked = 0;
+    let ui = E.ui0(level), work = E.empty(level), run = 0, timer = 0, done = null, quiet = false, ticked = 0, stroke = null, dragged = false;
     say.setAttribute('role', 'status'); page.append(wires, say); host.append(page);
     const still = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } };
 
@@ -109,9 +109,10 @@
       if (!e._knob) { const s = svg('svg', { viewBox: '-20 -20 40 40', class: 'k-knob', 'aria-hidden': 'true' }); for (let k = -3; k < 4; k++) s.append(svg('line', { x1: 0, y1: -18, x2: 0, y2: -15, transform: 'rotate(' + k * 45 + ')', class: 'at' + k })); const hand = svg('g', { class: 'hand' }); hand.append(svg('circle', { r: 11.5 }), svg('line', { x1: 0, y1: -4.5, x2: 0, y2: -10.5 })); s.append(hand); e._knob = s; }
       e.prepend(e._knob); e._knob.lastChild.style.transform = 'rotate(' + v * 45 + 'deg)'; e._knob.querySelectorAll('line[class]').forEach((l) => { const k = +l.getAttribute('class').slice(2); l.classList.toggle('lit', v > 0 ? k > 0 && k <= v : k < 0 && k >= v); });
     }
-    function paint() {
-      const s = api.size(); if (!s.w || !s.h) return; ui.w = s.w; ui.h = s.h;
-      const r = E.look(level, work, ui), F = ui.frame, seen = new Set(), count = {}, way = [], cards = []; page.style.height = r.h + 'px'; wires.setAttribute('width', s.w); wires.setAttribute('height', r.h);
+    /** now: another work than the player's own, while a drag shows where its block would lie */
+    function paint(now) {
+      const s = api.size(); if (!s.w || !s.h) return; ui.w = s.w; ui.h = s.h; const work_ = now || work;
+      const r = E.look(level, work_, ui), F = ui.frame, seen = new Set(), count = {}, way = [], cards = []; page.style.height = r.h + 'px'; wires.setAttribute('width', s.w); wires.setAttribute('height', r.h);
       page.dataset.now = ui.result && !F ? (ui.result.passed ? 'won' : 'edit') : F ? (ui.result.passed || run && done ? 'run' : 'lost') : 'edit';
       page.classList.toggle('zap', !!F && level.machine === 'patch' && !!done && F.t > 0 && F.t % 2 === 0);
       const old = [...wires.childNodes]; let css = null, knobs = 0;
@@ -142,39 +143,70 @@
       return r;
     }
     const speak = (text) => { say.textContent = text || ''; };
+    const tick = () => { if (performance.now() - ticked >= 80) { ticked = performance.now(); api.sound('tick-soft'); } };
+    const put = (w, merge) => { quiet = true; try { api.set(w, { merge }); } finally { quiet = false; } };
     /** End a run that is being shown, at once */
     function stop() { run++; clearTimeout(timer); if (done) { const d = done; done = null; d(); } }
 
     function tap(id) {
       stop();
       const q = E.tap(level, work, ui, id); Object.assign(ui, q.ui);
-      if (q.work) { api.sound(/^(add|room)/.test(id) ? 'place' : /^del/.test(id) ? 'delete' : 'toggle'); quiet = true; try { api.set(q.work, { merge: q.merge }); } finally { quiet = false; } } else api.sound('click');
+      if (q.work) { api.sound(/^(add|room)/.test(id) ? 'place' : /^del/.test(id) ? 'delete' : 'toggle'); put(q.work, q.merge); } else api.sound('click');
       const r = paint(); if (r) speak(r.note);
     }
     function onClick(ev) {
       const e = ev.target.closest && ev.target.closest('[data-id]'); if (!e || e.getAttribute('aria-disabled') === 'true') return;
       if (e.tagName !== 'CANVAS') return tap(e.dataset.id);
-      const b = e.getBoundingClientRect(), H = level.want.length, at = (v, n) => Math.max(0, Math.min(n - 1, Math.floor(v * n))); tap('px:' + at((ev.clientX - b.left) / b.width, 16) + ':' + at((ev.clientY - b.top) / b.height, H));
+      if (dragged) dragged = false; else tap('px:' + dotAt(e, ev));      // the click that ends a drag is no tap
     }
-    host.addEventListener('click', onClick);
+    /** The dot under a pointer, 'x:y'; outside the screen the nearest one */
+    function dotAt(e, ev) { const b = e.getBoundingClientRect(), at = (v, n) => Math.max(0, Math.min(n - 1, Math.floor(v * n))); return at((ev.clientX - b.left) / b.width, 16) + ':' + at((ev.clientY - b.top) / b.height, level.want.length); }
+    // Dragging over the dot screen: the press keeps its dot, from the next dot on the block is shown, and only the release sets it, as one step for 撤销.
+    // A press that stays on its dot is a tap.
+    function onDown(ev) {
+      if (ev.target.tagName !== 'CANVAS' || ev.button || !ev.isPrimary) return;
+      dragged = false; stroke = { e: ev.target, id: ev.pointerId, x: ev.clientX, y: ev.clientY, from: dotAt(ev.target, ev), at: '', work: null };
+      try { ev.target.setPointerCapture(ev.pointerId); } catch (e) { /* the pointer is gone already */ }
+    }
+    function onMove(ev) {
+      const s = stroke; if (!s || ev.pointerId !== s.id) return;
+      const at = dotAt(s.e, ev), least = Math.max(ev.pointerType === 'touch' ? 8 : 4, s.e.clientWidth / 32);
+      if (at === s.at || (!s.at && (at === s.from || Math.hypot(ev.clientX - s.x, ev.clientY - s.y) < least))) return;   // a finger that trembles still taps
+      stop(); const q = E.tap(level, work, ui, 'drag:' + s.from + ':' + at); if (!q.work) return;
+      Object.assign(ui, q.ui); if (!s.at) { ui.old = ui.result || ui.old; ui.result = null; } s.at = at; s.work = q.work; paint(q.work); tick();
+    }
+    function onUp(ev) {
+      const s = stroke; if (!s || ev.pointerId !== s.id) return; stroke = null; if (!s.work) return;
+      dragged = true; if (ev.type === 'pointerup') { api.sound('toggle'); put(s.work); }
+      const r = paint(); if (r) speak(r.note);
+    }
+    const EVENTS = { click: onClick, pointerdown: onDown, pointermove: onMove, pointerup: onUp, pointercancel: onUp };
+    Object.keys(EVENTS).forEach((k) => host.addEventListener(k, EVENTS[k]));
 
     live = {
       update(w) {
         const next = E.sane(level, w);
         if (J(next) !== J(work)) { stop(); ui.old = ui.result || ui.old; ui.result = ui.frame = null; if (!quiet && J(next) === J(E.empty(level))) Object.assign(ui, E.ui0(level)); }
-        work = next; if (!quiet) paint();
+        work = next; if (!quiet) { ui.corner = stroke = null; paint(); }   // a change from outside, 撤销 for example: a corner that waited for the next tap is forgotten
       },
       play(result, ms) {
         stop(); const my = run, F = result.frames || []; ui.result = result; ui.frame = null;
         const end = () => { Object.assign(ui, E.ended(level, work, result)); const r = paint(); speak(result.passed ? r && r.note : result.message); };
         if (!(ms > 0) || still() || !F.length) { end(); return Promise.resolve(); }
         return new Promise((ok) => {
-          done = ok; const each = Math.min(110, ms / F.length), t0 = performance.now(); let shown = -1;
+          // Keep the finished sign and the restored city visible inside the same time budget.
+          const hold = result.passed && (level.machine === 'blit' || level.machine === 'patch') ? Math.min(400, ms / 3) : 0;
+          done = ok; const each = Math.min(110, (ms - hold) / F.length), t0 = performance.now(); let shown = -1;
           (function step() {
             if (my !== run) return;
             const i = Math.floor((performance.now() - t0) / each);               // by the clock: a slow phone leaves moments out and is done in time
-            if (i >= F.length) { done = null; end(); ok(); return; }
-            if (i !== shown) { shown = i; ui.frame = F[i]; paint(); if (performance.now() - ticked >= 80) { ticked = performance.now(); api.sound('tick-soft'); } }
+            if (i >= F.length) {
+              end();
+              if (!hold) { done = null; ok(); return; }
+              timer = setTimeout(() => { if (my !== run) return; done = null; ok(); }, Math.max(0, t0 + ms - performance.now()));
+              return;
+            }
+            if (i !== shown) { shown = i; ui.frame = F[i]; paint(); tick(); }
             timer = setTimeout(step, Math.max(4, t0 + (i + 1) * each - performance.now()));
           })();
         });
@@ -185,9 +217,13 @@
         if (!host.offsetParent) { const t = document.querySelector('.lv-tabs .tab-main'); if (t) t.click(); }
         const r = paint(); if (r) speak(r.note);
       },
-      target: (name) => els.get(name) || null,
+      target: (name) => els.get(name) || els.get('tab:' + String(name).split(':')[0]) || null,
+      guideRoom(step) {
+        const ban = (step.keep || []).map((name) => els.get(name)).filter(Boolean);
+        return { ban, soft: [], goal: 0.4, side: 0.1, own: 1 };
+      },
       resize: paint,
-      destroy() { stop(); host.removeEventListener('click', onClick); live = null; els.clear(); },
+      destroy() { stop(); Object.keys(EVENTS).forEach((k) => host.removeEventListener(k, EVENTS[k])); live = null; els.clear(); },
     };
     return live;
   }
@@ -196,16 +232,16 @@
   function sheet(host, level) {
     const E = SPICE.Stage.engine('kernel');
     return { update(work, result) {
-      const s = E.sheet(level, E.sane(level, work), result), three = s.head.length > 2, t = el('table', 'k-table' + (three ? ' three' : '')), head = el('thead'), body = el('tbody');
+      const s = E.sheet(level, E.sane(level, work), result), t = el('table', 'k-table'), head = el('thead'), body = el('tbody');
       const tr = (cells, tag) => { const r = el('tr'); cells.forEach((c) => r.append(el(tag, '', c))); return r; };
-      const h = tr(s.head, 'th'); if (result && !three) h.append(el('th', 'mark')); head.append(h);   // three columns leave no room for a fourth: the colour, and a sign before what went wrong
+      head.append(tr(s.head, 'th'));
       s.rows.forEach((x, k) => {
-        const r = tr(x.cells, 'td'); if (x.ok != null) { r.className = x.ok ? 'good' : 'bad'; if (!three) r.append(el('td', 'mark', x.ok ? '✓' : '✗')); else if (!x.ok) r.lastChild.prepend('✗ '); }
+        const r = tr(x.cells, 'td'); if (x.ok != null) { r.className = x.ok ? 'good' : 'bad'; r.lastChild.prepend(x.ok ? '✓ ' : '✗ '); }
         if (result && result.at === k) r.classList.add('first');
         if (result && x.frame) { r.classList.add('go'); r.tabIndex = 0; const go = () => { if (live) live.show(x.frame); }; r.addEventListener('click', go); r.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } }); }
         body.append(r);
       });
-      t.append(head, body); host.replaceChildren(t);
+      t.append(head, body); host.replaceChildren(el('div', 'sec-h', SPICE.I18N.t('mod.sheet')), t);
     } };
   }
 

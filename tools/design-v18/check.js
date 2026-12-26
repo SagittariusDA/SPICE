@@ -23,7 +23,7 @@ const js = JSON.stringify, same = (a, b) => js(a) === js(b), level = (id) => LEV
 const ms = (f, n) => { const t = []; for (let k = 0; k < (n || 9); k++) { const t0 = process.hrtime.bigint(); f(); t.push(Number(process.hrtime.bigint() - t0) / 1e6); } return t.sort((a, b) => a - b)[t.length >> 1]; };
 const head = (s) => console.log('\n' + s);
 const answers = (lv) => [{ name: 'reference', circuit: lv.solution }].concat(lv.wrong.map((w) => ({ name: w.why, circuit: w.circuit, wrong: true })), lv.extras);
-const starsOf = (lv, c, r) => (!r.pass ? 0 : lv.program ? (r.words > lv.par.words ? 1 : r.beats > lv.par.beats ? 2 : 3) : E.starsFor(lv, E.metrics(lv, c)));
+const starsOf = (lv, c, r) => (!r.pass ? 0 : lv.program ? SPICE.Stars.count({ mode: 'stage' }, true, { size: r.words, speed: r.beats }, { size: lv.par.words, speed: lv.par.beats }) : E.starsFor(lv, E.metrics(lv, c)));
 
 /* ---------------------------------------------------------------- the instructions */
 head('Instructions');
@@ -126,7 +126,7 @@ const FULL = Object.assign({ id: 'cpu-5', tier: 'cpu', num: 5, title: '', palett
 const POS = /左边|右边|左侧|右侧|左面|右面|上面|下面|上方|下方|上边|下边|左上|右上|左下|右下|顶部|底部|顶端|底端|旁边|中间的/;
 const TIER5 = ['记住一位', '透明锁存器', '倒计时', '四位寄存器', '程序计数器', '两格存储器', '累加器'];   // titles that the script's tier 5 does not use
 function textCheck(lv, k) {
-  ok(lv.hints.length === 3, lv.id + ': 3 hints');
+  ok(lv.hints.length === (lv.num >= 3 ? 6 : 4), lv.id + ': hint count');
   lv.hints.forEach((h, i) => { ok(len(h) <= 100, lv.id + ' hint ' + (i + 1) + ': ' + len(h) + ' characters'); ok(!/答案|上一关|前一关/.test(h) && !POS.test(h), lv.id + ' hint ' + (i + 1) + ': a word that must not stand there: ' + h); });
   const all = [lv.goal].concat(lv.hints, (lv.tutorial || []).map((t) => t.text), lv.fact === 'script' ? [] : [lv.fact]);
   for (const s of all) { ok(!/(\S=\s)|(\s=\S)/.test(s), lv.id + ': “=” with a space on one side only: ' + s); ok(!/网络|元件/.test(s), lv.id + ': 网络 or 元件: ' + s); ok(!/[\u4e00-\u9fff][,;:?!]|[,;:?!][\u4e00-\u9fff]/.test(s.replace(/R\d,/g, '')), lv.id + ': ASCII punctuation next to Chinese: ' + s); }
@@ -136,8 +136,8 @@ function textCheck(lv, k) {
   ok(SPICE.LEVELS === undefined || !SPICE.LEVELS.some((x) => x.id !== lv.id && x.title === lv.title), lv.id + ': title used already');
   const titles = LEVELS.slice(0, k).map((l) => l.title), ui = Object.values(STR).concat(['运行测试', '提示']);
   for (const h of lv.hints.concat((lv.tutorial || []).map((t) => t.text))) for (const q of h.match(/「[^」]+」/g) || []) { const w = q.slice(1, -1); ok(titles.includes(w) || ui.includes(w), lv.id + ': names 「' + w + '」, which is no earlier level of this tier and no button'); ok(!TIER5.includes(w), lv.id + ': a title of tier 5: ' + w); }
-  // the step hint 3 leaves is printed nowhere the player reads before solving the level
-  const shown = [lv.goal].concat(lv.hints, lv.palette.filter((t) => LIB[t]).map((t) => LIB[t].desc), lv.locked.map((x) => LIB[x.type].desc), (lv.tutorial || []).map((t) => t.text), k && LEVELS[k - 1].fact !== 'script' ? [LEVELS[k - 1].fact] : []);
+  // Only hints 4–6 may give away the step that hint 3 leaves.
+  const shown = [lv.goal].concat(lv.hints.slice(0, 3), lv.palette.filter((t) => LIB[t]).map((t) => LIB[t].desc), lv.locked.map((x) => LIB[x.type].desc), (lv.tutorial || []).map((t) => t.text), k && LEVELS[k - 1].fact !== 'script' ? [LEVELS[k - 1].fact] : []);
   for (const g of lv.give) for (const s of shown) ok(!g.test(s || ''), lv.id + ': the step left by hint 3 is printed (' + g + '): ' + s);
   ok(typeof lv.leaves === 'string' && lv.give.length > 0, lv.id + ': the step hint 3 leaves is not named');
 }
@@ -320,7 +320,7 @@ for (const lv of LEVELS.filter((l) => l.tutorial)) {
     ok(/^(next|wired|ran|passed|placed:\w+|wire:.+|data:\w+\.\d+|work:line:\d+:\w+|work:word:\d+:.+|stepped:\d+)$/.test(t.until), at + ': until ' + t.until);
     if (tg && tg[1] === 'pin') ok(lv.locked.concat(comps).some((c) => c.id === tg[2].split('.')[0]), at + ': points at ' + t.target);
     if (tg && tg[1] === 'comp') ok(lv.locked.concat(comps).some((c) => c.id === tg[2]), at + ': points at ' + t.target);
-    if (tg && (tg[1] === 'palette' || tg[1] === 'card')) ok(lv.palette.includes(tg[2]), at + ': ' + t.target);
+    if (tg && (tg[1] === 'palette' || tg[1] === 'card')) ok(SPICE.LEVELS.find((l) => l.id === lv.id).palette.includes(tg[2]), at + ': ' + t.target);
     if (tg && (tg[1] === 'input' || tg[1] === 'output')) { const list = tg[1] === 'input' ? lv.inputs : lv.outputs; ok(list.includes(tg[2]) || lv.groups.some((g) => g.name === tg[2] && list.includes(g.bits[0])), at + ': ' + t.target); }
     let q = /^placed:(\w+)$/.exec(t.until); if (q) comps.push({ id: 'X' + (comps.length + 1), type: q[1] });
     q = /^wire:(.+)$/.exec(t.until); if (q) ok(ref.has(q[1].split('-').sort().join('-')), at + ': a wire the reference does not have: ' + q[1]);

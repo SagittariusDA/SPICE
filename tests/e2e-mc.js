@@ -4,7 +4,7 @@
 // Every press is a real pointer: the mouse at 1440×900, one finger at 390×844; --size=low: a phone with the bars of its browser,
 // 390×664, where the stage scrolls under its strip. For each level:
 //   its guide followed as the bubbles say; a run of what stands there then, and of the start: the red card says why;
-//   from 清空 by taps alone to the result card with ★★★; the text beside it; the verdict within 2 s;
+//   from 重来 by taps alone to the result card with ★★★; the text beside it; the verdict within 2 s;
 //   every word whole, 12 px or more and in its box, every button 44 px high on the phone; no errors in the console.
 'use strict';
 const fs = require('fs'), path = require('path');
@@ -17,7 +17,7 @@ const BASE = pathToFileURL(process.env.SPICE_DIST || path.join(__dirname, '..', 
 const ARG = process.argv.slice(2), VERBOSE = ARG.includes('-v'), opt = (n) => (ARG.find((a) => a.startsWith('--' + n + '=')) || '').split('=')[1];
 const ONLY = ARG.filter((a) => /^mc-/.test(a)), SHOTS = opt('shots');
 const LEVELS = SPICE.LEVELS.filter((l) => l.tier === 'mc' && (!ONLY.length || ONLY.includes(l.id)));
-const SIZES = [{ tag: 'desktop', w: 1440, h: 900 }, { tag: 'phone', w: 390, h: 844, touch: true }, { tag: 'low', w: 390, h: 664, touch: true, extra: true }].filter((s) => (opt('size') ? opt('size') === s.tag : !s.extra));
+const SIZES = require('./fixtures/stage-sizes.js').sizes.filter(s => !opt('size') || opt('size').replace('low', 'phone664').split(',').includes(s.tag));
 const T = (id) => '[data-testid="' + id + '"]', D = (id) => '.lanes [data-id="' + id + '"]';
 
 // The taps from the start to ★★★ (design document §6), and what the guide asks for on the way
@@ -37,9 +37,9 @@ const TAPS = {
 };
 const GUIDE = {
   'mc-1': { 1: 'cut:0', 2: 'cut:1 cut:2', 4: 'by:0', 5: 'row:2' },
-  'mc-2': { 1: 'brush:i bit:L1:5', 2: 'on' },
-  'mc-3': { 1: 'on' },
-  'mc-4': { 0: 'brush:1 block:2' },
+  'mc-2': { 1: 'brush:o bit:L1:1', 2: 'brush:t bit:L1:5 bit:L1:4 bit:L1:3 bit:L1:2', 3: 'chart' },
+  'mc-3': { 1: 'chart' },
+  'mc-4': { 1: 'brush:1 block:2' },
 };
 const AFTER = {
   'mc-1s1': '要 32 拍', 'mc-1s2': '要 32 拍', 'mc-2s1': '频率第 1 页', 'mc-2s2': '电池第 40 页',
@@ -59,7 +59,7 @@ async function shot(o, name) { if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: tru
 /** The middle of an element (a lane: its name) pressed by the finger or the mouse; it has to be on the screen and on top. */
 async function press(o, sel) {
   const loc = o.page.locator(sel);
-  if (o.size.extra) await dbg(o.page, (sel) => { const e = document.querySelector(sel), x = document.querySelector('.lanes'), s = document.querySelector('.ln-strip'); if (!e || !x || !x.contains(e) || s.contains(e)) return; const r = e.getBoundingClientRect(), top = x.getBoundingClientRect().top + 4, low = s.getBoundingClientRect().top - 4; if (r.bottom > low) x.scrollTop += r.bottom - low; else if (r.top < top) x.scrollTop -= top - r.top; }, sel);      // what a finger does first there
+  await dbg(o.page, (sel) => { const e = document.querySelector(sel), x = document.querySelector('.lanes[data-low]'), s = document.querySelector('.ln-strip'); if (!e || !x || !x.contains(e) || s.contains(e)) return; const r = e.getBoundingClientRect(), top = x.getBoundingClientRect().top + 4, low = s.getBoundingClientRect().top - 4; if (r.bottom > low) x.scrollTop += r.bottom - low; else if (r.top < top) x.scrollTop -= top - r.top; }, sel);      // what a finger does first there
   const b = await loc.boundingBox({ timeout: 4000 }).catch(() => null);
   if (!b) throw new Error(sel + ' is not on the screen');
   const lane = /"row:/.test(sel), p = { x: b.x + (lane ? 40 : b.width / 2), y: b.y + b.height / 2 };
@@ -86,7 +86,7 @@ async function runTests(o, name) {
   return { last, ms: Date.now() - t0, words: await dbg(o.page, () => { const f = document.querySelector('[data-testid=fail-message]'); return f && !f.hidden ? f.textContent : ''; }) };
 }
 /** Every word of the stage: 12 px or more, whole, inside its box and on the screen. */
-const words = (page, low) => dbg(page, (low) => {
+const words = (page) => dbg(page, () => {
   const box = document.querySelector('.lanes'), host = box.getBoundingClientRect(), bad = [], plot = box.querySelector('.ln-plot').getBoundingClientRect(), lead = parseFloat(getComputedStyle(box).getPropertyValue('--lead'));
   const walk = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
   for (let n = walk.nextNode(); n; n = walk.nextNode()) {
@@ -94,16 +94,18 @@ const words = (page, low) => dbg(page, (low) => {
     const r = document.createRange(); r.selectNodeContents(n); const q = r.getBoundingClientRect(), px = parseFloat(getComputedStyle(e).fontSize);
     const lane = e.closest('.ln-lane'), room = lane ? { left: plot.left, right: plot.left + lead + 1, top: lane.getBoundingClientRect().top, bottom: lane.getBoundingClientRect().bottom } : (e.closest('.ln-chip, .ln-opt, .ln-lead, .ln-bar, .ln-strip, .ln-plot, .ln-head') || box).getBoundingClientRect();
     if (px < 12) bad.push(s + ' is ' + px + ' px');
-    if (low && (q.top < host.top || q.bottom > host.bottom)) continue;      // scrolled out of sight
+    if (box.hasAttribute('data-low') && (q.top < host.top || q.bottom > host.bottom)) {
+      if (q.top + box.scrollTop < host.top - 1 || q.bottom + box.scrollTop > host.top + box.scrollHeight + 1) bad.push(s + ' cannot be scrolled into view');
+      continue;
+    }
     if (q.left < room.left - 0.6 || q.right > room.right + 0.6 || q.top < room.top - 1.5 || q.bottom > room.bottom + 1.5) bad.push(s + ' leaves its box by ' + [room.left - q.left, q.right - room.right, room.top - q.top, q.bottom - room.bottom].map((x) => x.toFixed(1)));
     if (q.left < host.left || q.right > host.right || q.bottom > host.bottom + 0.5) bad.push(s + ' leaves the stage');
   }
-  if (low) return bad.filter((x) => !/leaves the stage/.test(x));
   const strip = box.querySelector('.ln-strip').getBoundingClientRect(); if (strip.bottom > host.bottom + 0.5) bad.push('the strip leaves the stage by ' + (strip.bottom - host.bottom));
   if (plot.height < 90) bad.push('the chart is ' + Math.round(plot.height) + ' px high');
   return bad;
-}, !!low);
-async function lookAt(o, what) { const bad = await words(o.page, o.size.extra); check(!bad.length, what + ': every word is whole and 12 px or more', bad.slice(0, 5)); }
+});
+async function lookAt(o, what) { const bad = await words(o.page); check(!bad.length, what + ': every word is whole and 12 px or more', bad.slice(0, 5)); }
 
 /** The guide, bubble by bubble: its target is on the screen, the bubble is whole and beside it, and what it asks for takes it on. */
 async function follow(o, lv) {
@@ -116,7 +118,7 @@ async function follow(o, lv) {
     check(!step.target || (f.r && f.r.w > 0 && f.r.x >= -1 && f.r.y >= -1 && f.r.x + f.r.w <= f.w + 1 && f.r.y + f.r.h <= f.h + 1), at + ': its target ' + step.target + ' is on the screen', f.r);
     check(f.b[0] >= -0.5 && f.b[1] >= -0.5 && f.b[2] <= f.w + 0.5 && f.b[3] <= f.h + 0.5, at + ': the bubble is whole', f.b);
     check(!f.r || f.b[2] <= f.r.x + 1 || f.b[0] >= f.r.x + f.r.w - 1 || f.b[3] <= f.r.y + 1 || f.b[1] >= f.r.y + f.r.h - 1, at + ': the bubble keeps off its target', f);
-    const hid = await dbg(page, ([names, edge]) => { const b = document.querySelector('[data-testid=tutorial]').getBoundingClientRect(); return names.filter((k) => { const r = document.querySelector('.lanes [data-id="' + k + '"]').getBoundingClientRect(); return r.left < b.right && b.left < r.right && r.top < b.bottom - edge && b.top < r.bottom - edge; }); }, [step.keep || [], o.size.extra ? 14 : 0]);
+    const hid = await dbg(page, (names) => { const b = document.querySelector('[data-testid=tutorial]').getBoundingClientRect(); return names.filter((k) => { const r = document.querySelector('.lanes [data-id="' + k + '"]').getBoundingClientRect(); return r.left < b.right && b.left < r.right && r.top < b.bottom && b.top < r.bottom; }); }, step.keep || []);
     check(!hid.length, at + ': the bubble leaves free what the step needs', hid);
     await shot(o, lv.id + '-guide-' + (i + 1));
     if (does[i]) await taps(o, does[i]);
@@ -147,9 +149,34 @@ async function follow(o, lv) {
       check(first.last && !first.last.passed && first.words.includes(AFTER[lv.id]), name + ': after the guide the run says why it fails: ' + first.words, first);
       await sleep(300); await shot(o, lv.id + '-red');
       await press(o, T('fail-close')); await lookAt(o, name + ' after a run that failed'); await shot(o, lv.id + '-red-closed');
+      if (lv.id === 'mc-2' || lv.id === 'mc-3') {
+        const readColumn = () => page.locator('.ln-num').textContent().then(Number);
+        const initial = await readColumn();
+        // The first bad read is the final column of the invalidation trace.
+        check(initial > 1, name + ': the failure has a numbered column', initial);
+        await press(o, D('back'));
+        check(await readColumn() === initial - 1, name + ': ‹ goes back one column', initial);
+        await press(o, D('on'));
+        check(await readColumn() === initial, name + ': › returns to the error', initial);
+      }
       // from the start to ★★★ by taps alone
       await press(o, T('clear')); await sleep(200);
-      check(JSON.stringify(await workNow(page)) === JSON.stringify(SPICE.Stage.engineOf(lv).empty(lv)), name + ': 清空 gives the start', await workNow(page));
+      check(JSON.stringify(await workNow(page)) === JSON.stringify(SPICE.Stage.engineOf(lv).empty(lv)), name + ': 重来 gives the start', await workNow(page));
+      // A restart after guided edits restores the guide with them. Dismiss it for the unassisted route.
+      if (lv.tutorial.length) {
+        const undoBox = await page.locator('.toast button').boundingBox({ timeout: 1000 }).catch(() => null);
+        const stageBox = await page.locator(T('stage')).boundingBox();
+        check(undoBox && (!stageBox || undoBox.y >= stageBox.y + stageBox.height || undoBox.x >= stageBox.x + stageBox.width),
+          name + ': restart leaves the work surface clear and undo within reach', { undoBox, stageBox });
+      } else {
+        check(await page.locator('.toast button').count() === 0, name + ': no phantom undo when already at the start');
+      }
+      const guide = (await state(page)).tutorial;
+      if (guide) {
+        check(guide.index === 0, name + ': 重来 also rewinds the guide', guide);
+        await press(o, T('tutorial-skip'));
+        check(!(await state(page)).tutorial, name + ': a dismissed guide stays closed');
+      }
       await taps(o, TAPS[lv.id]);
       check(JSON.stringify(await workNow(page)) === JSON.stringify(lv.solution), name + ': ' + TAPS[lv.id].split(' ').length + ' taps make the reference', await workNow(page));
       const text = await page.locator(T('netlist-input')).inputValue();

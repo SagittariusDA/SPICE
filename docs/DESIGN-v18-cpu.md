@@ -1,11 +1,6 @@
-# v1.8 design: tier 8 「微处理器（汇编）」 (cpu-1 … cpu-5 of the script, cpu-6 and cpu-7 as a proposal)
+# Tier 8 design · 微处理器（汇编） (cpu-1 … cpu-7)
 
-Status: design on branch `v18-design`. Nothing in `src/` changes here. Main line only, no side levels. The five levels of
-the script keep its ids, order, titles, 题面, dialogues and 历史档案 word for word (§2). Every level below was built and
-run in the design-only prototype of `tools/design-v18/`, which is §4–§7 in code:
-`node tools/design-v18/check.js` (91 804 checks, all pass, 14 s), `search.js` and `search.c` (pars). It reads
-`src/logic.js` of the tree it stands in and passes on three of them: this branch, `v16-up` (v1.6 on the owner's version
-of the game) and `v17-integ`. English for the engineering, Chinese for anything a player reads.
+All seven levels ship in v2.1. The design notes below retain the background to the original prototype. See §13 for the current editor. `node tools/design-v18/check.js` verifies the seven puzzles with the live level data. The owner’s story pack supplies the narrative and briefs.
 
 **What changes for the player.** The board gets thick wires: a **总线** carries a number of four bits, and one drag joins
 all four. With the parts of tiers 2–5 the player builds the four organs of a processor, one a level: the decoder, the
@@ -17,19 +12,18 @@ the instruction travel through the wires he laid. It is his machine that runs it
 
 | # | id | title | the new idea | the test | 零件栏 / cards | hands on | reference | par |
 |---|---|---|---|---|---|---|---|---|
-| 1 | cpu-1 | 给操作码起外号 (guided) | a code becomes control bits; thick wires | 15 rows: 5 codes × 3 pairs | NOT NAND AND OR NOR XOR MUX | **DEC** | NOT, NOR; 6 wires | 5 / 26 |
+| 1 | cpu-1 | 给操作码起外号 (guided) | a code becomes control bits; thick wires | 15 rows: 5 codes × 3 pairs | NOT NAND AND OR NOR XOR | **DEC** | NOT, NOR; 6 wires | 5 / 26 |
 | 2 | cpu-2 | 自己翻页的书 (guided) | the program lies in a memory; one line is written bit by bit | 11 steps, 8 different lines | CNT4 REG4 NOT AND OR + twelve switches | **PC** | CNT4; 4 wires; `1001 0000 0011` | 60 / 15 |
-| 3 | cpu-3 | 数据搬家公司 | one bus, one speaker at a time | 10 moves | BUF4 DEC24 NOT NAND AND OR NOR | **RF** | BUF4, DEC24, 2 NOT, 4 AND; 24 wires | 30 / 9 |
-| 4 | cpu-4 | 学会看脸色拐弯 (boss) | a stored flag decides the next line | a given program of 16 lines on 3 tapes, 74 beats | DLATCH DFF MUX NOT NAND AND OR NOR XOR | **CTL** | DLATCH, 2 AND, 3 NAND; 14 wires | 11 / 52 |
+| 3 | cpu-3 | 数据搬家公司 | one bus, one speaker at a time | 10 moves | BUF4 DEC24 NOT NAND AND NOR | **RF** | BUF4, 2 DEC24, 16 wires | 33 / 9 |
+| 4 | cpu-4 | 学会看脸色拐弯 (boss) | a stored flag decides the next line | a given program of 16 lines on 3 tapes, 74 beats | DLATCH DFF NOT NAND AND OR | **CTL** | DLATCH, 2 AND, 3 NAND; 14 wires | 11 / 52 |
 | 5 | cpu-5 | 游泳馆的秘密客人 (guided) | the first program: a loop that counts | 1 tape: twenty times 5, then 9 | MOV ADD SUB OUT JZ JMP | – | 7 instructions | 7 / 51 |
-| 6 | cpu-6 (proposal) | 用加法做乘法 | numbers come in; a sum that grows; start over | 3 tapes of 2 pairs, then 76 more pairs | + IN | – | 9 instructions | 9 / 169 |
-| 7 | cpu-7 (proposal, boss) | 更相减损 | a decision that is not “is it 0”; a copy to try things on | 4 tapes of 3 pairs, then 64 more pairs | all nine | – | 12 instructions | 12 / 237 |
+| 6 | cpu-6 | 用加法做乘法 | numbers come in; a sum that grows; start over | 3 tapes of 2 pairs, then 76 more pairs | + IN | – | 9 instructions | 9 / 169 |
+| 7 | cpu-7 (boss) | 更相减损 | a decision that is not “is it 0”; a copy to try things on | 4 tapes of 3 pairs, then 64 more pairs | all nine | – | 12 instructions | 12 / 237 |
 
 Par of cpu-1 … cpu-4: cost / delay, as in tiers 2–5. Par of cpu-5 … cpu-7: 指令 / 拍数.
 
 - **Tier**: id `cpu`, name 「微处理器（汇编）」, 「1971 — 1978 年代」, blurb, opening and closing scene: from the script.
-- **Stars.** Hardware: ★ all steps right; ★★ also cost ≤ par; ★★★ also delay ≤ par. Programs: ★ all tapes right; ★★ also
-  no more instructions than par; ★★★ also no more beats than par. An empty line is no instruction (§5.7).
+- **Stars.** Passing the tests earns one star. The two independent limits are cost and delay on boards, or instruction count and total beats over the tapes on programs. Each limit met adds one star. Empty lines take no instruction slots.
 - **The slope.** cpu-1 is guided and has two parts. cpu-2 needs one part and four wires and puts the first instruction in
   the player's hands as twelve switches. cpu-3 is the biggest wiring job and one idea. cpu-4 is the hardest thought of
   the hardware half with six small parts. cpu-5 starts at the bottom again: guided, no wires, one loop. cpu-6 and cpu-7
@@ -47,7 +41,7 @@ What it takes to enter a reference with a finger (counted by `check.js`, with fr
 |---|---|---|---|
 | cpu-1 | 2 | 6 | – |
 | cpu-2 | 1 | 4 | open the line, 4 switches |
-| cpu-3 | 8 (3 for ★) | 24 (16) | – |
+| cpu-3 | 3 | 16 | – |
 | cpu-4 | 6 | 14 | – |
 | cpu-5 | 7 cards | – | 2 registers, 15 steps of a number, 2 targets: 26 taps in all |
 | cpu-6 | 9 cards | – | 6 registers, 3 targets: 18 |
@@ -116,11 +110,8 @@ the exact task of the board.
 | cpu-4 | 接入第 4 层做过的报零灯 Z（零标志位），实现 JZ（结果为零就跳转）和 JMP（无条件跳转），让汇编程序能做判断和循环。 | “得立刻换频段重试三次，不通就撤”; “两数一减等于零就是暗号对上，直接跳去开门”; “不对就自动绕回来重算，对上咔哒就跳出去” | Store Z, jump on JMP always, on JZ when the stored Z is 1. The test is her program: password in R0, floor in R1, three tries in R2, R3 the waste bin | Nothing. “换频段” is not on the board (no part of it is a radio) |
 | cpu-5 | 整合成迷你微处理器，写下并运行第一段真正的汇编程序：循环伪造老小区二十台泡泡座椅和门禁的离线合规心跳，全部上报成“正在游泳馆放松”，悄悄解锁楼门。 | “敲完最后一行助记符”; “那二十户定位……全改成市郊游泳馆”; “这回得一次跑通” | Report 5 (the pool) twenty times, then 9 (open the door) | The heartbeats are numbers on the printer: 5 = 正在游泳馆放松, 9 = 开门, written beside the numbers. “二十台座椅和门禁” = twenty fives and one nine |
 
-### 2.3 Why two more levels, and what if not
-The owner asked for assembly as a thing to *play*. With five levels the player writes one program, guided, seven lines
-long. cpu-6 is the first he writes alone; cpu-7 is the first that is hard. They come after the script's last level, carry
-no story text (client, 题面, before, after stay empty slots, §10) and hand on nothing. If they are left out, the tier
-still stands: `cpu.outro` plays after whichever level is last. Recommendation: build both; they cost two data files.
+### 2.3 The last two programs
+After the guided loop, cpu-6 introduces input and multiplication by addition. The last program uses bitwise operations to compare numbers. Both have story scenes and short first-use guides.
 
 ## 3. The levels
 
@@ -132,7 +123,7 @@ sentence the red card shows (made by `say.js` from the verdict, printed by `chec
 ### 3.1 cpu-1 给操作码起外号（指令译码器）(guided) → `DEC`
 
 **题面** (script): 以前拨 F1F0 换算法，现在让机器自己读二进制指令。搭指令译码器：把操作码（Opcode）翻成控制信号，决定做加、减、与、或还是搬运数据。
-**目标**: 看操作码 OP，给出 F1、F0 和 MV，让 Y 等于这条指令的结果。MV = 1 是搬运：Y = B。只考表里的五个操作码。
+**目标**　看操作码 OP，给出 F1、F0 和 MV，让 Y 等于这条指令的结果。MV = 1 是搬运：Y = B。只考表里的五个操作码。
 
 - **Board**: `OP3` `OP2` `OP1` `OP0` **`A`** **`B`** → **`Y`**. Fixed: `XALU` ALU4 and `XSEL` SEL4 with their buses (A and B into the ALU, the ALU's Y and B
   into the selector, the selector's Y to the lamp). Open: `F1` `F0` of the ALU and `S` of the selector, called `MV` in the
@@ -157,7 +148,7 @@ sentence the red card shows (made by `say.js` from the verdict, printed by `chec
 | 0101 AND | A = 9, B = 5 → **1**; A = 12, B = 10 → **8**; A = 3, B = 13 → **1** |
 | 0110 OR | A = 9, B = 5 → **13**; A = 12, B = 10 → **14**; A = 3, B = 13 → **15** |
 
-- **零件栏**: `NOT` `NAND` `AND` `OR` `NOR` `XOR` `MUX`. **Unlocks**: `DEC` 指令译码器.
+- **零件栏**: `NOT` `NAND` `AND` `OR` `NOR` `XOR`. **Unlocks**: `DEC` 指令译码器.
 - **Reference** (2 parts, 6 wires, par cost 5 / delay 26). F0 = OP1, F1 = NOT OP2, MV = NOR(OP1, OP0):
 
 ```spice
@@ -168,7 +159,7 @@ V1 OP1 F0 DC 0
 
 - **Why this par**: `search.js` goes through every circuit of these gates: 5 is the least, and it is reached in one way
   only. The delay is the ALU's 22 + the selector's 3 + 1.
-- **Also builds**: “MOV 认全三位” (cost 7, delay 26) → ★; “MV 用 OR 加 NOT” (cost 5, delay 26) → ★★★.
+- **Also builds**: “MOV 认全三位” (cost 7, delay 26) → ★★; “MV 用 OR 加 NOT” (cost 5, delay 26) → ★★★.
 - **New**: a number that says what to do; thick wires. One code out of the table is no surprise: 0000, 0011 and 0111 are
   not asked for, the goal says so.
 
@@ -182,24 +173,26 @@ V1 OP1 F0 DC 0
 
 | bubble | text | points at | goes on when |
 |---|---|---|---|
-| 1 | 以前你拨 F1F0 换算法，现在机器只拿到一个操作码。先看看表：0001 是 ADD，0010 是 SUB。 | `truth` | `next` |
+| 1 | 以前你拨 F1F0 换算法，现在机器只拿到一个操作码。先看看表：0001 是 ADD，0010 是 SUB。 | `codes` | `next` |
 | 2 | 粗线是总线：一根顶四根，A、B、Y 这种四位数都走它。细线还是一根管一位。 | `comp:XALU` | `next` |
 | 3 | 减和或都要 F0 = 1，它们的 OP1 也都是 1。把 OP1 接到 F0。 | `input:OP1` | `wire:IN:OP1.P-XALU.F0` |
 | 4 | F1 和 OP2 正好相反。放一个 NOT。 | `palette:NOT` | `placed:NOT` |
-| 5 | OP2 接进 NOT，再从 NOT 接到 F1。 | `pin:XALU.F1` | `wired` |
+| 5 | OP2 接进 NOT，再从 NOT 接到 F1。 | `pin:XALU.F1` | `wire:X1.Y-XALU.F1` |
 | 6 | 还差 MV，它管选择器的 S：1 就搬 B。哪些行该是 1？接好按「运行测试」。 | `pin:XSEL.S` | `ran` |
 
-**提示**:
-1. 把五个操作码竖着排好，一列一列地看。最前面那一位总是 0，先不管它。 (34)
-2. 加、减两行的 OP2 是 0，与、或两行是 1；减、或两行的 OP1 都是 1。再看运算器的 F1F0：00 与，01 或，10 加，11 减。 (72)
-3. F0 就是 OP1，F1 是 OP2 反过来。剩下 MV：五行里只有 MOV 要它是 1，拿它的后两位和另外四行比一比。 (60)
+**提示**
+
+1. 把五个操作码竖着排好，一列一列地看。最前面那一位总是 0，先不管它。
+2. 加、减两行的 OP2 是 0，与、或两行是 1；减、或两行的 OP1 都是 1。再看运算器的 F1F0：00 与，01 或，10 加，11 减。
+3. F0 就是 OP1，F1 是 OP2 反过来。剩下 MV：五行里只有 MOV 要它是 1，拿它的后两位和另外四行比一比。
+4. OP2 过一个 NOT 接 F1，OP1 直接接 F0。再把 OP1 和 OP0 接进 NOR，输出接 MV。低两位都是 0 时就搬运 B。
 
 The step hint 3 leaves: MV = NOR(OP1, OP0).
 
 ### 3.2 cpu-2 自己翻页的书（程序计数器 PC 与取指）(guided) → `PC`
 
 **题面** (script): 把第 5 层的计数器升级成程序计数器（PC）：每执行完一条指令自动加 1，指向下一条存储单元，形成取指循环。
-**目标**: 接好取指：RST 让机器从第 0 行念起，每来一次 CLK 念下一行。第 3 行还空着，把 ADD R0,#3 拨成十二位。
+**目标**　接好取指：RST 让机器从第 0 行念起，每来一次 CLK 念下一行。第 3 行还空着，把 ADD R0,#3 拨成十二位。
 
 - **Board**: `RST` `CLK` → **`LINE`** **`R0`**. Fixed: `XROM` ROM (the program memory), `XDEC` DEC, `XACC` ACC, wired to each other and to CLK:
   the machine's back half, which carries out whatever line it is given. Missing: the hand that turns the pages.
@@ -263,21 +256,24 @@ V1 LINE[3:0] A[3:0] DC 0
 |---|---|---|---|
 | 1 | 机器的后半截已经接好：给它一行，它就照着做一次。缺的是翻页的手。放一个 CNT4。 | `palette:CNT4` | `placed:CNT4` |
 | 2 | 从 Q 拖到程序存储器的 A。粗线一次就接好四根。 | `pin:XROM.A` | `wire:X1.Q-XROM.A` |
-| 3 | LINE 灯也接上 Q，CLK 接上时钟。每来一次 CLK，行号加 1。 | `output:LINE` | `wired` |
-| 4 | 第 3 行是空的。十二个开关一位一位拨：前四位说做什么，后四位是数。 | `rom:XROM.3` | `data:XROM.3` |
-| 5 | 上电时停在哪一行，谁也不知道。RST = 1 时要回到第 0 行，它该接哪只脚？接好按「运行测试」。 | `input:RST` | `ran` |
+| 3 | LINE 灯也接上 Q，它会亮出行号。 | `output:LINE` | `wire:X1.Q-OUT:LINE.P` |
+| 4 | CLK 接上时钟。每来一次 CLK，行号加 1。 | `input:CLK` | `wire:IN:CLK.P-X1.CLK` |
+| 5 | 第 3 行要写 ADD R0,#3。ADD 是 0001，要用本行的数，最前面一位就拨成 1。后四位是这个数。 | `rom:XROM.3` | `data:XROM.3` |
+| 6 | 上电时停在哪一行，谁也不知道。RST = 1 时要回到第 0 行，它该接哪只脚？接好按「运行测试」。 | `input:RST` | `ran` |
 
-**提示**:
-1. 刚上电时，计数器停在哪一行谁也不知道。先让 RST 把它拉回第 0 行，再说往下念。 (42)
-2. 计数器的 Q 就是行号：用一根总线送到程序存储器的 A，再送到 LINE 灯。D 空着不接，读出来就是 0000。 (57)
-3. RST 接 LD。第 3 行的前四位是操作码：ADD 是 0001，要用本行的数，就把最前面一位改成 1。中间四位是 R0，全是 0。后四位呢？ (72)
+**提示**
+
+1. 刚上电时，计数器停在哪一行谁也不知道。先让 RST 把它拉回第 0 行，再说往下念。
+2. 计数器的 Q 就是行号：用一根总线送到程序存储器的 A，再送到 LINE 灯。D 空着不接，读出来就是 0000。
+3. RST 接 LD。第 3 行的前四位是操作码：ADD 是 0001，要用本行的数，就把最前面一位改成 1。中间四位是 R0，全是 0。后四位呢？
+4. CNT4 的 CLK 接时钟，LD 接 RST，D 留空。Q 同时接 LINE 和程序存储器的 A。第 3 行拨成 1001 0000 0011，就是 ADD R0,#3。
 
 The step hint 3 leaves: N = 3 = 0011 behind 1001 0000.
 
 ### 3.3 cpu-3 数据搬家公司（寄存器堆与共享总线）→ `RF`
 
 **题面** (script): 把几组四位寄存器并成寄存器堆（R0–R3），接上共享总线，听译码器指挥倒腾中间结果。
-**目标**: 四个寄存器共用一条总线：S 指的那个说话，D 指的那个收下。NUM = 1 时寄存器都闭嘴，让 N 来说。
+**目标**　四个寄存器共用一条总线：S 指的那个说话，D 指的那个收下。NUM = 1 时寄存器都闭嘴，让 N 来说。
 
 - **Board**: `S1` `S0` `NUM` `D1` `D0` **`N`** `CLK` → **`BUS`**. Fixed: `XR0` … `XR3`, four TREG4 (REG4 with a three-state door behind it). All four Q and all
   four D hang on the one bus, CLK reaches all four. Open: every LD, every EN, and N.
@@ -299,25 +295,16 @@ The step hint 3 leaves: N = 3 = 0011 behind 1001 0000.
 | 9 | `MOV R2,R1` | 1 | 0 | 2 | 11 | 6 |
 | 10 | `MOV R1,R3` | 3 | 0 | 1 | 15 | 10 |
 
-- **零件栏**: `BUF4` `DEC24` `NOT` `NAND` `AND` `OR` `NOR`, new: 三态门 and 二四译码器. **Unlocks**: `RF` 寄存器堆.
-- **Reference** (8 parts, 24 wires, par cost 30 / delay 9). One decoder for the speakers, OFF = NUM; the listeners get four
-  gates, because a listener needs no OFF:
+- **零件栏**: `BUF4` `DEC24` `NOT` `NAND` `AND` `NOR`. **Unlocks**: `RF` 寄存器堆.
+- **Reference** (3 parts, 16 wires, cost 33 / delay 9). The first DEC24 reads S and selects one EN, with NUM on OFF. The second reads D and selects one LD. Its OFF stays low. BUF4 lets N drive BUS when NUM is high.
 
 ```spice
 X1 N[3:0] NUM BUS[3:0] BUF4
 X2 S1 S0 NUM R0_EN R1_EN R2_EN R3_EN DEC24
-X3 D1 N1 NOT
-X4 D0 N2 NOT
-X5 N1 N2 R0_LD AND
-X6 N1 D0 R1_LD AND
-X7 D1 N2 R2_LD AND
-X8 D1 D0 R3_LD AND
+X3 D1 D0 0 R0_LD R1_LD R2_LD R3_LD DEC24
 ```
 
-- **Why this par**: `search.js`: the speaking side costs at least 13 (that *is* DEC24), the listening side at least 9;
-  with the door for N that is 29. The reference is the obvious one at 30: a player who finds the last NAND trick is below
-  par, which is allowed and earns the same three stars.
-- **Also builds**: “两个二四译码器” (cost 33, delay 9) → ★; “听的那边只用一个反过来的 D1” (cost 29, delay 9) → ★★★.
+- **Why this par.** Two decoders use 13 units each and the buffer uses 7. This gives three stars to the direct construction in the hints. Replacing the receiving decoder with two NOT and four AND gates costs 30. A further simplification reaches 29. Both have delay 9 and also earn three stars.
 - **New**: a wire on which several could speak; an output that can fall silent. When two speak, the bus turns red and the
   two are named, live, before any test runs.
 
@@ -334,18 +321,24 @@ X8 D1 D0 R3_LD AND
 |---|---|---|---|
 | 1 | 这四个是三态寄存器：LD = 1 就收，EN = 1 就说。它们的出口都接在同一条总线上。 | `comp:XR0` | `next` |
 | 2 | 两家一起说，就撞车：总线变红，谁的数都听不清。自己排好谁先说。 | `output:BUS` | `next` |
+| 3 | 二四译码器：A1A0 是几，第几根 Y 就是 1。四个里只点一个名，正好用它。 | `palette:DEC24` | `next` |
+| 4 | N 会一直说。三态门管住它：EN = 1 才放它上总线。 | `palette:BUF4` | `next` |
 
-**提示**:
-1. 总线上一次只许一个说话。“谁说”和“谁听”是两件事，各要一个二四译码器。 (36)
-2. S1S0 是几，第几个寄存器的 EN 就要是 1；D1D0 是几，第几个的 LD 就要是 1。译码器的四根 Y 里总是只有一根是 1，正好一根管一个。 (75)
-3. N 上总线也要过一道三态门，它的 EN 接 NUM。可这时候寄存器还在说：管 S 的那个译码器上，还有一只脚空着。 (57)
+**提示**
+
+1. 总线上一次只许一个说话。“谁说”和“谁听”是两件事，各要一个二四译码器。
+2. S1S0 是几，第几个寄存器的 EN 就要是 1；D1D0 是几，第几个的 LD 就要是 1。译码器工作时，四根 Y 里只有一根是 1，正好一根管一个。
+3. N 上总线也要过一道三态门，它的 EN 接 NUM。可这时候寄存器还在说：管 S 的那个译码器上，还有一只脚空着。
+4. 把 NUM 拨成 1。BUF4 得开，四个寄存器的 EN 则必须全关。译码器上有个 OFF，正好能让四个输出一起归零。
+5. NUM 只管谁说话。让另一个译码器一直听 D1、D0 的，四根 Y 按编号接到四个寄存器的 LD。
+6. N 经 BUF4 接 BUS。两个 DEC24 分别接 S 和 D，四根 Y 按编号接 EN 和 LD。NUM 接 BUF4 的 EN 和管 S 的 OFF，管 D 的 OFF 留空。
 
 The step hint 3 leaves: NUM also goes to OFF of the speaking decoder.
 
 ### 3.4 cpu-4 学会看脸色拐弯（条件跳转与 Z 标志）(boss of the hardware half) → `CTL`
 
 **题面** (script): 接入第 4 层做过的报零灯 Z（零标志位），实现 JZ（结果为零就跳转）和 JMP（无条件跳转），让汇编程序能做判断和循环。
-**目标**: 让机器会拐弯：JMP 一定跳到第 N 行；JZ 只有最近一次算出来是 0 才跳，中间隔着别的指令也不能忘。
+**目标**　让机器会拐弯：JMP 一定跳到第 N 行；JZ 只有最近一次算出来是 0 才跳，中间隔着别的指令也不能忘。
 
 - **Board**: `RST` `CLK` **`IN`** → **`LINE`** **`OUT`** `WR` `RD`. Fixed: `XPC` PC, `XROM` ROM, `XEX` EX (执行部件: decoder, registers, bus and ALU of the levels
   before, in one chip, so that the board fits a phone). Open: `D` and `LD` of the PC; the lamps `Z` and `CAL` of the EX.
@@ -378,7 +371,7 @@ The step hint 3 leaves: NUM also goes to OFF of the speaking decoder.
 | 第二次才对，后面还有一位 | 2 14 6 | 2 9 9 |
 | 三次都不对，撤，再来一位 | 7 0 5 6 | 2 1 0 15 9 |
 
-- **零件栏**: `DLATCH` `DFF` `MUX` `NOT` `NAND` `AND` `OR` `NOR` `XOR`. **Unlocks**: `CTL` 控制器 (the decoder with everything it has learned since).
+- **零件栏**: `DLATCH` `DFF` `NOT` `NAND` `AND` `OR`. **Unlocks**: `CTL` 控制器 (the decoder with everything it has learned since).
 - **Reference** (6 parts, 14 wires, par cost 11 / delay 52). A latch holds Z, open while the ALU calculates (CAL = 1); three ones
   behind OP3 mean “jump”; LD = that AND (OP3 OR the stored Z), made of NAND:
 
@@ -394,8 +387,7 @@ V1 D[3:0] N[3:0] DC 0
 
 - **Why this par**: `search.js`: no jump logic costs less than 7, for all 32 cases, and also for the 17 the program can
   show. The latch costs 4, a DFF with its selector 12.
-- **Also builds**: “DFF 加 MUX 存 Z” (cost 19, delay 49) → ★; “J 与 (OP3 或 Z)” (cost 13, delay 54) → ★; “锁存器只在 CLK = 0 时开门” (cost 14, delay 52) → ★. The third is the careful way; the plain latch is safe here because CAL falls (22
-  delays after the edge) before the new Z arrives (32).
+- **Other builds.** 「J 与 (OP3 或 Z)」 costs 13 with delay 54 (★). 「锁存器只在 CLK = 0 时开门」 costs 14 with delay 52 (★★). In the reference, CAL falls before the new Z arrives.
 - **New**: a result of the past decides the way. An `OUT` stands between `SUB` and the second `JZ` on purpose: a flag
   that is stored every beat has forgotten by then.
 - The program was chosen by a search over jump logics so that nothing cheaper than the right one runs it: both kinds of
@@ -411,10 +403,19 @@ V1 D[3:0] N[3:0] DC 0
 | N 没接到 PC 的 D：一跳就回第 0 行 | 「第一次就对」第 8 拍：第 7 行 JZ 12，存着的 Z 应为 1，下一行应是第 12 行，实际到了第 0 行 |
 | 不是 0 才跳：NAND 前面多了一个 NOT | 「第一次就对」第 8 拍：第 7 行 JZ 12，存着的 Z 应为 1，下一行应是第 12 行，实际到了第 8 行 |
 
-**提示** (no tutorial: the board is small, the thought is the level):
-1. JZ 问的是最近一次算的结果。念到 JZ 那一行时，运算器已经在忙别的，所以 Z 得先存起来。 (47)
-2. 只有 CAL = 1 的那一拍才算过数，才该存 Z，别的时候要守住。N 接到 PC 的 D，让 LD = 1 就是跳。 (59)
-3. 后三位都是 1 才是跳转指令：最前面一位是 1 就是 JMP，一定跳；是 0 就是 JZ，要看存着的 Z。把这两种“该跳”合成一根线，接到 LD。 (73)
+| bubble | text | points at | goes on when |
+|---|---|---|---|
+| 1 | EX 把前几关的零件装在了一起。点一下它，看 Z 和 CAL 说的是什么。 | `comp:XEX` | `next` |
+| 2 | 按「走一拍」，走到第 7 行的 JZ，看看它会去哪里。 | `step` | `stepped:7` |
+
+**提示**
+
+1. JZ 问的是最近一次算的结果。念到 JZ 那一行时，运算器已经在忙别的，所以 Z 得先存起来。
+2. 只有 CAL = 1 的那一拍才算过数，才该存 Z，别的时候要守住。N 接到 PC 的 D，让 LD = 1 就是跳。
+3. 后三位都是 1 才是跳转指令：最前面一位是 1 就是 JMP，一定跳；是 0 就是 JZ，要看存着的 Z。把这两种“该跳”合成一根线，接到 LD。
+4. 先让运算结果为 0，接着执行一次搬运。此时 Z 可能已经变了，但跳转要看的还是上一次运算。只在 CAL 有效时更新锁存器。
+5. 把 OP2、OP1、OP0 取与，得到“是跳转”。一条路再看 OP3，另一条路看锁存的 Z。任一条成立都要装入新地址。
+6. DLATCH 用 CAL 保存 Z。后三位全为 1 时，只要 OP3 或存下的 Z 为 1，就拉高 LD。把地址 N 接到 D。
 
 The step hint 3 leaves: LD = J · (OP3 + Z).
 
@@ -452,7 +453,7 @@ XOUT BUS[3:0] WR CLK OUT[3:0] REG4
 ### 3.6 cpu-5 游泳馆的秘密客人（第一段脱网汇编程序）(guided)
 
 **题面** (script): 整合成迷你微处理器，写下并运行第一段真正的汇编程序：循环伪造老小区二十台泡泡座椅和门禁的离线合规心跳，全部上报成“正在游泳馆放松”，悄悄解锁楼门。
-**目标**: 给二十台座椅各报一个 5（正在游泳馆放松），再报一个 9（开门）。寄存器最大只能装 15，想想怎么凑出二十次。
+**目标**　给二十台座椅各报一个 5（正在游泳馆放松），再报一个 9（开门）。寄存器最大只能装 15，想想怎么凑出二十次。
 
 - **Cards**: `MOV` `ADD` `SUB` `OUT` `JZ` `JMP`. **Tape**: nothing comes in. The printer must show 5 twenty times, then 9. Beside the
   numbers stand their meanings: 5 游泳馆, 9 开门.
@@ -471,7 +472,7 @@ XOUT BUS[3:0] WR CLK OUT[3:0] REG4
 - **Why this par**: `search.c` tried every program of up to six instructions (two registers, numbers 1 2 4 5 6 9 10 15,
   with and without running over line 15): 3 391 158 331 runs, none reports the right thing; with seven it finds the
   reference. The walk (`walk.js`) finds nothing faster within seven.
-- **Also**: “每圈报五次，转四圈：快，但是长” (10 instructions, 33 beats) → ★; “数到 0 也行：从 6 往上加，加到 16 变回 0” (7 instructions, 51 beats) → ★★★; “两个寄存器套两圈” (10 instructions, 87 beats) → ★.
+- **Also**: “每圈报五次，转四圈：快，但是长” (10 instructions, 33 beats) → ★★; “数到 0 也行：从 6 往上加，加到 16 变回 0” (7 instructions, 51 beats) → ★★★; “两个寄存器套两圈” (10 instructions, 87 beats) → ★.
 - **New**: a loop. The twist is the register that ends at 15: twenty does not fit, so either two reports a round or two
   counters. That is the difference to the Z80 of the 历史档案, whose B can hold 20.
 - The bubbles have the player build the loop with 3 rounds; how to reach twenty is left to him.
@@ -488,25 +489,29 @@ XOUT BUS[3:0] WR CLK OUT[3:0] REG4
 | bubble | text | points at | goes on when |
 |---|---|---|---|
 | 1 | 译码器、程序计数器、寄存器堆、总线，全在这块板上了。这回不接线，写程序：十二位不用自己拨，用助记符。 | `comp:XCTL` | `next` |
-| 2 | 点 MOV，放到第 0 行。它把次数装进 R2。 | `card:MOV` | `work:line:0:MOV` |
-| 3 | 点这张卡片，寄存器和数都能改。先装个 3 试试。 | `line:0` | `work:word:0:MOV R2,#3` |
-| 4 | 接着放 OUT，报 5。再放 SUB，R2 减 1。 | `card:OUT` | `work:line:2:SUB` |
-| 5 | 放 JZ：刚才减出 0，它就跳。让它跳到第 5 行，点 ＋ 改行号。 | `card:JZ` | `work:word:3:JZ 5` |
-| 6 | 放 JMP，再点第 1 行：还没减到 0，就跳回去接着报。 | `card:JMP` | `work:word:4:JMP 1` |
-| 7 | 按「走一拍」：亮起来的线，就是这一条指令走的路。 | `step` | `stepped:4` |
-| 8 | 这个圈现在只转三次，只报三台。怎么凑满二十台，剩下的交给你。 | – | `next` |
+| 2 | 点 MOV，放到第 0 行。用它给寄存器装个起始值。 | `card:MOV` | `work:line:0:MOV` |
+| 3 | 把这张卡的「收」改成 R2，再点 ＋ 把数调到 3。 | `operands` | `work:word:0:MOV R2,#3` |
+| 4 | 放一张 OUT，点 ＋ 把要报的数调到 5。 | `card:OUT` | `work:word:1:OUT #5` |
+| 5 | 放一张 SUB，把「收」也改成 R2。每报一台，R2 就减 1。 | `card:SUB` | `work:word:2:SUB R2,#1` |
+| 6 | 放 JZ：刚才减出 0，它就跳。让它跳到第 5 行，点 ＋ 改行号。 | `card:JZ` | `work:word:3:JZ 5` |
+| 7 | 放 JMP，再点第 1 行：还没减到 0，就跳回去接着报。 | `card:JMP` → `line:1` | `work:word:4:JMP 1` |
+| 8 | 按「走一拍」：亮起来的线，就是这一条指令走的路。 | `step` | `stepped:4` |
+| 9 | 这个圈现在只转三次，只报三台。怎么凑满二十台，剩下的交给你。 | – | `next` |
 
-**提示**:
-1. 先写一个圈：报一次，把记次数的寄存器减 1，减到 0 就出去，不然跳回去再报。 (39)
-2. JZ 看的是刚才那次减法。结果是 0，就跳到报 9 的那一行；不是 0，就接着念下一行，用 JMP 跳回圈的开头。 (57)
-3. 一个寄存器装不下 20。圈里放两张 OUT #5，每圈就报两台，那么开头要装几？ (40)
+**提示**
+
+1. 先写一个圈：报一次，把记次数的寄存器减 1，减到 0 就出去，不然跳回去再报。
+2. JZ 看的是刚才那次减法。结果是 0，就跳到报 9 的那一行；不是 0，就接着念下一行，用 JMP 跳回圈的开头。
+3. 一个寄存器装不下 20。圈里放两张 OUT #5，每圈就报两台，那么开头要装几？
+4. 先把计数器装成 10。让它只在两次报 5 都做完之后减 1。要是放在两次输出之间，最后一台就容易漏掉。
+5. 紧跟着减法放 JZ，让数到 0 的那一圈直接去开门。平时则用 JMP 回到第一张 OUT，别跳回初始化。
+6. R2 从 10 开始倒数。每轮输出两个 5，再减 1。归零就输出 9，否则回到第一张 OUT。
 
 The step hint 3 leaves: the count 10.
 
-### 3.7 cpu-6 用加法做乘法 (proposal)
+### 3.7 cpu-6 用加法做乘法
 
-**目标**: 每次收两个数 a 和 b，报出 a × b，然后收下一组。运算器不会乘，只能一次次地加。b 是 0 的时候也要对。
-(client, 题面, before, after: empty slots; 历史档案 in §1.2.)
+**目标**　每次收两个数 a 和 b，报出 a × b，然后收下一组。运算器不会乘，只能一次次地加。b 是 0 的时候也要对。
 
 - **Cards**: `MOV` `ADD` `SUB` `IN` `OUT` `JZ` `JMP` (new: IN).
 - **Test**: three tapes, then every other pair whose product fits: 乘积不超过 15 的每一对数 (76).
@@ -534,7 +539,7 @@ The step hint 3 leaves: the count 10.
 - **Why this par**: `search.c`: no program of up to seven instructions does it (three registers; number 0 with 15, which is
   `SUB #1`: 2 276 928 011 runs; 0 with 1: 3 051 076 708 runs). Eight is possible only by letting the machine run over
   line 15 back to line 0; that is a nice find and gets its stars. The walk finds nothing below 8, and 166 beats at best.
-- **Also**: “先看 b 是不是 0” (10 instructions, 123 beats) → ★; “最后一行不跳：念完第 15 行，自己回到第 0 行” (8 instructions, 190 beats) → ★★; “报数放在第 15 行：不用跳回去，也不白走” (8 instructions, 166 beats) → ★★★.
+- **Also**: “先看 b 是不是 0” (10 instructions, 123 beats) → ★★; “最后一行不跳：念完第 15 行，自己回到第 0 行” (8 instructions, 190 beats) → ★★; “报数放在第 15 行：不用跳回去，也不白走” (8 instructions, 166 beats) → ★★★.
 - **New**: input, three registers with three jobs, and starting over: the second pair shows whether the sum was cleared.
 - b = 0 needs no test of its own: the loop then runs sixteen times, and sixteen times a is 0 in four bits. Hint 3 points
   there without saying it.
@@ -548,17 +553,24 @@ The step hint 3 leaves: the count 10.
 | 报完没有回头：第二组没人收，一直报同一个数 | 4 × 2 应报 8，实际报了 15 |
 | 从 a 攒起：多加了一次 | 3 × 5 应报 15，实际报了 2 |
 
-**提示**:
-1. a × b 就是把 a 加上 b 次。三个寄存器够用：一个放 a，一个放 b，一个从 0 开始攒。 (49)
-2. 「游泳馆的秘密客人」里的圈能直接搬过来：圈里的 OUT 换成加 a，记次数的寄存器换成 b。报完别忘了回到开头。 (56)
-3. b 是 0 的时候，减 1 变成 15，圈会转十六次。四位数只留得下 16 以内的零头：把 a 加十六次，留下的是几？ (59)
+| bubble | text | points at | goes on when |
+|---|---|---|---|
+| 1 | 新卡片 IN 从纸带收一个数，装进你选的寄存器。纸带空了，它就停下来等。 | `card:IN` | `next` |
+
+**提示**
+
+1. a × b 就是把 a 加上 b 次。三个寄存器够用：一个放 a，一个放 b，一个从 0 开始攒。
+2. 「游泳馆的秘密客人」里的圈能直接搬过来：圈里的 OUT 换成加 a，记次数的寄存器换成 b。报完别忘了回到开头。
+3. b 是 0 的时候，减 1 变成 15，圈会转十六次。四位数只留得下 16 以内的零头：把 a 加十六次，留下的是几？
+4. 拿 3 乘 2 试一遍。R0 放 3，R1 放 2，R2 从 0 开始。每轮 R2 多 3、R1 少 1。做完两轮，哪个寄存器该送出去？
+5. 算 3 乘 2，最后一轮 R2 是 6，R1 才是 0。让 JZ 紧跟着给 R1 减 1 的那条指令。收到下一组数，记得把 R2 清零。
+6. R2 累加 R0，R1 每次减 1，减到 0 就输出 R2。乘数为 0 时循环十六次，四位结果仍是 0。
 
 The step hint 3 leaves: 16 a mod 16 = 0: no test for b = 0 is needed.
 
-### 3.8 cpu-7 更相减损 (proposal, boss of the tier)
+### 3.8 cpu-7 更相减损 (boss of the tier)
 
-**目标**: 每次收两个数（1 到 8），报出它们的最大公约数，再收下一组。办法很老：大的减去小的，一直减到两个数相等。
-(client, 题面, before, after: empty slots; 历史档案 in §1.2.)
+**目标**　每次收两个数（1 到 8），报出它们的最大公约数，再收下一组。办法很老：大的减去小的，一直减到两个数相等。
 
 - **Cards**: `MOV` `ADD` `SUB` `AND` `OR` `IN` `OUT` `JZ` `JMP`.
 - **Test**: four tapes, then every other pair: 1 到 8 的每一对数 (64). The twelve pairs alone can be met by a program that
@@ -619,15 +631,24 @@ L3:  OUT R1
 | 报了 a：它已经减成 0 了 | 6 和 4 应报 2，实际报了 0 |
 | 照着四条纸带凑出来的：纸带全对，换一对数就错 | 纸带全对了，抽查时出了错：1 和 1 应报 1，实际报了 0 |
 
-**提示**:
-1. 先减一次看看：a − b 是 0，两个数就一样了，报出来。不是 0，再看谁大。 (39)
-2. 两个数都不超过 8，所以 a 比 b 小的时候，a − b 是负数，最高位是 1。AND #8 只留下最高位，再看 Z 就知道正负。 (66)
-3. AND 会把数改掉，先用 MOV 抄一份到 R2 再试。差是正的，它就是新的 a，接着减。差是负的，先加上 b，a 就恢复了，然后呢？ (67)
+| bubble | text | points at | goes on when |
+|---|---|---|---|
+| 1 | AND 逐位做与运算。想单看哪一位，就让另一个数只有那一位是 1。 | `card:AND` | `next` |
+| 2 | OR 逐位做或运算。和 AND 一样，结果全是 0 时，Z 才会亮。 | `card:OR` | `next` |
+
+**提示**
+
+1. 先减一次看看：a − b 是 0，两个数就一样了，报出来。不是 0，再看谁大。
+2. 两个数都不超过 8，所以 a 比 b 小的时候，a − b 是负数，最高位是 1。AND #8 只留下最高位，再看 Z 就知道正负。
+3. AND 会把数改掉，先用 MOV 抄一份到 R2 再试。差是正的，它就是新的 a，接着减。差是负的，先加上 b，a 就恢复了，然后呢？
+4. 拿 3 和 5 试试。第一次减完 R0 里是 14，也就是四位数里的负 2。加回 5 就恢复成 3，接下来该让 5 减 3。
+5. 相等时，刚减完的 R0 已经是 0，要报的是 R1。正差直接再减，负差要先恢复 R0，再从 R1 里减掉它。
+6. 先减再判零，用副本的最高位判断差的正负。负差分支做一次 ADD 和一次 SUB。两数相等时输出 R1，再读下一对。
 
 The step hint 3 leaves: b = b − a.
 
 ### 3.9 After the last level, and side levels later
-- `cpu.outro` plays after the last main level of the tier that is in the game (cpu-7, or cpu-5 without the proposals).
+- `cpu.outro` plays after cpu-7.
   `ui.select.ending`, `ui.end.next` and the last line of the ending name 「VHDL」 as the next tier.
 - **Side levels** (later, on the finished machine, one data file each): the larger of two; sum of a tape that ends with
   0; count the ones of a number; divide by subtracting; 用十六行写完 (a program that must fit). On the hardware side: the
@@ -681,7 +702,7 @@ Chinese line names, a missing `#` beside a number and 0x / 0b / #-1 … #-8 are 
 `I.assemble(text)` → `{ words, errors, lines, notes }`; errors carry the line and one of nine kinds: `label twice name
 missing extra reg number where long` (+ `nameHere`: not in this level's cards) → strings `asm.err.*`. `I.source(words)`
 writes text back with names `L1 L2 …` for lines that are jumped to; `I.listing(words)` gives `{ at, bits, text, ref }`.
-4 096 words print and assemble back; every typing error of the list is named.
+4 096 words print and assemble back. The gutter starts at 0 in both views. Only instruction lines carry an address. Blank lines, comments and labels have none. Parse errors still identify the physical source line.
 
 ## 5. Circuit model and engine
 
@@ -788,9 +809,9 @@ about to be done: 「走一拍」 does it.
 
 ### 6.3 Tables and switches
 - **cpu-1**: 操作码表 above the steps; a tap on a row sets the switches to that row.
-- **cpu-2**: a tap on line 3 opens the twelve switches: three groups 做什么 / 谁收，谁说 / 一个数, each with its reading,
-  below them 「机器读成 ADD R0,#3」. Phone: three rows of four, 44 px.
+- **cpu-2**: a foldable caption names line 3 and `ADD R0,#3`. The twelve switches expand on demand in groups of four. The guide opens them when the data step starts.
 - **cpu-2, cpu-3**: 步骤表 of tier 5 with number columns; a tap on a step sets switches and shows the board there.
+- **cpu-4**: look up JZ and JMP in the opcode table and use both codes in the introduction.
 
 ### 6.4 The program editor (cpu-5 … 7), mouse or finger only
 The list *is* the assembly listing: `line number · instruction in text · twelve grey bits`, jump arrows at the left edge.
@@ -802,8 +823,8 @@ The list *is* the assembly listing: `line number · instruction in text · twelv
 3. **Jump**: right after it is put in, JZ/JMP waits for its target: tap the line (the grey next free line too), or − ＋.
    The strip says 「跳到第 n 行，或在程序里点它」.
 4. **Move and delete**: drag (mouse 6 px, finger after 250 ms) or ↑ ↓; targets move with their lines. A jump whose target is
-   deleted points at the line that takes its place. 删除 and 清空 offer 撤销, as on the board.
-5. **Text**: 「文字」 is a text field with the same program; 0.4 s after the last key it is assembled, the board follows
+   deleted points at the line that takes its place. 「重来」 resets the program and guide. 「撤销」 restores the previous work and guide step.
+5. **Text**: 「汇编」 is a text field with the same program; 0.4 s after the last key it is assembled, the board follows
    only when there is no error; the first error stands below it. Typed line names live until a card is changed.
 6. **Breakpoint**: tap a line number; 「连着走」 stops before that line.
 Any change of the program goes back to the start (line 0, tape rewound).
@@ -821,10 +842,9 @@ sentence of §5.8 and offers 「看这一拍」, which puts board, list and trac
 `CLKGEN` and `POR` of tier 7 are not parts of these levels.
 
 ### 6.7 Tutorials, sound, strings, access
-- Bubbles use the machinery of tier 5 plus targets `rom:XROM.3` `card:MOV` `line:0` `step` and untils `data:XROM.3`
-  `line:0:MOV` `word:0:MOV R2,#3` `stepped:4`.
+- Bubbles distinguish the chosen card from a completed instruction. The nine steps of cpu-5 check full operands and target addresses. The later two guides introduce IN, AND and OR. Each program has its own instruction sheet in 任务.
 - Sound: card in = `place`, number = `tick-soft`, beat = `tick`, clash = `error`, report = `type`. Nothing new.
-- All 163 strings with their keys: `tools/design-v18/strings.js`, copied into `src/i18n/zh-CN.js`.
+- The live strings and the instruction descriptions are in `src/i18n/zh-CN/cpu.js`.
 - Cards, lines, switches and strip buttons are real `<button>`s, ≥ 44 px on touch, with `aria-label` (`ui.prog.lineAria`,
   `ui.rom.bitAria`), focus ring, `aria-pressed`; lines form a list. State is never colour only: chosen line has a bar, breakpoint a dot.
 - Test ids: `asm-card-ADD` `asm-line-3` `asm-num-3` `asm-strip` `asm-d-R0` `asm-s-R1` `asm-less` `asm-more` `asm-up` `asm-down` `asm-delete` `asm-clear`
@@ -854,16 +874,11 @@ named. The game says 「网表」 and never that some tool would run this text.
 Order: E1–E4 (a port of the prototype) → E5 → E8 → E6 → E7 → E9 → E10.
 
 ## 9. What is proved
-91 804 checks. References have their par and three stars; every listed mistake fails with its sentence; every circuit with
-one fault (wire away, wire moved, gate changed) and every program with one line changed was tried: cpu-1 22 of 22 fail, cpu-2 4 of 4 wires and 10 of 12
-switches (§3.2), cpu-3 248 of 248, cpu-4 102 of 105 (the other three are the same machine), cpu-5 3 189 of 3 192, cpu-6 3 686 of 4 104,
-cpu-7 5 059 of 5 472, and none that passes is better than par. Board and interpreter agree on 4 000 random programs in the open machine and 1 000 on
-the board of cpu-4. Order of parts and wires never changes a result. Netlists are read back three ways. Searches: §3, each with its numbers.
+`node tools/design-v18/check.js` checks every reference, wrong program and alternate star count. It tries single faults (moved wires or gates, flipped switches and changed instructions). For cpu-3, all 101 tested faults fail. In cpu-4, 92 of 95 fail and the other three are equivalent connections. The simulator and interpreter are compared over randomized programs. The checks cover guide order, line addresses, reference sizes and the fixed tape limits.
 Not proved: drawing and touch (mock-ups only), speed on an old phone, how the levels feel.
 
-## 10. Story slots
-`cpu-1 … cpu-5`: client, brief, before, after, fact and titles from the owner's pack. `cpu-6`, `cpu-7`: four empty slots each (`todo`, no error), title and fact
-ours. Tier `cpu`: name, era, blurb, intro, outro from the pack.
+## 10. Story sources
+`text/story.zh-CN.json` supplies the client, brief, dialogue and history of all seven levels as well as the opening and closing scenes. The puzzle files keep their goals, tests and hints separate.
 
 ## 11. Decided, and what could be wrong
 - **cpu-6 and cpu-7** are in. Without them the owner's wish “a game of assembly” is one guided program.
@@ -888,7 +903,7 @@ The interface that stands is CONTRACT §16; this is what differs from the plan a
   the end**, or the last one taken away, changes none. With the plan's rule 「JZ 5」 became 「JZ 6」 when the player put in line 5 next.
 - **No 「看这一拍」 on the red card**: after a failed run board, list, registers and 逐拍记录 already stand at that beat.
 - **连着走** goes on at one pace and stops at a breakpoint; holding − or ＋ counts on at eight a second and is one 撤销 step.
-- **cpu-5 has eight bubbles**, one card or one jump each. The bubble and the toast keep off the strip and the list (`guideRoom`).
+- **cpu-5 has nine bubbles**. The strip keeps the selected line visible after a tap. Small portrait and landscape screens keep the operands, card tray and registers clear of the toolbar.
 - **Tests**: `tests/cpu.test.js` (instead of `isa.test.js`, `bus.test.js`) and `tests/e2e-cpu.js`, which builds all seven by hand with
   mouse and touch.
 

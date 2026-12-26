@@ -1,10 +1,9 @@
 # v1.5 design: tier 5 「时序与存储器」 (seq-1 … seq-7)
 
-Status: design proposal on branch `v15-design` (from master = v1.4). Nothing in `src/` changes here. Main line
-only (no side levels; the format takes them later, §2.8). No story text this round: the story slots exist and stay
-empty (§6). Every level below was built and run in a design-only sequential simulator that follows §3 exactly,
-with the shipped `LIB`: `node tools/design-v15/check.js` (all checks pass) and `node tools/design-v15/search.js`
-(exhaustive searches for cheaper circuits). English for the engineering parts, Chinese for anything a player reads.
+This document records the original v1.5 design and the v2.1 fixtures. Tier 5 has seven main levels.
+The delivered step lists, prompts and scoring below follow `src/levels/seq-*.js`.
+Recheck with `node tools/design-v15/check.js` and `node --test tests/seq-steps.test.js`.
+The prototype search in `tools/design-v15/search.js` explores cheaper circuits.
 
 **As built** (items E9, E10): the tables, goals and hints below are the ones in the game. Building and playing the
 levels changed the step lists of seq-4 … seq-7, most boards, five goals and three hints; §2.9 lists every change and
@@ -20,7 +19,7 @@ why. `tools/design-v15/levels-v15.js` and `src/levels/seq-*.js` are compared fie
 | 3 | seq-3 | 主从触发器 | D CLK → Q (16; 4 rising edges) | DLATCH, SR, NOT, AND, OR, NOR | **DFF** | 3 / 9 / 9 |
 | 4 | seq-4 | 四位寄存器 | D3‥D0 LD CLK → Q3‥Q0 (25; 7) | DFF, MUX, AND, OR, NOT | **REG4** | 8 / 48 / 9 |
 | 5 | seq-5 | 四位计数器 | D3‥D0 LD CLK → Q3‥Q0 (32; 12), VDD/GND | REG4, ADD4, HA, XOR, NOT, AND, OR, MUX | **CNT4** | 9 / 76 / 18 |
-| 6 | seq-6 | 两格存储器 | A DI3‥DI0 WE CLK → DO3‥DO0 (30; 8) | REG4, MUX, AND, OR, NOT, NOR | **RAM2** | 9 / 111 / 9 |
+| 6 | seq-6 | 两格存储器 | A DI3‥DI0 WE CLK → DO3‥DO0 (31; 9) | REG4, MUX, AND, OR, NOT, NOR | **RAM2** | 9 / 111 / 9 |
 | 7 | seq-7 | 累加器 (boss) | F1 F0 B3‥B0 LD EN CLK → Q3‥Q0 Z (32; 11) | ALU4, REG4, MUX, OR, NOR, NOT | **ACC** | 10 / 178 / 31 |
 
 Tier id `seq`, level prefix `seq`, display name 「时序与存储器」 (the name the v1.4 ending promises), years
@@ -93,31 +92,27 @@ Goals (§5) and hints (§7) are the ones in the game. The wrong circuits (≥ 4 
 ### 2.5 seq-5 四位计数器 → CNT4
 - Same IO as seq-4, VDD/GND on the board. 零件栏 REG4, ADD4, HA, XOR, NOT, AND, OR, MUX. Par 9 / 76 / 18:
   REG4 with LD = VDD; incrementer NOT, HA, HA, XOR (bit 0 … 3); load MUX per bit.
-- ADD4 as the incrementer (B = 0, CIN = VDD) passes at 97 / 21 → ★ (hint 2 says so). A third HA where the XOR is
-  costs 77, one over par → ★ too; hint 3 names the XOR for that reason. 32 steps: load 0, count to 4, load 6 and
-  count over 7 → 8 (the long carry), load 3, load 15 and count over 15 → 0 → 1.
+- ADD4 as the incrementer (B = 0, CIN = VDD) passes at 97 / 21 → ★. A third HA in place of the XOR
+  costs 77 / 18 → ★★. It misses the cost target by one and still earns the delay star.
+  In 32 steps, load 13 and count through wraparound to 1. Then load 6 and cross 7 → 8, load 3 and count to 4, load 10 and reach 11.
 
 ### 2.6 seq-6 两格存储器 → RAM2
 - A DI3‥DI0 WE CLK → DO3‥DO0; groups DI, DO. 零件栏 REG4, MUX, AND, OR, NOT, NOR. Par 9 / 111 / 9: two REG4
   (word 0, word 1), LD0 = WE 且 非A, LD1 = WE 且 A (NOT + 2 AND, proven minimal: §4.3), read MUX per bit by A.
 - DO reads at once (no clock); writes on the rising edge. Steps write each word, read both, clock once with WE = 0,
   change A and WE while CLK = 1 (a clock gated with A or WE writes too often), and check the other word is untouched.
-- NOR in the write decoder (LD0 = NOR(A, 非WE) with the NOT on WE) passes too, but costs 113 → ★.
+- NOR in the write decoder (LD0 = NOR(A, 非WE) with the NOT on WE) passes too, but costs 113 / 9 → ★★.
 
 ### 2.7 seq-7 累加器 (boss) → ACC
 - F1 F0 B3‥B0 LD EN CLK → Q3‥Q0 Z; groups F (labels 与 或 加 减), B, ACC. 零件栏 ALU4, REG4, MUX, OR, NOR, NOT
   (no AND, on purpose: masking ALU4's inputs would need it, and is dearer anyway). Par 10 / 178 / 31: REG4 → ALU4.A,
   ALU4.Y vs B by a MUX on LD → REG4.D, REG4.LD = LD 或 EN, Z = NOR(OR(Q3, Q2), OR(Q1, Q0)).
 - Wrong on purpose: Z from ALU4's own Z, which is “is the *next* value 0”, not the stored one; the MUX driven by EN
-  instead of LD (LD wins when both are 1: the goal says so and step 22 checks it).
+  instead of LD (LD wins when both are 1: the goal says so and step 17 checks it).
 - Delay 31 is the clock period: REG4 clock → Q (6) + ALU4 (22) + MUX (3) back to REG4's D (§3.5).
 
 ### 2.8 After the last level, and side levels later
-- After seq-7: its `after` dialogue (empty → skipped), the tier outro (empty → skipped), then the epilogue. The
-  current epilogue's five lines (radio tick, Rewop's sync broadcast, 小伏, Δ 「CANCER 也得有一只，外加一本账」,
-  Latot 「两扇门，交叉接」) are a bridge *into* this tier: they move into `tiers.alu.outro` (the v1.4 precedent),
-  and the new epilogue is the one narrator line 「未完待续 · 下一层级：CANCER」 (Q3). `LAST_EPILOGUE_LINE`,
-  'ui.select.ending' and 'ui.end.next' follow (「未完待续。下一层级：CANCER。」, 「下一层级还在制作中：CANCER。」).
+- After seq-7, play its closing scene and the tier outro, then continue to CANCER. The epilogue follows mod-5.
 - Side levels later: a side level of a sequence level is a sequence level (the CONTRACT §13 format plus
   `sequence`, `clocks`); ≤ 4 inputs and ≤ 16 steps would be the side rule. Nothing in this design prevents them.
 
@@ -129,12 +124,12 @@ circuits passed on seq-4 … seq-7, and six of the plausible mistakes. The new l
 
 | level | steps, rising edges | what the list does | one-wire circuits that still pass |
 |---|---|---|---|
-| seq-4 | 25, 7 (same) | store 5, keep it; store 9, change D and LD while CLK = 1; keep 9; store 10, keep it; store 5 | none |
-| seq-5 | 32, 12 (same) | load 0, count to 4, load 6, count to 8, load 3, load 15, count over to 0 and 1 | none |
-| seq-6 | 30, 8 (was 32, 6) | 5 and 6 into the two words, read both; an edge with WE = 0; WE, then A, changed while CLK = 1; 3, 9, 10, 5 in turn | 2 of 1238 |
-| seq-7 | 32, 11 (was 30, 10) | load, all four F, keep, load with EN = 1, subtract with a borrow; ACC goes through 8, 4 and 1 alone (each wire of Z counts) | 3 of 1904 |
+| seq-4 | 25, 7 | store 1011, hold, load 5, hold, load 13, hold, load 4 | none |
+| seq-5 | 32, 12 | Q after each edge is 13, 14, 15, 0, 1, 6, 7, 8, 3, 4, 10, 11 | none |
+| seq-6 | 31, 9 | first write 2 and 4, read with WE = 0, change address and test both banks. DO on rising edges is 2, 4, 2, 9, 10, 7, 3, 8, 8 | none |
+| seq-7 | 32, 11 | start with 7 − 2, pause, subtract 4, then subtract 1 to light Z. Test LD with EN, borrow, overflow and both logic operations. ACC reaches 7, 5, 5, 1, 0, 4, 14, 2, 10, 8, 15 | 3 of 1904 |
 
-The five that still pass are listed in the test with the reason (32 steps are not enough for them).
+The three that still pass are listed in the test with the reason (32 steps are not enough for them).
 
 **Boards.** Two things decided them, both found by playing.
 - *Room.* A part dropped from the 零件栏 keeps 20 units from every other part and stands on the grid of 20. A MUX is
@@ -238,8 +233,7 @@ tip shows only under a mouse, and on a phone nothing on screen said that it has 
   error and every step passes. `message` for a failing step: 「第 {k} 步：{pin} 应为 {exp}，实际是 {act}」.
   Cost per run: ≤ 1 ms for every reference (`check.js` times it), so the verdict needs no new pacing: rows are shown
   with today's `min(RUN_ROW_MS, RUN_ROWS_MS / n)`, result at 1250 ms, stars by 1650 ms — under 2 s.
-- `level.solution`, `parOf`, `starsFor` unchanged: par = the reference's metrics; ★ pass, ★★ cost ≤ par, ★★★ also
-  delay ≤ par.
+- `parOf` uses the reference metrics. Passing earns one star and `starsFor` adds one each for cost and delay within par.
 
 ### 3.4 Built-in state parts (numbers in §4.2; `desc` strings in `parts.js`)
 
@@ -340,8 +334,8 @@ reference.
 | seq-2 | 16 | yes | 4 / 9 / 6 | 8 | 5 / 5 (AND/OR loop: X, oscillation) | — | 0.4 ms |
 | seq-3 | 16 (4) | yes | 3 / 9 / 9 | 6 | 4 / 4 (pulse latch: X) | — | 0.5 ms |
 | seq-4 | 25 (7) | yes | 8 / 48 / 9 | 24 | 6 / 6 (AND, OR, pulse clocks) | gating cell: 38 / 11 (★★) | 3 ms |
-| seq-5 | 32 (12) | yes | 9 / 76 / 18 | 29 | 5 / 5 | ADD4 incrementer: 97 / 21 (★); third HA for the XOR: 77 / 18 (★) | 2 ms |
-| seq-6 | 30 (8) | yes | 9 / 111 / 9 | 33 | 6 / 6 | — | 3 ms |
+| seq-5 | 32 (12) | yes | 9 / 76 / 18 | 29 | 5 / 5 | ADD4 incrementer: 97 / 21 (★); third HA for the XOR: 77 / 18 (★★) | 2 ms |
+| seq-6 | 31 (9) | yes | 9 / 111 / 9 | 33 | 6 / 6 | — | 3 ms |
 | seq-7 | 32 (11) | yes | 10 / 178 / 31 | 41 | 6 / 6 | — | 1.5 ms |
 
 Also checked per level: the steps equal an independent spec written in `check.js`; ≤ 32 steps; the clock rule; no
@@ -404,50 +398,83 @@ form costs 14 > 10.
 | seq-4 | CLK 从 0 变 1 时：LD=1 就把 D 存进来，LD=0 就保持原来的数。Q 是存着的数。 |
 | seq-5 | CLK 从 0 变 1 时：LD=1 装入 D，LD=0 加 1（15 再加 1 回到 0）。刚上电时 Q 未知，得先装入一个数。 |
 | seq-6 | DO 显示第 A 格存的数。CLK 从 0 变 1 时：WE=1 把 DI 写进第 A 格，另一格不变；WE=0 两格都不变。 |
-| seq-7 | CLK 从 0 变 1 时：LD=1 装入 B；否则 EN=1 按 F 算 ACC 和 B，结果存回 ACC；LD、EN 都是 0 就不变。ACC 为 0 时 Z 亮。 |
+| seq-7 | CLK 从 0 变 1 时，LD=1 优先装入 B，否则 EN=1 就按 F 算 ACC 和 B，写回 ACC。两者为 0 时保持。ACC 为 0，Z 亮。 |
 
 Groups: seq-4/5 D, Q; seq-6 DI, DO; seq-7 F (0 与, 1 或, 2 加, 3 减), B, ACC. Part descriptions: `parts.js`.
 
-## 6. Story slots: interfaces now, text later
+## 6. Story
 
-The owner's decision: no story text this round. Every story key exists with an empty value, the game skips what
-is empty, and the tools count it as 「待补」, not as an error.
+The owner maintains the tier intro, outro, dialogue, client, brief and history in `text/story.zh-CN.json`.
+The traces in §2 follow the numbers in those scenes. Use `tests/seq-steps.test.js` to check each step
+after a circuit change. The step table numbers displayed to players start at 1.
 
-- **Keys** (E7, in `text/story.zh-CN.json`): `tiers.seq` = `{ name: "时序与存储器", era: "1918 — 1970 年", blurb:
-  "<§1>", intro: [], outro: [] }`; `levels.seq-1` … `seq-7` = `{ client: "", brief: "", before: [], after: [],
-  fact: "<§1>" }`. (`name`, `era`, `blurb`, `fact` are written: display and history, §1.)
-- **Game.** An empty dialogue is skipped and not marked seen (already true in `playDialogue`); an empty `brief`
-  shows the goal in its place; an empty `client` hides the client line instead of showing the default label (both
-  empty: the block is left out and the panel begins with the goal, or the same sentence would stand there twice). The
-  v1.4 save migration that drops `seen.epilogue` (last main level not done and its tier intro not seen) must also
-  accept “that intro is empty”, or it would fire on every load.
-- **Validator** (`TextPack.validate`): returns a third list `todo: [{ path, message: '待补' }]` for an empty
-  dialogue array, empty `client` or `brief` in the built-in text — no longer an error (dialogue) or warning (text).
-  A pack that *empties* a slot the base has filled gets a warning (「这里原来有文字，留空会让游戏跳过它」).
-  Non-empty lines keep every existing rule. `LAST_EPILOGUE_LINE` becomes 「未完待续 · 下一层级：CANCER」.
-- **check-text**: 「text/story.zh-CN.json：0 处错误，0 条提醒，30 处待补」 then the list grouped by level
-  (`seq-1：client、brief、before、after`). Exit code unchanged (0 when only 待补). 30 = tier intro + outro + 7 levels × (client, brief, before, after).
-- **Rewrite prompt and README**: a section 「待补的空位」: which keys are empty and what each is for (client: who
-  asks; brief: the job in one or two sentences, keeping pin names and numbers; before/after: 3–6 lines), that the
-  keys must stay, that a slot can be filled one level at a time, and that `check-text` counts down the 待补.
-- **i18n**: `dataEntries` already leaves out `zh === ''`; nothing to export until filled. When filled, the
-  existing flow picks them up.
+## 7. Hints
 
-## 7. Hints (中文; ≤ 100 characters each, checked; hint 3 leaves one real step)
+The first three hints guide the player. The final item is a separate answer. The two shorter lists
+have four entries, and the other five have six.
 
-| level | 1 | 2 | 3 (the step it leaves) |
-|---|---|---|---|
-| seq-1 | 要记住，输出得绕回来接到输入上，让电路咬住自己的尾巴。或非门只要有一个输入是 1，输出就一定是 0。 | 用两个或非门：一个出 Q，一个出 QN，各自的输出接到对方的一个输入，围成一个圈。剩下的两个输入，一个给 S，一个给 R。 | 圈围好了，可 S 一拨，Q 反而灭了？或非门有一个输入变成 1，它自己的输出就被压成 0。R=1 时该压灭的是哪一盏灯？ (which gate gets R) |
-| seq-2 | 「记住一位」里造好的 SR 正好用得上：S=1 存 1，R=1 存 0。E=0 的时候，S 和 R 都得是 0，它才会保持不变。 | E=1 时，D=1 要变成 S=1：用一个与门把 D 和 E 合起来接 S。R 那边也得受 E 管。 | 只接好 S，D 从 1 拨到 0 时 Q 还亮着：没人复位它。E=1 时，R 该在 D 是几的时候为 1？4 个零件就能拿三颗星。 (R = 非D 且 E) |
-| seq-3 | 一个 D 锁存器在 E=1 时一直透明，D 一变 Q 就跟着变。要只在“那一下”取值，得用两个锁存器排成一队，像船闸的两道门。 | 前一个（主）接 D，后一个（从）接主的 Q，从的 Q 接灯。两道门不能同时开：一个的 E 直接接 CLK，另一个的先过一个非门。 | 谁直接接 CLK，谁接非门？CLK=1 时 Q 跟着主走，那时主的门要关上，D 才进不来。3 个零件就能拿三颗星。 (NOT on the master) |
-| seq-4 | 四个 DFF 各存一位，CLK 接到每一个。难在 LD=0 时要保持：DFF 每个上升沿都会取 D，躲不开。 | 别去挡时钟：要是用与门把 CLK 和 LD 合起来，CLK=1 时 LD 一变，就会多出一个上升沿。让 DFF 每一拍都取，只是取的东西要挑。 | LD=1 时 DFF 该取开关 D；LD=0 时它取什么，存的数才算没变？每一位用一个 MUX 来挑。8 个零件就能拿三颗星。 (Q back into the MUX) |
-| seq-5 | 计数就是每一拍把“现在的数 + 1”存回寄存器：从 REG4 的 Q 算出 Q + 1，再接回它的 D。REG4 每一拍都要收数，LD 接 VDD。 | 装入和加 1 二选一：每一位一个 MUX，LD=0 选 Q + 1，LD=1 选开关 D。用 ADD4 算 Q + 1 能过关，只有一颗星。 | 加 1 用不着 ADD4：Q0 取反，Q1、Q2 各用一个 HA 加上低位的进位，Q3 只要一个 XOR。NOT 没有进位引脚，Q0 是几的时候才进位？9 个零件就能拿三颗星。 (Q0 itself is the carry into bit 1) |
-| seq-6 | 每一格就是一个 REG4：两格两个，DI 同时接到两个的 D。读的时候按 A 挑出一格送到 DO，每一位一个 MUX。 | 写只能写第 A 格：两个 REG4 的 LD 不能都接 WE。CLK 两个都接，别去挡时钟。 | 第 1 格的 LD 要在 WE=1 且 A=1 时为 1。第 0 格的 LD 呢？9 个零件就能拿三颗星。 (WE 且 非A) |
-| seq-7 | ALU4 算，REG4 记：REG4 的 Q 接回 ALU4 的 A，ALU4 的 Y 存回 REG4 的 D。B 和 F 直接从开关来。 | 装入时 REG4 要收 B 而不是 Y：每一位一个 MUX，按 LD 挑。Z 看的是存着的数：照「四位运算器」那一关，用或门合起来再取反。 | REG4 的 LD 只接开关 EN，装入时它不收数；只接开关 LD，算的时候又不收。它在哪几种情况下都得收数？10 个零件就能拿三颗星。 (LD 或 EN) |
+### seq-1 记住一位
 
-## 8. Risks and open questions (with recommendations)
+1. 要记住，输出得绕回来接到输入上，让电路咬住自己的尾巴。或非门只要有一个输入是 1，输出就一定是 0。
+2. 用两个或非门：一个出 Q，一个出 QN，各自的输出接到对方的一个输入，围成一个圈。剩下的两个输入，一个给 S，一个给 R。
+3. 圈围好了，可 S 一拨，Q 反而灭了？或非门有一个输入变成 1，它自己的输出就被压成 0。R=1 时该压灭的是哪一盏灯？
+4. 用两块 NOR。第一块接 R，输出接 Q。第二块接 S，输出接 QN。再把每块的输出接回另一块空着的输入，松开开关就能记住了。
 
-**Owner-only** (decide before E7/E8 merge):
+### seq-2 门控锁存器
+
+1. 「记住一位」里造好的 SR 正好用得上：S=1 存 1，R=1 存 0。E=0 的时候，S 和 R 都得是 0，它才会保持不变。
+2. E=1 时，D=1 要变成 S=1：用一个与门把 D 和 E 合起来接 S。R 那边也得受 E 管。
+3. 只接好 S，D 从 1 拨到 0 时 Q 还亮着：没人复位它。E=1 时，R 该在 D 是几的时候为 1？4 个零件就能拿三颗星。
+4. 把 D 和 E 送进一个 AND，输出接 SR 的 S。再把 D 取反，和 E 进另一个 AND，输出接 R。Q 接灯。E 为 0 时两路都不动。
+
+### seq-3 主从触发器
+
+1. 一个 D 锁存器在 E=1 时一直透明，D 一变 Q 就跟着变。要只在“那一下”取值，得用两个锁存器排成一队，像船闸的两道门。
+2. 前一个（主）接 D，后一个（从）接主的 Q，从的 Q 接灯。两道门不能同时开：一个的 E 直接接 CLK，另一个的先过一个非门。
+3. 谁直接接 CLK，谁接非门？CLK=1 时 Q 跟着主走，那时主的门要关上，D 才进不来。3 个零件就能拿三颗星。
+4. 把 CLK 停在 0，来回拨 D。这时第一个锁存器应当跟着变，第二个必须守住原来的值。
+5. 把 CLK 拨到 1，两个锁存器就得交换职责。两只 E 脚需要一对互补信号。
+6. 第一个 DLATCH 的 D 接输入，E 接取反的 CLK。它的 Q 送给第二个的 D。第二个 E 直接接 CLK，Q 接灯。
+
+### seq-4 四位寄存器
+
+1. 四个 DFF 各存一位，CLK 接到每一个。难在 LD=0 时要保持：DFF 每个上升沿都会取 D，躲不开。
+2. 别去挡时钟：要是用与门把 CLK 和 LD 合起来，CLK=1 时 LD 一变，就会多出一个上升沿。让 DFF 每一拍都取，只是取的东西要挑。
+3. LD=1 时 DFF 该取开关 D；LD=0 时它取什么，存的数才算没变？每一位用一个 MUX 来挑。8 个零件就能拿三颗星。
+4. 只搭第 0 位。把一根线从 DFF 的 Q 拉回 MUX 的一个输入。重写一次旧值，就相当于保持。
+5. LD 放在选择端。它为 0 时选回送的 Q，为 1 时选 D0。先装入一个 1，再试着把开关拨回 0。
+6. 每一位都用一个 MUX 向一个 DFF 供数。A 接本位 Q，B 接本位 D，S 接 LD。四只 DFF 共用 CLK。
+
+### seq-5 四位计数器
+
+1. 计数就是每一拍把“现在的数 + 1”存回寄存器：从 REG4 的 Q 算出 Q + 1，再接回它的 D。REG4 每一拍都要收数，LD 接 VDD。
+2. 装入和加 1 二选一：每一位一个 MUX，LD=0 选 Q + 1，LD=1 选开关 D。用 ADD4 算 Q + 1 能过关，只有一颗星。
+3. 加 1 用不着 ADD4：Q0 取反，Q1、Q2 各用一个 HA 加上低位的进位，Q3 只要一个 XOR。NOT 没有进位引脚，Q0 是几的时候才进位？9 个零件就能拿三颗星。
+4. 列出 0 加 1 和 1 加 1。最低位每次都翻转，但只有原本是 1 才会进位。把原来的 Q0 分一根线出来。
+5. 把 Q0 送去和 Q1 相加，接着把进位交给 Q2。最高位只管结果，不必再算溢出。用 0111 跳到 1000 检查。
+6. Q0 取反，接着用两块 HA 和一块 XOR 算出其余三位。四块 MUX 按 LD 选择自增值或 D，REG4 的 LD 接 VDD。
+
+### seq-6 两格存储器
+
+1. 每一格就是一个 REG4：两格两个，DI 同时接到两个的 D。读的时候按 A 挑出一格送到 DO，每一位一个 MUX。
+2. 写只能写第 A 格：两个 REG4 的 LD 不能都接 WE。CLK 两个都接，别去挡时钟。
+3. 第 1 格的 LD 要在 WE=1 且 A=1 时为 1。第 0 格的 LD 呢？9 个零件就能拿三颗星。
+4. 先把读写分开。两格可以同时看见 DI 和 CLK，只要没被选中的那格收不到装入信号，就不会被改写。
+5. 第 0 格只在 WE 有效且 A 为 0 时写入。读数据无需等下一拍，切换 A 就该看见另一格。
+6. 两格共用数据和时钟。WE 和取反后的 A 进一个与门，接第 0 格的 LD。WE 和 A 进另一个与门，接第 1 格的 LD。四块 MUX 按 A 读出四位。
+
+### seq-7 累加器
+
+1. ALU4 算，REG4 记：REG4 的 Q 接回 ALU4 的 A，ALU4 的 Y 存回 REG4 的 D。B 和 F 直接从开关来。
+2. 装入时 REG4 要收 B 而不是 Y：每一位一个 MUX，按 LD 挑。Z 看的是存着的数：照「四位运算器」那一关，用或门合起来再取反。
+3. REG4 的 LD 只接开关 EN，装入时它不收数；只接开关 LD，算的时候又不收。它在哪几种情况下都得收数？10 个零件就能拿三颗星。
+4. 把 LD、EN 同时拨成 1。装入优先，所以送往寄存器的数得是 B。只有两者都为 0 时，寄存器才该关门。
+5. 用一个或门管写入，四个 MUX 管写什么。Z 得看已经存下来的数，否则光是拨动 B，灯就可能跟着变。
+6. REG4 的 Q 回送 ALU4 的 A。LD 选运算结果或 B，LD 与 EN 取或控制写入。Q 两两取或再取或非得到 Z。
+
+## 8. Original v1.5 questions and recommendations (historical)
+
+These questions belong to the original proposal. The current story is in §6 and the play order in §2.
 
 | # | Question | Recommendation |
 |---|---|---|

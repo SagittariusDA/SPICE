@@ -445,7 +445,7 @@
         if (ck >= 0) { const y = inY(ck); pins += '<path d="M' + x0 + ' ' + (y - 2.2) + 'L' + (x0 + 3) + ' ' + y + 'L' + x0 + ' ' + (y + 2.2) + '" stroke-width="1.1"/>'; }
         body = pins + '<rect x="' + x0 + '" y="2.5" width="' + (x1 - x0) + '" height="21" rx="2"/>' +
           '<text x="20" y="16" text-anchor="middle" font-size="' + (wide ? 6.6 : label.length > 2 ? 7 : 8.5) + '"' +
-          (wide ? ' textLength="' + Math.min(24, label.length * 4) + '" lengthAdjust="spacingAndGlyphs"' : '') +
+          (wide ? ' textLength="' + Math.min(22, label.length * 4) + '" lengthAdjust="spacingAndGlyphs"' : '') +
           ' font-family="monospace" fill="currentColor" stroke="none" font-weight="700">' + label + '</text>';
       }
     }
@@ -825,7 +825,7 @@
 
   // v1.8 (CONTRACT §16): a board with bus wires (tier 微处理器). Its engine is SPICE.bus, with the names of SPICE.seq; what stands
   // beside and under such a board is ui-program.js (UP). UP.walks: a given program runs on the player's machine (cpu-4)
-  const UP = SPICE.UIProgram.create({ S, Sound, redraw: () => simulateLive() });
+  const UP = SPICE.UIProgram.create({ S, Sound, redraw: () => simulateLive(), tutEvent });
   const isBus = (lvl) => UP.is(lvl);
   const stepNo = (lvl, k) => (isBus(lvl) ? k + 1 : k);   // there a step is one whole beat, and the first one has the number 1
 
@@ -909,6 +909,7 @@
     if (isBus(level)) edCall('setBits', TRUTH_BITS && !UP.walks(level));   // v1.8: the thick wires read as the table does
     simulateLive();
     refreshNetlist(true);
+    if (isBus(level)) syncInsets(); // keep clock inputs in view from the very first frame
     requestAnimationFrame(() => { if (S.levelToken === token) edCall('resize'); });
   }
 
@@ -992,12 +993,14 @@
       // O-5: the next level does not offer the new part (gate-3 unlocks OR, gate-4 forbids it): it lands on
       // a 「已入库」 badge, not in a 零件栏 that will not show it
       const stored = type && !btn && SPICE.LIB && SPICE.LIB[type] ? tx('ui.level.stored', { part: SPICE.LIB[type].short || type }) : null;
+      // CTL arrives on the first program screen. Use the list, clear of the cards and the mode buttons.
+      const program = stored && S.level.stage === 'asm' && S.ref.canvasHost.querySelector('.asm-scroll');
       return Promise.resolve(T.play(tr.snap, {
         target: btn,
         badge: stored,
         palette: S.ref.root ? S.ref.root.querySelector('.palette') : null,
-        board: S.ref.canvasHost || null,
-        avoid: [S.ref.goalChip],
+        board: program || S.ref.canvasHost || null,
+        avoid: [S.ref.goalChip, program && program.querySelector('.asm-ln')],
         icon: built ? partIcon(type) : null,
         alive: () => S.levelToken === token && S.screen === 'level',
         onLand: () => Sound.play('place'),
@@ -1033,7 +1036,9 @@
     });
 
     const body = h('div', { class: 'lv-body' }, buildInfoPanel(level), buildMainPanel(level), buildNetPanel(level));
-    const el = h('section', { class: 'lv' + (isAnalog(level) ? ' analog' : isStage(level) ? ' stage' : isBus(level) ? ' bus' : ''), testid: 'level-screen', 'data-tab': S.tab, 'data-side': S.side }, head, tabs, body);
+    // On short split screens the space next to the tabs is wide enough for the board goal.
+    const bar = isStage(level) || isAnalog(level) ? tabs : (R.boardBar = h('div', { class: 'board-bar' }, tabs));
+    const el = h('section', { class: 'lv' + (isAnalog(level) ? ' analog' : isStage(level) ? ' stage' : isBus(level) ? ' bus' : ''), testid: 'level-screen', 'data-tab': S.tab, 'data-side': S.side }, head, bar, body);
     R.root = el;
     R.hintDock = SPICE.HintDock.create({ R, h, tx, netName: tabName(level, 'net') });
     updateTabs();
@@ -1058,7 +1063,7 @@
     const who = charByClient(level);
     if (who) return portrait(who.key);
     const C = obj(SPICE.CHARACTERS), client = zhClient(level);
-    for (const k in C) if (client && C[k] && zhName(k) && k !== 'narrator' && String(client).indexOf(zhName(k).split(' ')[0] + ' ') === 0 && portrait(k)) return portrait(k);
+    for (const k in C) if (client && C[k] && zhName(k) && k !== 'narrator' && [' ', '（'].some(sep => String(client).startsWith(zhName(k).split(' ')[0] + sep)) && portrait(k)) return portrait(k);
     return portrait('order');
   }
 
@@ -1513,20 +1518,25 @@
     if (isAnalog(S.level)) ({ top, bottom } = UA.insets());   // v1.6: the goal has a place of its own above that board
     else if (!rail) {
       const g = R.goalChip, c = R.liveChip;
-      const chip = () => { top = g.offsetTop + g.offsetHeight + 6; };
-      if (g && g.offsetParent) { g.classList.remove('one'); chip(); }
+      const tight = R.boardBar && getComputedStyle(wrap).getPropertyValue('--board-tight');
+      const gap = tight ? 2 : 6;
+      const chip = () => { top = g.offsetTop + g.offsetHeight + gap; };
+      if (g && g.parentNode === wrap && g.offsetParent) { g.classList.remove('one'); chip(); }
       if (c && R.chipRow && R.chipRow.offsetParent) {
         const cs = getComputedStyle(c);
         const line = parseFloat(cs.lineHeight) || 20;
         const box = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0) + (parseFloat(cs.borderTopWidth) || 0) + (parseFloat(cs.borderBottomWidth) || 0);
-        bottom = (wrap.clientHeight - R.chipRow.offsetTop - R.chipRow.offsetHeight) + (wrap.clientWidth < 520 ? 2 : 1) * line + box + 6;
+        // Bus values and the unconnected-pin warning each take a row (e.g. the clock in cpu-3).
+        // Reserve both rows even after the warning clears, so that editing never moves a pin.
+        const rows = wrap.clientWidth < 520 && (!tight || (isBus(S.level) && c.offsetParent)) ? 2 : 1;
+        bottom = (wrap.clientHeight - R.chipRow.offsetTop - R.chipRow.offsetHeight) + rows * line + box + gap;
       }
       // v1.5: at 360 × 640 the goal of seq-7 (three rows) lay on its first switches. Where the switches and lamps do not fit
       // between the chips, the goal keeps one row, with an ellipsis; the whole goal is on the 任务 tab
       // (alu-5 there: three rows of parts, and even that is not enough. Then room is kept for one row of the status line)
       if (top && layoutMode() === 'tabs' && edCall('ioFits', top, bottom) === false) {
         g.classList.add('one'); chip();
-        if (edCall('ioFits', top, bottom) === false && wrap.clientWidth < 520) bottom -= parseFloat(getComputedStyle(c).lineHeight) || 20;
+        if (!tight && edCall('ioFits', top, bottom) === false && wrap.clientWidth < 520) bottom -= parseFloat(getComputedStyle(c).lineHeight) || 20;
       }
     }
     // side: other panels stand beside the board (the split and the wide layout), so a short canvas there is short
@@ -1552,8 +1562,10 @@
     // the part that is new here: what the main level before this one unlocked (in a side level: what its home did)
     const prev = isSide(level) ? homeOf(level) : prevMain(level);
     // (v1.7: or what the level itself brings along, `fresh`: spi-1's capacitor, which no level has unlocked)
-    const fresh = level.fresh || (prev && prev.unlocks);
     const palette = level.palette || [];
+    const earlier = isSide(level) ? [] : mainLevels().slice(0, mainLevels().indexOf(level));
+    const fresh = level.fresh || (prev && palette.includes(prev.unlocks) ? prev.unlocks :
+      palette.find(type => earlier.some(l => l.unlocks === type) && !earlier.some(l => (l.palette || []).includes(type))));
     if (!palette.length) pal.appendChild(h('div', { class: 'pal-empty', text: tx('ui.palette.empty') }));
     R.pal = {};
     palette.forEach(type => {
@@ -1572,7 +1584,7 @@
 
     const host = h('div', { class: 'canvas-host', testid: 'canvas' });
     R.canvasHost = host;
-    R.goalChip = isAnalog(level) ? UA.goalChip() : h('div', { class: 'chip goal-chip' }, h('b', { text: tx('ui.info.goal') }), level.goal || '');
+    R.goalChip = isAnalog(level) ? UA.goalChip() : UST.goalChip(level);
     R.liveChip = h('div', { class: 'chip live-chip', 'aria-live': 'polite' });
     R.runChip = h('div', { class: 'chip run-chip', hidden: true });
     R.fail = h('div', { class: 'fail-msg', testid: 'fail-message', role: 'alert', hidden: true });
@@ -1586,6 +1598,8 @@
       const ro = new ResizeObserver(() => {
         if (S.ref.canvasWrap !== wrap) { ro.disconnect(); return; }
         syncInsets();
+        if (!isAnalog(level)) UST.fitGoal(R.goalChip);
+        if (isStage(level)) placeFail();
       });
       ro.observe(wrap); ro.observe(R.goalChip);
       // the fail card sits above the status line, however many lines that takes (style.css .fail-msg)
@@ -1598,7 +1612,8 @@
     PartTip.bindCanvas(host);
 
     R.del = h('button', { class: 'btn', testid: 'delete', 'aria-label': tx('ui.tool.deleteAria'), title: tx('ui.tool.deleteTitle'), html: icon('trash') + '<span class="lbl">' + esc(tx('ui.tool.delete')) + '</span>', onclick: onDelete });
-    R.clear = h('button', { class: 'btn', testid: 'clear', 'aria-label': tx('ui.tool.clearAria'), title: tx('ui.tool.clearTitle'), html: icon('eraser') + '<span class="lbl">' + esc(tx('ui.tool.clear')) + '</span>', onclick: onClear });
+    const clearLabel = tx(isStage(level) ? 'stage.again' : 'ui.tool.clear');
+    R.clear = h('button', { class: 'btn', testid: 'clear', 'aria-label': isStage(level) ? clearLabel : tx('ui.tool.clearAria'), title: tx(isStage(level) ? 'stage.againTitle' : 'ui.tool.clearTitle'), html: icon('eraser') + '<span class="lbl">' + esc(clearLabel) + '</span>', onclick: onClear });
     R.fit = h('button', { class: 'btn', 'aria-label': tx('ui.tool.fitAria'), title: tx('ui.tool.fitTitle'), html: icon('fit') + '<span class="lbl">' + esc(tx('ui.tool.fit')) + '</span>', onclick: () => { Sound.play('click'); edCall('fit'); } });
     R.hint = h('button', { class: 'btn btn-amber hint', testid: 'hint', 'aria-label': tx('ui.tool.hint'), title: tx('ui.tool.hintTitle'), 'aria-expanded': 'false', onclick: onHint });
     R.run = h('button', { class: 'btn btn-primary run', testid: 'run', 'aria-label': tx('ui.tool.run'), title: tx(touchOnly() ? 'ui.tool.run' : 'ui.tool.runTitleKey'), html: icon('play') + '<span class="lbl">' + esc(tx('ui.tool.run')) + '</span>', onclick: () => { doRun(); } });
@@ -1673,6 +1688,7 @@
   }
   function isPhone() { return layoutMode() === 'tabs'; }
   function setTab(t) {
+    UST.closeGoal(S.ref.goalChip);
     if (t === 'info' || t === 'net' || t === 'hint') S.side = t;
     S.tab = t;
     updateTabs();
@@ -1697,6 +1713,13 @@
     R.root.setAttribute('data-tab', S.tab);
     R.root.setAttribute('data-side', S.side);
     const mode = layoutMode(), wide = mode === 'wide', showHint = S.side === 'hint';
+    if (R.boardBar) {
+      const split = mode === 'split', container = split ? R.boardBar : R.canvasWrap;
+      if (R.goalChip.parentNode !== container) {
+        R.goalChip.classList.remove('one');
+        container.insertBefore(R.goalChip, split ? R.tabs.main.parentNode : R.chipRow);
+      }
+    }
     const active = wide ? (showHint ? 'hint' : 'net') : mode === 'tabs' ? S.tab : S.side;
     for (const t in R.tabs) R.tabs[t].setAttribute('aria-selected', String(t === active));
     if (active !== 'hint') {
@@ -1712,7 +1735,7 @@
   }
   // the panel (tab) a tutorial target lives in
   // (v1.6: an analog level has its sheet a second time under the board on a phone)
-  function tabForTarget(target) { return target === 'netlist' ? 'net' : target === 'truth' && !(isAnalog(S.level) && UA.sheetInMain()) ? 'info' : 'main'; }
+  function tabForTarget(target) { return target === 'netlist' ? 'net' : target === 'codes' || (target === 'truth' && !(isAnalog(S.level) && UA.sheetInMain())) ? 'info' : 'main'; }
   // is that panel on screen in the current layout?
   function tabShown(want) {
     if (want === 'net' && S.side === 'hint') return false;
@@ -1821,7 +1844,7 @@
     const gone = circuitDiff(before, S.circuit || emptyCircuit());
     if (!gone.comps.length && !gone.wires.length) return;
     const el = toast(msg, {
-      action: tx('ui.undo'), deleted: !stay, ms: stay ? Infinity : UNDO_MS,
+      action: tx('ui.undo'), toolbar: !stay, ms: stay ? Infinity : UNDO_MS,
       fn: () => { S.undo = null; if (S.level !== lvl || !S.ed || modalOpen()) return; restoreGone(lvl, gone, guide); },
     });
     S.undo = el ? { el, lvl, gone, stay: !!stay } : null;
@@ -1948,12 +1971,16 @@
     const before = getCircuit(), guide = tutCheckpoint(), stage = isStage(S.level);
     if (stage) edCall('clear');  // stages restore their starting work without emitting a change
     const empty = stage ? JSON.stringify(getCircuit()) === JSON.stringify(before) : !before.comps.length && !before.wires.length;
-    if (empty && !(guide && guide.i)) { toast(tx('ui.toast.nothingToClear')); return; }
+    if (empty && !(guide && guide.i)) { toast(tx(stage ? 'stage.start' : 'ui.toast.nothingToClear')); return; }
     if (stage || empty) {
       // The introductory pages can be several steps in before the first edit.
       onCircuitChanged({ edit: true, guide: tutCheckpoint(true), guideOnly: empty });
       Sound.play('delete');
-      const el = toast(tx('ui.toast.cleared'), { action: tx('ui.undo'), fn: () => histGo(true) });
+      // Restart must leave the work surface free for the next tap, even on a short phone.
+      // If the guide took us to the task tab, the toolbar is hidden: use the visible panel instead.
+      const el = toast(tx(stage ? 'stage.restarted' : 'ui.toast.cleared'), {
+        action: tx('ui.undo'), fn: () => histGo(true), toolbar: stage && S.ref.run.getClientRects().length > 0,
+      });
       S.undo = el ? { el, history: true } : null;
       return;
     }
@@ -2300,8 +2327,9 @@
     const n = Math.max(1, lines.length);
     const errs = new Set(S.nl.errLines);
     const hs = gutterHeights(R.nlInput, lines);
+    const addresses = S.level.stage === 'asm' && SPICE.asm.lineNumbers(R.nlInput.value);
     let html = '';
-    for (let i = 1; i <= n; i++) html += '<span' + (errs.has(i) ? ' class="err"' : '') + (hs && hs[i - 1] ? ' style="height:' + hs[i - 1] + 'px"' : '') + '>' + i + '</span>';
+    for (let i = 1; i <= n; i++) html += '<span' + (errs.has(i) ? ' class="err"' : '') + (hs && hs[i - 1] ? ' style="height:' + hs[i - 1] + 'px"' : '') + '>' + (addresses ? addresses[i - 1] : i) + '</span>';
     R.nlLines.innerHTML = html;
     R.nlLines.style.transform = 'translateY(' + (-R.nlInput.scrollTop) + 'px)';
   }
@@ -2330,7 +2358,10 @@
     parseNetlistNow();
   }
   // 「第 3 行：…」 for a netlist error or warning that has a line
-  function lineMsg(e) { return e.line != null ? tx('ui.net.line', { n: e.line, msg: e.message }) : e.message; }
+  function lineMsg(e) {
+    const n = e.line != null && S.level.stage === 'asm' && S.ref.nlInput ? SPICE.asm.lineNumbers(S.ref.nlInput.value)[e.line - 1] : e.line;
+    return n != null && n !== '' ? tx('ui.net.line', { n, msg: e.message }) : e.message;
+  }
   function parseNetlistNow() {
     const R = S.ref, lvl = S.level;
     if (!lvl || !R.nlInput) return;
@@ -2899,7 +2930,8 @@
       h('div', { class: 'btns' }, h('button', { class: 'x', testid: 'fail-close', 'aria-label': tx('ui.close'), html: icon('close'), onclick: hideFail }), tg));
     f._tg = tg; f._more = !!action;
     f.hidden = false;
-    f._compact = window.innerHeight < FAIL_SHORT_PX;
+    UST.closeGoal(S.ref.goalChip);
+    f._compact = window.innerHeight < FAIL_SHORT_PX || (isStage(S.level) && isPhone() && !!S.tut);
     placeFail();
     f.scrollTop = 0;
   }
@@ -2910,7 +2942,13 @@
     placeFail();
   }
   // a press on the board folds the open card (the press itself has already gone through to the board)
-  function failBoardPress() { setFailCompact(true); }
+  function failBoardPress(e) {
+    UST.closeGoal(S.ref.goalChip);
+    if (isStage(S.level)) {
+      if (!isPhone() && e.target.closest('button, canvas, [role="button"], [tabindex="0"]')) { hideFail(); return; }
+    }
+    setFailCompact(true);
+  }
   // does the open card lie on a lamp that this step got wrong?
   function failHidesLamp(row) {
     const f = S.ref.fail; if (!f || f.hidden || f._compact) return false;
@@ -2939,7 +2977,12 @@
     // where the buttons go: over no switch, lamp or part (pins stick out a little: 8 px around each). The strip
     // can also move to the top of the canvas; the open card only swaps the side its buttons are on.
     const wrap = f.parentNode, g = S.ref.goalChip;
-    if (wrap && g && g.offsetParent) wrap.style.setProperty('--fail-top', (g.offsetTop + g.offsetHeight + 6) + 'px');
+    if (isStage(S.level)) {
+      f.style.removeProperty('--fail-in');
+      if (g && g.offsetParent) wrap.style.setProperty('--stage-goal-h', g.offsetHeight + 'px');
+      return;
+    }
+    if (wrap && g) wrap.style.setProperty('--fail-top', (g.parentNode === wrap && g.offsetParent ? g.offsetTop + g.offsetHeight + 6 : 6) + 'px');
     else if (wrap) wrap.style.removeProperty('--fail-top');
     const parts = partRects(), M = 8;
     const hits = (own, mid) => {   // mid: only what has its middle (where a press goes) under a button
@@ -2993,6 +3036,7 @@
   function doRun() {
     if (!S.level) return Promise.resolve(null);
     if (S.running && S.runPromise) return S.runPromise;
+    if (isStage(S.level)) UST.closeGoal(S.ref.goalChip);
     // the level transition is still playing over the next board: nothing runs behind it
     try { if (SPICE.Transition && typeof SPICE.Transition.active === 'function' && SPICE.Transition.active()) return Promise.resolve(null); } catch (e) { /* ignore */ }
     if (S.nl.dirty) {
@@ -3219,7 +3263,7 @@
     return res;
   }
   // the version of this build: SPICE.UI.version, and 「v1.2」 on the title screen and the end card
-  const VERSION = '2.0.0', VERSION_LABEL = 'v' + VERSION.split('.').slice(0, 2).join('.');
+  const VERSION = '2.1.0', VERSION_LABEL = 'v' + VERSION.split('.').slice(0, 2).join('.');
   // run pacing, ms from the press on 「运行测试」 (CONTRACT §11)
   // f6 G9: the whole verdict used to end 1.80–1.89 s after the press (rows 1.3 s, card at 1.45 s, entrance by 1.7 s,
   // stars by 1.85 s) and went over 2 s on a busy machine. Now: rows 1.2 s, card at 1.25 s, entrance over by 1.5 s,
@@ -3324,18 +3368,21 @@
     const stars = h('div', { class: 'res-stars', 'aria-label': tx('ui.stars.aria', { n: res.stars | 0 }) });
     const starEls = [0, 1, 2].map(() => { const s = h('span', { html: starSvg(true) }).firstChild; stars.appendChild(s); return s; });
     const builtinR = (lvl.locked || []).some(c => c && c.type === 'R');
-    const rule = isAnalog(lvl) ? tx('ui.result.ruleAnalog') : isStage(lvl) ? tx('stage.rule') : sw
+    const rule = isAnalog(lvl) ? tx('ui.result.ruleAnalog') : isStage(lvl) ? tx('stage.rule', { a: rowsDef[0][1], b: rowsDef[1][1] }) : sw
       ? tx('ui.result.ruleSwitch') + ((p.staticRows | 0) > 0 && builtinR ? tx('ui.result.ruleBuiltinR') : '')
       : tx('ui.result.ruleGate');
     const next = nextAfter(lvl);
     const blocks = [];
     if (lvl.unlocks && SPICE.LIB[lvl.unlocks]) {
-      const U = lib(lvl.unlocks);
+      const U = lib(lvl.unlocks), later = levels().slice(levels().indexOf(lvl) + 1);
+      // A practice palette can offer the part even when a later board has it built in.
+      const mounted = isBus(lvl) || later.some(l => (l.locked || []).some(c => c.type === lvl.unlocks));
       blocks.push(h('div', { class: 'res-block res-unlock' },
         h('div', { class: 'icon', html: partIcon(lvl.unlocks) }),
         h('div', null, h('div', { class: 'h', text: tx('ui.result.newPart', { name: U.name, type: lvl.unlocks }) }), h('p', { text: SPICE.partDesc(lvl.unlocks, lvl.mode) }),
-          // the last parts of the newest tier stand in no 零件栏 yet
-          levels().some(l => l !== lvl && (l.palette || []).includes(lvl.unlocks)) ? null : h('p', { class: 'later', text: tx(isBus(lvl) ? 'ui.result.partFixed' : 'ui.result.partLater') }))));
+          mounted ? h('p', { class: 'later', text: tx('ui.result.partFixed') }) :
+            later.some(l => (l.palette || []).includes(lvl.unlocks)) ? null :
+              h('p', { class: 'stored', text: tx('ui.result.partStored') }))));
     }
     // the level's side levels (支线练习关): one more block with a link, never a third button in the row below
     const sides = sidesOf(lvl);
@@ -3366,6 +3413,7 @@
         h('div', { class: 'k', text: tierById(lvl.tier).name + ' ' + levelNo(lvl) + '  ' + lvl.title }),
         h('h2', { text: tx(lvl.stage === 'asm' ? 'ui.result.titleProgram' : isStage(lvl) ? 'stage.passed' : 'ui.result.title') })),
       stars,
+      isStage(lvl) && res.message ? h('p', { class: 'stage-verdict', testid: 'stage-verdict', text: res.message }) : null,
       tbl,
       h('p', { class: 'res-note' + (isAnalog(lvl) ? ' an-words' : ''), text: note }),
       blocks,
@@ -3522,8 +3570,7 @@
   }
 
   // the scenes that follow a passed level: the printer's last page (v1.7, a level with `listing`), its after-dialogue,
-  // the tier's closing scene when the next level belongs to another tier (or there is none), and the epilogue after
-  // the last level
+  // the tier's closing scene, then a separate epilogue. Skipping the victory speech leaves the epilogue to watch.
   function passedSegs(level, next, side) {
     const st = story();
     const segs = level.listing ? [{ key: 'listing:' + level.id, listing: true }] : [];
@@ -3531,15 +3578,21 @@
     if ((!next || next.tier !== level.tier) && st.tierOutro) segs.push({ key: 'tier:' + level.tier + ':outro', lines: st.tierOutro[level.tier] });
     const cut = !side && SPICE.Score.cutAfter(SPICE.CUTS, level, next);
     if (cut) segs.push({ key: cutKey(cut), cut, next });
-    if (!next) segs.push({ key: 'epilogue', lines: st.epilogue });
     return segs;
+  }
+  async function playPassedScenes(level, next, side) {
+    const token = S.levelToken, screen = S.screen;
+    await playDialogue(passedSegs(level, next, side));
+    if (!next && !side && token === S.levelToken && screen === S.screen && !modalOpen()) {
+      await playDialogue([{ key: 'epilogue', lines: story().epilogue }]);
+    }
   }
   // 「继续游戏」 with every level passed: the ending, if the page was closed on the last result card
   function playMissedEnding() {
     const L = mainLevels(), last = L[L.length - 1];
     if (!last || !S.save.done[last.id]) return;
-    const first = endingUnseen();
-    playDialogue(passedSegs(last, null)).then(() => { if (first && S.screen === 'select' && !modalOpen()) showEndCard(); });
+    const first = endingUnseen(), token = S.levelToken;
+    playPassedScenes(last, null).then(() => { if (first && S.levelToken === token && S.screen === 'select' && !modalOpen()) showEndCard(); });
   }
   // true when the ending is about to play for the first time (it does not play with ?nostory)
   function endingUnseen() { return !NOSTORY && !S.save.seen.epilogue && Array.isArray(story().epilogue) && story().epilogue.length > 0; }
@@ -3562,7 +3615,7 @@
     closeResult();
     const token = S.levelToken;
     const ending = !main && !side && endingUnseen();
-    await playDialogue(passedSegs(level, main, side));
+    await playPassedScenes(level, main, side);
     if (S.levelToken !== token || S.level !== level) return;
     if (next) enterLevel(next.id, { story: true, transition: snap ? { snap, from: level } : null });
     else { showSelect(); if (ending) showEndCard(); }
@@ -3751,7 +3804,7 @@
       let city = seg.key === 'prologue';
       seg.lines.forEach((ln, i) => {
         const line = normLine(ln);
-        const skyline = city || line.who === 'rewop' || (seg.key === 'epilogue' && i === seg.lines.length - 1);
+        const skyline = city || line.who === 'rewop' || seg.key === 'epilogue';
         queue.push(Object.assign(line, { src: ln, scene: seg.key, offset: i, count: seg.lines.length, artwork: skyline ? 'skyline' : 'workshop' }));
         if (line.who === 'rewop') city = false;
       });
@@ -4249,7 +4302,7 @@
     // A new visit resumes from the board. Undo/redo has the exact previous step.
     const i0 = frame ? frame.i : tutResumeIndex(steps);
     if (i0 >= steps.length) { S.save.seen['tut:' + level.id] = true; persist(); return; }
-    const layer = h('div', { class: 'tut-layer' + (isAnalog(level) ? ' analog' : '') });
+    const layer = h('div', { class: 'tut-layer' + (isAnalog(level) ? ' analog' : isStage(level) ? ' stage-tut' : '') });
     const ring = h('div', { class: 'tut-ring', hidden: true });
     const arrow = h('div', { class: 'tut-arrow hidden' });
     const bubble = h('div', { class: 'tut-bubble', testid: 'tutorial', role: 'dialog', 'aria-label': tx('ui.tut.aria') });
@@ -4310,6 +4363,7 @@
   function tutWire(step, steps) { const p = wireSpec(step && step.until); return p && p.map(k => tutPin(k, steps)); }
   function tutAim(step, steps) {
     const t = (step && step.target) || null;
+    if (isStage(S.level) && S.ed && S.ed.view && S.ed.view.guideTarget) return S.ed.view.guideTarget(step) || t;
     return typeof t === 'string' && t.indexOf('pin:') === 0 ? 'pin:' + tutPin(t.slice(4), steps) : t;
   }
   // Does the circuit already satisfy a step? true/false for steps about the circuit (placed:, wire:),
@@ -4450,6 +4504,7 @@
     T.hl = hl;
     T.at = target;
     if (isAnalog(S.level)) UA.guide(step);
+    if (isBus(S.level)) UP.guide(step);   // cpu-2: the switches it asks for open
   }
   function renderTutBubble() {
     const T = S.tut; if (!T) return;
@@ -4510,6 +4565,12 @@
     }
     const el = domTarget(target);
     if (!el || !el.isConnected || !el.offsetParent) return;
+    // A pinned editor stays in sight while its contents scroll independently.
+    if (isStage(S.level)) {
+      for (let n = el; n && n !== S.ref.canvasWrap; n = n.parentElement) {
+        if (getComputedStyle(n).position === 'sticky') return;
+      }
+    }
     scrollBoxes(el).forEach(sb => {
       const box = sb.el, cb = box.getBoundingClientRect(), b = el.getBoundingClientRect();
       const top = cb.top + box.clientTop, left = cb.left + box.clientLeft;
@@ -4542,7 +4603,7 @@
   // What the player reads in the 任务 column, as rects with a weight k, cut to the part of the column that
   // is on screen: the brief and the goal count double (2), the 真值表 1 (0.4 for its section + 0.6 for the
   // table), the heading and tip around the table and the star goals 0.4.
-  function tutReads() {
+  function tutReads(runStep = false) {
     const box = S.ref.info && S.ref.info.querySelector('.scroll');
     const shown = e => e && e.isConnected && e.offsetParent;
     const out = [];
@@ -4556,7 +4617,8 @@
       if (!shown(e)) return;
       cut(e, e.classList.contains('brief') || e.classList.contains('goal') ? 2 : 0.4);
       const tw = e.classList.contains('truth') ? e.querySelector('.tt-wrap, .an-paper') : null;
-      if (tw) cut(tw, 0.6);
+      // The last truth-table row is needed to check the wiring before Run.
+      if (tw) cut(tw, runStep && tw.classList.contains('tt-wrap') ? 1.6 : 0.6);
     });
     return out;
   }
@@ -4775,6 +4837,13 @@
     let r = tg.rect;
     // f6 G7b: a part's pins and labels stick out of its box, and the bubble used to lie on them (mos-4 step 3)
     if (r && typeof target === 'string' && target.indexOf('comp:') === 0) r = { x: r.x - 14, y: r.y - 14, w: r.w + 28, h: r.h + 28 };
+    // Leave tall, narrow targets such as the buffer column in view beside the instruction.
+    const phoneStage = isStage(S.level) && vw <= 700 && vh >= vw;
+    if (isStage(S.level)) {
+      const beside = phoneStage && r && r.h > vh / 3 ? Math.max(r.x, vw - r.x - r.w) - M - G : 0;
+      if (beside >= 244) T.bubble.style.setProperty('--guide-width', Math.floor(beside) + 'px');
+      else T.bubble.style.removeProperty('--guide-width');
+    }
     let bw = T.bubble.offsetWidth, bh = T.bubble.offsetHeight;
     // never over the header / tab bar, so the player can always switch tabs or leave
     const minTop = clamp(navBottom() + 6, M, Math.max(M, vh - bh - M));
@@ -4882,10 +4951,11 @@
       // weights of the 目标 chip, of the 网表 column and of the player's own parts), and whether the 零件栏 is wanted at all
       const room = isAnalog(S.level) ? UA.guideRoom(step) : stageRoom(step);
       const bans = room ? room.ban.map(e => typeof e === 'string' ? tutTarget(e).rect : shown(e) ? rectOf(e) : null).filter(Boolean) : [], soft = room ? room.soft.filter(q => shown(q[0])).map(q => Object.assign(rectOf(q[0]), { k: q[1] })) : [];
+      if (isStage(S.level) && shown(S.ref.fail)) bans.push(rectOf(S.ref.fail));
       const tools = [S.ref.main && S.ref.main.querySelector('.toolbar'), S.ref.main && (!room || room.palette) && S.ref.main.querySelector('.palette')].filter(shown).map(rectOf);
       // O-2: what the player reads while following a step: the 任务 column (brief, goal, 真值表, stars) and,
       // less so, the 网表 column. Empty board space is the place for the bubble.
-      const reads = tutReads();
+      const reads = tutReads(step.until === 'ran');
       const netBox = S.ref.net && S.ref.net.closest ? S.ref.net.closest('.panel') : null;
       const side = shown(netBox) ? [rectOf(netBox)] : [];
       const readCost = c => reads.reduce((a, p) => a + p.k * area(c[0], c[1], p), 0);
@@ -4903,11 +4973,14 @@
       const reading = (!!r && !canvasTarget(target) && (step.until || 'next') === 'next') || palStep;
       // U3: right under the 目标 chip (a phone: the chip lies between the 零件栏 and the board)
       goalChips.forEach(g => [clamp(cx - bw / 2, M, vw - bw - M), M, vw - bw - M].forEach(x => cands.push([x, g.y + g.h + 6])));
-      const pick = (pad, tooled, carded) => {
+      // A guide can fit just above the tools even when a 32 px grid misses the gap.
+      if (phoneStage) tools.forEach(t => cands.push([(vw - bw) / 2, Math.floor(t.y - bh - 2)]));
+      const pick = (pad, tooled, carded, clearGoal = false) => {
         const hardP = avoid.map(a => ({ x: a.x - pad, y: a.y - pad, w: a.w + 2 * pad, h: a.h + 2 * pad }));
         let best = null, bestScore = Infinity;
         cands.forEach((c, k) => {
           if (!fits(c[0], c[1]) || hardP.some(b => area(c[0], c[1], b) > 0)) return;
+          if (clearGoal && goalChips.some(g => area(c[0], c[1], g) > 0)) return;
           if (!carded && hintCards.some(b => area(c[0], c[1], b) > 0)) return;
           const onTools = tools.reduce((a, p) => a + area(c[0], c[1], p), 0), onBans = bans.reduce((a, p) => a + area(c[0], c[1], p), 0);
           if ((onTools > 0 || onBans > 0) && !tooled) return;
@@ -4934,7 +5007,8 @@
       const tight = hard.length && tools.length;
       // U1: first every try with the open hint card out of bounds; where no place is clear of the card (a phone on
       // its side), the place the bubble would have without the card, and the bubble gives way (tutYield below)
-      const tries = (carded) => pick(12, false, carded) || (tight ? pick(3, false, carded) : null) || (tight ? pick(3, true, carded) : null) || pick(12, true, carded);
+      const tries = (carded) => (phoneStage && (pick(12, false, carded, true) || pick(5, false, carded, true))) ||
+        pick(12, false, carded) || (tight ? pick(3, false, carded) : null) || (tight ? pick(3, true, carded) : null) || pick(12, true, carded);
       const best = (hintCards.length ? tries(false) : null) || tries(true);
       // the target fills its scrolling box (no free place), or every free place lies on the brief or the goal
       // (O-1): dock the (wider) bubble at the box edge and scroll the target clear of it
@@ -5208,15 +5282,13 @@
       // a touch device reads its own block first (phone F16)
       let coarse = false;
       try { coarse = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches); } catch (e) { /* ignore */ }
-      const stageLis = [];
-      if (isStage(S.level)) for (let i = 1; SPICE.I18N_ZH[S.level.tier + '.manual.' + i] != null; i++) stageLis.push(h('li', null, rich(tx(S.level.tier + '.manual.' + i))));
+      const stage = isStage(S.level);
+      const stageLis = stage ? UST.manual(S.level).map(s => h('li', null, rich(s))) : [];
       append(f, [   // our own append: it leaves a null out (the DOM's writes the word 「null」)
-        H(tx('manual.goal')),
-        h('p', { text: tx('manual.goal.1') }),
-        h('p', { text: tx('manual.goal.2') }),
-        h('p', { text: tx('manual.goal.3') }),
+        stage ? null : [H(tx('manual.goal')), ...[1, 2, 3].map(i => h('p', { text: tx('manual.goal.' + i) }))],
         stageLis.length ? h('section', { testid: 'manual-stage' }, H(tierById(S.level.tier).name), h('ul', null, stageLis)) : null,
-        UP.manual(S.level).map(m => h('section', { testid: 'manual-' + m.name }, H(tx('manual.' + m.name)), lis(m.name, m.n))),   // v1.8: thick wires, programs
+        UP.manual(S.level).filter(m => !stage || m.name === 'asm').map(m => h('section', { testid: 'manual-' + m.name }, H(tx('manual.' + m.name)), lis(m.name, m.n))),   // v1.8: thick wires, programs
+        stage ? [h('p', { text: tx('stage.how') }), H(tx('manual.stars'), 'amber'), h('p', { text: tx('manual.stars.1') }), UST.starGoals(S.level)] : [
         here ? steps : hereV ? volts : null,
         H(tx('manual.controls'), 'amber'),
         h('div', { class: 'ctl-grid' }, coarse ? [touch, mouse, keys] : [mouse, keys, touch]),
@@ -5225,7 +5297,7 @@
         here ? null : steps,
         hereV ? null : volts,
         H(tx('manual.stars'), 'amber'),
-        lis('stars', 3),
+        lis('stars', 3)],
         sideLevels().length ? h('p', { testid: 'manual-side', text: tx('manual.side') }) : null,
         h('p', { class: 'muted', text: tx('manual.hints') }),
         h('p', { class: 'muted', text: tx('manual.story') }),
@@ -5300,11 +5372,11 @@
     if (opt.action) {
       toastEl.style.pointerEvents = 'auto';
       toastEl.appendChild(h('button', {
-        class: 'btn btn-sm btn-amber', style: opt.deleted ? null : { marginLeft: '12px', minHeight: '34px' }, text: opt.action,
+        class: 'btn btn-sm btn-amber', style: opt.toolbar ? null : { marginLeft: '12px', minHeight: '34px' }, text: opt.action,
         onclick: () => { if (toastEl) toastEl.remove(); toastEl = null; opt.fn && opt.fn(); },
       }));
     }
-    if (opt.deleted && S.ref.toolGroup) {
+    if (opt.toolbar && S.ref.toolGroup) {
       toastEl.classList.add('toast-delete');
       toastEl.firstElementChild.title = msg;
       S.ref.toolGroup.appendChild(toastEl);
@@ -5323,12 +5395,13 @@
     if (el && ms !== Infinity) S.toastTimer = setTimeout(() => { if (toastEl === el) { el.remove(); toastEl = null; } }, ms);
   }
 
-  // Other level messages sit at the bottom of the visible canvas, i.e. above the toolbar, so the
-  // button can never cover 运行测试; elsewhere (or when the canvas tab is hidden) at the bottom of the screen.
+  // Keep a message above the toolbar. A restored guide may have switched to the task tab,
+  // where the Undo button must still leave the guide's own buttons free.
   function placeToast(el) {
     if (el.classList.contains('toast-delete')) return;
     const wrap = S.screen === 'level' && S.ref.main && S.ref.main.isConnected ? S.ref.main.querySelector('.canvas-wrap') : null;
-    const r = wrap ? wrap.getBoundingClientRect() : null;
+    let r = wrap ? wrap.getBoundingClientRect() : null;
+    if (wrap && r.width < 2 && S.tut && S.ref.info) r = S.ref.info.getBoundingClientRect();
     if (!r || r.width < 2 || r.height < 2) return;
     el.style.left = Math.round(r.left + r.width / 2) + 'px';
     el.style.maxWidth = Math.round(Math.min(520, Math.max(200, r.width - 20))) + 'px';

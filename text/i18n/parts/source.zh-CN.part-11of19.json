@@ -3,7 +3,7 @@
   "format": "spice-i18n-source",
   "version": 1,
   "lang": "zh-CN",
-  "part": "11/18",
+  "part": "11/19",
   "strings": {
     "level.alu-6.title#45fa9f": { "zh": "一位运算单元", "where": "关卡 alu-6「一位运算单元」的名字（关卡列表的按钮上，越短越好）", "max": 24 },
     "level.alu-6.client#9c8cf9": { "zh": "Latot 档案", "where": "关卡 alu-6「一位运算单元」的委托人（任务面板）", "max": 30 },

@@ -36,11 +36,11 @@
     // guided (CONTRACT §6): the bubbles lead through rooms, font and valve; door 3 is left to the player (as hint 3 leaves it)
     tutorial: [
       { text: '三家用同一张门牌，全挤在一个大厅里。先运行一次看看。', target: 'run', until: 'ran' },
-      { text: '座椅读回来的不是自己写的。点广告的 0 号门，再点屋 4。', target: 'cell:ad:0', until: 'work:ad0' },
-      { text: '呼吸机也要一间自己的。点它的 0 号门，再点一间空屋。', target: 'cell:vent:0', until: 'work:own' },
-      { text: '字库谁都要看，谁都不用改。三家的 1 号门都改成「只读」。', target: 'cell:seat:1', until: 'work:font' },
-      { text: '氧气阀只归呼吸机。座椅和广告的 2 号门设成「不许进」。', target: 'cell:seat:2', until: 'work:valve' },
-      { text: '还剩 3 号门：谁点亮让路灯，谁只看，谁别碰？设好就运行。', target: 'cell:ad:3', until: 'ran' }
+      { text: '座椅读回来的不是自己写的。点广告的 0 号门，再点屋 4。', target: 'cell:ad:0', until: 'work:ad0', keep: ['room:4'] },
+      { text: '呼吸机也要一间自己的。点它的 0 号门，再点一间空屋。', target: 'cell:vent:0', until: 'work:own', keep: ['room:5', 'room:6'] },
+      { text: '字库谁都要看，谁都不用改。三家的 1 号门都改成「只读」。', target: 'cell:seat:1', until: 'work:font', keep: ['right:r'] },
+      { text: '氧气阀只归呼吸机。座椅和广告的 2 号门设成「不许进」。', target: 'cell:seat:2', until: 'work:valve', keep: ['right:-'] },
+      { text: '还剩 3 号门：谁点亮让路灯，谁只看，谁别碰？设好就运行。', target: 'cell:ad:3', until: 'ran', keep: ['right:r', 'right:-'] }
     ]
   }));
 })(typeof globalThis !== 'undefined' ? globalThis : this);

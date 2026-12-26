@@ -379,31 +379,54 @@ async function undo(browser) {
 // ------------------------------------------------------------------ room
 async function room(browser) {
   section('room: the goal, the status line and the switches when a level opens');
-  for (const [size, whole] of [[PHONE, true], [{ w: 360, h: 640 }, false]]) {
+  for (const [size, whole] of [[PHONE, true], [{ w: 390, h: 664 }, false], [{ w: 375, h: 553 }, false], [{ w: 360, h: 640 }, false]]) {
     const at = size.w + 'x' + size.h, o = await open(browser, size);
-    const ids = await dbg(o, () => SPICE.LEVELS.map(l => l.id)), under = [], one = [], short = [];
+    const ids = await dbg(o, () => SPICE.LEVELS.filter(l => l.mode !== 'stage' && l.mode !== 'analog').map(l => l.id)), under = [], one = [], short = [];
     for (const id of ids) {
       await dbg(o, id => { SPICE.UI.debug.closeOverlays(); SPICE.UI.debug.gotoLevel(id); }, id); await sleep(90);
       const r = await dbg(o, () => {
         const e = SPICE.UI.debug.editor(), box = q => document.querySelector(q).getBoundingClientRect(), g = box('.goal-chip'), c = box('.live-chip');
-        const hid = e.comps.filter(k => k.type === 'IN' || k.type === 'OUT').map(k => { const q = e.worldToClient(k.x, k.y), s = 20 * e.scale; return [k.id, q.x < 0 || q.x > innerWidth ? 0 : Math.max(q.y - s < g.top ? 0 : g.bottom - (q.y - s), q.y + s - c.top)]; }).filter(k => k[1] > 1);
-        return { hid, one: document.querySelector('.goal-chip').classList.contains('one'), rows: g.height };
+        // A CPU program shows the current beat in its own row. A hidden live chip has an empty rect at (0,0).
+        const hid = e.comps.filter(k => k.type === 'IN' || k.type === 'OUT').map(k => {
+          const q = e.worldToClient(k.x, k.y), s = 20 * e.scale;
+          const covered = r => r.width && r.height && q.x + s > r.left && q.x - s < r.right
+            ? Math.min(q.y + s, r.bottom) - Math.max(q.y - s, r.top) : 0;
+          return [k.id, Math.max(covered(g), covered(c))];
+        }).filter(k => k[1] > 1);
+        return { hid, one: document.querySelector('.goal-chip').matches('.one, [aria-expanded="false"]'), rows: g.height };
       });
-      // alu-5 at 360 × 640: three rows of parts above the board, and its nine rows of pins do not fit under any goal
-      if (r.hid.length && !(id === 'alu-5' && !whole && r.hid.every(k => k[1] < 20))) under.push(id + ' ' + JSON.stringify(r.hid));
+      if (r.hid.length) under.push(id + ' ' + JSON.stringify(r.hid));
       if (r.one) { one.push(id); if (r.rows > 40) short.push(id + ' ' + r.rows); }
     }
     check(!under.length, at + ': no switch or lamp under the goal or the status line in ' + ids.length + ' levels', under);
     if (whole) check(!one.length, at + ': every goal is there in full', one);
     else {
-      check(one.includes('seq-7') && one.length < 12, at + ': the goal keeps one row in the crowded levels only', one);
+      check(one.includes('seq-7') && one.length < ids.length, at + ': long goals use a single expandable row', one);
       check(!short.length, '… and that is one row', short);
       await level(o, 'seq-7');
+      const chip = o.page.locator('.goal-chip');
+      await chip.tap();
+      const open = await dbg(o, () => {
+        const e = document.querySelector('.goal-copy'), r = e.getBoundingClientRect();
+        return e.parentNode.getAttribute('aria-expanded') === 'true' && e.scrollHeight <= e.clientHeight + 1 &&
+          e.contains(document.elementFromPoint(r.x + r.width / 2, r.bottom - 4));
+      });
+      check(open, at + ': the entire goal is visible after tapping');
       const t = await dbg(o, () => [document.querySelector('.goal-chip').textContent, SPICE.LEVELS.find(l => l.id === 'seq-7').goal]);
       await tab(o, 'info');
       const full = await dbg(o, () => { const e = document.querySelector('.goal .txt'); return e && e.getClientRects().length ? e.textContent : ''; });
       check(full.replace(/\s/g, '') === t[1].replace(/\s/g, ''), '… the 任务 tab has the whole goal of seq-7', [full, t[1]]);
       await shot(o, 'room-' + at);
+      await tab(o, 'main');
+      check((await chip.getAttribute('aria-expanded')) === 'false', at + ': switching tabs closes the goal');
+      await chip.tap();
+      await o.page.setViewportSize({ width: 1024, height: 600 }); await sleep(240);
+      check(await chip.evaluate(e => e.parentNode.classList.contains('board-bar') &&
+        !e.hasAttribute('aria-expanded') && e.getBoundingClientRect().bottom <=
+        document.querySelector('.canvas-wrap').getBoundingClientRect().top), at + ': widening returns the goal to the tab row');
+      await o.page.setViewportSize({ width: size.w, height: size.h }); await sleep(240);
+      check(await chip.evaluate(e => e.parentNode.classList.contains('canvas-wrap') &&
+        e.getAttribute('aria-expanded') === 'false'), at + ': shrinking puts the folded goal back on the board');
     }
     await o.done('room ' + at);
   }

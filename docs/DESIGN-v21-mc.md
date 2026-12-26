@@ -1,8 +1,6 @@
 # v2.1 design: tier 11 「多核与存储层次」 (mc-1 … mc-4)
 
-Status: ready to build. The engine, the four level files and the strings on this branch are the ones that ship; the view is
-still to be written (§3, §6). `node tools/design-v21/check.js` proves every number below (12 s; `--fast` 3 s).
-English for the engineering parts, Chinese for what the player reads.
+The four main levels and their editors ship in v2.1. `node tools/design-v21/check.js` verifies the engines, alternate solutions, failure cases and text round trips. See §6 for browser checks.
 
 | File | What | State |
 |---|---|---|
@@ -10,20 +8,19 @@ English for the engineering parts, Chinese for what the player reads.
 | `src/levels/mc-1.js` … `mc-4.js` | the levels | done |
 | `src/i18n/zh-CN/mc.js` | every string of the tier (`mc.*`), 说明 and tab names included | done |
 | `tools/design-v21/check.js` | the proof | done |
-| `src/stages/lanes-view.js`, `src/styles/stage-lanes.css` | the painter | to build, §3 |
-| `tests/mc.test.js`, `tests/steps/mc.js`, `tests/e2e-mc.js` | tests of the game | to build, §6 |
+| `src/stages/lanes-view.js`, `src/styles/stage-lanes.css` | the view | done |
+| `tests/workbenches.test.js`, `tests/e2e-mc.js`, `tests/e2e-workbenches.js` | tests of the game | done |
 
 ## 0. The tier in one table
 
-| # | Level | The player decides | ★ | ★★ 不超过 | ★★★ 不超过 | Start |
+| # | Level | The player decides | Pass | Extra star for size ≤ | Extra star for time ≤ | Start |
 |---|---|---|---|---|---|---|
 | 1 | mc-1 别等锅刷完才切菜 (guided) | three latches, two bypasses, the order of eight instructions | all numbers right in ≤ 12 beats | 4 parts | 11 beats | 32 beats |
 | 2 | mc-2 常用工具放手边 | the job of each of six address bits, in two caches, and the ways | right pages, ≥ 90 % without the warehouse | 6 comparators | 167 beats | no bit has a job |
 | 3 | mc-3 卖光了记得喊一声 | a table of 3 states × 4 events: what is called out, what the note becomes | no old number in any order of events, today in ≤ 115 beats | 6 rules | 88 beats | writes the ledger, calls nobody |
 | 4 | mc-4 全城点亮 (boss) | which of six nodes counts each of twenty blocks, whom the bus asks first | the whole map in under 40 s | 15 calls | 35 s | every block to the nearest node: 48 s |
 
-One idea per level: overlap, a small store at hand, calling out a change, and all three together with an arbiter. Nothing is
-unlocked (`unlocks: null`): the tier builds machines, not parts for the 零件栏. The tier needs no extra level.
+Passing earns one star. The two limits award a star each, independently. The levels teach overlap, caching, broadcasting changes and sharing one bus. They unlock no new parts.
 
 ## 1. Idea
 
@@ -89,7 +86,7 @@ The view paints descriptions and **knows no rule of any machine**. It holds `ui 
 
 | Field | Painted as |
 |---|---|
-| `on` | filled with 16 % of its tone, border in the tone; off: border `--line-2`, text `--muted` |
+| `on` | selected rules and tools have a cyan outline. The colour of the chip still identifies its owner. |
 | `lit` | brighter border and glow: this chip works at the beat looked at |
 | `lock` | no button, a small lock or a double border: the node's own block |
 | `dot` | a 6 px dot in a corner: this block must be called out |
@@ -114,10 +111,10 @@ Colours: a `--cyan`, b `--amber`, c `--magenta`, d `#6fdca0`, e `#a99bff`, f `#d
 | a chip or option with `pick` | `ui.pick = pick`; the same one again → null, but a `brush:` stays. `api.sound('click')` |
 | the chart, `by: 'lane'` | the lane under the finger has a `pick` → `ui.pick = it`; pressing and sliding moves the pick from lane to lane |
 | the chart, `by: 'beat'` | `ui.beat = the column`; sliding scrubs; a tap on the chosen column → null; `ui.pick = null` unless it is a `brush:` |
-| ◀ ▶ in the chart's head (only `by: 'beat'`) | one column back or on (null → the first or the last), 44 × 44 px |
+| ‹ number › over a chart with `by: 'beat'` | move a column back or ahead. Columns start at 1. With no selection, ‹ starts at the end and › at the beginning. The targets are 44 × 44 px. |
 | an option with `off` | disabled, 38 % |
 
-Chips, options and the two step buttons are `<button>`s (Tab, Enter); with the chart in focus ← → do what ◀ ▶ do. Lanes are the
+Chips, options and the two step buttons are `<button>`s (Tab, Enter); with the chart in focus ← → do what ‹ › do. Lanes are the
 only targets lower than 44 px (18 to 40 px): a wrong lane costs nothing, because a pick changes no work, and sliding corrects it.
 No drag is needed anywhere. `merge`: mc-1 `up`/`down` pass `{ merge: 'order' }`, so a line moved four places is one 撤销.
 
@@ -128,7 +125,7 @@ No drag is needed anywhere. `merge`: mc-1 `up`/`down` pass `{ merge: 'order' }`,
 2. **Looking** (`ui.beat` set, or a lane picked): the chips that work at that beat are `lit`; the strip tells that step in one sentence.
 3. **Running**: §3.4.
 4. **After a run that failed**: `ui.run` stays until the work changes, so the picture is the tape or the order of events that
-   failed. For `by: 'beat'` also `ui.beat = run.at` if it is less than `chart.to`: the strip tells the step that went wrong.
+   failed. The first bad read or page stays selected. Choosing a brush restores its explanation. Selecting a chart column shows the event again. A folded failure card sits on the goal line on phones.
 5. **After a run that passed**: the frame's result card; under it the full picture.
 
 `update(work)`: if the work is another one, `ui.run = null`; clamp `ui.beat`; paint. Any `update` or `destroy` ends a running animation.
@@ -172,7 +169,7 @@ sides, text 12 px or more; `check.js` measures every word against these widths a
                                                           [喊什么 ×4 | 变成什么 ×3]
 
 Nothing jumps: the strip keeps the height of its fullest state (mc-3 with no cell picked shows the sentence only, the room stays).
-Group titles (`desk[].title`, `strip.title`) are shown on the desktop and are `aria-label`s on the phone.
+Group titles appear on the desktop and are exposed by `aria-label` on phones. On low screens the desk and timeline scroll above the tool strip so that all six bit labels remain reachable.
 
 **Desktop, about 900 × 700**: the same order, 8 px gaps, group titles 13 px. Stations 140 × 60 with gaps 84 × 60; mc-2 rows 26 and 52, lead 150,
 columns 90; mc-3 rows 60, lead 80, columns 190, its options in two rows; mc-4 blocks 100 × 56, centred. Lanes at most 48 high, names 150 wide,
@@ -203,7 +200,7 @@ first alone, 2 with the second alone.
 
 | Build | Result |
 |---|---|
-| all latches, both bypasses, order as given (what the bubbles lead to) | 5 parts, 11 beats: ★ |
+| all latches, both bypasses, order as given (what the bubbles lead to) | 5 parts, 11 beats: ★★ |
 | one bypass, a line moved and one wait, e.g. IN R0 · MOV R1 · IN R2 · 等 · ADD R1 · OUT R1 · MOV R3 … with 「递给后一条」 | 4 parts, 12 beats: ★★ |
 | one bypass and a whole new order | ★★★ |
 
@@ -216,19 +213,28 @@ first alone, 2 with the second alone.
 | OUT before ADD | 先后排错了：纸带 3、5 该报 6、10，照这个先后一条一条念也只会报 3、10。 |
 | no bypass, all four waits | 第 10 拍，OUT R1 要的 R1 还没进柜子，拿到旧数 3；ADD R1,R0 刚算出来的是 6。 |
 
-提示
-1. 「数要到写回那一拍过完才放进柜子。紧跟着的那条、隔一条的那条，去柜子里拿都太早，得有人从锅边递过来。」
-2. 「先后不动，两根旁路都接上，数就全对了，只是多用一个零件。想省一根，就别让任何一条指令碰上它管的那种间隔：动一动先后，不行再等一拍。」
-3. 「两块板互不相干，不必修完一块再摸下一块。只留「递给隔一条」，就不能有哪条指令等着它前一条刚算的数。两块板的指令该怎么排？」 (leaves the interleaving)
+A value is read at decode. The register receives its new value only after writeback. The two bypasses cover different gaps between dependent instructions.
 
-Bubbles (target → goes on when)
-1. chart → 下一步 「一行是一条指令，从前往后是一拍一拍。现在一条走完四道工序，下一条才进门，要 32 拍。」
-2. `cut:0` → placed 「在取指和译码之间放一块隔板：前一条去译码，后一条就能来取指。」
-3. `cut:1` → all three 「另外两道缝也放上，四道工序各干各的。」
-4. `row:1` → 下一步 「只要 11 拍了，可变红的那几条拿错了数：MOV R1,R0 去柜子里拿 R0，R0 还在锅里。」
-5. `by:0` → placed 「接上「递给后一条」：写回手里的数，顺手递给正在执行的那条。」
-6. `row:2` → 下一步 「每块板还剩一条是红的。点一下这条，看它差谁的数。」
-7. run → run 「怎么补由你定：再接一根旁路，等一拍，或者挪先后。没有红格了就点「运行测试」。」
+**提示**
+
+1. 数要到写回那一拍过完才放进柜子。紧跟着的那条、隔一条的那条，去柜子里拿都太早，得有人从锅边递过来。
+2. 先后不动，两根旁路都接上，数就全对了，只是多用一个零件。想省一根，就别让任何一条指令碰上它管的那种间隔：动一动先后，不行再等一拍。
+3. 两块板互不相干，不必修完一块再摸下一块。只留「递给隔一条」，就不能有哪条指令等着它前一条刚算的数。两块板的指令该怎么排？
+4. 先各读一个数。第一块板还没来得及把数放进柜子时，第二块板正好占住下一拍。这样就隔开了两条有依赖的指令。
+5. 把两块板的四条指令各写成一列，按行读。两条 IN 后面是两条 MOV，接着该轮到哪两条？
+6. 保留三处锁存和「递给隔一条」。两块板交错执行，依次各做一次 IN、MOV、ADD、OUT，板内的次序不动。
+
+**Guide**
+
+| bubble | text | points at | goes on when |
+|---|---|---|---|
+| 1 | 一行是一条指令，从前往后是一拍一拍。现在一条走完四道工序，下一条才进门，要 32 拍。 | `chart` | `next` |
+| 2 | 在取指和译码之间放一块隔板：前一条去译码，后一条就能来取指。 | `cut:0` | `work:cut:0` |
+| 3 | 另外两道缝也放上，四道工序各干各的。 | `stations` | `work:cuts` |
+| 4 | 只要 11 拍了，可红格拿错了数。MOV R1,R0 译码时就去柜子（寄存器）里拿 R0，这时它还没写回。 | `row:1` | `next` |
+| 5 | 接上「递给后一条」：写回手里的数，顺手递给正在执行的那条。 | `by:0` | `work:by:0` |
+| 6 | 每块板还剩一条是红的。点一下这条，看它差谁的数。 | `row:2` | `next` |
+| 7 | 怎么补由你定：再接一根旁路，等一拍，或者挪先后。没有红格了就点「运行测试」。 | `run` | `ran` |
 
 Simplified: no jumps, so nothing is thrown away (said in 说明); every station takes one beat; no write-through cabinet.
 
@@ -251,7 +257,7 @@ pass. Four cells at hand leave four bits to compare and sixteen at the counter t
 | Build | Result |
 |---|---|
 | counter as in hint 2, the near cache as in the book (`ttttoo`) | 6 / 224: ★★ |
-| the counter with two ways and one line bit | 10 / 167: ★ |
+| the counter with two ways and one line bit | 10 / 167: ★★ |
 | four single pages at hand, any page anywhere (`tttttt`, 4 ways) | 26 / 218: ★ |
 
 | Wrong build | What the game says |
@@ -263,15 +269,25 @@ pass. Four cells at hand leave four bits to compare and sixteen at the counter t
 | both as in the book: low bits the cell, the next ones the line (`ttttoo`, `ttiioo`) | 页都对，可 56 次里有 40 次跑了仓库：只有 28.5 % 不用跑，要到 90 %。 |
 | the counter `tttioo` with 2 ways | 页都对，可 56 次里有 9 次跑了仓库：只有 83.9 % 不用跑，要到 90 %。 |
 
-提示
-1. 「每一位都得有活：不是对暗号，就是挑行、挑格。漏了哪一位，只差这一位的两页就会被认成同一页。」
-2. 「三张表的 A3、A2 一模一样，拿它们挑行，三张表就挤进同一行，你进我出。柜台可以用分得开三张表的 A5、A4 挑行，A1、A0 挑格，余下的对暗号。」
-3. 「手边只有 4 格。办一位客人要翻频率、电池、再翻频率，接着常要紧挨着的那一页。别让频率和电池挤一行，这 4 格该分几行、一行几格？」 (leaves L1)
+Each tool names its effect on the page number. The guide starts with A1 and A0 in the near cache (手边), then waits for its remaining bits to be assigned. The layout of the second cache (柜台) is left to the player.
 
-Bubbles
-1. `pages` → 下一步 「三张表的页码都写成六位。哪几位三张表都一样，哪几位分得开它们？」
-2. `strip` → a bit has a job 「先选一样活，再点手边或柜台的一位。对暗号的一位要用一个同或门。」
-3. chart → 下一步 「一列是一次要页，画在找到它的那一层。点一列，看那一次是怎么找的。」
+**提示**
+
+1. 每一位都得有活：不是对暗号，就是挑行、挑格。漏了哪一位，只差这一位的两页就会被认成同一页。
+2. 三张表的 A3、A2 一模一样，拿它们挑行，三张表就挤进同一行，你进我出。柜台可以用分得开三张表的 A5、A4 挑行，A1、A0 挑格，余下的对暗号。
+3. 手边只有 4 格。办一位客人要翻频率、电池、再翻频率，接着常要紧挨着的那一页。别让频率和电池挤一行，这 4 格该分几行、一行几格？
+4. 相邻的两页常常一起用。把 A0 留给挑格，一次搬回两页。手边四格就成了两行，还要找一位负责挑行。
+5. 比较频率页和电池页的页码，挑一个刚好能分开它们的高位。两级都别漏掉剩下的暗号位，否则会认错页。
+6. 两级都用一路。L1 用 A5 挑行、A0 挑格。L2 用 A5 和 A4 挑行、A1 和 A0 挑格。每级余下的位全用来对暗号。
+
+**Guide**
+
+| bubble | text | points at | goes on when |
+|---|---|---|---|
+| 1 | 三张表的页码都写成六位。哪几位三张表都一样，哪几位分得开它们？ | `pages` | `next` |
+| 2 | 先选「挑格」，再点手边的 A1。A1、A0 一起挑格，一行就能放下挨着的 4 页。 | `strip` | `work:offset` |
+| 3 | 手边剩下的四位都派「对暗号」。这几位跟要的页码一样，才算找到了。一位用一个同或门。 | `strip` | `work:L1` |
+| 4 | 柜台有 16 格。多一位「挑行」，行数就翻倍。点一列，看看怎么找页。 | `chart` | `next` |
 
 Simplified: reading only; a page found far away is copied into every nearer cache; six bits instead of thirty-two.
 
@@ -296,22 +312,33 @@ Simplified: reading only; a page found far away is copied into every nearer cach
 
 | Wrong build | What the game says (after replaying the order) |
 |---|---|
-| the start; or 作废 is called but not heard | 换个先后就出错：电池铺改成了 0，仓库念自己的小抄本，还是 3。 |
-| 独占 does not write the ledger when somebody asks | 换个先后就出错：电池铺改成了 0，仓库去总账要数，拿到的还是 3。 |
-| … writes it, but stays 独占 | 换个先后就出错：电池铺改成了 5，仓库念自己的小抄本，还是 0。 |
-| 独占 does not mind 作废 | 换个先后就出错：仓库改成了 5，电池铺念自己的小抄本，还是 0。 |
-| 空白 reads without asking | 电池铺念自己的小抄本，可上头是空白的，什么也没有。 |
-| no notes at all | 怎么排都不会念到旧数，可今天的流水跑了 120 拍，得在 115 拍以内。 |
+| 开局原样：改了只记总账，谁也不喊 | 换个先后就出错：电池铺改成了 0，仓库念自己的小抄本，还是 3。电池铺改的时候是「空白」：记总账。 |
+| 喊了作废，听见的不理 | 换个先后就出错：电池铺改成了 0，仓库念自己的小抄本，还是 3。电池铺改的时候是「空白」：喊作废。 |
+| 抄本上改了不喊 | 换个先后就出错：电池铺改成了 0，仓库念自己的小抄本，还是 3。电池铺改的时候是「抄本」：不喊。 |
+| 独占的听见要数，不记总账 | 换个先后就出错：电池铺改成了 0，仓库去总账要数，拿到的还是 3。电池铺听见要数的时候是「独占」：不理。 |
+| 记了总账，却还算独占 | 换个先后就出错：电池铺改成了 5，仓库念自己的小抄本，还是 0。电池铺改的时候是「独占」：不喊。 |
+| 独占的听见作废，不理 | 换个先后就出错：仓库改成了 5，电池铺念自己的小抄本，还是 0。仓库改的时候是「空白」：喊作废。 |
+| 空白的小抄本也敢念 | 电池铺念自己的小抄本，可上头是空白的，什么也没有。 |
+| 干脆不记小抄本，回回跑总账 | 怎么排都不会念到旧数，可今天的流水跑了 120 拍，得在 115 拍以内。 |
 
-提示
-1. 「改数的喊「作废」，听见的把自己那份变成「空白」，下回要念就得重新去要。喊了没人理，等于没喊。」
-2. 「「抄本」上改、「空白」上改，都得喊。改一回记一回总账，也不会出错，只是记总账一趟要 4 拍，改得越勤越吃亏。」
-3. 「喊过「作废」，手里就是独一份：记成「独占」，接着改谁也不用惊动。可总账从这时起就是旧的，有人要数，独占的那位该怎么办？」 (leaves 独占·听见要数)
+Each step states the old state, event, action and beat cost. A stale read names the writer and the rule in effect at the change, or the missing response to a read. Inspect the trace with ‹ and ›.
 
-Bubbles
-1. `rules` → 下一步 「一格是一条规矩：小抄本是什么样、碰上什么事，就喊什么、变成什么。」
-2. chart → 下一步 「这是今天的流水，红的是有人念到了旧数。点那一列看看怎么回事。」
-3. run → 下一步 「「运行测试」不光跑今天的流水，还会试遍所有先后，专挑会出错的那一种。」
+**提示**
+
+1. 改数的喊「作废」，听见的把自己那份变成「空白」，下回要念就得重新去要。喊了没人理，等于没喊。
+2. 「抄本」上改、「空白」上改，都得喊。改一回记一回总账，也不会出错，只是记总账一趟要 4 拍，改得越勤越吃亏。
+3. 喊过「作废」，手里就是独一份：记成「独占」，接着改谁也不用惊动。可总账从这时起就是旧的，有人要数，独占的那位该怎么办？
+4. 独占时自己再改，可以安静地改。要是别人来要，先把最新的数写回总账。交出去以后，自己手里的那份就不再是独一份了。
+5. 听见别人喊「作废」，不管原来是哪一种状态，都退回空白。下一次要自己念时，再去要一份新的。
+6. 读空白时先要数，拿到抄本。改空白或抄本时喊「作废」，转成独占。独占时有人要数，就写回总账，退回抄本。听到「作废」一律清空。
+
+**Guide**
+
+| bubble | text | points at | goes on when |
+|---|---|---|---|
+| 1 | 一格是一条规矩，管喊什么、变成什么。「空白」没记数，「抄本」跟总账一样，「独占」只有自己记着。 | `rules` | `next` |
+| 2 | 这是今天的流水，红的是有人念到了旧数。点那一列看看怎么回事。 | `chart` | `next` |
+| 3 | 「运行测试」不光跑今天的流水，还会试遍所有先后，专挑会出错的那一种。 | `run` | `ran` |
 
 Simplified (said in 说明): one event at a time on the bus, one number per note, no note is ever thrown out for lack of room.
 
@@ -352,20 +379,30 @@ the arbiter. A player who only swaps blocks at random and keeps what is faster p
 | 电池铺 has too much work | 全图要 40 秒，没赶在 40 秒之前：最后拼完的是电池铺，光自己算就算到第 34 秒。 |
 | areas cut to pieces | 全图要 46 秒，没赶在 40 秒之前：最后拼完的是修理铺，它等俱乐部喊数，等到第 43 秒。 |
 
-提示
-1. 「挨着别家的街区都得在总线上喊一声，一声 2 秒，一次只能一处喊。各处的地盘连成一团，要喊的就少。」
-2. 「街区不必平分：碰上要算很久的，就少拿几格，只算自己那一格也行。每格最后还要拼 1 秒，一处最多 6 格。」
-3. 「看最后拼完的那一处：自己的早就算完了，它在干等谁喊数？总有一处要最后喊，让谁最后喊才最不耽误大家？」 (leaves the arbiter)
+A boundary call costs two seconds on the shared bus and assembly costs one second per block. A home block selects its own colour. The guide asks the player to assign block 2 to the warehouse.
 
-Bubbles
-1. `map` → a block given 「一格是一个街区，数字是要算几秒。先选一处，再点街区，就归它算。写着名字的是各家自己的街区。」
-2. chart → 下一步 「挨着别家的街区，算完要在总线上喊一声。听齐了，才能把自己的街区拼起来。」
-3. `ask` → 下一步 「几处同时要喊，总线就按这个先后问。点一下名字，它往前挪一位；点头一个，它排到最后。」
+**提示**
+
+1. 挨着别家的街区都得在总线上喊一声，一声 2 秒，一次只能一处喊。各处的地盘连成一团，要喊的就少。
+2. 街区不必平分：碰上要算很久的，就少拿几格，只算自己那一格也行。每格最后还要拼 1 秒，一处最多 6 格。
+3. 看最后拼完的那一处：自己的早就算完了，它在干等谁喊数？总有一处要最后喊，让谁最后喊才最不耽误大家？
+4. 试试让修理铺和俱乐部各守自己的那一格。仓库拿满六格，电池铺拿五格。先把这四处的地盘连好。
+5. 把要算 9 秒的街区交给地下室，再分给它相邻的两格。剩下四格归急诊间。排总线时，试试让俱乐部先于急诊间报数。
+6. 按下表分区，固定依次询问电池铺、仓库、地下室、修理铺、俱乐部、急诊间。这样第 35 秒就能拼完整张图。
+
+**Guide**
+
+| bubble | text | points at | goes on when |
+|---|---|---|---|
+| 1 | 一格是一个街区，数字是要算几秒。写着名字的是各家自己的街区，不能让给别人。 | `map` | `next` |
+| 2 | 选一家，再点没有名字的街区，就归它算。试着换一家来算这一格。 | `block:2` | `work:give` |
+| 3 | 带圆点的街区挨着别家，算完要上总线喊一声。一次只能一处喊，一声 2 秒。听齐了再拼自己的，一格 1 秒。 | `chart` | `next` |
+| 4 | 几处同时要喊，总线就按这个先后问。点一下名字，它往前挪一位；点头一个，它排到最后。 | `ask` | `next` |
 
 Simplified: every block is counted once, neighbours' numbers are needed only for joining; the sum of all blocks is 98 s, so "三天三夜" for one board is
 explained by its small store (说明 5), not simulated.
 
-## 5. The live text
+## 5. The live text · 配置文件 (tab 配置)
 
 Always shown, typing optional, `parse(text(work))` is the work again (checked for hundreds of random works), each kind of mistake has its line and message.
 
@@ -378,29 +415,12 @@ Always shown, typing optional, `parse(text(work))` is the work again (checked fo
 
 Tabs on the phone: 时间图 / 文字. 说明 has a section of five sentences (`mc.manual.1 … 5`).
 
-## 6. Build plan
+## 6. Verification
 
-Do not merge this branch: its base is old. Take the files: `git checkout v21-design -- src/stages/lanes-engine.js src/levels/mc-1.js src/levels/mc-2.js
-src/levels/mc-3.js src/levels/mc-4.js src/i18n/zh-CN/mc.js tools/design-v21/check.js docs/DESIGN-v21-mc.md`. In a scratch copy of the frame's commit they load, get their story, give
-three stars through `SPICE.runLevel` for every reference, and `node build.js` builds.
+- `node tools/design-v21/check.js` verifies all four machines and alternative scores.
+- `node --test tests/workbenches.test.js` covers reference scores, configuration round trips, cache tools, coherence rules and bus scheduling.
+- After `node build.js`, use `node tests/e2e-mc.js` for the guides, correct and incorrect runs and replay. `node tests/e2e-workbenches.js` checks the failure card, manual and configuration tab. The five viewport sizes are 1440 × 900, 1366 × 650, 390 × 844, 390 × 664 and 375 × 553.
 
-| Piece | Lines | Notes |
-|---|---|---|
-| `lanes-view.js` | ~380 | mount and ui state 60, desk 70, chart (SVG) 130, strip and gauge 40, play 50, sheet 20 |
-| `stage-lanes.css` | ~140 | sizes of §3.5 per `data-machine`, phone below 600 px of host width |
-| `tests/mc.test.js` | ~60 | references three stars, `wrong` says what it says, text there and back through runLevel / toNetlist / parseNetlist |
-| `tests/steps/mc.js` | ~30 | the steps the last hints leave: the patterns are in `check.js` (`STEPS`) |
-| `tests/e2e-mc.js` | ~120 | play all four by these taps, desktop and phone |
-
-Taps from the start to three stars, by `data-id` (`up` and `off` are strip buttons; `check.js` and a script walked them through `show` and `act`):
-
-- mc-1 (13): `cut:0 cut:1 cut:2 by:1`, `row:4 up up up`, `row:5 up up`, `row:6 up`
-- mc-2 (14): `brush:i bit:L1:5 bit:L2:5 bit:L2:4`, `brush:t bit:L1:4 bit:L1:3 bit:L1:2 bit:L1:1 bit:L2:3 bit:L2:2`, `brush:o bit:L1:0 bit:L2:1`
-- mc-3 (13): `cell:I.write say:inv to:M`, `cell:S.write say:inv to:M`, `cell:S.inv to:I`, `cell:M.get say:wb to:S`, `cell:M.inv to:I`
-- mc-4 (11): `brush:0 block:6 block:10`, `brush:1 block:2 block:8 block:14`, `brush:4 block:16 block:17`, `ask:5`
-
-Tests of the game that expect a board of every level (`tests/levels.test.js`, `tests/i18n.test.js`: inputs, outputs, palette, `solution.comps`, `wrong[].circuit`, words of
-the tutorial's `until`) need an exemption for `mode: 'stage'`; that is the same for tiers 9 to 12, so do it once. Then `node tools/i18n.js export`.
 
 ## 7. Decided
 
@@ -411,8 +431,7 @@ the tutorial's `until`) need an exemption for `mode: 'stage'`; that is the same 
 4. **mc-2 may be built wrong**: a missing comparator hands over the wrong page. That is what the row of 同或门 is for.
 5. **mc-3 is judged over all orders**, not over a list of tests. The player sees one order at a time, the one that fails.
 6. **mc-4 uses fixed numbers, not chance**: the same map gives the same time.
-7. **No unlocks, no extra level, no 题面 changed.** In mc-2's 题面 the words 「呼应第 2 层门电路主线：」 read like a note to the author; they are true, so they stay
-   until the owner says otherwise.
+7. The revised help and guides leave the owner’s narrative and briefs unchanged.
 8. **Words for the six nodes** in mc-3 and mc-4 come from the tier's opening: 电池铺, 仓库, 地下室, 修理铺, 急诊间, 俱乐部.
 
 Not proven here: how the picture looks in a browser. Widths are estimates (12 px a character, 7.2 px a digit); mc-3 and mc-4 have the least room on a phone, so look at them first.

@@ -551,13 +551,13 @@ async function main() {
       await o.page.click(T('open-levels'));
       await o.page.click(T('open-end-card'));
       const sideAll = await o.page.evaluate(() => document.querySelector('[data-testid=end-side]').textContent);
-      check(sideAll.indexOf('支线 ' + sides.length + ' / ' + sides.length) === 0 && /全部通过/.test(sideAll), 'every side level passed: 「支线 ' + sides.length + ' / ' + sides.length + '」 and a word of praise', sideAll);
+      check(sideAll.indexOf('支线 ' + sides.length + ' / ' + sides.length) === 0 && /全部通过|全做完了/.test(sideAll), 'every side level passed: 「支线 ' + sides.length + ' / ' + sides.length + '」 and a word of praise', sideAll);
       await o.page.keyboard.press('Escape');
       // 说明
       await o.page.click(T('open-manual'));
       await o.page.waitForSelector(T('manual'));
       const man = await o.page.evaluate(() => (document.querySelector('[data-testid=manual-side]') || {}).textContent || '');
-      check(/支线/.test(man) && man.length <= 60 && (man.match(/。/g) || []).length === 1 && !POSITION.test(man), '说明 explains side levels in one short sentence, without screen-position words', man);
+      check(/支线/.test(man) && /(通过|过了).*主线/.test(man) && /不影响主线/.test(man) && man.length <= 60 && !POSITION.test(man), '说明 briefly explains unlocking and skipping side levels without screen-position words', man);
       await o.ctx.close();
       // ?unlockall=1 opens side levels too; ?level=<side> starts there when it is open, and not when it is locked
       const u = await open(browser, 1280, 800, false, 'fast=1&nostory=1&unlockall=1', 'G-unlockall');

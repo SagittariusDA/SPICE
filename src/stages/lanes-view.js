@@ -44,15 +44,16 @@
 
   function mount(host, level, api) {
     const E = SPICE.Stage.engineOf(level), t = api.t;
-    const ui = { pick: null, beat: null, run: null };
+    const ui = { pick: null, beat: null, run: null, told: false };
     let work = api.get(), d = null, geo = null, show = null, stain = null, slide = null, fresh = true;
     //  d: the picture as it stands; geo: the measures of the chart; show: the run that plays; stain: the beat a run stopped at (by 'lane')
 
     // ---------------------------------------------------------------- the pieces
     const desk = el('div', { class: 'ln-desk' });
     const cap = el('span', { class: 'ln-cap' }), gauge = el('span', { class: 'ln-gauge', 'aria-live': 'polite' });
-    const arrow = (id, by, path) => { const b = el('button', { type: 'button', class: 'ln-step', 'data-id': id, 'aria-label': t('mc.view.' + id), title: t('mc.view.' + id), html: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="' + path + '" fill="currentColor"/></svg>' }); b.addEventListener('click', () => { api.sound('click'); stepBy(by); }); return b; };
-    const nav = el('span', { class: 'ln-nav' }, arrow('back', -1, 'M13 4v12L5 10z'), arrow('on', 1, 'M7 4v12l8-6z'));
+    const arrow = (id, by, path) => { const b = el('button', { type: 'button', class: 'ln-step', 'data-id': id, 'aria-label': t('mc.view.' + id), title: t('mc.view.' + id), html: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="' + path + '" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg>' }); b.addEventListener('click', () => { api.sound('click'); stepBy(by); }); return b; };
+    const column = el('span', { class: 'ln-num' });
+    const nav = el('span', { class: 'ln-nav' }, arrow('back', -1, 'M13 4l-6 6 6 6'), column, arrow('on', 1, 'M7 4l6 6-6 6'));
     const ground = svg('ln-ground'), wires = svg('ln-wires'), rows = el('div', { class: 'ln-lanes' }), field = el('div', { class: 'ln-bars' });
     const looked = el('i', { class: 'ln-look', hidden: true }), veil = el('i', { class: 'ln-veil', hidden: true }), cursor = el('i', { class: 'ln-cursor', hidden: true });
     const plot = el('div', { class: 'ln-plot', 'data-id': 'chart', tabindex: '0', role: 'group' }, ground, rows, looked, wires, field, veil, cursor);
@@ -139,6 +140,7 @@
     function paintHead() {
       const c = d.chart;
       cap.textContent = c.title; nav.hidden = c.by !== 'beat';
+      column.textContent = c.beat == null ? '–' : String(c.beat + 1);
       gauge.replaceChildren(...d.gauge.map((g) => el('span', { class: 't-' + (g.tone || 'none'), text: g.text })));
       plot.setAttribute('aria-label', c.title + '，' + d.gauge.map((g) => g.text).join('，'));
     }
@@ -261,12 +263,13 @@
         return;
       }
       api.sound('click');
+      ui.told = isBrush(c.pick);
       ui.pick = c.pick === ui.pick && !isBrush(c.pick) ? null : c.pick;
       paint();
     }
     box.addEventListener('click', (e) => { const n = e.target.closest('.ln-chip, .ln-opt'); if (n && box.contains(n) && n._live) tap(n._item); });
-    function look(beat) { ui.beat = beat; if (!isBrush(ui.pick)) ui.pick = null; stain = null; paint(); }
-    /** ◀ ▶ and the arrow keys: one column on where columns are looked at, one lane on where lanes are chosen. */
+    function look(beat) { ui.told = false; ui.beat = beat; if (!isBrush(ui.pick)) ui.pick = null; stain = null; paint(); }
+    /** ‹ › and the arrow keys: one column on where columns are looked at, one lane on where lanes are chosen. */
     function stepBy(by) {
       if (show) finish();
       const c = d.chart;
@@ -325,7 +328,7 @@
     function finish() {
       const s = show, run = ui.run, c = d.chart, at = culprit(run, c);
       if (!s) return;
-      if (at != null && c.by === 'beat') ui.beat = Math.min(at, c.to - 1);
+      if (at != null && c.by === 'beat') { if (!isBrush(ui.pick)) ui.pick = null; ui.beat = Math.min(at, c.to - 1); }
       else if (at != null) {
         stain = Math.min(at, geo ? geo.cols - 1 : at);
         const l = c.links.find((x) => x.tone === 'bad' && x.from[1] === at), to = l && c.lanes[l.to[0]];
@@ -339,7 +342,7 @@
       stop();
       const run = result && (result.stage || result);
       if (!run) return Promise.resolve();
-      ui.run = run; ui.beat = null; stain = null; box.classList.remove('good', 'wrong');
+      ui.run = run; ui.beat = null; ui.told = false; stain = null; box.classList.remove('good', 'wrong');
       describe(); paintDesk(d.desk); paintHead(); paintChart();
       const c = d.chart, at = culprit(run, c), quick = !(ms >= 60) || !geo || calm();
       const end = at != null && at < c.to ? at + (c.limit != null && at >= c.limit ? 0 : 0.5) : run.passed || c.limit == null ? c.to : Math.min(c.to, c.limit);
@@ -382,7 +385,7 @@
     return {
       update(next) {
         stop();
-        if (text(next) !== text(work)) { if (ui.run) ui.beat = null; ui.run = null; stain = null; box.classList.remove('good', 'wrong'); }
+        if (text(next) !== text(work)) { ui.told = false; if (ui.run) ui.beat = null; ui.run = null; stain = null; box.classList.remove('good', 'wrong'); }
         work = next;
         paint();
       },

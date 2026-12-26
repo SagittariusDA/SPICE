@@ -7,6 +7,7 @@
  * Everything is here, the layout and the taps too, so that the view only paints and passes taps on:
  *   look(level, work, ui)       → { items, h, note }  what stands where in a host of ui.w × ui.h pixels; h: the height it takes
  *   tap(level, work, ui, id)    → { work?, ui, merge? }   what a tap on the item `id` changes; the view does Object.assign(ui, answer.ui)
+ *                                 the dot screen of mod-3 also takes 'px:x:y', one dot, and 'drag:x0:y0:x1:y1', from the dot of the press to another
  *   ended(level, work, result)  → the changes of ui when a run has been played: the moment that failed stays, a pass shows the whole
  *   sheet(level, work, result)  → { head, rows: [{ cells, ok, frame }] }   the table of tests in the panel 任务
  *   judge(…).frames             → the moments of the run; look with ui.frame = frames[i] shows one
@@ -17,6 +18,7 @@
   if (!SPICE.Stage && typeof module !== 'undefined' && module.exports && typeof require === 'function') { try { require('../stage.js'); } catch (e) { /* a tree without the frame: tools bring their own */ } }
   const T = (key, vars) => (SPICE.I18N ? SPICE.I18N.t(key, vars) : key);
   const clone = (v) => JSON.parse(JSON.stringify(v));
+  const table = (name, rows) => ({ head: [T(name), T('mod.require'), T('mod.actual')], rows });
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const sum = (a) => a.reduce((x, y) => x + y, 0);
 
@@ -180,14 +182,18 @@
       return {};
     },
     sheet(level, work, result) {
-      const rows = (result ? result.rows : pages.judge(level, work).rows).map((r, i) => ({ ok: result ? r.ok : null, frame: { row: i }, cells: [T('mod.p.' + r.who), r.rogue ? T('mod.p.wild', { d: r.door }) : T('mod.p.do.' + r.op, { a: r.addr, v: r.want }), result ? r.got : r.rogue ? T('mod.p.harmless') : r.op === 'r' ? r.want : T('mod.p.writes')] }));
-      return { head: [T('mod.p.h.who'), T('mod.p.h.do'), T(result ? 'mod.p.h.got' : 'mod.p.h.want')], rows };
+      const rows = (result ? result.rows : pages.judge(level, work).rows).map((r, i) => ({ ok: result ? r.ok : null, frame: { row: i }, cells: [
+        T('mod.p.task', { who: T('mod.p.' + r.who), task: r.rogue ? T('mod.p.wild', { d: r.door }) : T('mod.p.do.' + r.op, { a: r.addr, v: r.want }) }),
+        r.rogue ? T('mod.p.harmless') : r.op === 'r' ? r.want : T('mod.p.writes'), result ? r.got : ''] }));
+      return table('mod.p.h.do', rows);
     },
   };
 
   // ================================================================== gate: the system call
   // work { lock: { logA, logB, cli, sw, mode }, gate: [cards] }. A locked instruction can only be read by the kernel, that is: inside the gate.
   const CARDS = ['logA', 'logB', 'cli', 'cmp', 'nod', 'sw', 'ret'], LOCKS = ['logA', 'logB', 'cli', 'sw', 'mode'], LATE = 6, MAXCARDS = 8;
+  // the cards to add stand in an order that is no answer, read in either direction: CARDS is the reference's own
+  const SHELF = ['sw', 'logA', 'nod', 'cli', 'logB', 'ret', 'cmp'];
   /** The call with nobody in between: { out: 'off' | 'bounce' | 'stuck' | 'nothing', mask, steps } */
   function plain(cards, nod) {
     let A = 0, B = 0, IF = 1, done = 0, mask = 0, run = 0, out = 'stuck'; const steps = [];
@@ -234,7 +240,7 @@
     return { kind: '', states, trace: [] };
   }
   const gate = {
-    ui0: () => ({ sel: 0 }),
+    ui0: () => ({ sel: 0, lock: null }),                    // lock: the lock tapped last; its line stands over the locks until a card is touched
     start: (level) => clone(level.start),
     judge(level, work) {
       const { lock, gate: cards } = work, yes = plain(cards, 1), no = plain(cards, 0), a = attack(lock, cards), rows = [];
@@ -276,46 +282,54 @@
     look(level, work, ui) {
       const P = paper(ui), { nar, tall, w, h, gap } = P, x0 = P.pad, W = w - 2 * P.pad, tr = ui.frame && ui.result ? ui.result.rows[ui.frame.row].trace : [], f = tr.length ? ui.frame : null;
       const s = f ? tr[Math.min(f.step, tr.length - 1)] : { pc: -1, A: 0, B: 0, nod: 0, IF: 1, done: 0 };
-      const low = nar && !tall, lampH = tall ? 58 : nar ? 36 : clamp(h * 0.12, 60, 90), tH = nar ? (tall ? 17 : 14) : 22, lockH = tall ? 54 : nar ? 44 : clamp(h * 0.1, 56, 72), palH = tall ? 48 : nar ? 44 : clamp(h * 0.09, 54, 64), noteH = nar ? 18 : 40;
+      const low = nar && !tall, last = work.gate.length - 1, sel = clamp(ui.sel | 0, 0, Math.max(0, last)), lampH = tall ? 58 : nar ? 36 : clamp(h * 0.12, 60, 90), tH = nar ? (tall ? 17 : 14) : 22, lockH = tall ? 54 : nar ? 44 : clamp(h * 0.1, 56, 72), palH = tall ? 48 : nar ? 44 : clamp(h * 0.08, 48, 60), noteH = nar ? 18 : 40;
       const b = tall ? 46 : nar ? 44 : 48, sayH = nar ? 20 : 28, foot = low ? 62 : tall ? 66 : 74;   // a run: the line, its three buttons, and under them the room of the red card
       let y = P.pad;
       P.cut(x0, W, 5).forEach(([x, bw], i) => { const L = [['A', s.A], ['B', s.B], ['nod', s.nod], ['IF', s.IF], ['lamp', !s.done]][i]; P.box(null, x, y, bw, lampH, T('mod.g.l.' + L[0] + (L[1] ? '1' : '0')), 'lamp ' + L[0] + (L[1] ? ' lit' : ' dark'), { s: T('mod.g.l.' + L[0]), f: nar ? 13 : 17 }); });
-      y += lampH + gap; if (!low || !f) { P.text(x0, y, W, tH, T('mod.g.locks'), 'title'); y += tH + 2; }
+      // over the locks: what the one tapped last would let anybody do, beside the title where both have room, else in its place. At the foot: the chosen card
+      const line = (k, what) => T('mod.g.c.' + k) + '：' + T('mod.g.' + what + '.' + k), open = !f && ui.lock ? line(ui.lock, 'open') : '', about = work.gate[sel] ? line(work.gate[sel], 'd') : T('mod.g.note');
+      y += lampH + gap; if (!low || !f) { if (!nar || !open) P.text(x0, y, W, tH, T('mod.g.locks'), 'title'); if (open) P.text(nar ? x0 : x0 + 132, y, nar ? W : W - 132, tH, open, 'title said', { f: nar ? 12 : 14 }); y += tH + 2; }
       P.cut(x0, W, 5).forEach(([x, bw], i) => { const k = LOCKS[i]; P.box('lock:' + k, x, y, bw, lockH, T('mod.g.c.' + k), 'lock' + (work.lock[k] ? ' on' : '') + (f && s.who === 'boss' && s.act === k ? ' bad' : ''), { s: T(work.lock[k] ? 'mod.g.lock1' : 'mod.g.lock0'), f: nar ? 12 : 16 }); });
       y += lockH + gap; if (!low) { P.text(x0, y, W, tH, T('mod.g.cards'), 'title'); y += tH + 2; }
-      const bottom = f ? h - P.pad - foot - b - 2 - sayH - gap : h - P.pad - noteH - 2 - (nar ? 2 * palH + gap : palH) - (nar ? 5 : 12), nc = nar ? 2 : 4, nr = MAXCARDS / nc, cs = P.cut(x0, W, nc), rs = P.cut(y, bottom - y, nr);
+      const bottom = f ? h - P.pad - foot - b - 2 - sayH - gap : h - P.pad - noteH - 2 - (2 * palH + gap) - (nar ? 5 : 12), nc = nar ? 2 : 4, nr = MAXCARDS / nc, cs = P.cut(x0, W, nc), rs = P.cut(y, bottom - y, nr);
       for (let i = 0; i < MAXCARDS; i++) {
-        const c = work.gate[i], a = nar ? [cs[Math.floor(i / nr)], rs[i % nr]] : [cs[i % nc], rs[Math.floor(i / nc)]], on = f ? s.pc === i && s.who === 'gate' : ui.sel === i;
+        const c = work.gate[i], a = nar ? [cs[Math.floor(i / nr)], rs[i % nr]] : [cs[i % nc], rs[Math.floor(i / nc)]], on = f ? s.pc === i && s.who === 'gate' : sel === i;
         if (c) P.box('card:' + i, a[0][0], a[1][0], a[0][1], a[1][1], T('mod.g.c.' + c), 'card' + (on ? (f ? (s.no || /No$/.test(s.act) ? ' bad' : ' good') : ' on') : ''), { n: i + 1, s: nar ? '' : fit(T('mod.g.d.' + c), 13, a[0][1] - 10), f: nar ? 14 : 17 });
         else P.box(null, a[0][0], a[1][0], a[0][1], a[1][1], '', 'slot', { n: i + 1 });
       }
       if (f) {                        // in the place of the palette: what happens at this moment, and the way through it step by step
         const i = clamp(f.step, 0, tr.length - 1), sy = bottom + gap;
-        P.text(x0, sy, W, sayH, T('mod.g.step', { i: i + 1, n: tr.length, s: gate.say(s) }), 'note big ' + (s.who === 'boss' ? 'boss' : s.who), { f: nar ? 14 : 19 });
-        P.cut(x0, W, 3).forEach(([x, bw], q) => { const id = ['prev', 'next', 'edit'][q]; P.box(id, x, sy + sayH + 2, bw, b, T('mod.g.' + id), 'btn' + ((q === 0 && i < 1) || (q === 1 && i > tr.length - 2) ? ' off' : ''), { f: nar ? 14 : 17 }); });
+        P.text(x0, sy, W, sayH, gate.say(s), 'note big ' + (s.who === 'boss' ? 'boss' : s.who), { f: nar ? 14 : 19 });
+        const controls = sy + sayH + 2, editW = Math.round(W / 3), stepW = Math.round((W - editW - gap) / 3);
+        P.box('prev', x0, controls, stepW - gap, b, '‹', 'btn' + (i < 1 ? ' off' : ''), { f: 24, tip: T('mod.g.prev') });
+        P.text(x0 + stepW, controls, stepW, b, T('mod.g.step', { i: i + 1, n: tr.length }), 'value', { f: nar ? 14 : 17 });
+        P.box('next', x0 + 2 * stepW + gap, controls, stepW - gap, b, '›', 'btn' + (i >= tr.length - 1 ? ' off' : ''), { f: 24, tip: T('mod.g.next') });
+        P.box('edit', x0 + W - editW, controls, editW, b, T('mod.g.edit'), 'btn', { f: nar ? 14 : 17 });
       }
       else {
-        const all = CARDS.concat('del'), n = nar ? 4 : 8, px = P.cut(x0, W, n); y = bottom + (nar ? 5 : 12);
-        all.forEach((c, i) => P.box(c === 'del' ? 'del' : 'add:' + c, px[i % n][0], y + Math.floor(i / n) * (palH + gap), px[0][1], palH, c === 'del' ? T('mod.del') : '＋' + T('mod.g.c.' + c), 'btn' + (c === 'del' ? (work.gate.length ? ' danger' : ' off') : work.gate.length >= MAXCARDS ? ' off' : ''), { f: nar ? 13 : 16 }));
-        const c = work.gate[ui.sel]; P.text(x0, h - P.pad - noteH, W, noteH, c ? T('mod.g.c.' + c) + '：' + T('mod.g.d.' + c) : T('mod.g.note'), 'note', { f: nar ? 12 : 16 });
+        const px = P.cut(x0, W, 5); y = bottom + (nar ? 5 : 12);
+        SHELF.map((k) => ['add:' + k, '＋' + T('mod.g.c.' + k), last + 1 >= MAXCARDS]).concat([['up', T('mod.up'), sel < 1], ['down', T('mod.down'), sel >= last], ['del', T('mod.del'), last < 0]]).forEach(([id, t, off], i) =>
+          P.box(id, px[i % 5][0], y + Math.floor(i / 5) * (palH + gap), px[0][1], palH, t, 'btn' + (id === 'del' ? ' danger' : nar && !/^add/.test(id) ? ' turn' : '') + (off ? ' off' : ''), { f: nar ? 13 : 16 }));   // turn: here the cards stand one under the other
+        P.text(x0, h - P.pad - noteH, W, noteH, about, 'note', { f: nar ? 12 : 16 });
       }
-      return { items: P.items, h, note: f ? gate.say(s) : '' };
+      return { items: P.items, h, note: f ? gate.say(s) : open || about };
     },
     say(s) { return s.who === 'gate' ? T('mod.g.s.gate', { c: T('mod.g.c.' + String(s.act).replace('No', '')) }) + T('mod.g.s.' + (s.no ? s.act + 'No' : s.act)) : T('mod.g.s.' + s.who + '.' + s.act); },
     tap(level, work, ui, id) {
-      const [k, a] = id.split(':'), n = clone(work), sel = clamp(ui.sel | 0, 0, Math.max(0, work.gate.length - 1));
+      const [k, a] = id.split(':'), n = clone(work), last = work.gate.length - 1, sel = clamp(ui.sel | 0, 0, Math.max(0, last));
       const tr = ui.frame && ui.result ? ui.result.rows[ui.frame.row].trace : [], at = tr.length ? clamp(ui.frame.step, 0, tr.length - 1) : 0;
       if (k === 'prev' || k === 'next') return tr.length ? { ui: { frame: { row: ui.frame.row, step: clamp(at + (k === 'next' ? 1 : -1), 0, tr.length - 1) } } } : {};
-      if (k === 'edit') { const s = tr[at], p = s ? (s.who === 'gate' ? s.pc : s.pc - 1) : 0; return { ui: { frame: null, sel: clamp(p, 0, Math.max(0, work.gate.length - 1)) } }; }   // the next card goes into the gap that was shown
-      if (k === 'lock') { n.lock[a] = n.lock[a] ? 0 : 1; return { work: n }; }
-      if (k === 'card') return { ui: { sel: +a } };
-      if (k === 'add' && n.gate.length < MAXCARDS) { const at = n.gate.length ? sel + 1 : 0; n.gate.splice(at, 0, a); return { work: n, ui: { sel: at } }; }
-      if (k === 'del' && n.gate.length) { n.gate.splice(sel, 1); return { work: n, ui: { sel: Math.max(0, sel - 1) } }; }
+      if (k === 'edit') { const s = tr[at], p = s ? (s.who === 'gate' ? s.pc : s.pc - 1) : 0; return { ui: { frame: null, lock: null, sel: clamp(p, 0, Math.max(0, last)) } }; }   // the next card goes into the gap that was shown
+      if (k === 'lock') { n.lock[a] = n.lock[a] ? 0 : 1; return { work: n, ui: { lock: a } }; }
+      if (k === 'card') return { ui: { sel: +a, lock: null } };
+      if (k === 'add' && last + 1 < MAXCARDS) { const at = last < 0 ? 0 : sel + 1; n.gate.splice(at, 0, a); return { work: n, ui: { sel: at, lock: null } }; }
+      if (k === 'del' && last >= 0) { n.gate.splice(sel, 1); return { work: n, ui: { sel: Math.max(0, sel - 1), lock: null } }; }
+      if ((k === 'up' && sel > 0) || (k === 'down' && sel < last)) { const j = sel + (k === 'up' ? -1 : 1); n.gate[sel] = work.gate[j]; n.gate[j] = work.gate[sel]; return { work: n, ui: { sel: j, lock: null } }; }
       return {};
     },
     sheet(level, work, result) {
-      const rows = (result || gate.judge(level, work)).rows.map((r, i) => ({ ok: result ? r.ok : null, frame: r.trace.length ? { row: i, step: 0 } : null, steps: r.trace.length, cells: [r.name, result ? r.got : T('mod.g.want.' + i)] }));
-      return { head: [T('mod.g.h.what'), T(result ? 'mod.g.h.got' : 'mod.g.h.want')], rows };
+      const rows = (result || gate.judge(level, work)).rows.map((r, i) => ({ ok: result ? r.ok : null, frame: r.trace.length ? { row: i, step: 0 } : null, steps: r.trace.length, cells: [r.name, T('mod.g.want.' + i), result ? r.got : ''] }));
+      return table('mod.g.h.what', rows);
     },
   };
 
@@ -341,7 +355,7 @@
   const blit = {
     ui0: () => ({ sel: 0, end: 'from', corner: null }),
     here: (ui) => ({ sel: ui.frame.op }),
-    ended: (work, result) => (result.passed ? { sel: Math.max(0, work.ops.length - 1), end: 'from', corner: null } : { corner: null }),
+    ended: (work, result) => (result.passed ? { sel: Math.max(0, work.ops.length - 1), end: 'from', corner: null, bare: true } : { corner: null }),   // bare: the finished picture without the frames of a command, until the next tap
     start: (level) => clone(level.start),
     judge(level, work) {
       const ops = work.ops, bad = ops.findIndex((o) => locked(level, o)), scr = paint(level, ops, ops.length, 0), want = level.want.map(lineOf), rows = [];
@@ -376,13 +390,14 @@
     reached: () => false,
     look(level, work, ui) {
       const P = paper(ui), { nar, tall, w, h, gap } = P, H = level.want.length, f = ui.frame && ui.result ? ui.frame : null, ops = work.ops, sel = f ? f.op : ops.length ? clamp(ui.sel | 0, 0, ops.length - 1) : -1, o = ops[sel];
-      const bh = nar ? 44 : 48, three = w < 860, strip = three ? 3 * bh + 2 * gap : 2 * bh + gap, listMin = tall ? 96 : nar ? 144 : 280, noteH = tall ? 40 : nar ? 0 : 30, lc = nar && !tall ? 3 : 2, lr = MAXOPS / lc;
+      const bh = nar ? 44 : 48, three = w < 860, strip = three ? 3 * bh + 2 * gap : 2 * bh + gap, listMin = tall ? 96 : nar ? 144 : 280, noteH = tall ? 40 : nar ? (h >= 432 ? 16 : 0) : 30, lc = nar && !tall ? 3 : 2, lr = MAXOPS / lc;   // on a low phone the line stands only where the dots stay as big without it
       const p = Math.floor(Math.min((w - 2 * P.pad - gap - listMin) / 16, (h - 2 * P.pad - strip - noteH - (nar ? 4 : 16)) / H)), sw = 16 * p, sh = H * p, x0 = P.pad, y0 = P.pad;
       const scr = f ? paint(level, ops, f.op, f.line) : paint(level, ops, sel, o ? o.h : 0), done = f ? (f.op === ops.length - 1 && f.line === ops[f.op].h) : sel === ops.length - 1, want = level.want.map(lineOf); let d = '';
       for (let y = 0; y < H; y++) for (let x = 0; x < 16; x++) { const a = scr[y] >> x & 1, b = want[y] >> x & 1; d += y < level.guard ? (a ? 'k' : '-') : a ? (b || !done ? '#' : 'x') : b ? 'o' : '.'; }
-      P.items.push({ k: 'bits', id: 'px', x: x0, y: y0, w: sw, h: sh, p, cols: 16, rows: H, d, c: 'screen' });
+      const to = !!o && o.op === 'copy' && ui.end === 'to';
+      P.items.push({ k: 'bits', id: 'px', x: x0, y: y0, w: sw, h: sh, p, cols: 16, rows: H, d, c: 'screen' + (to ? ' move' : '') });
       const frame = (x, y, rw, rh, c, t) => P.items.push({ k: 'mark', x: x0 + x * p, y: y0 + y * p, w: rw * p, h: rh * p, c, t: t || '' });
-      if (o) { if (o.op === 'copy') { frame(o.x, o.y, o.w, o.h, 'from' + (ui.end !== 'to' ? ' on' : ''), T('mod.b.from')); frame(o.X, o.Y, o.w, o.h, 'to' + (ui.end === 'to' ? ' on' : ''), T('mod.b.to')); } else frame(o.x, o.y, o.w, o.h, o.op + ' on'); }
+      if (o && !(ui.bare && ui.result && ui.result.passed)) { if (o.op === 'copy') { frame(o.x, o.y, o.w, o.h, 'from' + (to ? '' : ' on'), T('mod.b.from')); frame(o.X, o.Y, o.w, o.h, 'to' + (to ? ' on' : ''), T('mod.b.to')); } else frame(o.x, o.y, o.w, o.h, o.op + ' on'); }
       // the list of commands, read down the first column and then down the next
       const lx = x0 + sw + (tall ? 9 : nar ? gap : 24), lw = w - P.pad - lx, cs = P.cut(lx, lw, lc), rh = Math.min(68, ((tall ? h - 2 * P.pad - strip - gap : sh) - (lr - 1) * gap) / lr);
       for (let i = 0; i < MAXOPS; i++) {
@@ -392,10 +407,10 @@
       }
       const y1 = h - P.pad - strip, a = P.cut(x0, w - 2 * P.pad, 6), full = ops.length >= MAXOPS;
       if (tall) P.text(x0, y0 + sh + gap, sw, y1 - gap - y0 - sh - gap, o ? blit.say(o, sel) : T('mod.b.note'), 'note', { f: 13, wrap: true });
-      else if (!nar) P.text(x0, y1 - noteH - 4, w - 2 * P.pad, noteH, o ? blit.say(o, sel) : T('mod.b.note'), 'note', { f: 16 });
+      else if (noteH) P.text(x0, y1 - noteH - (nar ? 2 : 4), w - 2 * P.pad, noteH, o ? blit.say(o, sel) : T('mod.b.note'), 'note', { f: nar ? 12 : 16 });
       OPS.forEach((k, i) => P.box('add:' + k, a[i][0], y1, a[i][1], bh, '＋' + T('mod.b.op.' + k), 'btn ' + k + (full ? ' off' : ''), { f: nar ? 15 : 18 }));
-      [['up', '↑', sel < 1], ['down', '↓', sel < 0 || sel >= ops.length - 1], ['del', nar ? '✕' : T('mod.del'), sel < 0]].forEach((b, i) => P.box(b[0], a[i + 3][0], y1, a[i + 3][1], bh, b[1], 'btn' + (b[0] === 'del' ? ' danger' : '') + (b[2] ? ' off' : ''), { f: nar ? 17 : 18, tip: T('mod.' + b[0]) }));
-      const to = o && o.op === 'copy' && ui.end === 'to', px = o ? (to ? o.X : o.x) : 0, py = o ? (to ? o.Y : o.y) : 0, total = T('mod.b.sum', { n: ops.length, b: sum(ops.map(beats)) });
+      [['up', '↑', sel < 1], ['down', '↓', sel < 0 || sel >= ops.length - 1], ['del', T('mod.del'), sel < 0]].forEach((b, i) => P.box(b[0], a[i + 3][0], y1, a[i + 3][1], bh, b[1], 'btn' + (b[0] === 'del' ? ' danger' : '') + (b[2] ? ' off' : ''), { f: nar ? (i === 2 ? 13 : 17) : 18, tip: T('mod.' + b[0]) }));
+      const px = o ? (to ? o.X : o.x) : 0, py = o ? (to ? o.Y : o.y) : 0, total = T('mod.b.sum', { n: ops.length, b: sum(ops.map(beats)) });
       const side = (x, y, bw) => { if (o && o.op === 'copy') P.cut(x, bw, 2).forEach(([bx, b], i) => P.box('end:' + ['from', 'to'][i], bx, y, b, bh, T(i ? 'mod.b.to' : 'mod.b.from'), 'btn ' + (i ? 'to' : 'from') + (to === !!i ? ' on' : ''), { f: nar ? 15 : 18 })); else P.text(x, y, bw, bh, T('mod.b.corner'), 'label', { f: nar ? 12 : 15 }); };
       const steppers = [['x', T('mod.b.x'), px, 0, 16 - (o ? o.w : 1)], ['y', T('mod.b.y'), py, 0, H - (o ? o.h : 1)], ['w', T('mod.b.w'), o ? o.w : 0, 1, o ? 16 - Math.max(o.x, o.X || 0) : 0], ['h', T('mod.b.h'), o ? o.h : 0, 1, o ? H - Math.max(o.y, o.Y || 0) : 0]];
       if (three) {
@@ -422,6 +437,12 @@
       if (k === 'del') { ops.splice(sel, 1); return { work: n, ui: { sel: Math.max(0, sel - 1), end: 'from', corner: null } }; }
       if ((k === 'up' && sel > 0) || (k === 'down' && sel < ops.length - 1)) { const j = sel + (k === 'up' ? -1 : 1); ops[sel] = ops[j]; ops[j] = o; return { work: n, ui: { sel: j, corner: null } }; }
       const to = o.op === 'copy' && ui.end === 'to', m = /^([xywh])([-+])$/.exec(k);
+      if (k === 'drag') {                                   // from one dot to another: the block between them, or 「到」 goes along, held where it was taken or else by its first corner
+        const [x0, y0, x1, y1] = id.split(':').slice(1).map(Number), held = to && x0 >= o.X && x0 < o.X + o.w && y0 >= o.Y && y0 < o.Y + o.h;
+        if (to) { o.X += held ? x1 - x0 : x1 - o.X; o.Y += held ? y1 - y0 : y1 - o.Y; } else { o.x = Math.min(x0, x1); o.y = Math.min(y0, y1); o.w = Math.abs(x1 - x0) + 1; o.h = Math.abs(y1 - y0) + 1; }
+        if (o.op === 'copy') { o.X = clamp(o.X, 0, 16 - o.w); o.Y = clamp(o.Y, 0, H - o.h); }
+        return { work: n, ui: { corner: null } };
+      }
       if (k === 'px') {                                     // the first tap sets one corner, the next one the opposite corner; the target of a copy needs one tap
         const x = +a, y = +b, c = ui.corner;
         if (to) { o.X = clamp(x, 0, 16 - o.w); o.Y = clamp(y, 0, H - o.h); return { work: n, ui: { corner: null }, merge: 'px' + sel }; }
@@ -436,8 +457,8 @@
       return { work: n, ui: { corner: null }, merge: 'step' + sel + key };
     },
     sheet(level, work, result) {
-      const rows = (result || blit.judge(level, work)).rows.map((r) => ({ ok: result ? r.ok : null, frame: null, cells: [r.name, result ? r.got : T('mod.b.same')] }));
-      return { head: [T('mod.b.h.what'), T(result ? 'mod.b.h.got' : 'mod.b.h.want')], rows };
+      const rows = (result || blit.judge(level, work)).rows.map((r) => ({ ok: result ? r.ok : null, frame: null, cells: [r.name, T('mod.b.same'), result ? r.got : ''] }));
+      return table('mod.b.h.what', rows);
     },
   };
 
@@ -515,8 +536,8 @@
       const n = clone(work); n.w[+m[1]] = clamp(n.w[+m[1]] + (m[2] === '+' ? 1 : -1), -WMAX, WMAX); return { work: n, merge: 'w' + m[1] };
     },
     sheet(level, work, result) {
-      const rows = (result || score.judge(level, work)).rows.map((r, i) => ({ ok: result ? r.ok : null, frame: r.night ? { row: i, step: 4 } : null, cells: [r.name, result ? r.got : T('mod.s.want')] }));
-      return { head: [T('mod.s.h.night'), T(result ? 'mod.s.h.got' : 'mod.s.h.want')], rows };
+      const rows = (result || score.judge(level, work)).rows.map((r, i) => ({ ok: result ? r.ok : null, frame: r.night ? { row: i, step: 4 } : null, cells: [r.name, T('mod.s.want'), result ? r.got : ''] }));
+      return table('mod.s.h.night', rows);
     },
   };
 
@@ -580,7 +601,7 @@
       return [['er', is('hosp')], ['lights', is('clamp')], ['chairs', is('unlock')], ['robots', is('inv')], ['screens', is('sw')], ['boss', has('patch') ? (safe ? 'ok' : 'bad') : is('patch')]];
     },
     look(level, work, ui) {
-      const P = paper(ui), { nar, tall, w, h, gap } = P, J = level.jobs, x0 = P.pad, W = w - 2 * P.pad, f = ui.frame && ui.result ? ui.frame : null, t = f ? f.t : ui.result ? BEATS : 0, run = ui.result ? ui.result.run : null, old = !run && ui.old ? ui.old.run : null, last = !!run && (!f || t >= ui.result.frames.length - 1), hit = (last && ui.result.rows[ui.result.at]) || {};
+      const P = paper(ui), { nar, tall, w, h, gap } = P, J = level.jobs, x0 = P.pad, W = w - 2 * P.pad, f = ui.frame && ui.result ? ui.frame : null, t = f ? f.t : ui.result ? ui.result.frames[ui.result.frames.length - 1].t : 0, run = ui.result ? ui.result.run : null, old = !run && ui.old ? ui.old.run : null, last = !!run && (!f || t >= ui.result.frames.length - 1), hit = (last && ui.result.rows[ui.result.at]) || {};
       const axis = tall ? 16 : nar ? 14 : 22, laneH = tall ? 32 : nar ? 25 : 44, cityH = tall ? 70 : nar ? 32 : clamp(h * 0.15, 56, 112), bw = W / BEATS, tabH = nar ? 44 : 0, noteH = tall ? 20 : nar ? 16 : 30, stripH = nar ? 44 : 48;
       // two lanes, twelve beats, a red line every ten seconds. Before the run the lanes are empty: the list is tried, not computed for the player
       for (let i = 0; i <= BEATS; i += WIPE) { if (i && i < BEATS) P.line(x0 + i * bw, P.pad + axis, x0 + i * bw, P.pad + axis + 2 * laneH + 2, 'wipe' + (f && i <= t ? ' past' : '')); P.text(clamp(x0 + i * bw - 22, x0, x0 + W - 44), P.pad, 44, axis, nar && i < BEATS ? i * BEAT : T('mod.f.s', { n: i * BEAT }), 'tick' + (i === 0 ? ' a' : i === BEATS ? ' z' : ''), { f: nar ? 12 : 13 }); }
@@ -593,9 +614,9 @@
       if (nar) { P.cut(x0, W, 2).forEach(([x, cw], i) => P.box('tab:' + ['list', 'right'][i], x, y, cw, tabH, T('mod.f.tab.' + i), 'tab' + ((ui.tab === 'right') === (i === 1) ? ' on' : ''))); y += tabH + gap; }
       const bottom = h - P.pad - noteH - gap, listW = nar ? W : W * 0.66, tH = nar ? 0 : 26;
       if (list) {
-        if (!nar) P.text(x0, y, listW, tH, T('mod.f.tab.0'), 'title', { f: 15, a: 'l' });
+        if (!nar) P.text(x0, y, 52, tH, T('mod.f.tab.0'), 'title', { f: 15, a: 'l' });
         const nc = nar ? 3 : 4, nr = 12 / nc, cs = P.cut(x0, listW, nc), rs = P.cut(y + tH, bottom - stripH - gap - y - tH, nr), sel = work.order.includes(ui.sel) ? ui.sel : work.order[0], si = work.order.indexOf(sel);
-        work.order.forEach((j, i) => { const c = cs[i % nc], r = rs[Math.floor(i / nc)]; P.box('job:' + j, c[0], r[0], c[1], r[1], T('mod.f.j.' + j), 'card' + (j === sel ? ' on' : '') + (hit.job === j ? ' bad' : ''), { n: i + 1, s: T(J[j].by ? 'mod.f.cardBy' : 'mod.f.card', { n: J[j].d * BEAT, by: (J[j].by || 0) * BEAT }), f: nar ? 13 : 16 }); });
+        work.order.forEach((j, i) => { const c = cs[i % nc], r = rs[Math.floor(i / nc)]; P.box('job:' + j, c[0], r[0], c[1], r[1], T('mod.f.j.' + j), 'card' + (j === sel ? ' on' : '') + ((J[sel].need || []).includes(j) ? ' need' : '') + (hit.job === j ? ' bad' : ''), { n: i + 1, s: T(J[j].by ? 'mod.f.cardBy' : 'mod.f.card', { n: J[j].d * BEAT, by: (J[j].by || 0) * BEAT }), f: nar ? 13 : 16 }); });
         P.cut(x0, listW, 4).forEach(([x, cw], i) => { const k = ['first', 'up', 'down', 'last'][i]; P.box(k, x, bottom - stripH, cw, stripH, T('mod.f.go.' + k), 'btn' + ((i < 2 ? si === 0 : si === 11) ? ' off' : ''), { f: nar ? 13 : 16 }); });
         if (nar) P.text(x0, h - P.pad - noteH, W, noteH, patch.note(level, sel), 'note', { f: 12 });
       }
@@ -606,10 +627,14 @@
         if (nar) P.text(x0, h - P.pad - noteH, W, noteH, T('mod.f.note.right'), 'note', { f: 12 });
       }
       const sel = work.order.includes(ui.sel) ? ui.sel : work.order[0], note = patch.note(level, sel);
-      if (!nar) P.text(x0, h - P.pad - noteH, W, noteH, note, 'note', { f: 16 });
+      if (!nar) P.text(x0 + 52, y, listW - 52, tH, note, 'note', { f: 14, a: 'l' });
       return { items: P.items, h, note };
     },
-    note: (level, j) => T('mod.f.note', { j: T('mod.f.j.' + j), a: (level.jobs[j].need || []).length ? T('mod.f.after', { a: level.jobs[j].need.map((n) => T('mod.f.j.' + n)).join('、') }) : T('mod.f.free') }),
+    note(level, id) {
+      const job = level.jobs[id], tier = (SPICE.TIERS || []).find((t) => t.id === job.tier), j = T('mod.f.j.' + id);
+      const a = job.need ? T('mod.f.after', { a: job.need.map((n) => T('mod.f.j.' + n)).join('、') }) : T('mod.f.free');
+      return T('mod.f.note', { j: tier ? T('mod.f.source', { j, tier: tier.name }) : j, a });
+    },
     tap(level, work, ui, id) {
       const [k, a] = id.split(':'), n = clone(work), sel = n.order.includes(ui.sel) ? ui.sel : n.order[0], i = n.order.indexOf(sel);
       if (k === 'job') return { ui: { sel: a } };
@@ -619,8 +644,8 @@
       n.order.splice(i, 1); n.order.splice(to, 0, sel); return { work: n, ui: { sel }, merge: 'job' + sel };
     },
     sheet(level, work, result) {
-      const rows = (result || patch.judge(level, work)).rows.map((r) => ({ ok: result ? r.ok : null, frame: { t: r.t }, cells: [r.name, result ? r.got : r.right ? T(SERVE[r.right] === '-' ? 'mod.f.bounced' : 'mod.f.works') : T('mod.f.want')] }));
-      return { head: [T('mod.f.h.what'), T(result ? 'mod.f.h.got' : 'mod.f.h.want')], rows };
+      const rows = (result || patch.judge(level, work)).rows.map((r) => ({ ok: result ? r.ok : null, frame: { t: r.t }, cells: [r.name, r.right ? T(SERVE[r.right] === '-' ? 'mod.f.bounced' : 'mod.f.works') : T('mod.f.want'), result ? r.got : ''] }));
+      return table('mod.f.h.what', rows);
     },
   };
 
@@ -656,7 +681,7 @@
     /** While a moment of a run stands on the stage, a tap means what is shown there; every tap but prev and next goes back to the work. */
     tap(level, work, ui, id) {
       const m = of(level), at = ui.frame && ui.result && m.here ? m.here(ui) : {}, q = m.tap(level, work, Object.assign({}, ui, at), id);
-      return Object.assign({}, q, { ui: Object.assign({ frame: null }, at, q.ui) });
+      return Object.assign({}, q, { ui: Object.assign({ frame: null, bare: false }, at, q.ui) });
     },
     ended(level, work, result) { const m = of(level), F = result.frames; return Object.assign({ frame: result.passed ? null : F[F.length - 1] || null }, m.ended ? m.ended(work, result) : {}); },
     sheet: (level, work, result) => of(level).sheet(level, work, result),

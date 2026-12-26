@@ -46,8 +46,9 @@
     tutorial: [
       { text: '机器的后半截已经接好：给它一行，它就照着做一次。缺的是翻页的手。放一个 CNT4。', target: 'palette:CNT4', until: 'placed:CNT4' },
       { text: '从 Q 拖到程序存储器的 A。粗线一次就接好四根。', target: 'pin:XROM.A', until: 'wire:X1.Q-XROM.A' },
-      { text: 'LINE 灯也接上 Q，CLK 接上时钟。每来一次 CLK，行号加 1。', target: 'output:LINE', until: 'wired' },
-      { text: '第 3 行是空的。十二个开关一位一位拨：前四位说做什么，后四位是数。', target: 'rom:XROM.3', until: 'data:XROM.3' },
+      { text: 'LINE 灯也接上 Q，它会亮出行号。', target: 'output:LINE', until: 'wire:X1.Q-OUT:LINE.P' },
+      { text: 'CLK 接上时钟。每来一次 CLK，行号加 1。', target: 'input:CLK', until: 'wire:IN:CLK.P-X1.CLK' },
+      { text: '第 3 行要写 ADD R0,#3。ADD 是 0001，要用本行的数，最前面一位就拨成 1。后四位是这个数。', target: 'rom:XROM.3', until: 'data:XROM.3' },
       { text: '上电时停在哪一行，谁也不知道。RST = 1 时要回到第 0 行，它该接哪只脚？接好按「运行测试」。', target: 'input:RST', until: 'ran' },
     ],
   }));

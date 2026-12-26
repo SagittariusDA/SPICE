@@ -35,7 +35,9 @@
       '算 3 乘 2，最后一轮 R2 是 6，R1 才是 0。让 JZ 紧跟着给 R1 减 1 的那条指令。收到下一组数，记得把 R2 清零。',
       'R2 累加 R0，R1 每次减 1，减到 0 就输出 R2。乘数为 0 时循环十六次，四位结果仍是 0。'
     ],
-    tutorial: [],
+    tutorial: [
+      { text: '新卡片 IN 从纸带收一个数，装进你选的寄存器。纸带空了，它就停下来等。', target: 'card:IN', until: 'next' },
+    ],
   }));
 
   if (typeof module !== 'undefined' && module.exports) module.exports = SPICE;

@@ -367,23 +367,32 @@ test('build: only slot files at the top of art/ are taken; a folder (art/referen
   assert.ok(!html.includes(ref.toString('base64').slice(0, 200)), 'the reference drawing is not in the built file');
   assert.ok(!fs.existsSync(path.join(ROOT, 'art', 'samples')), 'v1.2: art/samples/ is gone (the new pictures are built in)');
 });
+// The builder follows each link with statSync. A dangling junction exercises the same
+// missing-target path on Windows accounts without the privilege to create file symlinks.
+function danglingLink(target, link) {
+  try { fs.symlinkSync(target, link); }
+  catch (e) {
+    if (process.platform !== 'win32' || e.code !== 'EPERM') throw e;
+    fs.symlinkSync(target, link, 'junction');
+  }
+}
 test('build: a file in art/ that cannot be read stops the build with a clear message', (t) => {
   const dir = artDir({ 'delta.png': PNG });
-  try { fs.symlinkSync(path.join(dir, 'gone.png'), path.join(dir, 'xiaofu.png')); } catch (e) { t.skip('no symlinks here'); return; }
+  try { danglingLink(path.join(dir, 'gone.png'), path.join(dir, 'xiaofu.png')); } catch (e) { t.skip('no symlinks here'); return; }
   assert.throws(() => B.artData(dir), /art\/xiaofu\.png cannot be read/);
 });
 test('R4 build: only a slot file can stop the build; a dangling link under another name is noted like any other file', (t) => {
   const dir = artDir({ 'delta.png': PNG, 'notes.txt': 'readable' });
   try {
-    fs.symlinkSync(path.join(dir, 'gone.txt'), path.join(dir, 'todo.txt'));
-    fs.symlinkSync(path.join(dir, 'gone.png'), path.join(dir, 'sketch.png'));
-    fs.symlinkSync(path.join(dir, 'gone.md'), path.join(dir, 'delta.txt'));
+    danglingLink(path.join(dir, 'gone.txt'), path.join(dir, 'todo.txt'));
+    danglingLink(path.join(dir, 'gone.png'), path.join(dir, 'sketch.png'));
+    danglingLink(path.join(dir, 'gone.md'), path.join(dir, 'delta.txt'));
   } catch (e) { t.skip('no symlinks here'); return; }
   const out = B.artData(dir);
   same(Object.keys(out.art), ['delta']);
   for (const n of ['notes.txt', 'todo.txt', 'sketch.png', 'delta.txt']) assert.ok(out.notes.some(x => x.startsWith('art/' + n + ' is not a slot file')), n + ': ' + out.notes.join(' | '));
   // a dangling link that carries a slot file's name still stops it
-  fs.symlinkSync(path.join(dir, 'gone.webp'), path.join(dir, 'Latot.WEBP'));
+  danglingLink(path.join(dir, 'gone.webp'), path.join(dir, 'Latot.WEBP'));
   assert.throws(() => B.artData(dir), /art\/Latot\.WEBP cannot be read/);
 });
 test('build: `node build.js` reports a problem in art/ as one line, without a stack trace', () => {

@@ -53,8 +53,9 @@
     ],
     tutorial: [
       { text: '三张表的页码都写成六位。哪几位三张表都一样，哪几位分得开它们？', target: 'pages', until: 'next' },
-      { text: '先选一样活，再点手边或柜台的一位。对暗号的一位要用一个同或门。', target: 'strip', until: 'work:bit', keep: ['caches'] },
-      { text: '一列是一次要页，画在找到它的那一层。点一列，看那一次是怎么找的。', target: 'chart', until: 'next', keep: ['strip'] },
+      { text: '先选「挑格」，再点手边的 A1。A1、A0 一起挑格，一行就能放下挨着的 4 页。', target: 'strip', until: 'work:offset', keep: ['caches'] },
+      { text: '手边剩下的四位都派「对暗号」。这几位跟要的页码一样，才算找到了。一位用一个同或门。', target: 'strip', until: 'work:L1', keep: ['caches'] },
+      { text: '柜台有 16 格。多一位「挑行」，行数就翻倍。点一列，看看怎么找页。', target: 'chart', until: 'next', keep: ['strip'] },
     ],
   }));
 })(typeof globalThis !== 'undefined' ? globalThis : this);

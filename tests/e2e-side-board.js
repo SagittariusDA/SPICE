@@ -29,6 +29,8 @@ async function build(page, input, id) {
     const current = Number(await slider.inputValue());
     for (let j = 0; j < Math.abs(target - current); j++) await press(target > current ? 'value-up' : 'value-down');
     assert.equal(Number(await slider.inputValue()), target, id + ' ' + part.id);
+    // On a short phone the waveform occupies the board briefly after a value change.
+    await page.locator('.an-mid.peek').waitFor({ state: 'detached', timeout: 3000 });
   }
   const pin = p => ({ comp: ids[p.comp] || p.comp, pin: p.pin });
   for (const w of ref.wires) await hand.wire(pin(w.a), pin(w.b));
@@ -48,10 +50,9 @@ async function build(page, input, id) {
   const browser = await chromium.launch();
   let played = 0;
   try {
-    for (const touch of [true, false]) {
+    for (const { tag: name, w: width, h: height, touch = false } of require('./fixtures/stage-sizes.js').sizes) {
       if (args.includes(touch ? '--desktop' : '--phone')) continue;
-      const name = touch ? 'phone' : 'desktop';
-      const page = await browser.newPage({ viewport: touch ? { width: 390, height: 844 } : { width: 1440, height: 900 }, hasTouch: touch, isMobile: touch });
+      const page = await browser.newPage({ viewport: { width, height }, hasTouch: touch, isMobile: touch });
       page.setDefaultTimeout(5500);
       page.on('pageerror', e => { console.error(name, e.message); process.exitCode = 1; });
       await page.goto(url + '?unlockall=1&nostory=1&fast=1');

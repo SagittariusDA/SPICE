@@ -65,8 +65,24 @@
 
 /* the red card of a run that fails: over the rules; over the goal where the table of boards fills the phone */
 .canvas-wrap:has(> .canvas-host > .stage-storm) > .fail-msg { top:auto; bottom:4px; max-height:calc(100% - 8px); }
-.canvas-wrap:has(> .canvas-host > .stage-storm > .st-boards:not(.wide)) > .fail-msg { top:4px; bottom:auto; }
+.canvas-wrap:has(> .canvas-host > .stage-storm > .st-panel:not(.wide)) > .fail-msg:not(.compact) { top:4px; bottom:auto; }
 
 /* ---------- the sheets in 任务 ---------- */
 .st-sheet .tt td { height:26px; padding:3px 5px; } .st-sheet .tt tr { cursor:default; } .st-sheet .w { text-align:left; padding-left:9px; font-family:var(--font-ui); } .st-sheet .tt-wrap + .tt-wrap { margin-top:10px; } .st-sheet td.good { color:var(--good); } .st-sheet td.bad { color:#ff8fa5; }
 .st-sheet .rules { margin:8px 0 0; font-size:13px; line-height:1.65; color:#a9bcd8; }
+
+/* Keep the brush and battery labels in reach when the timetable scrolls. */
+.st-boards .st-brush { position:sticky; bottom:-6px; z-index:3; background:#0a1730; padding:4px 0; }
+.st-boards.wide .st-brush { bottom:-12px; }
+.st-boards .st-bat, .st-boards .st-brd, .st-boards .st-corner { position:sticky; z-index:2; }
+.st-boards .st-brd { top:-6px; background:#182c50; } .st-boards .st-bat { top:14px; } .st-boards .st-corner { top:-6px; background:#0a1730; }
+.st-boards.wide .st-brd, .st-boards.wide .st-corner { top:-12px; } .st-boards.wide .st-bat { top:15px; }
+.st-panel.wide .st-grid { min-height:466px; }
+
+.st-boards .st-put { scroll-margin-block:76px 60px; }
+.st-panel.wide .st-put { scroll-margin-top:104px; }
+
+@media (max-width:380px) {
+  .st-boards:not(.wide) .st-put.first { margin-left:0; }
+  .st-boards:not(.wide) .st-grid { grid-template-columns:66px repeat(6,minmax(0,1fr)); }
+}

@@ -11,6 +11,21 @@
 .an-goals .now.over { color:var(--warn); }
 .p-info .scroll.analog { gap:12px; }
 .lv.analog .goal .txt { text-wrap:balance; }
+/* Flow the brief around the portrait so 41 printed rows can fit beside the board
+   at 1440 × 900 without narrowing the canvas or shrinking the waveform. */
+@media (min-width:820px) and (max-height:979px) {
+  .lv.analog .p-info .panel-h { padding-block:4px; min-height:32px; }
+  .lv.analog .p-info .scroll { padding:6px 10px calc(6px + var(--tut-pad, 0px)); gap:6px; }
+  .lv.analog .brief { display:flow-root; flex:none; font-size:14px; line-height:1.4; text-wrap:balance; }
+  .lv.analog .brief .face { width:42px; height:42px; float:left; margin:0 10px 2px 0; }
+  .lv.analog .brief .who { display:inline; margin-right:6px; }
+  .lv.analog .brief p { display:inline; font-size:inherit; line-height:inherit; }
+  .lv.analog .goal { padding:5px 9px; font-size:14px; line-height:1.4; text-wrap:balance; }
+  .lv.analog .goal .lbl { display:inline; margin-right:7px; }
+  .lv.analog .goal .txt { display:inline; font-size:inherit; }
+  .lv.analog .an-goals { gap:2px; line-height:1.35; }
+  .lv.analog .an-sheet .sec-h { margin-bottom:4px; }
+}
 
 /* ---------- 电路 ----------
    .an-mid is everything between the 零件栏 and the toolbar. Its three ways to stand (--an-lay: under, column, side) are set by
@@ -127,11 +142,19 @@
 .an-goal.pill:not(.open) .gc-t span { display:none; }
 .an-goal.pill.open .gc-t b { margin-right:6px; }
 .an-goal.open { z-index:8; background:rgba(7,11,24,.96); border-color:var(--amber); }
-.an-goal.open .gc-t { display:block; }
+/* Only a collapsed preview needs a line clamp. Balance the complete goal, including when opened. */
+.an-goal:not(.cut) .gc-t, .an-goal.open .gc-t { display:block; text-wrap:balance; }
 .an-goal.open .gc-v { transform:rotate(180deg); }
 /* the status line stands in the corner of the board and never reaches its middle, where GND is. Beside the small sheet, which
    has the same words, it only speaks to a screen reader */
 .lv.analog .live-chip { max-width:calc(50% - 30px); font-family:var(--font-ui); font-size:13px; line-height:18px; padding:4px 9px; text-wrap:balance; }
+.lv.analog .palette:has(> .live-chip) { display:flex; flex-wrap:nowrap; gap:4px; }
+.lv.analog .palette:has(> .live-chip) .pal-btn { flex:0 0 clamp(44px, 13vw, 56px); }
+.lv.analog .palette > .live-chip {
+  position:static; flex:1; max-width:none; background:none; border:0; padding:0 2px;
+  font-size:12.5px; line-height:17px; text-align:center; text-wrap:balance;
+}
+.lv.analog .palette > .live-chip > span { display:inline; }
 .an-mid.note-top .live-chip { display:none; }
 .an-mid.tall .live-chip { position:absolute; clip-path:inset(50%); }
 /* no status line in the corner of an upright phone: the red card goes down to the edge of the board, off the supplies and OUT */

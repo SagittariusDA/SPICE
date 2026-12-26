@@ -57,12 +57,11 @@
     palette: ['REG4', 'MUX', 'AND', 'OR', 'NOT', 'NOR'],
     // the switches 10 units further in than elsewhere: the bracket of DI needs that room beside names of three letters
     layout: ioLayout(ins, [100, 200, 240, 280, 320, 420, 510], outs, rows, 0, 80),
-    // write 5 into word 0 and 6 into word 1, read both; an edge with WE = 0 writes nothing, nor does WE rising while
-    // CLK is 1, nor A changing while CLK is 1; then 3, 9, 10, 5 into the two words in turn, and an edge with WE = 0 on
-    // word 1. The numbers tell every two bits of a word apart (tests/seq-steps.test.js)
-    tests: steps(ins, outs, [{}, { DI: 5, WE: 1 }].concat(tick, { A: 1, DI: 6 }, tick, { A: 0, WE: 0 }, { DI: 3 }, { CLK: 1 }, { WE: 1 }, { CLK: 0 },
-      { CLK: 1 }, { A: 1 }, { CLK: 0 }, { DI: 9 }, tick, { A: 0 }, { DI: 10 }, tick, { A: 1 }, { DI: 5 }, tick,
-      { WE: 0, DI: 14 }, tick, { A: 0 }), memory, { DI: DI }),
+    // Day shift 2, night shift 4. Neither WE nor A changing while CLK is high may cause a write.
+    // The later writes distinguish each bit of each word, including cross-wires between the two banks.
+    tests: steps(ins, outs, [{}, { DI: 2, WE: 1 }].concat(tick, { A: 1, DI: 4 }, tick, { A: 0, WE: 0 }, { DI: 9 }, { CLK: 1 }, { WE: 1 }, { CLK: 0 },
+      { CLK: 1 }, { A: 1 }, { CLK: 0 }, { DI: 10 }, tick, { A: 0, DI: 7 }, tick, { A: 1, DI: 3 }, tick, { DI: 8 }, tick,
+      { WE: 0, DI: 1 }, tick, { A: 0 }), memory, { DI: DI }),
     solution: circuit(words.concat(pick, mux), ok),
     wrong: [
       { why: '两格的 LD 都接 WE：一写就两格一起写',

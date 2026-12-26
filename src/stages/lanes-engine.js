@@ -301,15 +301,15 @@
       const caches = C.near.map((c, x) => {
         const w = work[c.id], look = now && now.looks[x], held = look && look.held[Math.max(look.hit, 0)], used = cellsOf(w);
         const chips = bits.map((k, i) => {
-          const r = w.roles[i], chip = { id: 'bit:' + c.id + ':' + k, text: job('one', r), tone: { t: 'ok', i: 'warn', o: 'idle', '-': 'dim' }[r], on: r !== '-', act: 'bit:' + c.id + ':' + k + ':' + brush, sub: '' };
+          const r = w.roles[i], chip = { id: 'bit:' + c.id + ':' + k, text: job('one', r), tone: { t: 'ok', i: 'warn', o: 'idle', '-': 'dim' }[r], on: r !== '-', act: 'bit:' + c.id + ':' + k + ':' + brush, sub: now ? '' : 'A' + k };
           if (look && r !== '-') { chip.sub = String(bitOf(now.page, k)); if (r === 't' && held != null) { const eq = bitOf(held, k) === bitOf(now.page, k); chip.sub = eq ? '=' : '≠'; chip.mark = eq ? 'ok' : 'bad'; } }
           return chip;
         });
         chips.push({ id: 'ways:' + c.id, text: T('mc.cache.ways', { n: w.ways }), sub: '', tone: 'idle', on: w.ways > 1, act: 'ways:' + c.id });
         return { id: c.id, head: place(level, x), sub: T('mc.cache.used', { n: used, cap: c.cells }), tone: used > c.cells ? 'bad' : '', chips };
       });
-      let say = T('mc.cache.pick', { role: job('role', brush) });
-      if (now) {
+      let say = job('pick', brush);
+      if (now && !ui.told) {
         // why it was not nearer: what stands in the line of the last cache that did not have it
         const k = now.where - 1, look = now.looks[k], beats = C.near.map((n) => n.beats).concat(C.far)[now.where], v = { n: b + 1, want: pageName(level, now.page), where: place(level, now.where), beats };
         if (now.got !== now.page) say = T('mc.cache.say.wrong', Object.assign(v, { got: pageName(level, now.got) }));
@@ -325,13 +325,14 @@
         chart: { id: 'chart', by: 'beat', unit: T('mc.unit.nth'), to: f.n, limit: null, title: T('mc.cache.chart', { n: f.n }), beat: b, links: [],
           lanes: range(C.near.length + 1).map((k) => ({ id: 'lane:' + k, name: place(level, k), sub: T('mc.cache.cost', { n: C.near.map((n) => n.beats).concat(C.far)[k], m: f.steps.filter((s) => s.where === k).length }), tone: '' })),
           bars: f.steps.map((s, k) => ({ lane: s.where, at: k, len: 1, text: '', tone: tone(s.page), kind: 'span', mark: s.got !== s.page ? 'bad' : null })) },
-        strip: { id: 'strip', title: T('mc.cache.strip'), say, rows: [ROLES.map((r) => ({ id: 'brush:' + r, text: job('role', r), pick: 'brush:' + r, on: r === brush, tone: { t: 'ok', i: 'warn', o: 'idle', '-': 'dim' }[r] }))] },
+        strip: { id: 'strip', title: T('mc.cache.strip'), say, rows: [ROLES.map((r) => ({ id: 'brush:' + r, text: job('role', r), sub: job('sub', r), pick: 'brush:' + r, on: r === brush, tone: { t: 'ok', i: 'warn', o: 'idle', '-': 'dim' }[r] }))] },
         gauge: [{ text: T('mc.cache.gates', { n: f.size }) }, { text: T('mc.cache.beats', { n: f.beats }) },
           f.idle.length ? { text: T('mc.cache.idles', { n: f.idle.length }), tone: 'warn' } : { text: T('mc.cache.near', { n: percent(f.rate) }), tone: f.wrong >= 0 || f.rate < C.need ? 'bad' : 'ok' }],
       };
     },
     reached(level, w, name) {
       const all = (id) => !w[id].roles.includes('-');
+      if (name === 'offset') return w.L1.roles.endsWith('oo');
       return name === 'bits' ? level.cache.near.every((n) => all(n.id)) : name === 'bit' ? level.cache.near.some((n) => /[tio]/.test(w[n.id].roles)) : !!w[name] && all(name);
     },
     text(level, w) {
@@ -474,8 +475,17 @@
         .concat({ ok: fast, cells: [T('mc.share.row.day'), T('mc.row.most', { n: S.limit }), String(beats)] });
       if (bad) {
         const story = retell(level, work, bad.path, bad.n), steps = flow(work, story.events, bad.n, S.first, S.cost), last = steps[steps.length - 1], who = nodeName(last.node);
-        const writer = story.events.filter((e) => e.write != null).pop(), v = { who, old: last.value, now: last.now, writer: writer ? nodeName(writer.node) : '' };
-        const message = last.value == null ? T(last.own ? 'mc.share.empty' : 'mc.share.wiped', v) : writer.node === last.node ? T('mc.share.self', v) : T(last.own ? 'mc.share.own' : 'mc.share.book', v);
+        const writer = steps.filter(s => s.ev === 'write').pop(), v = { who, old: last.value, now: last.now, writer: writer ? nodeName(writer.node) : '' };
+        let message = last.value == null ? T(last.own ? 'mc.share.empty' : 'mc.share.wiped', v) : writer.node === last.node ? T('mc.share.self', v) : T(last.own ? 'mc.share.own' : 'mc.share.book', v);
+        if (last.value != null && writer && writer.node !== last.node) {
+          // A stale local copy points to the last write. A stale ledger points to how
+          // the writer responded to the final read, using its state before that read.
+          const state = last.own ? writer.state : last.before[writer.node];
+          const event = last.own ? 'write' : 'get';
+          message += T(last.own ? 'mc.share.wrote' : 'mc.share.heard', {
+            writer: v.writer, st: T('mc.share.st.' + state), how: sayName(event, work[state][event].say),
+          });
+        }
         return { message, at: steps.length - 1, metrics, rows, story };
       }
       if (!fast) return { message: T('mc.share.slow', { n: beats, limit: S.limit }), at: day.length, metrics, rows };
@@ -509,7 +519,7 @@
       const words = (s) => (!s.say ? T('mc.share.quiet') : T('mc.share.shout', { word: sayName(s.ev, s.say) }));
       let say = T('mc.share.pick');
       if (pick) say = T('mc.share.ask', { st: T('mc.share.st.' + pick[1]), ev: T('mc.share.ev.' + pick[2]) });
-      else if (now) say = T(now.bad ? 'mc.share.step.bad' : 'mc.share.step.ok', { n: b + 1, who: nodeName(now.node), did: T('mc.share.did.' + now.ev, { n: now.value == null ? '？' : now.value }), how: words(now), now: now.now });
+      else if (now) say = T(now.bad ? 'mc.share.step.bad' : 'mc.share.step.ok', { n: b + 1, who: nodeName(now.node), did: T('mc.share.did.' + now.ev, { n: now.value == null ? '？' : now.value }), state: T('mc.share.st.' + now.state), price: now.price, how: words(now), now: now.now });
       const cell = pick && work[pick[1]][pick[2]], where = pick && pick[1] + '.' + pick[2];
       return {
         desk: [{ id: 'rules', title: T('mc.share.desk'), heads: EVENTS.map((e) => T('mc.share.ev.' + e)), cols: 4, rows }],
@@ -601,7 +611,7 @@
       const M = level.crew, s = schedule(level, work), b = ui.beat, brush = /^brush:[0-5]$/.test(ui.pick || '') ? +ui.pick.slice(6) : 0, talking = b == null ? null : s.bus.find((c) => c.at <= b && b < c.at + M.talk);
       const rows = range(M.h).map((y) => ({ chips: range(M.w).map((x) => {
         const k = y * M.w + x, n = work.map[k], home = M.homes.includes(k);
-        return { id: 'block:' + k, text: String(M.secs[k]), sub: home ? nodeName(n) : '', tone: TONES[n], on: true, lock: home, lit: b != null && s.done[k] <= b, mark: talking && talking.block === k ? 'say' : null, dot: s.rim[k], act: home ? null : 'give:' + k + ':' + brush };
+        return { id: 'block:' + k, text: String(M.secs[k]), sub: home ? nodeName(n) : '', tone: TONES[n], on: true, lock: home, lit: b != null && s.done[k] <= b, mark: talking && talking.block === k ? 'say' : null, dot: s.rim[k], pick: home ? 'brush:' + n : null, act: home ? null : 'give:' + k + ':' + brush };
       }) }));
       const ask = work.ask.map((n) => ({ id: 'ask:' + n, text: nodeName(n), tone: TONES[n], on: true, act: 'ask:' + n, lit: !!talking && talking.node === n }));
       ask.push({ id: 'turn', text: T(work.turn ? 'mc.crew.turn.on' : 'mc.crew.turn.off'), tone: 'idle', on: work.turn, act: 'turn', wide: true });

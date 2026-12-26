@@ -29,7 +29,9 @@ function designLevels() {
 
 function build(opts) {
   opts = opts || {};
-  const dist = require(path.join(ROOT, 'build.js')).build({ quiet: true });
+  const out = opts.out || OUT;
+  // Do not truncate the release page while other browser tests are reading it.
+  require(path.join(ROOT, 'build.js')).build({ quiet: true, out });
   const { game, levels } = designLevels();
   const have = new Set(game.LEVELS.map((l) => l.id));
   const tiers = game.TIERS.map((t) => t.id);
@@ -53,13 +55,12 @@ function build(opts) {
     lv.dialogueBefore = lv.dialogueBefore || []; lv.dialogueAfter = lv.dialogueAfter || [];
     defs.push(lv);
   });
-  let html = fs.readFileSync(dist, 'utf8');
+  let html = fs.readFileSync(out, 'utf8');
   const mark = '<script>\n/* ==== levels.js ==== */';
   if (html.split(mark).length !== 2) throw new Error('the built page has no levels.js script to put the fixture levels before');
   const code = '(function (S) { ' + JSON.stringify(defs).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029') +
     '.forEach(function (d) { S._levelDefs.push(d); }); })(SPICE);';
   html = html.replace(mark, () => '<script>\n/* ==== TEST FIXTURE: tools/design-v14 levels ==== */\n' + code + '\n</script>\n' + mark);
-  const out = opts.out || OUT;
   fs.writeFileSync(out, html);
   // id in the page of each wanted level (a side level without its tier has an x at the end)
   const ids = {};

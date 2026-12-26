@@ -45,10 +45,10 @@
       '保留三处锁存和「递给隔一条」。两块板交错执行，依次各做一次 IN、MOV、ADD、OUT，板内的次序不动。'
     ],
     tutorial: [
-      { text: '一行是一条指令，从前往后是一拍一拍。现在一条走完四道工序，下一条才进门，要 32 拍。', target: 'chart', until: 'next' },
+      { text: '一行一条指令，一格一拍。现在这一条走完四道工序，下一条才进门，八条共要 32 拍。', target: 'row:0', until: 'next' },
       { text: '在取指和译码之间放一块隔板：前一条去译码，后一条就能来取指。', target: 'cut:0', until: 'work:cut:0' },
-      { text: '另外两道缝也放上，四道工序各干各的。', target: 'cut:1', until: 'work:cuts' },
-      { text: '只要 11 拍了，可变红的那几条拿错了数：MOV R1,R0 去柜子里拿 R0，R0 还在锅里。', target: 'row:1', until: 'next' },
+      { text: '另外两道缝也放上，四道工序各干各的。', target: 'stations', until: 'work:cuts' },
+      { text: '只要 11 拍了，可红格拿错了数。MOV R1,R0 译码时就去柜子（寄存器）里拿 R0，这时它还没写回。', target: 'row:1', until: 'next' },
       { text: '接上「递给后一条」：写回手里的数，顺手递给正在执行的那条。', target: 'by:0', until: 'work:by:0' },
       { text: '每块板还剩一条是红的。点一下这条，看它差谁的数。', target: 'row:2', until: 'next', keep: ['strip'] },
       { text: '怎么补由你定：再接一根旁路，等一拍，或者挪先后。没有红格了就点「运行测试」。', target: 'run', until: 'ran' },

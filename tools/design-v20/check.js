@@ -111,8 +111,14 @@ refuses('fpga-4', [['B7 = 0 0 0 0 0 0 0 0', 'parse.boards'], ['B1 = 0 0 0', 'par
   lamps.list.forEach((x) => X.patches(x, night).forEach((p) => { ways++; hist[p.patch] = (hist[p.patch] || 0) + 1; if (p.patch <= l.par.size) { if (p.bits <= l.par.speed) three++; else two++; } }));
   say('\nfpga-2: ' + lamps.list.length + ' lamps of ' + lamps.cells + ' tables, one of them without a night in time; ' + ways + ' ways to have both: ★ ' + (ways - two - three) + '  ★★ ' + two + '  ★★★ ' + three + '; size of the patch ' + JSON.stringify(hist));
   ok(Math.min(...Object.keys(hist).map(Number)) === E.measures(l, l.solution).patch && E.measures(l, l.solution).patch === 4, 'fpga-2: no patch is smaller than the reference'); ok(three > 100 && three < ways / 10 && two > three / 2, 'fpga-2: the pars are reachable and not trivial');
-  // hint 3: OR or XOR in K2, the lamp is the same
-  ok(E.reached(l, l.start, 'day') && E.reached(l, l.also[0].work, 'day') && same(l.also[0].work.day.cells.map((c, k) => (same(c, l.start.day.cells[k]) ? 0 : 1)), [0, 1, 0, 0, 0]), 'fpga-2: hint 3, only K2 is another table'); ok(!E.reached(l, l.start, 'night') && E.reached(l, l.also[0].work, 'intime'), 'fpga-2: what bubbles may wait for');
+  // hint 2: OR or XOR in K2, the lamp is the same
+  ok(E.reached(l, l.start, 'day') && E.reached(l, l.also[0].work, 'day') && same(l.also[0].work.day.cells.map((c, k) => (same(c, l.start.day.cells[k]) ? 0 : 1)), [0, 1, 0, 0, 0]), 'fpga-2: hint 2, only K2 is another table'); ok(!E.reached(l, l.start, 'night') && E.reached(l, l.also[0].work, 'intime'), 'fpga-2: what bubbles may wait for');
+  ok(!E.reached(l, l.start, 'differs') && E.reached(l, E.edit.pin(l, l.start, 'night', 'LAMP', ''), 'differs') && E.measures(l, E.edit.pin(l, l.start, 'night', 'LAMP', '')).time === 1.4, 'fpga-2: bubble work:differs, the lamp off at night is one slice');
+  // hint 3: a night that only changes wires (K3 to RX, K4 to MOVE, the pins) has TX the other way round on the lamp of hint 2, and right on one whose K4 and K5 are stored the other way round
+  const wires = (day) => { let w = { day, night: l.start.night }; [['LAMP', ''], ['TX', 'K4']].forEach(([p, from]) => { w = E.edit.pin(l, w, 'night', p, from); }); w = E.edit.pick(l, w, 'night', 2, 0, 'RX'); return E.edit.pick(l, w, 'night', 3, 0, 'MOVE'); };
+  const nights = l.tests.filter((t) => t.pic === 'night'), sent = (w) => nights.map((t) => [0, 1, 2, 3].map((b) => E.probe(l, w, 'night', Object.assign({ DARK: 0, T1: b >> 1, T0: b & 1 }, t.in)).pins.TX).join('')), turned = (t, k) => t.split('').map((_, i) => (k == null ? 1 - t[i] : t[i ^ k])).join('');
+  const K = l.also[0].work.day, R = l.solution.day; ok(same(sent(wires(K)), nights.map((t) => turned(t.out.TX))) && E.measures(l, wires(K)).bits === 0, 'fpga-2: hint 3, K4 comes out the other way round');
+  ok(same(wires(R), l.solution) && E.reached(l, wires(R), 'day') && same(R.cells.map((c, k) => c.t), [K.cells[0].t, K.cells[1].t, K.cells[2].t, turned(K.cells[3].t), turned(K.cells[4].t, 1)]), 'fpga-2: hint 3, two slices of the day are the other way round, that is the reference');
   // editing the night back to the day leaves nothing to write; the counter is no choice of the player
   let w = E.edit.flip(l, l.start, 'night', 0, 0); ok(E.measures(l, w).slices === 1 && E.look(l, w).night.cells[0].same === false, 'fpga-2: a slice that differs'); w = E.edit.flip(l, w, 'night', 0, 0); ok(same(w, l.start), 'fpga-2: back to the same');
   w = E.edit.pin(l, l.start, 'night', 'TX', 'K1'); ok(E.measures(l, w).slices === 1, 'fpga-2: pins differ'); ok(same(E.edit.same(l, w, -1), l.start), 'fpga-2: pins as by day'); ok(E.sources(l).length === 10, 'fpga-2: ten lines to listen to');
@@ -137,6 +143,7 @@ refuses('fpga-4', [['B7 = 0 0 0 0 0 0 0 0', 'parse.boards'], ['B1 = 0 0 0', 'par
   const h = [0, 1, 2, 3].filter((d) => E.judge(l, E.edit.delay(l, l.solution, 2, d)).stars === 3); ok(same(h, [1, 2]), 'fpga-3: hint 3, delays of G3 that work: ' + h);
   // the text of the rules has the numbers of the level
   const rules = SPICE.I18N.t('fpga.view.rules.gates'); ok(rules.includes('后 ' + s.lag + ' ns') && rules.includes('同开 ' + s.both + ' ns') && rules.includes('空开 ' + s.idle + ' ns') && rules.includes('最多装 ' + s.cap), 'fpga-3: the rules in words');
+  ok(l.goal.includes('同开 ' + s.both + ' ns') && l.goal.includes('空开 ' + s.idle + ' ns'), 'fpga-3: the numbers in the goal');
   ok(E.reached(l, E.edit.toggle(l, l.start, 0, 2), 'opened') && !E.reached(l, l.start, 'opened') && E.reached(l, l.solution, 'covered') && E.reached(l, l.solution, 'first') && E.reached(l, l.solution, 'delayed'), 'fpga-3: what bubbles may wait for');
 }
 
@@ -155,8 +162,8 @@ refuses('fpga-4', [['B7 = 0 0 0 0 0 0 0 0', 'parse.boards'], ['B1 = 0 0 0', 'par
   const B6 = [0, 1, 1, 4, 0, 0, 4, 0], B5 = [0, 0, 0, 0, 4, 4, 0, 0], told = (first) => (k, beat, w) => (k === 5 ? w === B6[beat] : k === 4 ? w === B5[beat] : beat === 2 || beat === 3 ? w === 0 || w === 4 : beat === 0 && first != null ? w === 0 || w === first : true);
   const h3 = [null, 1, 2, 3].map((w) => X.pulses(s, l.tests, l.par.speed, told(w))); say('  hint 3 leaves ' + h3[0].plans + ' plans of ' + h3[0].pulses + ' pulses; with a pulse of 1, 2, 3 in beat 0: ' + h3.slice(1).map((r) => (r.pulses === l.par.size ? r.plans : 0)).join(', '));
   ok(h3[0].pulses === l.par.size && h3[3].pulses === l.par.size && h3[3].plans > h3[0].plans / 2, 'fpga-4: hint 3, the pulse of 3 in beat 0 is the way'); ok(E.judge(l, { cells: h3[3].plan }).stars === 3, 'fpga-4: hint 3 leads to three stars');
-  const rules = SPICE.I18N.t('fpga.view.rules.boards'); ok(rules.includes('最多存 ' + s.cap + ' 格') && rules.includes('一拍 ' + s.wide + ' 格') && rules.includes('歇 ' + s.gap + ' 格') && rules.includes('充满 ' + s.cells[0].size + ' 格'), 'fpga-4: the rules in words');
-  ok(l.goal.includes('十九') && s.clicks === 19, 'fpga-4: the limit in the goal');
+  const rules = SPICE.I18N.t('fpga.view.rules.boards'); ok(rules.includes('最多存 ' + s.cap + ' 格') && rules.includes('一拍最多 ' + s.wide + ' 格') && rules.includes('歇 ' + s.gap + ' 格') && rules.includes('充满 ' + s.cells[0].size + ' 格') && rules.includes('设计费电池头两口每口只能 1 格') && s.cells[5].sips === 2 && rules.includes('每给一次电，闸跳一下'), 'fpga-4: the rules in words');
+  ok(l.goal.includes('最多跳十九下') && s.clicks === 19, 'fpga-4: the limit in the goal');
   let w = E.edit.put(l, l.start, 0, 1, 4); ok(w.cells[0][1] === 4 && E.reached(l, w, 'pulse')); w = E.edit.put(l, w, 0, 1, 2); ok(w.cells[0][1] === 2); ok(same(E.edit.put(l, w, 0, 1, 2), l.start), 'fpga-4: the same width again takes the pulse away');
   ok(E.reached(l, l.solution, 'full') && E.reached(l, l.solution, 'B6') && !E.reached(l, l.start, 'B6'), 'fpga-4: what bubbles may wait for');
 }

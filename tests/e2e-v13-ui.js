@@ -125,7 +125,7 @@ async function u1(browser, w, h, touch, lang, ids) {
       if (b3 && !b3.shown) gaveWay = true;
       await shot(page, 'u1-' + id + '-' + w + 'x' + h + (lang ? '-' + lang : '') + '-hints');
       if (w >= 1200) check(!gaveWay, tag + ': on a large screen the bubble stays in view beside the card');
-      await domClick(page, '[data-testid=hint]');
+      await o.press('[data-testid=hint-close]', { timeout: 3000 });
       await sleep(350);
       const b4 = await bubble(page);
       check(b4 && b4.shown, tag + ': the bubble is in view again when the card is closed', b4);
@@ -151,12 +151,12 @@ async function u2(browser, w, h) {
         return { cut: parts.filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent), client: client ? client.textContent : null, want: L.client,
           rows: new Set(parts.map(e => Math.round(e.getBoundingClientRect().top))).size,
           underHud: parts.some(e => { const r = e.getBoundingClientRect(); return hud.some(q => r.right > q.left && r.left < q.right && r.bottom > q.top && r.top < q.bottom); }),
-          titleCut: (e => e.scrollWidth > e.clientWidth + 1)(document.querySelector('.lv-title h1')) };
+          titleCut: (e => e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1)(document.querySelector('.lv-title h1')) };
       }, id);
-      if (m.cut.length || m.underHud || (m.want && (!m.client || m.client.indexOf(m.want) < 0))) bad.push([id, m]);
+      if (m.cut.length || m.titleCut || m.underHud || (m.want && (!m.client || m.client.indexOf(m.want) < 0))) bad.push([id, m]);
       if (m.rows > 1) two.push(id);
     }
-    check(bad.length === 0, tag + ': on all ' + ids.length + ' levels the number and the client are whole and clear of the corner buttons', bad.slice(0, 6));
+    check(bad.length === 0, tag + ': on all ' + ids.length + ' levels the number, title and client are whole and clear of the corner buttons', bad.slice(0, 6));
     const anySide = await dbg(page, () => SPICE.LEVELS.some(l => l.parent && l.client));
     if (anySide && w <= 390) check(two.length > 0, tag + ': a long header takes two rows (the client under the number)', two.length);
     await dbg(page, () => { const l = SPICE.LEVELS.find(l => l.parent && l.client) || SPICE.LEVELS[1]; SPICE.UI.debug.gotoLevel(l.id); });
@@ -167,10 +167,11 @@ async function u2(browser, w, h) {
 }
 
 // ---------------------------------------------------------------- U3
-async function u3(browser, w, h, lang, firstOnly) {
+async function u3(browser, w, h, lang, firstOnly, stageOnly = false) {
   const o = await open(browser, w, h, true, lang), page = o.page, tag = 'U3 ' + o.label;
   try {
-    const ids = await dbg(page, () => SPICE.LEVELS.filter(l => (l.tutorial || []).length).map(l => l.id));
+    const ids = await dbg(page, only => SPICE.LEVELS.filter(l => (!only || SPICE.Stage.is(l)) && (l.tutorial || []).length).map(l => l.id), stageOnly);
+    const stages = await dbg(page, () => SPICE.LEVELS.filter(SPICE.Stage.is).map(l => l.id));
     const volts = await dbg(page, () => SPICE.LEVELS.filter(l => l.mode === 'analog').map(l => l.id));
     // v1.6: three steps of a level in volts need everything under the board: another value (value strip, pencil line), the
     // scan bar, 「运行测试」 while values may still change. There the bubble keeps off that, and may lie on the goal above the board
@@ -191,6 +192,16 @@ async function u3(browser, w, h, lang, firstOnly) {
         steps++;
         const work = volts.includes(id) ? WORK[t.until.split(':')[0]] : null;
         const on = !b || !b.shown ? [] : work ? await covers(work) : b.onChip ? ['the goal'] : [];
+        if (stages.includes(id)) {
+          if (!b || !b.shown) on.push('hidden instruction');
+          else on.push(...await dbg(page, () => {
+            const b = document.querySelector('[data-testid=tutorial]').getBoundingClientRect();
+            return ['.toolbar', '.tut-ring'].filter(s => [...document.querySelectorAll(s)].some(e => {
+              const r = e.getBoundingClientRect();
+              return r.width && r.height && b.left < r.right - 1 && b.right > r.left + 1 && b.top < r.bottom - 1 && b.bottom > r.top + 1;
+            }));
+          }));
+        }
         if (on.length) bad.push(id + ' step ' + (t.index + 1) + ' on ' + on.join(', '));
         if (!shotDone && t.index === 0 && /s1$/.test(id)) { shotDone = true; await shot(page, 'u3-' + id + '-' + w + 'x' + h + (lang ? '-' + lang : '')); }
         if (firstOnly || t.index >= t.total - 1) break;
@@ -207,13 +218,20 @@ async function u3(browser, w, h, lang, firstOnly) {
 async function u4(browser) {
   const o = await open(browser, 1440, 900, false), page = o.page;
   try {
-    const rows = await dbg(page, () => SPICE.LEVELS.map(l => ({ id: l.id, side: l.side || 0, parent: l.parent || null, num: l.num, title: l.title,
-      head: SPICE.toNetlist(l, { comps: [], wires: [] }).header.split('\n') })));
-    const sides = rows.filter(r => r.parent);
+    const rows = await dbg(page, () => SPICE.LEVELS.map(l => {
+      const stage = SPICE.Stage.is(l), text = SPICE.toNetlist(l, stage ? SPICE.Stage.circuitOf(l.solution) : { comps: [], wires: [] });
+      return { id: l.id, side: l.side || 0, parent: l.parent || null, num: l.num, title: l.title, stage, bus: !!l.bus,
+        head: text.header.split('\n'), hasBody: !!text.body.trim() };
+    }));
+    const sides = rows.filter(r => r.parent && !r.bus && !r.stage);
     const pad = n => String(n).padStart(2, '0');
     const wrong = sides.filter(r => { const home = rows.find(x => x.id === r.parent); return r.head[0].indexOf(' ' + pad(home.num) + ' · 支线 ' + r.side + ' · ' + r.title) < 0 || /\d\.\d/.test(r.head[0]); });
     check(wrong.length === 0, 'U4: the netlist of every side level (' + sides.length + ') starts with 「<层级> 0n · 支线 k · <关名>」', wrong.slice(0, 4).map(r => r.head[0]));
-    const mains = rows.filter(r => !r.parent).filter(r => r.head[0].indexOf(' ' + pad(r.num) + ' · ' + r.title) < 0);
+    const work = rows.filter(r => r.stage), buses = rows.filter(r => r.bus && !r.stage);
+    check(work.length === 60 && work.every(r => !r.head[0] && r.hasBody), 'U4: workbenches show their own live source without a circuit heading');
+    check(buses.length === 12 && buses.every(r => r.head[0].includes('A[3:0]') && r.head.some(h =>
+      h.startsWith('.SUBCKT ' + r.id.replace('-', '').toUpperCase() + ' '))), 'U4: bus headers give the bit order and the matching subcircuit');
+    const mains = rows.filter(r => !r.parent && !r.stage && !r.bus).filter(r => r.head[0].indexOf(' ' + pad(r.num) + ' · ' + r.title) < 0);
     check(mains.length === 0, 'U4: a main level\'s first line is as before (「<层级> 0n · <关名>」)', mains.slice(0, 4).map(r => r.head[0]));
     if (sides.length) {
       await goto(page, sides[0].id, false);
@@ -228,7 +246,7 @@ async function u4(browser) {
     await page.waitForSelector('[data-testid=title-foot]');
     const foot = await page.textContent('[data-testid=title-foot]');
     const n = await dbg(page, () => ({ main: SPICE.MAIN_LEVELS.length, side: SPICE.LEVELS.length - SPICE.MAIN_LEVELS.length, v: SPICE.UI.version }));
-    check(n.v === '1.6.0' && /v1\.6(?!\d)/.test(foot), 'V: SPICE.UI.version is 1.6.0 and the title footer says v1.6 (v1.6: the version moved on)', [n.v, foot]);
+    check(n.v === '2.1.0' && /v2\.1(?!\d)/.test(foot), 'V: SPICE.UI.version is 2.1.0 and the title footer says v2.1', [n.v, foot]);
     check(foot.endsWith('主线 ' + n.main + ' 关' + (n.side ? '，支线 ' + n.side + ' 关' : '')) && (n.side || !/支线/.test(foot)), 'V: the footer counts the levels of the build (' + n.main + ' + ' + n.side + ')', foot);
   } catch (e) { check(false, 'U4 / V threw', String(e && e.stack || e)); }
   await o.done();
@@ -413,8 +431,12 @@ async function u7(browser, w, h, touch) {
     section('U2 phone headers');
     await u2(browser, 390, 844);
     await u2(browser, 360, 740);
+    await u2(browser, 375, 553);
+    await u2(browser, 320, 568);
     section('U3 the tutorial bubble and the 目标 chip');
     await u3(browser, 390, 844, '', false);
+    await u3(browser, 390, 664, '', false, true);
+    await u3(browser, 375, 553, '', false, true);
     await u3(browser, 360, 740, '', true);
     await u3(browser, 390, 844, 'xx-pseudo', true);
     section('U4 the netlist\'s first line');

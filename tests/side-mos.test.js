@@ -498,7 +498,8 @@ test('side mos: mos-4s2 hint claims hold', () => {
 });
 
 test('side mos: mos-5s1 hint claims hold', () => {
-  says('mos-5s1', 2, /芯片的两个输入引脚一模一样，哪个开关接哪个引脚都行/);
+  says('mos-5s1', 1, /「CMOS 与非门」里的 4 只管子/);
+  says('mos-5s1', 2, /芯片的两个输入脚可以互换/);
   const swapped = run('mos-5s1', circ([['X1', 'NAND']], ['IN:A.P-X1.B', 'IN:B.P-X1.A', 'X1.Y-OUT:Y.P']));
   assert.equal(swapped.stars, 3, 'H2: A and B swapped on the chip: ★★★');
   // H1: the chip computes what mos-5's 4 transistors do

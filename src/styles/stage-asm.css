@@ -118,3 +118,39 @@
 /* the message of a failed run goes right over the toolbar: the registers of the beat it stopped at stay in sight */
 .canvas-wrap:has(.stage-asm) > .fail-msg { bottom:8px; }
 .canvas-wrap:has(.stage-asm) > .fail-msg.compact { bottom:calc(8px + var(--fail-in, 0px)); }
+
+@media (max-height:760px) {
+.asm:not([data-fit="wide"])[data-mode="edit"] .asm-strip:not(.none) { display:flex; flex-wrap:wrap; align-items:center; gap:5px 4px; padding-left:3px; padding-right:3px; }
+.asm:not([data-fit="wide"])[data-mode="edit"] .asm-strip:not(.none) .asm-part { gap:4px; }
+.asm:not([data-fit="wide"])[data-mode="edit"] .asm-strip:not(.none) .asm-row { display:contents; }
+.asm:not([data-fit="wide"])[data-mode="edit"] .asm-strip:not(.none) :is(.asm-name, .asm-bits:not(.bad)) { display:none; }
+.asm:not([data-fit="wide"])[data-mode="edit"] .asm-strip:not(.none) .asm-seg.edit { order:1; }
+.asm:not([data-fit="wide"])[data-mode="edit"] .asm-strip:not(.none) .asm-part:nth-child(n+2) { order:2; }
+}
+@media (max-width:400px) {
+.asm[data-fit="low"] .asm-strip .asm-seg button { min-width:42px; }
+.asm[data-fit="low"] .asm-modes button { padding:0 10px; white-space:nowrap; }
+.asm[data-fit="low"] .asm-count { display:none; }
+}
+
+.asm-guide .asm-entry { display:grid; grid-template-columns:1fr auto; align-items:baseline; gap:3px 8px; padding:8px 4px; border-bottom:1px solid var(--line); font-size:13px; line-height:1.5; }
+.asm-guide .asm-entry b { color:var(--k); }
+.asm-guide .asm-entry code { font:12px var(--font-mono); color:var(--muted); }
+.asm-guide .asm-entry div { grid-column:1 / -1; }
+
+/* A small upright phone still has room for two lines, the registers and both rows of cards.
+   The board takes the remaining space after the walker and the current instruction. */
+@media (max-height:760px) {
+  .asm[data-fit="tall"][data-mode="run"] { grid-template-rows:auto minmax(0,1fr) auto auto var(--rh); }
+  .asm[data-fit="tall"] .asm-board { height:auto; max-height:none; }
+  .asm[data-fit="tall"] .asm-bar .pg-btn { padding-inline:5px; }
+}
+@media (max-height:600px) {
+  .asm[data-fit="tall"] .asm-top { padding-block:2px; }
+  .asm[data-fit="tall"] .asm-cards { padding-block:4px; gap:4px; }
+  .asm[data-fit="tall"] .asm-card { height:44px; }
+  .asm[data-fit="tall"] .asm-strip { padding-block:4px; }
+  .asm[data-fit="tall"] .asm-bar { padding-block:3px; gap:3px 5px; }
+  .asm[data-fit="tall"] .pg-say { padding-block:3px; }
+  .asm[data-fit="tall"] .asm-seg button { min-width:42px; }
+}

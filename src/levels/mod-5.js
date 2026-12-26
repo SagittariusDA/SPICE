@@ -18,9 +18,9 @@
     mode: 'stage', stage: 'kernel', machine: 'patch',
     inputs: [], outputs: [], palette: [], tests: [],
     jobs: {                                                // one from every tier, 1 to 12
-      sw: { d: 2, need: ['inv'] }, vote: { d: 1 }, count: { d: 1 }, sum: { d: 1, need: ['count'] }, clock: { d: 2 }, clamp: { d: 2, by: 4 },
-      hosp: { d: 2, by: 6, need: ['bank', 'sum', 'clamp'] }, unlock: { d: 2, need: ['inv', 'clock'] }, books: { d: 1, need: ['vote'] },
-      bank: { d: 2, need: ['count'] }, inv: { d: 2, need: ['patch'] }, patch: { d: 2, by: 8, need: ['books'] }
+      sw: { tier: 'mos', d: 2, need: ['inv'] }, vote: { tier: 'gate', d: 1 }, count: { tier: 'adder', d: 1 }, sum: { tier: 'alu', d: 1, need: ['count'] }, clock: { tier: 'seq', d: 2 }, clamp: { tier: 'can', d: 2, by: 4 },
+      hosp: { tier: 'spi', d: 2, by: 6, need: ['bank', 'sum', 'clamp'] }, unlock: { tier: 'cpu', d: 2, need: ['inv', 'clock'] }, books: { tier: 'vhdl', d: 1, need: ['vote'] },
+      bank: { tier: 'fpga', d: 2, need: ['count'] }, inv: { tier: 'mc', d: 2, need: ['patch'] }, patch: { tier: 'mod', d: 2, by: 8, need: ['books'] }
     },
     start: w('sw vote count sum clock clamp hosp unlock books bank inv patch', all),
     solution: w(best),
@@ -33,6 +33,12 @@
       { why: '收得太狠：连送电也不许', fail: 'less', work: w(best, { send: '-' }) }
     ],
     unlocks: null,
+    tutorial: [
+      { text: '名单上十二件活，一层学来一件，现在照层级排着。先运行一次。', target: 'run', until: 'ran' },
+      { text: '哪路空了，就从名单头上找第一件能做的。每到红线，没做完的活从头再来。', target: 'box:lane:1', until: 'next' },
+      { text: '点中一件活，看它在等谁，再用「往前」「往后」挪它。', target: 'job:hosp', until: 'next' },
+      { text: '门牌点一下换一档，不许进、只读、读写。它干活要用的才留。', target: 'right:total', until: 'next' },
+    ],
     hints: [
       '每到整十秒，没做完的活从头再来。10 秒的活得在整十秒开工，5 秒的活要两件凑满一格，别留半格空着。',
       '先做完四件 5 秒的，别的活都在等它们。20 秒前要限压，30 秒前要接急诊，急诊又等着并网。门牌只留供电所干活用得着的。',

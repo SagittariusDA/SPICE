@@ -47,7 +47,7 @@ module.exports = function build(SPICE) {
     const ref = ['IN:BAT.P-R1.1', 'R1.2-OUT:OUT.P', 'R1.2-R2.1', 'R2.2-GND.P'];
     MAIN.push(level({
       id: 'can-1', tier: 'can', num: 1, title: '分压器',
-      goal: '电池 BAT 从 0 升到 9 V，OUT 始终是它的三分之一：9 V 时正好给 3 V 的灯用。',
+      goal: '电池 BAT 从 0 升到 9 V，OUT 始终是它的三分之一：9 V 时正好 3 V。',
       rails: 'gnd', inputs: ['BAT'], outputs: ['OUT'], palette: ['R'],
       sources: { BAT: { dc: 9 } }, analysis: an,
       layout: ioLayout(['BAT'], [300], ['OUT'], [300]),
@@ -171,10 +171,10 @@ module.exports = function build(SPICE) {
     const ref = ['IN:BAT.P-R1.1', 'R1.2-OUT:OUT.P', 'R1.2-D1.K', 'D1.A-GND.P'];
     MAIN.push(level({
       id: 'can-4', tier: 'can', num: 4, title: '稳压管',
-      goal: '电池 BAT 新的时候 9 V，用旧了只剩 6 V。收音机接在 OUT 上，不管电池新旧，都要留在 4.95–5.25 V。',
+      goal: '电池 BAT 新的时候 9 V，用旧了只剩 6 V。调谐板接在 OUT 上，不管电池新旧，都要留在 4.95–5.25 V。',
       rails: 'gnd', inputs: ['BAT'], outputs: ['OUT'], palette: ['R', 'D', 'DZ'],
       sources: { BAT: { dc: 9 } }, analysis: an,
-      loadName: '收音机', loads: [{ type: 'R', id: 'RLOAD', a: 'OUT', b: '0', value: 1000 }], plot: { min: 3, max: 7, also: ['BAT'] },
+      loadName: '调谐板', loads: [{ type: 'R', id: 'RLOAD', a: 'OUT', b: '0', value: 1000 }], plot: { min: 3, max: 7, also: ['BAT'] },
       layout: ioLayout(['BAT'], [300], ['OUT'], [300]),
       values: { R: series(E6, 10, 1e3) }, defaults: { R: 470 },
       tests: curve(an, 'OUT', () => [4.95, 5.25]),
@@ -183,7 +183,7 @@ module.exports = function build(SPICE) {
       wrong: [
         { why: '稳压管直接跨在电池上：没有电阻挡着，等于短路', circuit: circuit(P(150).slice(1), ['IN:BAT.P-OUT:OUT.P', 'OUT:OUT.P-D1.K', 'D1.A-GND.P']) },
         { why: '稳压管放反了：它像普通二极管一样把 OUT 压在 0.7 V', circuit: circuit(P(150), ['IN:BAT.P-R1.1', 'R1.2-OUT:OUT.P', 'R1.2-D1.A', 'D1.K-GND.P']) },
-        { why: '电阻太大：电池新的时候还行，掉到 7 V 就喂不饱收音机', circuit: circuit(P(470), ref) },
+        { why: '电阻太大：电池新的时候还行，掉到 7 V 就喂不饱调谐板', circuit: circuit(P(470), ref) },
         { why: '用两个电阻分压：电池掉多少，OUT 就跟着掉多少', circuit: circuit([comp('R1', 'R', 380, 200, 100), comp('R2', 'R', 600, 410, 150)], ['IN:BAT.P-R1.1', 'R1.2-OUT:OUT.P', 'R1.2-R2.1', 'R2.2-GND.P']) },
         { why: '稳压管串在路上：OUT 总比电池低 5.1 V', circuit: circuit([comp('D1', 'DZ', 400, 220)], ['IN:BAT.P-D1.K', 'D1.A-OUT:OUT.P']) },
       ],
@@ -196,7 +196,7 @@ module.exports = function build(SPICE) {
       hints: [
         '稳压管反着用才稳压：K 接电压高的一头，A 接 GND。电压一超过 5.1 V，它就放电流过去，把多出来的压住。',
         '稳压管不能直接跨在电池上，前面要有个电阻：电池多出来的电压都落在电阻两端。OUT 接在电阻和稳压管相连的地方。',
-        '最难的是电池只剩 6 V 时：电阻两端只有 0.9 V 可用，收音机照样要吃 5 mA。电阻最大能是多少？再大，稳压管就没电可压了。',
+        '最难的是电池只剩 6 V 时：电阻两端只有 0.9 V 可用，调谐板照样要吃 5 mA。电阻最大能是多少？再大，稳压管就没电可压了。',
       ],
       fact: '1934 年，物理学家齐纳研究绝缘体怎样被强电场击穿。后来贝尔实验室用他的名字，给这种反着用的二极管起名叫齐纳二极管。',
     }));
@@ -209,9 +209,9 @@ module.exports = function build(SPICE) {
     const ref = ['IN:BAT.P-R1.1', 'R1.2-D1.K', 'D1.A-GND.P', 'R1.2-Q1.B', 'IN:BAT.P-Q1.C', 'Q1.E-OUT:OUT.P'];
     MAIN.push(level({
       id: 'can-5', tier: 'can', num: 5, title: '小电流管大电流',
-      goal: '收音机放大了音量，电流从 5 mA 涨到 50 mA。电池是 9 V，OUT 要始终留在 4.2–4.7 V。',
+      goal: '收音机放大了音量，放大板的电流从 5 mA 涨到 50 mA。电池是 9 V，OUT 要始终留在 4.2–4.7 V。',
       rails: 'gnd', inputs: ['BAT'], outputs: ['OUT'], palette: ['R', 'D', 'DZ', 'NPN'],
-      sources: { BAT: { dc: 9 }, LOAD: { i: 'OUT', dc: 0 } }, analysis: an, sweepLabel: '负载电流', loadName: '收音机',
+      sources: { BAT: { dc: 9 }, LOAD: { i: 'OUT', dc: 0 } }, analysis: an, sweepLabel: '负载电流', loadName: '放大板',
       loads: [{ type: 'I', id: 'ILOAD', a: 'OUT', b: '0', src: 'LOAD' }, { type: 'D', id: 'DLOAD', a: '0', b: 'OUT' }], plot: { min: 0, max: 6 },
       layout: ioLayout(['BAT'], [300], ['OUT'], [300]),
       values: { R: series(E6, 100, 10e3) }, defaults: { R: 1e3 },
@@ -232,8 +232,8 @@ module.exports = function build(SPICE) {
       leaves: 'the base goes to the 5.1 V point between resistor and zener (then a large resistor)',
       give: [/(B|基极)[^。？]{0,4}接[^。？]{0,10}(稳压管|5\.1|点)/, /(点|稳压管)[^。？]{0,8}接[^。？]{0,6}(B|基极)/],
       hints: [
-        '收音机要 50 mA，靠电阻硬喂太费电。三极管能放大电流：基极 B 进一份，集电极 C 就放过一百份，都从发射极 E 流出去。',
-        '先用电阻和稳压管定出 5.1 V 的一个点。这个点只出得起一点点电流，千万别拿它直接喂收音机。大电流走另一条路：C 接电池，E 接 OUT。',
+        '放大板要 50 mA，靠电阻硬喂太费电。三极管能放大电流：基极 B 进一份，集电极 C 就放过一百份，都从发射极 E 流出去。',
+        '先用电阻和稳压管定出 5.1 V 的一个点。这个点只出得起一点点电流，千万别拿它直接喂放大板。大电流走另一条路：C 接电池，E 接 OUT。',
         '三极管导通时，E 总比 B 低 0.7 V 左右。OUT 要在 4.2–4.7 V，B 该待在几伏？接好以后把电阻往大调：基极只要那一小份。',
       ],
       fact: '1954 年，贝尔实验室的埃伯斯和莫尔用几条公式写出了三极管的脾气。直到今天，SPICE 里参数填得最少的三极管，用的还是它。',
@@ -339,7 +339,7 @@ module.exports = function build(SPICE) {
       goal: '线圈 AC 每 10 µs 在正负 9 V 之间晃一个来回。从第 3 µs 起，OUT 要稳稳留在 7–8.5 V。',
       rails: 'gnd', inputs: ['AC'], outputs: ['OUT'], palette: ['R', 'D', 'C'],
       sources: { AC: { sin: [0, 9, 100e3] } }, analysis: an, plot: { min: -10, max: 10, also: ['AC'] },
-      loadName: '收音机', loads: [{ type: 'R', id: 'RLOAD', a: 'OUT', b: '0', value: 1000 }],
+      loadName: '备份板', loads: [{ type: 'R', id: 'RLOAD', a: 'OUT', b: '0', value: 1000 }],
       layout: ioLayout(['AC'], [300], ['OUT'], [300]),
       values: { R: series(E6, 100, 10e3), C: series(E6, 1e-9, 1e-6) }, defaults: { R: 1e3, C: 10e-9 },
       tests: wave(an, 'OUT', (t) => (t >= 2.9 * u ? [7, 8.5] : null)),
@@ -360,8 +360,8 @@ module.exports = function build(SPICE) {
       give: [/6[78]\s*n/, /\d\s*nF/],
       hints: [
         '线圈一会儿正，一会儿负。先用一只二极管，只放正的那一半过来。可是两个波峰之间没人供电，OUT 又掉到 0。',
-        '波峰过去以后，得有人接着给收音机供电：电容在波峰存下电，低谷时放出来。它要接在二极管后面，跨在 OUT 和 GND 之间。',
-        '电容掉的电压 = 电流 × 时间 ÷ C。收音机吃 8 mA 左右，两个波峰隔 10 µs，OUT 最多只能掉 1.2 V：C 至少要多大？太大也费电。',
+        '波峰过去以后，得有人接着给备份板供电：电容在波峰存下电，低谷时放出来。它要接在二极管后面，跨在 OUT 和 GND 之间。',
+        '电容掉的电压 = 电流 × 时间 ÷ C。备份板吃 8 mA 左右，两个波峰隔 10 µs，OUT 最多只能掉 1.2 V：C 至少要多大？太大也费电。',
       ],
       fact: '1895 年底，波拉克为“整流桥”申请了英国专利：四只“单行道”围成一圈，正负两半都用得上。1896 年他又发明了电解电容。今天的充电器里，两样都还在。',
     }));
@@ -472,7 +472,7 @@ module.exports = function build(SPICE) {
       leaves: "the resistor's other end goes to the first inverter's output (CLK is in phase with the input, that one is not)",
       give: [/电阻[^。？]{0,20}第一只[^。？]{0,8}输出/, /第一只[^。？]{0,8}输出[^。？]{0,12}电阻/],
       hints: [
-        '「停不下来的圈」太快，要慢下来就得等电容充电。两只反相器排成一串：第二只的输出就是 CLK，总和第一只的输入同相。',
+        '「停不下来的圈」加上电阻和接地的电容，要么太快，要么停住。电容刚过 2.5 V，圈一翻又把它放掉。试试把两只反相器排成一串：第二只的输出就是 CLK，总和第一只的输入同相。',
         '电容从 CLK 接回第一只反相器的输入：CLK 一翻，就把输入狠狠推过去一把，于是翻得干脆，不会停在半路。',
         '推过去以后，得有一个电阻把输入慢慢拉回来，等着翻下一次。它的另一头接哪里，才总是往反方向拉？一拍大约是 2.5 × R × C。',
       ],

@@ -134,7 +134,11 @@
         const tok = run = {}, rows = result.rows, last = result.at == null ? rows.length - 1 : result.at; dots = [];
         const list = rows.slice(0, last + 1).map((r, i) => [i / rows.length, () => { cur = i; dots[i] = r.ok ? 'ok' : 'no'; if (ms > 0 && geo) anim(geo.front, [{ clipPath: 'inset(0 0 100% 0)' }, { clipPath: 'inset(0 0 0 0)' }], { duration: Math.max(60, ms / rows.length * 0.8) }); }]);
         list.push([(last + 1) / rows.length, () => {}]);
-        if (await reel(list, ms, () => run === tok, paint, () => api.sound('tick-soft'))) run = null;
+        if (await reel(list, ms, () => run === tok, paint, () => api.sound('tick-soft'))) {
+          run = null;
+          const mark = !result.passed && svg.querySelector('.fault');
+          if (mark) box.scrollTop += mark.getBoundingClientRect().top - box.getBoundingClientRect().top - box.clientHeight / 2;
+        }
       },
       target(what) {
         const [k, a, b] = String(what).split(':');

@@ -3,7 +3,7 @@
   "format": "spice-i18n-source",
   "version": 1,
   "lang": "zh-CN",
-  "part": "8/18",
+  "part": "8/19",
   "strings": {
     "level.gate-2.title#f5741f": { "zh": "与门", "where": "关卡 gate-2「与门」的名字（关卡列表的按钮上，越短越好）", "max": 24 },
     "level.gate-2.client#e0c849": { "zh": "LEG 仓库", "where": "关卡 gate-2「与门」的委托人（任务面板）", "max": 30 },

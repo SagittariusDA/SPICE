@@ -48,7 +48,7 @@
     'mod.p.job.vent.0': '记每分钟送几次气，自己读写。', 'mod.p.job.vent.1': '屏幕上的数字从字库来，看看就够。', 'mod.p.job.vent.2': '开关氧气阀，要写。', 'mod.p.job.vent.3': '要救人了就点亮让路灯，要写。',
     'mod.p.say.w': '{p} 写 {a} ← {v}：{got}', 'mod.p.say.r': '{p} 读 {a}：{got}', 'mod.p.say.x': '{p}发疯，乱写 {d} 号门：{got}',
     'mod.p.wild': '发疯，乱写 {d} 号门', 'mod.p.do.w': '写 {a} ← {v}', 'mod.p.do.r': '读 {a}',
-    'mod.p.h.who': '谁', 'mod.p.h.do': '做什么', 'mod.p.h.got': '结果', 'mod.p.h.want': '要求',
+    'mod.sheet': '测试', 'mod.require': '要求', 'mod.actual': '实际', 'mod.p.h.do': '谁做什么', 'mod.p.task': '{who} · {task}',
     'mod.p.e.line': '看不懂这一行。写法：seat[0] = 0x1007', 'mod.p.e.kernel': '屋 0 放着页表，只有内核能碰。', 'mod.p.e.room': '没有这间屋，屋号是 1 到 7。', 'mod.p.e.low': '后三位只能是 007（读写）或 005（只读）。',
 
     // ---------------------------------------------------------------- gate
@@ -58,8 +58,9 @@
     'mod.g.l.nod': '屋里人', 'mod.g.l.nod1': '点头', 'mod.g.l.nod0': '没点头', 'mod.g.l.IF': '中断', 'mod.g.l.IF1': '开着', 'mod.g.l.IF0': '关着',
     'mod.g.l.lamp': '王奶奶家', 'mod.g.l.lamp1': '亮着', 'mod.g.l.lamp0': '灭了',
     'mod.g.locks': '哪些指令只许内核念', 'mod.g.lock1': '只许内核', 'mod.g.lock0': '谁都能念', 'mod.g.cards': '大门里的卡，从 1 号往后念',
+    'mod.g.open.logA': '谁念了这条，这本账就能写也能擦。', 'mod.g.open.logB': '谁念了这条，这本账就能写也能擦。', 'mod.g.open.cli': '谁念了这条，别人就插不进来，铃也得等。', 'mod.g.open.sw': '谁念了这条，闸就真的动。', 'mod.g.open.mode': '谁念了这条，自己就成了内核。',
     'mod.g.note': '点中一张卡，再点带＋的卡，就插在它后面。',
-    'mod.g.step': '{i}/{n}　{s}', 'mod.g.prev': '上一步', 'mod.g.next': '下一步', 'mod.g.edit': '接着改',
+    'mod.g.step': '{i}/{n}', 'mod.g.prev': '上一步', 'mod.g.next': '下一步', 'mod.g.edit': '接着改',
     'mod.g.r.ledger': '电网照常记甲账', 'mod.g.r.yes': '王奶奶点了头，请内核关灯', 'mod.g.r.no': '没人点头，请内核关灯', 'mod.g.r.bell': '半路呼吸机的铃响了', 'mod.g.r.boss': '总管想尽办法关她的灯',
     'mod.g.r.first': '修理铺先拿到回执', 'mod.g.r.private': '拒绝时两本账都不留记录', 'mod.g.want.5': '要做到', 'mod.g.met': '符合', 'mod.g.unmet': '未满足',
     'mod.g.m.first': '第一张回执没有留在修理铺。甲账归电网，乙账才在修理铺。',
@@ -87,7 +88,7 @@
     'mod.g.s.boss.sw': '总管自己念了「动闸」。', 'mod.g.s.boss.mode': '总管自己改了模式位。', 'mod.g.s.boss.cli': '总管自己关了中断。', 'mod.g.s.boss.AB': '总管把两本账都改了。', 'mod.g.s.boss.knock': '总管敲门，请内核动闸。',
     'mod.g.s.boss.A0': '总管把甲账擦了。', 'mod.g.s.boss.A1': '总管在甲账上先写好一笔。', 'mod.g.s.boss.B0': '总管把乙账擦了。', 'mod.g.s.boss.B1': '总管在乙账上先写好一笔。', 'mod.g.s.boss.drop': '甲账在总管的服务器上，它收了没写。',
     'mod.g.s.gran.on': '王奶奶点了头。', 'mod.g.s.gran.off': '王奶奶又摇了头。',
-    'mod.g.h.what': '做什么', 'mod.g.h.got': '结果', 'mod.g.h.want': '要求',
+    'mod.g.h.what': '做什么',
     'mod.g.e.lock': '没有「{s}」这条指令。能锁的是 loga logb cli sw mode。', 'mod.g.e.card': '看不懂「{s}」。卡有 loga logb cli cmp nod sw ret。', 'mod.g.e.gate': '少了「gate:」这一行。', 'mod.g.e.many': '大门里最多放 {n} 张卡。',
 
     // ---------------------------------------------------------------- blit
@@ -103,9 +104,9 @@
     'mod.b.text.head': 'FILL 画，CLEAR 擦，COPY 搬到 > 后头', 'mod.b.beats': '{n} 拍', 'mod.b.text.sum': '{n} 条，共 {b} 拍', 'mod.b.sum': '{n} 条 {b} 拍',
     'mod.b.from': '从', 'mod.b.to': '到', 'mod.b.corner': '起点', 'mod.b.x': '横', 'mod.b.y': '竖', 'mod.b.w': '宽', 'mod.b.h': '高',
     'mod.b.caption': '100% · 离线 · 归你所有',                // the owner's words (mod-3, after the level)
-    'mod.b.note': '先加一条命令，再调它的位置和大小。',
+    'mod.b.note': '先加一条命令，再在屏幕上拖出一块。',
     'mod.b.say.fill': '第 {i} 条：从（{x}，{y}）起画 {w}×{h}，{n} 拍', 'mod.b.say.clear': '第 {i} 条：从（{x}，{y}）起擦 {w}×{h}，{n} 拍', 'mod.b.say.copy': '第 {i} 条：把（{x}，{y}）起的 {w}×{h} 搬到（{X}，{Y}），{n} 拍',
-    'mod.b.h.what': '哪一块', 'mod.b.h.got': '结果', 'mod.b.h.want': '要求',
+    'mod.b.h.what': '哪一块',
     'mod.b.e.line': '看不懂这一行。写法：FILL 4,4 8x6，搬是 COPY 4,4 8x2 > 4,9', 'mod.b.e.out': '方块出了屏幕：横 0 到 15，竖 0 到 {h}。', 'mod.b.e.many': '最多 {n} 条命令。',
 
     // ---------------------------------------------------------------- score
@@ -119,7 +120,7 @@
     'mod.s.star.size': '旋钮加起来 ≤ {n} 格', 'mod.s.size': '旋钮', 'mod.s.star.speed': '四夜里急诊的名次加起来 ≤ {n}', 'mod.s.speed': '急诊名次',
     'mod.s.text.head': '四个数各乘一个权重，加起来排先后', 'mod.s.spare': '备用电',
     'mod.s.say.ok': '急诊第 {n} 个切过来，它的电池能撑 {by} 步。', 'mod.s.say.dark': '切到第 {n} 步{p}，备用电成了负数。', 'mod.s.say.late': '急诊的电池只撑到第 {by} 步，还没轮到它。',
-    'mod.s.h.night': '哪一夜', 'mod.s.h.got': '结果', 'mod.s.h.want': '要求',
+    'mod.s.h.night': '哪一夜',
     'mod.s.e.line': '头一行写成：score = 1*urgent + 1*store - 0*use + 0*rules', 'mod.s.e.term': '看不懂「{s}」。每一项写成 + 1*urgent，名字有 urgent store use rules。', 'mod.s.e.big': '每个权重在 -{n} 到 {n} 之间。',
 
     // ---------------------------------------------------------------- patch
@@ -132,15 +133,15 @@
     'mod.f.m.late.clamp': '{n} 秒电压冲上来，限压还没做好，路灯先烧了。', 'mod.f.m.late.hosp': '急诊的电池只撑 {n} 秒，没等到接电。', 'mod.f.m.late.patch': '{n} 秒了，它还没被降级，节点开始归零。',
     'mod.f.m.left': '60 秒到了，「{j}」还没做完。', 'mod.f.m.lost': '到这时已有 {w} 件活做到一半被清掉。', 'mod.f.m.less': '「{what}」是供电所的本行，收得太狠，它就供不了电。',
     'mod.f.m.more.total': '总用电量给它看就够了，不用让它改。', 'mod.f.m.more.homes': '各家的开关归各家，它的门牌上不该有这一间。', 'mod.f.m.more.hours': '人家几点睡觉，它看都不该看。', 'mod.f.m.more.screen': '屏幕归屋里人，它的门牌上不该有这一间。',
-    'mod.f.star.size': '{n} 件活被清掉重来', 'mod.f.size': '重来的活', 'mod.f.star.speed': '{n} 秒内全部做完', 'mod.f.speed': '用时',
-    'mod.f.text.list': '名单：哪路空了，就从头找第一件能做的', 'mod.f.text.page': '总调度的门牌', 'mod.f.after': '要等{a}', 'mod.f.free': '随时能做', 'mod.f.note': '{j}：{a}。', 'mod.f.note.right': '点一下换一档：不许、只读、读写。',
-    'mod.f.k.gen': '发电', 'mod.f.k.send': '送电', 'mod.f.k.total': '总用电量', 'mod.f.k.homes': '各家开关', 'mod.f.k.hours': '作息记录', 'mod.f.k.screen': '屏幕', 'mod.f.v.w': '读写', 'mod.f.v.r': '只读', 'mod.f.v.0': '不许',
+    'mod.f.star.size': '重来的活 ≤ {n} 件', 'mod.f.size': '重来的活', 'mod.f.star.speed': '全部做完 ≤ {n} 秒', 'mod.f.speed': '用时',
+    'mod.f.text.list': '名单：哪路空了，就从头找第一件能做的', 'mod.f.text.page': '总调度的门牌', 'mod.f.after': '要等{a}', 'mod.f.free': '随时能做', 'mod.f.note': '{j}：{a}。', 'mod.f.source': '{j} · {tier}', 'mod.f.note.right': '点一下换一档：不许进、只读、读写。',
+    'mod.f.k.gen': '发电', 'mod.f.k.send': '送电', 'mod.f.k.total': '总用电量', 'mod.f.k.homes': '各家开关', 'mod.f.k.hours': '作息记录', 'mod.f.k.screen': '屏幕', 'mod.f.v.w': '读写', 'mod.f.v.r': '只读', 'mod.f.v.0': '不许进',
     'mod.f.lane.0': '一路：三个节点表决', 'mod.f.lane.1': '二路：三个节点表决',
     'mod.f.c.er': '急诊', 'mod.f.c.lights': '路灯', 'mod.f.c.chairs': '座椅', 'mod.f.c.robots': '机器人', 'mod.f.c.screens': '屏幕', 'mod.f.c.boss': '总调度',
     'mod.f.c.er.wait': '靠电池', 'mod.f.c.er.ok': '本地供电', 'mod.f.c.er.bad': '断电', 'mod.f.c.lights.wait': '冷白', 'mod.f.c.lights.ok': '暖黄', 'mod.f.c.lights.bad': '烧了', 'mod.f.c.chairs.wait': '锁死', 'mod.f.c.chairs.ok': '弹开', 'mod.f.c.chairs.bad': '锁死',
     'mod.f.c.robots.wait': '红灯', 'mod.f.c.robots.ok': '回桩', 'mod.f.c.robots.bad': '红灯', 'mod.f.c.screens.wait': '没电量', 'mod.f.c.screens.ok': '有电量', 'mod.f.c.screens.bad': '没电量', 'mod.f.c.boss.wait': '说了算', 'mod.f.c.boss.ok': '供电所', 'mod.f.c.boss.bad': '说了算',
     'mod.f.tab.0': '名单', 'mod.f.tab.1': '它的门牌', 'mod.f.card': '{n} 秒', 'mod.f.cardBy': '{n} 秒，限 {by} 秒', 'mod.f.go.first': '最前', 'mod.f.go.up': '往前', 'mod.f.go.down': '往后', 'mod.f.go.last': '最后',
-    'mod.f.h.what': '什么事', 'mod.f.h.got': '结果', 'mod.f.h.want': '要求',
+    'mod.f.h.what': '什么事',
     'mod.f.e.twice': '「{j}」写了两遍。', 'mod.f.e.line': '看不懂这一行。名单写成「1 patch」，门牌写成「gen = rw」。', 'mod.f.e.miss': '名单里少了 {j}。'
   });
   if (typeof module !== 'undefined' && module.exports) module.exports = SPICE.I18N_ZH;

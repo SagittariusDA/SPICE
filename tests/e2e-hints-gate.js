@@ -5,7 +5,7 @@
 // Plain node script like tests/e2e.js: exits non-zero when any check fails.
 // For every level, on a phone (390×844, touch taps) and on a desktop (1440×900, mouse clicks):
 // open the level through the level select (?unlockall=1&nostory=1&fast=1), reveal every hint, and check that
-//   - the hint card lists clues in order, with any complete reference gated behind the sixth reveal;
+//   - the hint card lists clues in order, with a complete reference gated behind the last reveal;
 //   - the card stays inside its panel, and every hint can be read there: scrolled into view it sits
 //     inside the card and nothing (fail card, tutorial bubble) covers it;
 //   - on the desktop, the open card leaves the middle of lamp Y in view (LAMP_IN_VIEW_DESKTOP levels), and on all
@@ -32,7 +32,7 @@ const { chromium } = require('playwright');
 const ROOT = path.resolve(__dirname, '..');
 const DIST = process.env.SPICE_DIST || path.join(ROOT, 'dist', 'SPICE-MVP.html');
 const PAGE_URL = pathToFileURL(DIST).href + '?fast=1&unlockall=1&nostory=1';
-const SHOTS = path.join(ROOT, 'shots');
+const SHOTS = process.env.SPICE_SHOTS || path.join(ROOT, 'shots');
 const VERBOSE = process.argv.includes('-v');
 // --only=phone|desktop|layout runs one part: the hint cards on a phone, on a desktop, or the all-level layout checks
 // (lamps in view, goal chip, goal rows). The parts can run side by side; the full run is the check.
@@ -56,10 +56,10 @@ const LEVEL_IDS = MAIN_IDS.slice();
 // checks the whole lamp on all 16 levels at 1440×900 and 1024×768, also with the fail panel showing.
 const LAMP_IN_VIEW_DESKTOP = LEVEL_IDS;
 const LAMP_SIZES = [[1440, 900], [1024, 768]];
-// The goal chip shows on the canvas in the split layout (820–1199 px wide) and on portrait phones. v1.6, a level in volts
+// The goal chip sits beside the tabs in split mode (820–1199 px wide) and above the board on portrait phones. In volts
 // (mode 'analog'): in the split layout it stays away while the 任务 panel with the goal stands beside the board; on a phone
 // it may be folded to the rows there is room for, and a press opens it. Its numbers hold on to their units (9\u00a0V).
-const CHIP_SIZES = [[1024, 768, false], [1024, 600, false], [390, 844, true], [360, 740, true]];
+const CHIP_SIZES = [[1024, 768, false], [1024, 600, false], [820, 550, false], [390, 844, true], [390, 664, true], [375, 553, true], [360, 740, true]];
 // The card's li has text-wrap:pretty, but Chromium still leaves two characters alone on a last row. r4-hints worded
 // its new texts so that every last row holds at least three (punctuation not counted) at 390×844 and 1440×900 (the
 // card has the same width there). These older hints, outside r4-hints' items, still end on two: mos-5 hint 2 (路呢？),
@@ -225,7 +225,6 @@ async function playLevel(browser, id, w, h, touchy) {
     await revealAll(page, press, hints.length);
     check((await state(page)).hintsShown === hints.length, tag + ': every hint revealed', (await state(page)).hintsShown);
     check(await visible(page, '[data-testid=hint-answer]') === !side, tag + ': only main levels offer an answer');
-    check(await visible(page, '[data-testid=hint-answer]'), tag + ': full reference on the final reveal');
     const m = await measure(page, hints);
     if (!check(m.open, tag + ': the hint card is open')) return;
     check(m.items.every(x => x.found), tag + ': the card lists every revealed hint', m.text);
@@ -382,7 +381,7 @@ async function goalChipClear(browser, w, h, touchy) {
       if (!r.shown) continue;
       shown++;
       const tag = id + ' ' + w + 'x' + h;
-      check(r.text.indexOf(await dbg(page, id => SPICE.LEVELS.find(l => l.id === id).goal, id)) >= 0, tag + ': the goal chip shows the goal', r.text);
+      check(r.text.indexOf(await dbg(page, id => SPICE.LEVELS.find(l => l.id === id).goal.replace(/\u00a0/g, ' '), id)) >= 0, tag + ': the goal chip shows the goal', r.text);
       check(r.missing.length === 0, tag + ': every switch, lamp and part is on the board', r.missing);
       check(r.covered.length === 0, tag + ': the goal chip covers no switch, lamp or part', r);
     }

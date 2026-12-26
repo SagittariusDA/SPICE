@@ -64,13 +64,16 @@ const PLAY = {
     await g.step('run');
   },
   async 'fpga-2'(g) {
-    await g.step('slice:1'); await g.shot('1-guide'); await g.next(); await g.step('pic:night'); await g.next(); await g.step('counter'); await g.next();
+    await g.step('strip'); await g.shot('1-guide'); await g.next(); await g.step('pic:day'); await g.next();
+    await g.step('pins'); await g.tap('.fb-tab', 1); await g.tap('.fb-col .hd', 6);
+    await g.tap('.fb-pick.q0'); await g.shot('1-pins'); await g.tap('.fb-src:text-is("不接")');
+    await g.step('counter'); await g.next();
     await g.run(/./); await g.shot('2-fail');
     const col = (k) => g.tap('.fb-col', k), bit = (i) => g.tap('.fb-bit', i), from = async (pick, name) => { await g.tap(pick); await g.shot('3-picker'); await g.tap('.fb-src:text-is("' + name + '")'); };
     await g.tap('.fb-tab', 0); await col(2); await bit(3); await col(4); for (const i of [0, 1, 2, 3]) await bit(i); await col(5); await bit(2); await bit(3);
     await g.tap('.fb-tab', 1); await col(3); await from('.fb-pick.p0', 'RX'); await col(4); await from('.fb-pick.p0', 'MOVE');
     await g.run(/./); await g.shot('4-fail');
-    await col(6); await from('.fb-pick.q0', '不接'); await from('.fb-pick.q1', 'K4'); await g.shot('5-done');
+    await col(6); await from('.fb-pick.q1', 'K4'); await g.shot('5-done');
   },
   async 'fpga-3'(g) {
     const cell = (k, b) => g.tap('.st-cell.g' + k, b);
@@ -81,7 +84,7 @@ const PLAY = {
   },
   async 'fpga-4'(g) {
     const cell = (b, beat) => g.tap('.st-put', beat * 6 + b), brush = (w) => g.tap('.st-w', w - 1);
-    await g.step('brush'); await g.shot('1-guide'); await cell(0, 1); await g.step('board:P1'); await g.next(); await g.step('buffer'); await g.next();
+    await g.step('brush'); await g.shot('1-guide'); await cell(0, 1); await g.step('board:P1'); await g.next(); await g.step('buffer'); await g.next(); await g.step('cell:5:1'); await g.next();
     for (const [b, t] of [[0, 2], [1, 3], [2, 2], [2, 3], [3, 5], [4, 4], [4, 5], [5, 3]]) await cell(b, t);
     await g.run(/./); await g.shot('2-fail');
     await brush(3); await cell(1, 0); await brush(1); await cell(2, 6); await cell(5, 1); await cell(5, 2); await brush(2); await cell(3, 6);
@@ -99,13 +102,22 @@ function look(touch) {
     const size = parseFloat(getComputedStyle(e).fontSize); if (size < 12) said.push('letters of ' + size + ' px: ' + e.textContent);
     if (e.tagName !== 'S' && e.clientWidth && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline') said.push('cut off: ' + e.tagName + ' ' + e.className + ' ' + e.textContent);
   }
-  if (host.firstElementChild.scrollHeight > host.clientHeight + 1) said.push('the stage has to be scrolled: ' + host.firstElementChild.scrollHeight + ' > ' + host.clientHeight);
+  // A short timetable scrolls vertically. Its editing tools must still be in view.
+  for (const n of host.querySelectorAll('.fb-strip, .fb-lines:not([hidden]), .st-brush')) {
+    const r = n.getBoundingClientRect();
+    if (r.height && (r.top < seen.top - 1 || r.bottom > seen.bottom + 1)) said.push('editor outside the stage: ' + n.className);
+  }
+  const lines = [...host.querySelectorAll('.fb-line')].map(b => b.getBoundingClientRect());
+  for (let i = 0; i < lines.length; ++i) for (const b of lines.slice(i + 1)) {
+    const a = lines[i];
+    if (a.right > b.left && b.right > a.left && a.top < b.bottom && b.top < a.bottom) said.push('overlap: two wire buttons');
+  }
   return [...new Set(said)].slice(0, 6);
 }
 
 (async () => {
   const browser = await chromium.launch();
-  for (const [name, opt] of [['desktop', { viewport: { width: 1440, height: 900 } }], ['phone', { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }]]) {
+  for (const [name, opt] of Object.entries(require('./fixtures/stage-sizes.js').views)) {
     const ctx = await browser.newContext(opt), page = await ctx.newPage(), touch = !!opt.hasTouch;
     page.setDefaultTimeout(6000);
     const errs = []; page.on('pageerror', (e) => errs.push(String(e))); page.on('console', (m) => { if (/error|warning/.test(m.type())) errs.push(m.text()); });
@@ -123,7 +135,8 @@ function look(touch) {
         const said = await page.evaluate(look, touch); check(!said.length, at + ': ' + said.join(' | '));
         await PLAY[id](g);
         const more = await page.evaluate(look, touch); check(!more.length, at + ', filled in: ' + more.join(' | '));
-        await press(byId('run')); await byId('result-pass').waitFor(); await g.shot('9-result');
+        const start = Date.now();
+        await press(byId('run')); await byId('result-pass').waitFor(); check(Date.now() - start <= 2000, at + ': verdict within two seconds'); await g.shot('9-result');
         const done = await page.evaluate((x) => SPICE.UI.debug.state().save.done[x], id); check(done && done.stars === 3, at + ': three stars, not ' + JSON.stringify(done));
         check(await page.locator('.res-tbl tbody tr').count() === 2, at + ': two numbers on the card');
       } catch (e) { check(false, at + ': ' + String(e).slice(0, 300)); await g.shot('0-stuck'); }

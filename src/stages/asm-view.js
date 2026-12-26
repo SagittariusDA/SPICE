@@ -55,7 +55,7 @@
         return;
       }
       aim = false; note = ''; sel = sel === k ? null : k;
-      api.sound('click'); render();
+      api.sound('click'); render(); show(sel);
     }
     /** o: { d } who takes, { s } who speaks, { n } the number or the line */
     function change(o, merge) {
@@ -158,11 +158,14 @@
     /** A line of the list into sight. */
     function show(k) {
       const e = list.querySelector('[data-line="' + k + '"]'); if (!e || !scroll.clientHeight) return;
-      const top = e.offsetTop, end = top + e.offsetHeight; if (top < scroll.scrollTop + 4) scroll.scrollTop = Math.max(0, top - e.offsetHeight); else if (end > scroll.scrollTop + scroll.clientHeight - 4) scroll.scrollTop = end - scroll.clientHeight + e.offsetHeight;
+      const top = e.offsetTop, end = top + e.offsetHeight;
+      const pad = Math.min(e.offsetHeight, Math.max(0, (scroll.clientHeight - e.offsetHeight) / 2));
+      if (top < scroll.scrollTop + 4) scroll.scrollTop = Math.max(0, top - pad);
+      else if (end > scroll.scrollTop + scroll.clientHeight - 4) scroll.scrollTop = end - scroll.clientHeight + pad;
     }
     function layout() {
       const { w, h } = api.size();
-      if (w && h) fit = w >= 600 && h >= 440 ? 'wide' : h < 400 && w > h ? 'low' : 'tall';
+      if (w && h) fit = w >= 600 && h >= 440 ? 'wide' : h < 400 && w >= 540 ? 'low' : 'tall';
       root0.dataset.fit = fit; root0.dataset.mode = mode;
       tabs.edit.setAttribute('aria-pressed', String(mode === 'edit')); tabs.run.setAttribute('aria-pressed', String(mode === 'run'));
       if (ed && view.offsetWidth) { ed.resize(); ed.fit(); }
@@ -232,21 +235,31 @@
         }
         if (X.sheet) X.sheet();
       },
+      // A jump card and its destination are two taps in one guide step. Follow the
+      // second tap, so a short display keeps the destination clear of the bubble.
+      guideTarget(step) {
+        if (aim && Number.isInteger(step.jumpTo) && sel !== null && rom[sel] && step.target === 'card:' + I.split(rom[sel]).name)
+          return 'line:' + step.jumpTo;
+        return step.target;
+      },
       /** The guide points at a part of the machine, a card, a line, or 走一拍. On a phone the half where it stands comes up first. */
       target(name) {
         const fresh = name !== lastTarget; lastTarget = name;
         const want = /^comp:|^step$/.test(name) ? 'run' : 'edit';
         if (fresh && fit !== 'wide' && mode !== want) { mode = want; layout(); }
         if (/^comp:/.test(name)) { const r = ed && view.offsetWidth ? ed.getScreenRect(name) : null; return r || (tabs.run.offsetWidth ? tabs.run : null); }
+        if (name === 'operands') return strip.offsetWidth ? strip : tabs.edit;
         if (name === 'step') return W.stepButton.offsetWidth ? W.stepButton : tabs.run;
         const m = /^(card|line):(.+)$/.exec(name), e = m && root0.querySelector('[data-testid="asm-' + m[1] + '-' + m[2] + '"]');
+        if (fresh && e && m[1] === 'line') show(+m[2]);
         return e && e.offsetWidth ? e : tabs.edit.offsetWidth ? tabs.edit : e || null;
       },
       /** What the guide's bubble keeps off besides its target (and a toast: { toast: true }); the words of UA.guideRoom. */
       guideRoom(step) {
         const wide = fit === 'wide', bar = W.buttons.parentNode, runs = step.target === 'step' || (!wide && mode === 'run' && !step.toast);
         if (step.toast) return { ban: wide ? [strip, bar] : mode === 'run' ? [bar] : [strip, cards] };
-        return runs ? { ban: [bar], soft: [[view, 1], [W.say, 1], [wide ? list : scroll, 0.3], [strip, 0.2]], goal: 0.3, side: 0.3, own: 1 }
+        if (aim && /^line:/.test(step.target)) return { ban: [scroll], soft: [[strip, 1]], goal: 2, side: 0.3, own: 1 };
+        return runs ? { ban: step.until === 'next' ? [] : [bar], soft: [[bar, 2], [view, 1], [W.say, 1], [wide ? list : scroll, 0.3], [strip, 0.2]], goal: 0.3, side: 0.3, own: 1 }
           : { ban: wide ? [strip] : [strip, cards], soft: [[wide ? list : scroll, 1], [cards, 1], [bar, 0.5], [view, 0.15]], goal: 0.3, side: 0.3, own: 1 };
       },
       resize: layout,
@@ -262,7 +275,16 @@
   function sheet(host, level, api) {
     const X = both.get(api), W = X.W;
     const T = tapes(level, { pick: (x) => { api.sound('click'); X.result = null; X.redraw(); W.choose(x); } }), R = trace({ z: true, back: (k) => { api.sound('tick-soft'); X.redraw(); W.to(k); } });
-    host.append(T.node, R.node);
+    const t = api.t;
+    const guide = el('div', { class: 'pg-sec asm-guide', testid: 'asm-guide' },
+      el('div', { class: 'sec-h' }, el('span', { class: 'pad amber' }), t('ui.prog.palette')),
+      level.palette.map((name) => {
+        const f = I.BY_NAME.get(name), code = (n) => n.toString(2).padStart(4, '0');
+        return el('div', { class: 'asm-entry ' + KIND[name] },
+          el('b', null, name, ' · ', t('asm.' + name)), el('code', null, code(f.code) + (f.args.includes('x') ? ' / ' + code(f.code | 8) : '')),
+          el('div', null, t('asm.' + name + '.desc')));
+      }));
+    host.append(T.node, R.node, guide);
     X.sheet = () => {
       const r = X.result, on = level.tapes.indexOf(W.tape), extra = r && r.rows.find((x) => x && x.extra), row = (i) => (r ? r.rows[i] : null);
       T.update({ on: on >= 0 ? on : extra ? level.tapes.length : 0, extra, got: level.tapes.concat(extra || []).map((x, i) => (row(i) ? row(i).outs : i === on && W.session ? W.session.outs(W.k) : undefined)), marks: level.tapes.concat(extra || []).map((x, i) => (row(i) && row(i).seen ? row(i).ok : undefined)) });

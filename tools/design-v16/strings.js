@@ -1,6 +1,6 @@
 /* Design v1.6/v1.7: every new interface string of docs/DESIGN-v16-analog.md, by its key for src/i18n/zh-CN.js, final
  * Chinese. analog.js and paper.js speak through this table and, where the game has the words already, through SPICE.I18N;
- * check.js fails when a key they use is missing, when a new key is in the game already, or when a text reads badly.
+ * check.js fails when a key they use is missing, when a design key and the live text differ, or when a text reads badly.
  * Part names and descriptions: PARTS in analog.js. The keys marked v1.7 are not needed before tier 7. */
 'use strict';
 module.exports = {
@@ -93,7 +93,7 @@ module.exports = {
   'ui.run.outOfBand': '{n} 行没进带子',
   'ui.run.measureFailed': '量出来的数不对',                                              // v1.7
   'ui.result.power': '平均功率',
-  'ui.result.ruleAnalog': '★★ 零件数不超过标准；★★★ 平均功率也不超过标准。',
+  'ui.result.ruleAnalog': '通过测试得一星。零件数和平均功率各算一星，哪项达标就加哪颗。',
 
   // ---------------------------------------------------------------- board, netlist panel, endings
   'editor.floating': '悬空',
@@ -103,21 +103,20 @@ module.exports = {
   'ui.net.copyFailed': '没能复制。请选中网表里的文字，再手动复制。',
 
   'ui.listing.title': '作业结束',                                                        // v1.7: the last page after SPICE
-  'ui.listing.line': '{title}  {power}',
   'ui.listing.skip': '点一下跳过',
 
   // ---------------------------------------------------------------- 说明
   'manual.analog': '电压关',
-  'manual.analog.1': 'CANCER 和 SPICE 两个层级，线上是真实的电压。真值表换成了一张打印纸，越往下，电源的电压（或者时间）走得越远。绿带是目标，铅笔线是你现在的电路。',
-  'manual.analog.2': '点一下带数值的零件，画布下面会出现它的档位：拖滑块，或者按 − 和 ＋。铅笔线马上跟着变。',
-  'manual.analog.3': '拖动扫描条，板子就停在纸上的那一行：导线越亮，电压越高；光点是电流，走得越快，电流越大。',
-  'manual.analog.4': '点「运行测试」，打印机把每一行印出来：* 在带子里，X 在带子外。',
-  'manual.colors.5': '电压关里，导线的颜色就是它的电压：0 V 是暗的，越高越亮，负电压是品红色',
-  'manual.stars.2': '★★ 晶体管关和电压关：零件不比标准答案多；门电路和其他层级的关：成本（NAND 当量）不比标准答案高',
-  'manual.stars.3': '★★★ 晶体管关：漏电的测试行也不比标准答案多（电阻一头接 1、一头接 0 就算漏电）；电压关：平均功率也不比标准答案大；门电路和其他层级的关：延迟也不比标准答案长',
+  'manual.analog.1': '到了 CANCER 和 SPICE，导线上显示的是电压，真值表也换成了打印纸。沿纸往下看，电源电压逐渐升高，或是时间往后走。绿带是目标范围，铅笔线是你的电路算出的结果。',
+  'manual.analog.2': '点选带数值的零件，用滑块或 − 和 ＋ 调档位。边调边看，铅笔线会跟着变。',
+  'manual.analog.3': '拖动扫描条，让画布停在你想看的那一行。导线越亮，正电压越高。光点跑得越快，电流越大。',
+  'manual.analog.4': '按「运行测试」逐行打印。* 表示落在绿带里，X 表示超出范围。',
+  'manual.colors.5': '琥珀色导线上出现「?」，说明信号还不确定。会记事的电路刚上电时就可能这样。',
+  'manual.stars.2': '比如门电路关看成本（NAND 当量）和延迟。只要延迟达标，就算成本超了，通关也有两星。反过来也一样。两项都达标就是三星。',
+  'manual.stars.3': '晶体管关看零件数和漏电行数。电阻两头分别接 1 和 0 就算漏电。电压关看零件数和平均功率。其他关卡看任务里标星的两项要求。',
   'manual.spice.analog': '电压关',
   'manual.spice.analog.1': '数值后面的字母是倍数：k 是一千，meg 是一百万，m 是千分之一，u、n、p 再依次小一千倍。',
-  'manual.spice.analog.2': '开头和结尾也是真的 SPICE：.DC 是一条曲线，.TRAN 是一段时间，.MODEL 是零件的脾气。',
+  'manual.spice.analog.2': '网表开头和结尾也是 SPICE 语句。.DC 扫描直流工作点，.TRAN 计算电路随时间的变化，.MODEL 给出零件的模型参数。',
   'manual.spice.c.cap': '电容：两端节点 + 容量',
   'manual.spice.c.diode': '二极管：正极 负极 型号',
   'manual.spice.c.bjt': '三极管：C B E 型号',

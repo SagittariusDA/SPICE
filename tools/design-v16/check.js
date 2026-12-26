@@ -522,14 +522,13 @@ console.log('\nPart cards');
   const fs = require('fs'), S = A.S, src = ['analog.js', 'paper.js'].map((f) => fs.readFileSync(require('path').join(__dirname, f), 'utf8')).join('\n'), I = SPICE.I18N;
   const used = new Set([...src.matchAll(/'((?:sim|run|net|netlist|logic|ui|list)\.[A-Za-z0-9.]+)'/g)].map((m) => m[1]));
   for (const k of used) ok(S[k] != null || I.has(k) || Object.keys(S).concat(Object.keys(SPICE.I18N_ZH)).some((x) => x.startsWith(k)), 'no text for the key ' + k);   // (or for what begins with it: 'net.err.res' + 'Nodes')
-  const replaced = ['manual.stars.2', 'manual.stars.3'];
   for (const [k, v] of Object.entries(S)) {
-    ok(I.has(k) === replaced.includes(k), k + (I.has(k) ? ' is in the game already' : ' does not replace anything'));
+    ok(I.has(k) && SPICE.I18N_ZH[k] === v, k + ' differs from the released UI');
     ok(typeof v === 'string' && v && !/["\u200b]|\.\.\.|[，。：；]\s|\s[，。：；]/.test(v), k + ' reads badly: ' + v);
     ok(!/[\u{1F300}-\u{1FAFF}]/u.test(v), k + ' has a picture character');
     ok((v.match(/\{/g) || []).length === (v.match(/\{[A-Za-z]+\}/g) || []).length, k + ': a broken placeholder');
   }
-  console.log('\nNew strings (strings.js): ' + Object.keys(S).length + ' keys, ' + [...used].filter((k) => S[k] == null && I.has(k)).length + ' of the game’s own used again');
+  console.log('\nChecked strings (strings.js): ' + Object.keys(S).length + ' keys, ' + [...used].filter((k) => S[k] == null && I.has(k)).length + ' of the game’s own used again');
 }
 
 /* ---------------------------------------------------------------- the design document quotes this data, word for word */

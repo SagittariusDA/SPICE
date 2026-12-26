@@ -27,22 +27,25 @@
 .pg-rom-l.open b { color:var(--amber); }
 .pg-rom-l.now, .pg-pl.now { background:rgba(57,230,255,.15); box-shadow:inset 3px 0 0 var(--cyan); }
 .pg-rom-l.open.now { box-shadow:inset 3px 0 0 var(--cyan), inset 0 0 0 1px rgba(255,182,39,.75); }
-.pg-pl { display:grid; grid-template-columns:20px 84px 1fr; align-items:center; gap:8px; height:22px; padding:0 8px 0 4px; font:12.5px/1 var(--font-mono); border-bottom:1px solid rgba(34,48,90,.55); }
+.pg-pl { display:grid; grid-template-columns:20px 34px 78px 1fr; align-items:center; gap:8px; height:22px; padding:0 8px 0 4px; font:12.5px/1 var(--font-mono); border-bottom:1px solid rgba(34,48,90,.55); }
+.pg-pl .code { color:var(--muted); }
 .pg-pl b { font-weight:600; white-space:nowrap; padding-left:7px; border-left:3px solid var(--k, #44507a); }
 .pg-pl .note { font:12px/1.2 var(--font-ui); color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .mv { --k:var(--good); } .op { --k:var(--cyan); } .io { --k:var(--amber); } .go { --k:var(--magenta); } .no { --k:#44507a; }
 
-/* ---------- twelve switches (cpu-2): one row of three groups; on a narrow screen three rows ---------- */
+/* ---------- twelve switches (cpu-2): one row of three groups, the switches as narrow as the column asks for; on a narrow screen three rows ---------- */
 .pg-mid { position:relative; display:flex; flex-direction:column; flex:1; min-width:0; min-height:0; }
-.pg-switches { flex:none; display:flex; align-items:flex-start; gap:8px 16px; padding:9px 12px 8px; border-top:1px solid var(--line); background:rgba(9,17,37,.6); }
-.pg-switches .cap { flex:1 1 90px; min-width:86px; display:flex; flex-direction:column; gap:5px; font-size:12.5px; line-height:1.4; color:var(--muted); }
+.pg-switches { flex:none; display:grid; grid-template-columns:minmax(132px,1fr) repeat(3,auto); align-items:start; gap:8px 12px; padding:9px 12px 8px; border-top:1px solid var(--line); background:rgba(9,17,37,.6); }
+.pg-switches .cap { min-width:0; display:flex; flex-direction:column; gap:5px; font-size:12.5px; line-height:1.4; color:var(--muted); }
 .pg-switches .cap strong { color:var(--amber); font-weight:600; font-size:13px; }
 .pg-switches .cap b { color:#fff; font:600 13px/1.4 var(--font-mono); }
+.pg-switches .cap .wants { color:var(--amber); }
+.pg-switches .cap .wants[hidden], .pg-fold { display:none; }
 .pg-switches .grp { flex:none; display:grid; grid-template-columns:auto 1fr; gap:4px 8px; font-size:12px; line-height:18px; }
-.pg-switches .four { grid-column:1 / -1; grid-row:1; display:flex; gap:4px; }
+.pg-switches .four { grid-column:1 / -1; grid-row:1; display:grid; grid-template-columns:repeat(4,minmax(30px,44px)); gap:4px; }
 .pg-switches .grp .n { color:var(--muted); white-space:nowrap; }
 .pg-switches .grp em { font-style:normal; white-space:nowrap; color:var(--text); }
-.pg-bit { width:44px; height:42px; display:grid; place-items:center; border:1px solid var(--line-2); border-radius:6px; background:#0b1430; font:800 17px/1 var(--font-mono); color:#8494bf; }
+.pg-bit { min-width:0; height:42px; padding:0; display:grid; place-items:center; border:1px solid var(--line-2); border-radius:6px; background:#0b1430; font:800 17px/1 var(--font-mono); color:#8494bf; }
 .pg-bit.on { border-color:var(--cyan); background:rgba(57,230,255,.2); color:#fff; box-shadow:0 0 10px rgba(57,230,255,.28); }
 @media (hover:hover) { .pg-bit:hover { border-color:var(--cyan); } }
 
@@ -118,8 +121,8 @@
   .pg-say { padding:6px 10px; font-size:13px; }
 }
 @media (max-width:640px) {
-  .pg-switches { flex-direction:column; gap:4px; padding:6px 10px 7px; }
-  .pg-switches .cap { flex:none; flex-direction:row; gap:10px; align-items:center; min-height:22px; }
+  .pg-switches { display:flex; flex-direction:column; align-items:flex-start; gap:4px; padding:6px 10px 7px; }
+  .pg-switches .cap { flex:none; flex-direction:row; gap:2px 10px; flex-wrap:wrap; align-items:center; min-height:22px; }
   .pg-switches .grp { display:flex; align-items:center; gap:6px; width:100%; }
   .pg-switches .grp .n { order:-1; width:70px; flex:none; font-size:13px; }
   .pg-switches .grp em { font-size:12.5px; margin-left:4px; }
@@ -130,14 +133,26 @@
   .pg-regs { order:0; }
   .pg-tape { order:2; }
 }
+@media (max-width:374px) { .pg-switches .four { grid-template-columns:repeat(4,40px); } }
+/* held upright the board needs the room: the switches fold to their caption, which is the button (ui-program.js fold()) */
+@media (max-width:640px) and (orientation:portrait) {
+  .pg-switches { padding:0 10px 7px; }
+  .pg-switches .cap { position:relative; align-self:stretch; box-sizing:border-box; min-height:44px; padding-right:30px; }
+  .pg-switches .pg-fold { position:absolute; inset:0 -10px; display:flex; align-items:center; justify-content:flex-end; padding:0 12px; border:0; background:none; color:var(--cyan); cursor:pointer; -webkit-tap-highlight-color:transparent; touch-action:manipulation; }
+  .pg-switches .pg-fold svg { transition:transform .15s; transform:rotate(180deg); }
+  .pg-switches.shut { padding-bottom:0; }
+  .pg-switches.shut .grp { display:none; }
+  .pg-switches.shut .pg-fold svg { transform:none; }
+}
 /* a phone on its side: the board keeps the height, the bar is one row */
 @media (max-height:500px) and (orientation:landscape) {
   .pg-mid { flex-direction:row; }
   .pg-switches, .pg-foot { width:252px; border-top:0; border-left:1px solid var(--line); overflow-y:auto; }
-  .pg-switches { flex-direction:column; gap:5px; padding:6px 8px; }
+  .pg-switches { display:flex; flex-direction:column; align-items:flex-start; gap:5px; padding:6px 8px; }
   .pg-switches .cap { flex:none; gap:2px; }
   .pg-switches .grp { display:grid; }
-  .pg-bit { width:50px; height:40px; }
+  .pg-switches .four { grid-template-columns:repeat(4,50px); }
+  .pg-bit { height:40px; }
   .pg-bar { flex-wrap:wrap; padding:6px 8px; }
   .pg-btn span { font-size:13px; }
   .pg-foot .pg-buttons { flex:1 1 100%; gap:6px; }

@@ -314,8 +314,8 @@ module.exports = function build(SPICE) {
     out.stars = out.passed ? starsFor(lv, out.metrics) : 0;
     return out;
   }
-  /** ★ passes, ★★ parts ≤ par, ★★★ also average power ≤ par */
-  function starsFor(lv, m) { return m.parts > lv.par.parts ? 1 : m.power > lv.par.power * (1 + 1e-9) ? 2 : 3; }
+  /** A pass plus one star each for part count and average power within par. */
+  function starsFor(lv, m) { return 1 + Number(m.parts <= lv.par.parts) + Number(m.power <= lv.par.power * (1 + 1e-9)); }
   /** the part with the largest current, when that is more than BURN: a short in all but name */
   function burntOf(net, cur) { let id = null, most = BURN; cur.forEach((i, k) => { const a = Math.max(...i.map(Math.abs)); if (a > most) { most = a; id = net.el[k].id.split('.')[0]; } }); return id; }
 

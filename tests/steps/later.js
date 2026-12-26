@@ -15,7 +15,7 @@ module.exports.STEPS = {
   'vhdl-3': { step: 'time the outage and jitter', give: [/断网.{0,2}(?:六|6)\s*拍.{0,4}抖/] },
   'vhdl-4': { step: 'take the light before the register', give: [/灯.{0,3}接在?寄存器前(?:头|面)(?!还是)/] },
   'fpga-1': { step: 'get the late selector C close to the output', give: [/C\s*[,，和与跟]\s*A\s*(?:对调|互换)|C\s*接(?:到|在)?(?:第?一层|最靠近\s*Y)|CBAD/] },
-  'fpga-2': { step: 'reuse the unused input case in K2', give: [/K2\s*(?:=|改成|换成|填)\s*(?:0110|异或|XOR)/] },
+  'fpga-2': { step: 'store K4 and K5 of the day the other way round, so that the night only changes wires', give: [/K4.{0,2}(?:和|跟|与|、).{0,2}K5.{0,8}反|K4\s*(?:=|改成|换成|填|存成)\s*(?:1000|或非|NOR)|K5\s*(?:=|改成|换成|填|存成)\s*(?:0010|DARK\s*且\s*非)/] },
   'fpga-3': { step: 'choose the final channel delay', give: [/G3.{0,5}延迟\s*(?:2|两)\s*档/] },
   'fpga-4': { step: 'place the first pulse on B2', give: [/第\s*0\s*拍.{0,8}(?:给|选|用)\s*B2|B2.{0,6}第\s*0\s*拍.{0,3}3/] },
   'mc-1': { step: 'interleave the two instruction streams', give: [/两块板.{0,6}(?:穿插|交替)(?:着|执行|排)|0[,， ]4[,， ]1[,， ]5[,， ]2[,， ]6/] },

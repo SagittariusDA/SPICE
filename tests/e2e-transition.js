@@ -36,6 +36,13 @@ function watch(page, label) {
   return problems;
 }
 const T = '[data-testid="transition"]';
+// A newly earned part can first be used much later, e.g. RAM2 during a practice level.
+const STORED = [
+  ['gate-3', 'gate-4', 'OR'], ['alu-3', 'alu-4', 'CMP4'], ['alu-7', 'seq-1', 'ALU4'],
+  ['seq-5', 'seq-6', 'CNT4'], ['seq-6', 'seq-7', 'RAM2'], ['seq-7', 'can-1', 'ACC'],
+  ['can-6', 'spi-1', 'INV'], ['spi-4', 'spi-5', 'POR'], ['spi-5', 'cpu-1', 'CLKGEN'],
+  ['cpu-1', 'cpu-2', 'DEC'], ['cpu-2', 'cpu-3', 'PC'], ['cpu-3', 'cpu-4', 'RF'], ['cpu-4', 'cpu-5', 'CTL'],
+];
 const has = (page, sel) => page.evaluate(s => !!document.querySelector(s), sel);
 const state = page => page.evaluate(() => SPICE.UI.debug.state());
 async function waitFor(page, fn, arg, timeout) {
@@ -54,7 +61,8 @@ async function solve(page, id) {
   await page.evaluate(async lv => {
     const D = SPICE.UI.debug;
     D.gotoLevel(lv);
-    D.setCircuit(SPICE.LEVELS.find(l => l.id === lv).solution);
+    const level = SPICE.LEVELS.find(l => l.id === lv);
+    D.setCircuit(SPICE.Stage.is(level) ? SPICE.Stage.circuitOf(level.solution) : level.solution);
     await D.run();
   }, id);
   return waitFor(page, () => !!document.querySelector('[data-testid="result-pass"]'));
@@ -188,7 +196,7 @@ async function open(browser, query, ctxOpts) {
     check(await waitFor(page, s => !document.querySelector(s), T, 2000), 'and fades away within 2 s');
     const last = await page.evaluate(() => SPICE.MAIN_LEVELS[SPICE.MAIN_LEVELS.length - 1].id);
     const n = await seen(page);
-    await solve(page, last);
+    check(await solve(page, last), 'the final workbench reaches its result card');
     await clickNext(page);
     await sleep(500);
     check(await seen(page) === n, 'the last level (' + last + '): no transition');
@@ -364,7 +372,7 @@ async function open(browser, query, ctxOpts) {
   section('the 「已入库」 badge keeps clear of the next level\'s 目标 chip');
   for (const [name, ctxOpts] of [['desktop 1440×900', {}], ['phone 390×844', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }], ['phone 844×390', { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }], ['small phone 360×640', { viewport: { width: 360, height: 640 }, hasTouch: true, isMobile: true }]]) {
     const { ctx, page, problems } = await open(browser, '?unlockall=1&nostory=1', ctxOpts);
-    for (const [from, to, part] of [['gate-3', 'gate-4', 'OR'], ['alu-3', 'alu-4', 'CMP4'], ['alu-7', 'seq-1', 'ALU4'], ['seq-5', 'seq-6', 'CNT4'], ['seq-6', 'seq-7', 'RAM2'], ['seq-7', 'can-1', 'ACC']]) {
+    for (const [from, to, part] of STORED) {
       const okSolve = await solve(page, from);
       await clickNext(page);
       const up = await waitFor(page, s => !!document.querySelector(s), B, 1500);
@@ -377,10 +385,10 @@ async function open(browser, query, ctxOpts) {
           rect: [r.left, r.top, r.right, r.bottom].map(Math.round), goalRect: [q.left, q.top, q.right, q.bottom].map(Math.round),
           inView: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight,
           onGoal: shown && r.left < q.right && r.right > q.left && r.top < q.bottom && r.bottom > q.top,
-          onButton: [...document.querySelectorAll('.pal-btn')].some(e => { const k = e.getBoundingClientRect(); return k.width > 0 && r.left < k.right && r.right > k.left && r.top < k.bottom && r.bottom > k.top; }) };
+          onButton: [...document.querySelectorAll('.pal-btn, .asm-cards button, .asm-modes button')].some(e => { const k = e.getBoundingClientRect(); return k.width > 0 && r.left < k.right && r.right > k.left && r.top < k.bottom && r.bottom > k.top; }) };
       }, B);
       check(okSolve && up && i.badge && i.level === to && i.text === part + ' 已入库', name + ': ' + from + ' → ' + to + ' shows 「' + part + ' 已入库」', i);
-      check(i.badge && i.inView && !i.onButton && !i.onGoal, name + ': the badge is on screen, on no 零件栏 button and not on the 目标 chip', i);
+      check(i.badge && i.inView && !i.onButton && !i.onGoal, name + ': the badge is on screen, clear of the 零件栏, program controls and 目标 chip', i);
       await page.mouse.click(5, 5);
       await waitFor(page, s => !document.querySelector(s), T, 800);
       await page.evaluate(() => { const b = document.querySelector('[data-testid="tutorial-skip"]'); if (b) b.click(); });
@@ -393,10 +401,10 @@ async function open(browser, query, ctxOpts) {
   {
     const { ctx, page, problems } = await open(browser, '?unlockall=1&nostory=1');
     const pairs = await page.evaluate(() => SPICE.MAIN_LEVELS.slice(0, -1).map((l, i) => ({ from: l.id, to: SPICE.MAIN_LEVELS[i + 1].id, unlocks: l.unlocks || null, offered: !!l.unlocks && (SPICE.MAIN_LEVELS[i + 1].palette || []).indexOf(l.unlocks) >= 0 })));
-    check(pairs.length === 35, '35 level pairs (the main path: the transition never starts or ends in a side level)', pairs.length);
+    check(pairs.length === 64, '64 level pairs (the main path: the transition never starts or ends in a side level)', pairs.length);
     const lacking = pairs.filter(p => p.unlocks && !p.offered).map(p => p.from + '→' + p.to + ' ' + p.unlocks);
-    check(lacking.join() === 'gate-3→gate-4 OR,alu-3→alu-4 CMP4,alu-7→seq-1 ALU4,seq-5→seq-6 CNT4,seq-6→seq-7 RAM2,seq-7→can-1 ACC',
-      'the pairs whose next 零件栏 lacks the new part are gate-3 → gate-4, alu-3 → alu-4 (v1.4), alu-7 → seq-1, seq-5 → seq-6, seq-6 → seq-7 (v1.5) and seq-7 → can-1 (v1.6)', lacking);
+    check(lacking.join() === STORED.map(([from, to, part]) => from + '→' + to + ' ' + part).join(),
+      'all thirteen parts absent from the next palette are accounted for', lacking);
     for (const p of pairs) {
       const okSolve = await solve(page, p.from);
       await clickNext(page);

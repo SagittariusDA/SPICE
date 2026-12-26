@@ -520,6 +520,9 @@ const PARTS = {
     });
     const last = await ev(P, () => SPICE.STORY.tierOutro.spi.at(-1).text);
     check(words.at(-1) === last, 'the SPICE tier closes after the printout', words.at(-1));
+    await P.page.waitForSelector(T('interlude'));
+    check(await ev(P, () => SPICE.UI.debug.state().film === '02-tape-04'), 'the second film follows the printout and closing dialogue');
+    await P.page.click(T('film-skip'));
     await P.page.waitForFunction(() => SPICE.UI.debug.state().level === 'cpu-1' && SPICE.UI.debug.state().dialogue);
     const first = await ev(P, () => SPICE.STORY.tierIntro.cpu[0].text);
     check(await P.page.textContent('.dlg-text') === first, 'the processor opens instead of the former preview');

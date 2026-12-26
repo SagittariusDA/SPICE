@@ -24,7 +24,7 @@
   SPICE._levelDefs.push(level({
     id: 'fpga-3', tier: 'fpga', num: 3,
     title: '把暴躁的闪电驯顺',
-    goal: '四路开关轮流接住闪电：雷在时总有一路接着，交接不留缝、不重叠过久，没雷时不空开。十次都要过。',
+    goal: '四路开关轮流接闪电：雷在时总有一路接着，最多同开 1 ns，没雷时最多空开 2 ns。十次都要过。',
     mode: 'stage', stage: 'storm',
     storm: {
       type: 'gates', beats: 6, ns: 4, delays: 4,   // a beat is 4 ns; a pin's delay is 0 to 3 ns

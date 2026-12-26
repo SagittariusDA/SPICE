@@ -35,7 +35,7 @@
       '看 1+1 那一行：N1 N0 应该是 10，这时 HA 的 S、C 各是几？对上了，只用 1 个零件就能拿三颗星。'
     ],
     tutorial: [
-      { text: '零件栏里多了一块 HA：上一关你用两个门搭的电路，现在装进了一块芯片。放一个 HA。', target: 'palette:HA', until: 'placed:HA' },
+      { text: '「一加一等于十」里用两个门搭的电路，现在封进了 HA。点零件栏里的 HA，放一个到画布上。', target: 'palette:HA', until: 'placed:HA' },
       { text: 'HA 的两个输入接开关 A、B。两个输出：S 是本位，C 是进位。', target: 'comp:X1', until: 'next' },
       { text: 'N1 是高位，N0 是低位。两个输出各接哪盏灯？接好后点「运行测试」。', target: 'run', until: 'ran' }
     ]
