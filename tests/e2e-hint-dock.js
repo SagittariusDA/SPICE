@@ -346,7 +346,7 @@ async function deletions(p, w, h, touch) {
     if (!process.argv.includes('--layout') && !process.argv.includes('--deletions')) sizes.unshift([1366, 768]);
     for (const [w, h] of sizes) {
       const touch = w < 820;
-      const p = await b.newPage({ viewport: { width: w, height: h }, hasTouch: touch, isMobile: touch });
+      const p = await b.newPage({ locale: 'zh-CN', viewport: { width: w, height: h }, hasTouch: touch, isMobile: touch });
       p.setDefaultTimeout(3500);
       p.on('pageerror', e => failures.push(w + ': ' + e.message));
       await p.goto(url);

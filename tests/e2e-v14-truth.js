@@ -43,7 +43,7 @@ function watch(page, label) {
 }
 let BASE = '';
 async function open(browser, w, h, touch, flags, label) {
-  const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1, hasTouch: !!touch, isMobile: !!touch });
+  const ctx = await browser.newContext({ locale: 'zh-CN', viewport: { width: w, height: h }, deviceScaleFactor: 1, hasTouch: !!touch, isMobile: !!touch });
   const page = await ctx.newPage();
   watch(page, label || (w + 'x' + h));
   // every <tr> the page ever makes is counted (E3: the table of a 1024-row level is never built in full)
@@ -662,7 +662,7 @@ async function main() {
         if (typeof c === 'string') { if (act[c] !== exp[c]) { if (act[c] !== 0 && act[c] !== 1) plain = false; out.push('输出 ' + c + ' 应为 ' + exp[c] + '，实际为 ' + act[c]); } return; }
         if (c.bits.every(b => act[b] === exp[b])) return;
         groupsWrong++;
-        if (c.bits.every(b => act[b] === 'Z')) { out.push('输出 ' + c.name + ' 悬空：没有接到任何信号'); return; }
+        if (c.bits.every(b => act[b] === 'Z')) { out.push('输出 ' + c.name + ' 悬空了，没有接到任何信号，检查有没有漏接'); return; }
         if (c.bits.some(b => act[b] !== 0 && act[b] !== 1)) { plain = false; return; }
         out.push('输出 ' + c.name + ' 应为 ' + word(c, exp) + '，实际为 ' + word(c, act));
       });

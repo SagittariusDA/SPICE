@@ -11,7 +11,7 @@ const cuts = require('../cinematics/cuts.js');
 const url = pathToFileURL(process.env.SPICE_DIST || path.join(__dirname, '..', 'dist', 'SPICE-MVP.html')).href;
 
 async function play(browser, view) {
-  const context = await browser.newContext({ ...views[view], offline: true });
+  const context = await browser.newContext({ locale: 'zh-CN', ...views[view], offline: true });
   const page = await context.newPage(), errors = [], films = [];
   page.setDefaultTimeout(10000);
   page.on('pageerror', e => errors.push(e.message));

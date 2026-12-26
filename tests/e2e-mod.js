@@ -39,7 +39,7 @@ const WAY = {
 (async () => {
   const browser = await chromium.launch();
   for (const view of VIEWS) {
-    const touch = !!OPT[view].hasTouch, ctx = await browser.newContext(OPT[view]), page = await ctx.newPage(), errs = [];
+    const touch = !!OPT[view].hasTouch, ctx = await browser.newContext({ locale: 'zh-CN', ...OPT[view] }), page = await ctx.newPage(), errs = [];
     page.on('pageerror', e => errs.push(String(e))); page.on('console', m => { if (/error|warning/.test(m.type())) errs.push(m.text()); });
     const shot = (name) => SHOTS && page.screenshot({ path: path.join(SHOTS, name + '-' + view + '.png') });
     const state = () => page.evaluate(() => SPICE.UI.debug.state());

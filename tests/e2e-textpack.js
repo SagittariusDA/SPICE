@@ -93,7 +93,7 @@ const STORED_LINE = '哎哟——谁把电池箱摆在路中间的！';
 // ---------------------------------------------------------------- the text of the file is the text of the game
 async function desktop(browser) {
   section('desktop 1440×900: the game shows text/story.zh-CN.json');
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const ctx = await browser.newContext({ locale: 'zh-CN', viewport: { width: 1440, height: 900 } });
   const page = await ctx.newPage();
   const problems = watch(page, 'desktop');
   try {
@@ -159,7 +159,7 @@ async function desktop(browser) {
 // ---------------------------------------------------------------- what a v1.1 game stored
 async function stored(browser) {
   section('a v1.1 override under spice.text.v1: ignored, removed at start, the save untouched');
-  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const ctx = await browser.newContext({ locale: 'zh-CN', viewport: { width: 1280, height: 800 } });
   const page = await ctx.newPage();
   const problems = watch(page, 'stored');
   try {
@@ -203,7 +203,7 @@ async function stored(browser) {
 // ---------------------------------------------------------------- phone
 async function phone(browser) {
   section('phone 390×844 (touch): the file\'s text in the dialogue card');
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
+  const ctx = await browser.newContext({ locale: 'zh-CN', viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
   const page = await ctx.newPage();
   const problems = watch(page, 'phone');
   try {

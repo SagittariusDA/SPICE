@@ -62,7 +62,7 @@ async function waitFor(page, fn, arg, timeout) {
 }
 // a page on the title screen. flags: the URL's query; touch: a phone (touch, no mouse)
 async function open(browser, w, h, touch, flags, label) {
-  const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1, hasTouch: !!touch, isMobile: !!touch });
+  const ctx = await browser.newContext({ locale: 'zh-CN', viewport: { width: w, height: h }, deviceScaleFactor: 1, hasTouch: !!touch, isMobile: !!touch });
   const page = await ctx.newPage();
   watch(page, label || (w + 'x' + h));
   await page.goto(BASE + (flags ? '?' + flags : ''));

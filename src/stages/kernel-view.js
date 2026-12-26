@@ -127,6 +127,7 @@
         if (i.k === 'bits') { const sig = J([i.d, i.p, window.devicePixelRatio]); if (e._sig !== sig) { e._sig = sig; dots(e, i, css || (css = getComputedStyle(host))); } return; }
         fillIn(e, i, picOf(i, nth, level.machine, work, ui.w < 720));
         if (level.machine === 'score') { if (i.c === 'value') knob(e, work.w[knobs++] || 0); else if (/^link/.test(i.c) || i.c === 'spare') e.style.setProperty('--k-fill', Math.max(0, Math.min(1, parseInt(String(i.t).replace('−', '-') || 0, 10) / 9 || 0))); }
+        if (i.tip) e.title = i.tip;
         if (i.id && i.k === 'box') {
           if (/\bcard\b/.test(i.c)) cards.push(i);
           const on = /\bon\b/.test(i.c); if (on || !/\bbtn\b/.test(i.c)) e.setAttribute('aria-pressed', String(on)); else e.removeAttribute('aria-pressed');

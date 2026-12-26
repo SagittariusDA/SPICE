@@ -252,6 +252,10 @@ test('check: technical words — part types, pin and signal names must stay in g
   // a part's tip keeps its pin names
   const tip = check({ [key('part.NMOS.tip')]: 'When the gate is 1 it conducts between drain and source.' });
   assert.ok(has(tip.errors, 'part.NMOS.tip', /G|D|S/), msgs(tip.errors));
+  const p = 'level.mos-3s3.hints.3';
+  const withName = SRC.byKey[p].zh.replace(/P 管/g, 'PMOS');
+  assert.deepEqual(check({ [key(p)]: withName }).errors, []);
+  assert.ok(has(check({ [key(p)]: withName.replace(/PMOS/g, 'NMOS') }).errors, p, /记号 P/));
   // a story line may lose a Latin word: a warning, not an error
   const st = SRC.list.find((e) => e.kind === 'story' && /Rewop/.test(e.zh));
   const sr = check({ [st.key + '#' + st.mark]: 'He said nothing at all about it.' });

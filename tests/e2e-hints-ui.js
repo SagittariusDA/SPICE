@@ -61,7 +61,7 @@ async function waitFor(page, fn, arg, timeout) {
   try { await page.waitForFunction(fn, arg, { timeout: timeout || 5000 }); return true; } catch (e) { return false; }
 }
 async function openCtx(browser, w, h, touchy, label) {
-  const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1, hasTouch: !!touchy, isMobile: !!touchy && w < 900 });
+  const ctx = await browser.newContext({ locale: 'zh-CN', viewport: { width: w, height: h }, deviceScaleFactor: 1, hasTouch: !!touchy, isMobile: !!touchy && w < 900 });
   const page = await ctx.newPage();
   const problems = watch(page, label);
   await page.goto(PAGE_URL);

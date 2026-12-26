@@ -37,7 +37,7 @@ function check(cond, msg, extra) {
 const section = name => console.log('\n# ' + name);
 
 async function open(browser, w, hh, flags) {
-  const ctx = await browser.newContext({ viewport: { width: w || 1440, height: hh || 900 }, deviceScaleFactor: SHOTS ? 2 : 1 });
+  const ctx = await browser.newContext({ locale: 'zh-CN', viewport: { width: w || 1440, height: hh || 900 }, deviceScaleFactor: SHOTS ? 2 : 1 });
   const page = await ctx.newPage();
   const problems = [];
   page.on('console', m => { const t = m.text(); if (m.type() === 'error' || (m.type() === 'warning' && /\[SPICE\.UI\]/.test(t))) problems.push(m.type() + ': ' + t); });
@@ -185,11 +185,11 @@ async function why(browser) {
   const wrong = (id, k) => dbg(o, ([id, k]) => JSON.parse(JSON.stringify(SPICE.LEVELS.find(l => l.id === id).wrong[k].circuit)), [id, k]);
   const loop = await dbg(o, () => SPICE.LEVELS.find(l => l.id === 'seq-2').wrong.findIndex(w => /选择器回路/.test(w.why)));
   const a = await run('seq-2', await wrong('seq-2', loop));
-  check(a && /^第 5 步：Q 应为 1，实际是 \?（未知）。E 变成 0 的那一瞬间，圈里的信号乱了，停不下来，值没存住。$/.test(a.d) && !a.compact, 'seq-2, a selector loop of AND, OR, NOT: the card says what happened as E changed', a);
+  check(a && /^第 5 步：Q 应为 1，实际是 \?（未知）。E 变成 0 的那一瞬间，回路里的信号开始来回翻转，一直停不下来，所以这个值没能存住。$/.test(a.d) && !a.compact, 'seq-2, a selector loop of AND, OR, NOT: the card says what happened as E changed', a);
   await shot(o, 'why-seq-2');
   const pulse = await dbg(o, () => SPICE.LEVELS.find(l => l.id === 'seq-3').wrong.findIndex(w => /窄脉冲/.test(w.why)));
   const b = await run('seq-3', await wrong('seq-3', pulse));
-  check(b && /。X\d+ 的输入没稳住就又变了，结果未知。$/.test(b.d), 'seq-3, a pulse shorter than the latch: the card says so', b);
+  check(b && /。X\d+ 的输入还没稳定就又变了，电路来不及看清，所以结果未知。$/.test(b.d), 'seq-3, a pulse shorter than the latch: the card says so', b);
   const c = await run('seq-2', await wrong('seq-2', 0));
   check(c && /实际是 [01]$/.test(c.d), 'a value that is wrong but known has no such sentence', c);
   await o.done('why');

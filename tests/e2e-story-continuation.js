@@ -10,7 +10,7 @@ const game = require('../text/story.zh-CN.json');
 const boards = require('../text/story.full.zh-CN.json').levels;
 async function replay(browser, width, height, part) {
   const touch = width < 500;
-  const page = await browser.newPage({ viewport: { width, height }, isMobile: touch, hasTouch: touch, reducedMotion: 'reduce' });
+  const page = await browser.newPage({ locale: 'zh-CN', viewport: { width, height }, isMobile: touch, hasTouch: touch, reducedMotion: 'reduce' });
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   try {

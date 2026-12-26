@@ -5,6 +5,8 @@
   "lang": "zh-CN",
   "part": "6/21",
   "strings": {
+    "vhdl.manual.1#49f714": { "zh": "一张卡就是一句 VHDL 代码。点一张卡，它的词会排成一行；点其中某个词，就能挑别的词换上去。加卡点「＋」，挪卡点箭头，删卡点「删掉」。文本会跟着变，熟悉语法的话也可以直接改文本。", "where": "VHDL 关的操作说明" },
+    "vhdl.manual.2#c30c6d": { "zh": "entity 规定对外有哪些脚：in 是往里进，out 是往外送，buffer 是既往外送、内部又能读。architecture 写内部电路：每一句都是一块一直通电的电路，谁写在前头都一样；只有带 rising_edge(CLK) 的那句，才在时钟跳变的一瞬间动作。", "where": "VHDL 关的操作说明" },
     "vhdl.block.socket.port#cad7c5": { "zh": "插口 entity", "where": "VHDL 关的接口、逻辑卡和测试波形" },
     "vhdl.block.socket.body#674e2f": { "zh": "里面 architecture", "where": "VHDL 关的接口、逻辑卡和测试波形" },
     "vhdl.block.states.A#09745d": { "zh": "甲机", "where": "VHDL 关的接口、逻辑卡和测试波形" },

@@ -41,7 +41,7 @@ const section = name => console.log('\n# ' + name);
 const PHONE = { w: 390, h: 844 };
 
 async function open(browser, size, flags) {
-  const ctx = await browser.newContext({ viewport: { width: size.w, height: size.h }, deviceScaleFactor: SHOTS ? 2 : 1, hasTouch: true, isMobile: true });
+  const ctx = await browser.newContext({ locale: 'zh-CN', viewport: { width: size.w, height: size.h }, deviceScaleFactor: SHOTS ? 2 : 1, hasTouch: true, isMobile: true });
   const page = await ctx.newPage();
   const problems = [];
   page.on('console', m => { const t = m.text(); if (m.type() === 'error' || (m.type() === 'warning' && /\[SPICE\.UI\]/.test(t))) problems.push(m.type() + ': ' + t); });

@@ -70,7 +70,7 @@ function watch(page, label) {
   return problems;
 }
 async function open(browser, size, flags) {
-  const ctx = await browser.newContext({ viewport: { width: size.w, height: size.h }, deviceScaleFactor: SHOTS ? 2 : 1, hasTouch: !!size.touch, isMobile: !!size.touch });
+  const ctx = await browser.newContext({ locale: 'zh-CN', viewport: { width: size.w, height: size.h }, deviceScaleFactor: SHOTS ? 2 : 1, hasTouch: !!size.touch, isMobile: !!size.touch });
   const page = await ctx.newPage();
   const problems = watch(page, size.tag);
   await page.goto(BASE + '?' + (flags || 'unlockall=1&nostory=1'));
@@ -440,7 +440,7 @@ const failInfo = (P, id, circuit) => P.page.evaluate(([id, c]) => {
   }).join('，');
   // a wrong lamp that is not known, and the engine noted something in this step: the message goes on with a reason
   const notes = (row.state || {}).notes || [], lost = lv.outputs.some(o => row.expected[o] != null && row.actual[o] === 'X');
-  const why = !lost || !notes.length ? null : notes.some(n => n.kind === 'osc') ? /^。[^。]+(变成 [01] 的那一瞬间|一起变化的那一瞬间)，圈里的信号乱了，停不下来，值没存住。$/ : '。' + row.state.warnings[0];
+  const why = !lost || !notes.length ? null : notes.some(n => n.kind === 'osc') ? /^。[^。]+(变成 [01] 的那一瞬间|一起变化的那一瞬间)，回路里的信号开始来回翻转，一直停不下来，所以这个值没能存住。$/ : '。' + row.state.warnings[0];
   return { k, passed: res.passed, why: why instanceof RegExp ? why.source : why, osc: why instanceof RegExp, engine: row.message, grouped: '第 ' + k + ' 步：' + list.join('；'), badCols, title: '这一步没通过（' + inTxt + '）', actual: row.actual, hasGroups: (lv.groups || []).length > 0, inputs: lv.tests[k].inputs, n: res.rows.length };
 }, [id, JSON.parse(JSON.stringify(circuit))]);
 const failCard = P => P.page.evaluate(() => {

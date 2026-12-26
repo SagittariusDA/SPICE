@@ -25,6 +25,7 @@
    so typing does not move the rows, and ui.js fitLastRow narrows the text where the browser's wrapping still leaves a
    short last row. */
 p, li, .goal .txt, .goal-chip, .fail-msg .d, .fail-msg .t, .tut-bubble .txt, .part .ds, .pal-empty, .toast span, .res-block .h, .live-chip .warn { text-wrap:balance; }
+.prose-tail { white-space:nowrap; }
 html, body { margin:0; height:100%; }
 body {
   background:
@@ -778,6 +779,29 @@ button { cursor:pointer; }
   .res-actions .btn-lg { min-height:46px; }
 }
 
+/* Keep the truth table visible when its introduction takes several lines. */
+@media (max-width:520px) and (orientation:portrait) {
+  .tut-bubble[data-target="truth"] { padding:7px 12px; font-size:14px; line-height:1.45; }
+  .tut-bubble[data-target="truth"] .acts { margin-top:4px; }
+}
+@media (max-height:500px) and (orientation:landscape) {
+  .tut-bubble.dock.slim[data-target="truth"] { column-gap:6px; padding:3px 8px; font-size:13px; line-height:1.3; }
+  .tut-layer:not(.analog) .tut-bubble[data-until^="wire:"][data-view="ok"] { padding:3px 10px; line-height:1.38; }
+  .tut-layer:not(.analog) .tut-bubble[data-until^="wire:"][data-view="ok"] .step { position:absolute; left:11px; bottom:13px; }
+  .tut-layer:not(.analog) .tut-bubble[data-until^="wire:"][data-view="ok"] .acts { padding-left:60px; }
+  .tut-layer:not(.analog) .tut-bubble[data-until^="wire:"][data-view="ok"] .wait { display:none; }
+  .tut-bubble:is(.dock.slim[data-target="truth"], [data-until^="wire:"][data-view="ok"]) .step { font-size:0; gap:4px; }
+  .tut-bubble:is(.dock.slim[data-target="truth"], [data-until^="wire:"][data-view="ok"]) .step::after { content:attr(data-count); font-size:12px; }
+  .tut-bubble:is(.dock.slim[data-target="truth"], [data-until^="wire:"][data-view="ok"]) [data-testid="tutorial-skip"] { font-size:0; width:40px; padding:0; }
+  .tut-bubble:is(.dock.slim[data-target="truth"], [data-until^="wire:"][data-view="ok"]) [data-testid="tutorial-skip"]::after { content:'×'; font-size:22px; }
+}
+
+/* Keep the data rows at their 24px touch minimum on a 360px-high screen.
+   Only the two headings above them can give up their extra leading. */
+@media (max-height:370px) and (orientation:landscape) {
+  .truth.tut-dense .tt th { padding-block:0; line-height:1.25; }
+}
+
 /* A small phone held upright (360×640): the canvas is about 330 px tall, and a pin in its middle leaves less
    than 160 px above and below. A flatter tutorial bubble, like on a phone on its side, fits there without
    lying on the 零件栏 or the toolbar. */
@@ -785,20 +809,45 @@ button { cursor:pointer; }
   .tut-bubble { padding:7px 12px 7px; font-size:14px; line-height:1.5; }
   .tut-bubble .txt { margin-top:2px; }
   .tut-bubble .acts { margin-top:4px; gap:6px; }
-  /* A two-row palette can leave less than 100px above the pins. Use the full width. */
-  @media (max-height:590px) {
-    .tut-layer:not(.stage-tut) .tut-bubble:not(.dock) { width:calc(100vw - 24px); padding:4px 8px; line-height:1.4; }
-    .tut-layer:not(.stage-tut) .tut-bubble:not(.dock) .acts { margin-top:1px; }
-    .tut-bubble[data-until^="wire:"][data-view="ok"] .step { position:absolute; left:8px; bottom:25px; }
-    .tut-bubble[data-until^="wire:"][data-view="ok"] .wait { position:absolute; left:8px; bottom:6px; }
-    .tut-bubble[data-until^="wire:"][data-view="ok"] .acts { padding-left:100px; }
-  }
   /* Keep the two actions and the status on one row above the tool bar on narrow phones. */
   @media (max-width:359px) {
     .tut-bubble { padding-block:5px; line-height:1.45; }
     .tut-bubble .acts { gap:4px; }
     .tut-bubble .btn-sm { padding-inline:5px; font-size:13px; }
   }
+}
+
+/* Even on a tall phone, the diagram may fill the space between the goal and the toolbar. */
+@media (orientation:portrait) and (max-width:700px) {
+  .tut-layer:is(.stage-tut,.board-tut) .tut-bubble:not(.dock) { width:min(var(--guide-width, 520px), calc(100vw - 24px)); padding:5px 10px 3px; font-size:14px; line-height:1.4; }
+  .tut-layer:is(.stage-tut,.board-tut) .tut-bubble:not(.dock) .step { position:absolute; bottom:16px; left:10px; }
+  .tut-layer:is(.stage-tut,.board-tut) .tut-bubble:not(.dock) .txt { margin-top:0; }
+  .tut-layer:is(.stage-tut,.board-tut) .tut-bubble:not(.dock) .wait { display:none; }
+  .tut-layer:is(.stage-tut,.board-tut) .tut-bubble:not(.dock) .acts { margin:1px 0 0 64px; gap:4px; }
+  .tut-layer:is(.stage-tut,.board-tut) .tut-bubble:not(.dock) .btn-sm { min-height:44px; }
+  /* Translated action names can take up the whole row. Keep a labelled close control. */
+  .tut-layer:is(.stage-tut,.board-tut) .tut-bubble:not(.dock) .step { font-size:0; gap:4px; }
+  .tut-layer:is(.stage-tut,.board-tut) .tut-bubble:not(.dock) .step::after { content:attr(data-count); font-size:12px; }
+  .tut-layer:is(.stage-tut,.board-tut) .tut-bubble:not(.dock) [data-testid="tutorial-skip"] { font-size:0; width:44px; padding:0; white-space:nowrap; }
+  .tut-layer:is(.stage-tut,.board-tut) .tut-bubble:not(.dock) [data-testid="tutorial-skip"]::after { content:'×'; font-size:22px; }
+  .tut-layer:is(.stage-tut,.board-tut) .tut-bubble.beside:not(.dock) { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px; padding:3px 6px; align-items:center; }
+  .tut-layer:is(.stage-tut,.board-tut) .tut-bubble.beside .step { display:none; }
+  .tut-layer:is(.stage-tut,.board-tut) .tut-bubble.beside .txt {
+    line-height:1.3; overflow:auto; overscroll-behavior:contain;
+    max-height:calc(var(--guide-space) - 8px);
+    max-height:round(down, calc(var(--guide-space) - 8px), 1lh);
+    scrollbar-width:thin; scrollbar-color:var(--amber) transparent;
+  }
+  .tut-layer:is(.stage-tut,.board-tut) .tut-bubble.beside .txt::before { content:attr(data-count) " "; font:12px var(--font-mono); color:var(--amber); }
+  .tut-layer:is(.stage-tut,.board-tut) .tut-bubble.beside:not(.dock) .acts { position:relative; margin:0; flex-wrap:nowrap; gap:0; }
+  .tut-layer:is(.stage-tut,.board-tut) .tut-bubble.beside.more-up .acts::before,
+  .tut-layer:is(.stage-tut,.board-tut) .tut-bubble.beside.more-down .acts::after {
+    content:''; position:absolute; left:1px; width:7px; height:7px;
+    border:solid var(--amber); border-width:0 2px 2px 0; pointer-events:none;
+  }
+  .tut-layer:is(.stage-tut,.board-tut) .tut-bubble.beside.more-up .acts::before { top:3px; transform:rotate(-135deg); }
+  .tut-layer:is(.stage-tut,.board-tut) .tut-bubble.beside.more-down .acts::after { bottom:3px; transform:rotate(45deg); }
+  .tut-layer:is(.stage-tut,.board-tut) .tut-bubble.beside [data-testid="tutorial-next"] { max-width:84px; font-size:13px; line-height:1.2; padding-inline:5px; white-space:normal; }
 }
 
 /* short screens (a phone on its side): the result card reaches the top of the screen, where the HUD buttons

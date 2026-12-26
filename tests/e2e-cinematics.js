@@ -32,7 +32,7 @@ async function main() {
   }
   const browser=await chromium.launch(), errors=[];
   try {
-    const page=await browser.newPage({viewport:{width:1440,height:900}});
+    const page=await browser.newPage({ locale: 'zh-CN',viewport:{width:1440,height:900}});
     page.on('pageerror',e=>errors.push(e.message));
     page.on('request',r=>{ if (!/^(file|blob|data):/.test(r.url())) errors.push(r.url().slice(0,120)); });
     page.setDefaultTimeout(10000);

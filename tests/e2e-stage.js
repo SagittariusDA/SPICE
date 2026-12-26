@@ -34,7 +34,7 @@ function toy() {
 (async () => {
   const browser = await chromium.launch();
   for (const [name, opt] of [['desktop', { viewport: { width: 1440, height: 900 } }], ['phone', devices['iPhone 13']]]) {
-    const ctx = await browser.newContext(opt), page = await ctx.newPage();
+    const ctx = await browser.newContext({ locale: 'zh-CN', ...opt }), page = await ctx.newPage();
     const errs = [];
     page.on('pageerror', e => errs.push(String(e))); page.on('console', m => { if (/error|warning/.test(m.type())) errs.push(m.text()); });
     await page.goto(PAGE); await page.evaluate(toy);

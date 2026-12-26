@@ -106,7 +106,7 @@ const noHScroll = page => page.evaluate(() => document.documentElement.scrollWid
   try {
     // ================================================================= desktop
     {
-      const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
+      const ctx = await browser.newContext({ locale: 'zh-CN', viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
       const page = await freshPage(ctx, BASE, 'desktop', allProblems);
 
       section('settings: opens and closes (✕, Esc, backdrop)');
@@ -279,7 +279,7 @@ const noHScroll = page => page.evaluate(() => document.documentElement.scrollWid
 
     // ================================================================= story log (desktop)
     {
-      const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
+      const ctx = await browser.newContext({ locale: 'zh-CN', viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
       const page = await freshPage(ctx, BASE, 'storylog', allProblems);
       section('剧情回顾: empty state, lists the seen scenes, 重播');
       await page.click(T('open-levels'));
@@ -397,7 +397,7 @@ const noHScroll = page => page.evaluate(() => document.documentElement.scrollWid
 
     // ================================================================= phone, portrait and landscape (touch)
     for (const vp of [{ name: 'phone', width: 390, height: 844 }, { name: 'phone-landscape', width: 844, height: 390 }]) {
-      const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: 1, hasTouch: true, isMobile: true });
+      const ctx = await browser.newContext({ locale: 'zh-CN', viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: 1, hasTouch: true, isMobile: true });
       const page = await freshPage(ctx, BASE, vp.name, allProblems);
       section(vp.name + ' ' + vp.width + '×' + vp.height + ': settings, 回看, 剧情回顾 with taps');
       const hud = await page.$$eval('.hud > button', bs => bs.map(b => { const r = b.getBoundingClientRect(); return { w: r.width, h: r.height, r: r.right }; }));
@@ -465,7 +465,7 @@ const noHScroll = page => page.evaluate(() => document.documentElement.scrollWid
       let ctx = null;
       const fresh = async (url, label) => { // a new context: an empty save
         if (ctx) await ctx.close();
-        ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
+        ctx = await browser.newContext({ locale: 'zh-CN', viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
         return freshPage(ctx, url, label, allProblems);
       };
       // ---- CR-1: Ctrl+Enter behind 设置 / 剧情回顾
@@ -635,7 +635,7 @@ const noHScroll = page => page.evaluate(() => document.documentElement.scrollWid
     {
       section('继续游戏 plays the after-scene that a reload on the result card skipped (DP-5)');
       const mk = async (save, label) => {
-        const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
+        const ctx = await browser.newContext({ locale: 'zh-CN', viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
         const page = await freshPage(ctx, BASE, label, allProblems);
         await page.evaluate(sv => { localStorage.setItem('spice.save.v1', sv); }, JSON.stringify(save));
         await page.reload();
@@ -670,7 +670,7 @@ const noHScroll = page => page.evaluate(() => document.documentElement.scrollWid
       // played. 继续游戏 plays them as one dialogue, and the next tier's opening with the level's before-scene as a
       // second one (as 「下一关」 does with the transition between them), not as one block
       ({ ctx, page } = await mk(await (async () => {
-        const c0 = await browser.newContext(); const p0 = await c0.newPage(); await p0.goto(BASE); await p0.waitForSelector(T('title-screen'));
+        const c0 = await browser.newContext({ locale: 'zh-CN' }); const p0 = await c0.newPage(); await p0.goto(BASE); await p0.waitForSelector(T('title-screen'));
         const sv = await p0.evaluate(() => {
           const s = { version: 1, done: {}, circuits: {}, seen: { prologue: true }, settings: { sound: false, textSpeed: 'instant' } };
           const M = SPICE.MAIN_LEVELS, first = M.find(l => l.tier === 'alu'), prev = M[M.indexOf(first) - 1];
@@ -703,7 +703,7 @@ const noHScroll = page => page.evaluate(() => document.documentElement.scrollWid
       await ctx.close();
       // every level passed, the ending never played
       ({ ctx, page } = await mk(await (async () => {
-        const c0 = await browser.newContext(); const p0 = await c0.newPage(); await p0.goto(BASE); await p0.waitForSelector(T('title-screen'));
+        const c0 = await browser.newContext({ locale: 'zh-CN' }); const p0 = await c0.newPage(); await p0.goto(BASE); await p0.waitForSelector(T('title-screen'));
         const sv = await p0.evaluate(() => { const s = { version: 1, done: {}, circuits: {}, seen: { prologue: true }, settings: { sound: false, textSpeed: 'instant' } };
           SPICE.TIERS.forEach(t => { s.seen['tier:' + t.id + ':intro'] = true; s.seen['tier:' + t.id + ':outro'] = true; });
           SPICE.LEVELS.forEach(l => { s.done[l.id] = { stars: 1, metrics: {} }; s.seen['lvl:' + l.id + ':before'] = true; s.seen['lvl:' + l.id + ':after'] = true; });
@@ -753,7 +753,7 @@ const noHScroll = page => page.evaluate(() => document.documentElement.scrollWid
       };
       for (const vp of [{ name: 'phone 390×844', width: 390, height: 844, phone: true }, { name: 'phone 360×780', width: 360, height: 780, phone: true }, { name: 'desktop 1440×900', width: 1440, height: 900 }, { name: 'desktop 900×700', width: 900, height: 700 }]) {
         section(vp.name + ': no 1–2 characters alone on a last row, no reflow while typing (K-X2)');
-        const ctx = await browser.newContext(Object.assign({ viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: 1 }, vp.phone ? { hasTouch: true, isMobile: true } : {}));
+        const ctx = await browser.newContext(Object.assign({ locale: 'zh-CN', viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: 1 }, vp.phone ? { hasTouch: true, isMobile: true } : {}));
         await ctx.addInitScript(p => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('spice.save.v1', JSON.stringify({ version: 1, done: {}, circuits: {}, seen: {}, settings: { sound: false, textSpeed: 'slow' } })); } });
         await ctx.addInitScript(ORPHANS);
         const page = await freshPage(ctx, BASE, 'kx2-' + vp.width, allProblems);
@@ -840,7 +840,7 @@ const noHScroll = page => page.evaluate(() => document.documentElement.scrollWid
       const SAVE = { version: 1, done: {}, circuits: {}, seen: {}, hints: {}, settings: { sound: false, textSpeed: 'instant' } };
       for (const name of ['OMEGA-7', 'Mmmmmm']) {
         section('desktop 1440×900: 小伏 renamed 「' + name + '」 is not cut in 回看 and 剧情回顾 (N1)');
-        const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
+        const ctx = await browser.newContext({ locale: 'zh-CN', viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
         await ctx.addInitScript(sv => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('spice.save.v1', JSON.stringify(sv)); } }, SAVE);
         const page = await freshPage(ctx, BASE, 'n1-' + name, allProblems);
         await page.evaluate(n => { SPICE.CHARACTERS.xiaofu.name = n; }, name); // what a text pack's characters.xiaofu.name does
@@ -884,7 +884,7 @@ const noHScroll = page => page.evaluate(() => document.documentElement.scrollWid
     // ================================================================= round 4: Esc on a dialogue (K-1)
     {
       section('desktop 1440×900: Esc on a dialogue arms the skip, and is ignored right after a panel closed (K-1)');
-      const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
+      const ctx = await browser.newContext({ locale: 'zh-CN', viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
       const page = await freshPage(ctx, BASE, 'k1', allProblems);
       const skipText = () => page.$eval(T('dialogue-skip'), b => b.textContent).catch(() => null);
       page.setDefaultTimeout(4000);
@@ -967,7 +967,7 @@ const noHScroll = page => page.evaluate(() => document.documentElement.scrollWid
       await ctx.close();
 
       // 「跳过」 itself stays one click, armed or not
-      const ctx2 = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
+      const ctx2 = await browser.newContext({ locale: 'zh-CN', viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
       const p2 = await freshPage(ctx2, BASE, 'k1-click', allProblems);
       await startOpening(p2);
       await p2.click(T('dialogue-skip'));
@@ -986,7 +986,7 @@ const noHScroll = page => page.evaluate(() => document.documentElement.scrollWid
 
       // repair N-2: the armed label fits on narrow phones (a hardware keyboard on a 320 px wide screen)
       for (const vp of [{ width: 320, height: 568 }, { width: 360, height: 640 }, { width: 390, height: 844 }]) {
-        const ctx3 = await browser.newContext({ viewport: vp, deviceScaleFactor: 1, hasTouch: true, isMobile: true });
+        const ctx3 = await browser.newContext({ locale: 'zh-CN', viewport: vp, deviceScaleFactor: 1, hasTouch: true, isMobile: true });
         const p3 = await freshPage(ctx3, BASE, 'k1-narrow-' + vp.width, allProblems);
         try {
           await startOpening(p3);
@@ -1016,7 +1016,7 @@ const noHScroll = page => page.evaluate(() => document.documentElement.scrollWid
     {
       for (const vp of [{ width: 390, height: 844, phone: true }, { width: 1440, height: 900 }]) {
         section((vp.phone ? 'phone' : 'desktop') + ' ' + vp.width + '×' + vp.height + ': the dialogue line does not show through 回看 (K-6)');
-        const ctx = await browser.newContext(Object.assign({ viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: 1 }, vp.phone ? { hasTouch: true, isMobile: true } : {}));
+        const ctx = await browser.newContext(Object.assign({ locale: 'zh-CN', viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: 1 }, vp.phone ? { hasTouch: true, isMobile: true } : {}));
         const page = await freshPage(ctx, BASE, 'k6-' + vp.width, allProblems);
         await startOpening(page);
         await page.evaluate(() => { for (let i = 0; i < 9; i++) document.querySelector('[data-testid="dialogue-next"]').click(); document.querySelector('[data-testid="dialogue-log"]').click(); });

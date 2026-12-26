@@ -161,8 +161,9 @@
 .an-mid:is(.tall, .note-top) > .canvas-wrap { --chip-h:-8px !important; }
 
 /* the card of a part: its numbers and what flows now, a row each; the text ends its rows between clauses */
-.part-tip.analog { max-width:min(336px, calc(100vw - 12px)); }
-.part-tip.analog :is(.pt-stat, .pt-desc) { word-break:keep-all; overflow-wrap:anywhere; }
+.part-tip.analog { max-width:min(372px, calc(100vw - 12px)); }
+.part-tip.analog .pt-stat { word-break:keep-all; overflow-wrap:anywhere; }
+.part-tip.analog .pt-desc { text-wrap:balance; overflow-wrap:anywhere; }
 
 /* the bubbles of a guided analog level: lines of one length, on a narrow phone too */
 .tut-layer.analog .tut-bubble .txt { text-wrap:balance; }
@@ -195,4 +196,14 @@
   .lv.analog .live-chip { position:absolute; clip-path:inset(50%); }
   .sc-p { display:none; }
   .tut-layer.analog .tut-bubble:not(.dock, [data-until="scanned"]) { width:min(400px, calc(100vw - 323px)); }   /* as wide as the board beside the sheet, unless the bubble is about the bar and the board */
+}
+/* A landscape scan needs the top half of the board for BAT and OUT.
+   Put the counter beside the instruction and leave the controls on one row. */
+@media (max-height:500px) and (orientation:landscape) {
+  .tut-layer.analog .tut-bubble[data-until="scanned"]:not(.dock) {
+    display:grid; grid-template-columns:auto minmax(0,1fr); gap:2px 9px; align-items:start;
+    padding:5px 10px; line-height:1.35;
+  }
+  .tut-layer.analog [data-until="scanned"] .txt { margin:0; }
+  .tut-layer.analog [data-until="scanned"] :is(.note,.acts) { grid-column:1 / -1; margin:0; }
 }

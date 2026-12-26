@@ -42,9 +42,9 @@ const GUIDE = {
   'mc-4': { 1: 'brush:1 block:2' },
 };
 const AFTER = {
-  'mc-1s1': '要 32 拍', 'mc-1s2': '要 32 拍', 'mc-2s1': '频率第 1 页', 'mc-2s2': '电池第 40 页',
-  'mc-3s1': '电池铺改成了 2', 'mc-3s2': '跑了 99 拍', 'mc-4s1': '分到 8 格', 'mc-4s2': '全图要 38 秒',
-  'mc-1': 'ADD R1,R0 要的 R0 还没进柜子', 'mc-2': '第 2 次要电池第 36 页', 'mc-3': '电池铺改成了 0，仓库念自己的小抄本，还是 3', 'mc-4': '地下室分到 7 格' };
+  'mc-1s1': '花了 32 拍', 'mc-1s2': '花了 32 拍', 'mc-2s1': '频率第 1 页', 'mc-2s2': '电池第 40 页',
+  'mc-3s1': '电池铺改成了 2', 'mc-3s2': '跑了 99 拍', 'mc-4s1': '分到了 8 格', 'mc-4s2': '全图用了 38 秒',
+  'mc-1': 'ADD R1,R0 需要的 R0 还没存进寄存器', 'mc-2': '第 2 次要电池第 36 页', 'mc-3': '电池铺改成了 0，可是仓库念自己的小抄本，念到的还是 3', 'mc-4': '地下室分到了 7 格' };
 
 let passed = 0; const failures = [];
 function check(cond, msg, extra) {
@@ -133,7 +133,7 @@ async function follow(o, lv) {
   const browser = await chromium.launch();
   for (const size of SIZES) for (const lv of LEVELS) {
     const name = lv.id + ' ' + size.tag, t0 = Date.now(); console.log('# ' + name + ' 「' + lv.title + '」');
-    const ctx = await browser.newContext(Object.assign({ viewport: { width: size.w, height: size.h }, deviceScaleFactor: size.touch && SHOTS ? 2 : 1 }, size.touch ? { hasTouch: true, isMobile: true } : {}));
+    const ctx = await browser.newContext(Object.assign({ locale: 'zh-CN', viewport: { width: size.w, height: size.h }, deviceScaleFactor: size.touch && SHOTS ? 2 : 1 }, size.touch ? { hasTouch: true, isMobile: true } : {}));
     const page = await ctx.newPage(), bad = [], o = { page, size, small: new Set(), first: null };
     page.on('pageerror', (e) => bad.push(String(e && e.stack || e).slice(0, 300)));
     page.on('console', (m) => { if (/error|warning/.test(m.type())) bad.push(m.text().slice(0, 300)); });

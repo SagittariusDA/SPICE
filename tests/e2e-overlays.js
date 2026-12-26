@@ -38,7 +38,7 @@ function watch(page, label) {
 }
 async function open(browser, w, h, query) {
   const phone = w < 900 && h < 900;
-  const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1, hasTouch: phone, isMobile: phone });
+  const ctx = await browser.newContext({ locale: 'zh-CN', viewport: { width: w, height: h }, deviceScaleFactor: 1, hasTouch: phone, isMobile: phone });
   const page = await ctx.newPage();
   const problems = watch(page, w + 'x' + h);
   await page.goto(BASE + query);

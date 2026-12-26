@@ -802,6 +802,9 @@
       const keep = b && !this._an && inner > 0 && (this.insets.top || this.insets.bottom)
         ? [Math.min(rows[0], b[1] - 4), Math.max(rows[1], b[3] + 4)] : null;
       if (keep) sMax = clamp(inner / (keep[1] - keep[0]), sMin, sMax);
+      // A translated goal can take one more line than the status chip. Leave
+      // the whole frame between the two when the pins still fit at touch size.
+      if (keep && !this.insets.side) sMax = clamp(inner / (BOARD_H + 20), sMin, sMax);
       const one = this._focusId != null ? this.compById.get(this._focusId) : null;
       let s = sMax, cx = one ? one.x : BOARD_W / 2, edge = 0;   // edge: -1 = left-aligned, 1 = right-aligned
       if (b) {
@@ -826,6 +829,9 @@
         let [y0, y1] = this._ioRows(words);
         if (keep && (keep[1] - keep[0]) * s <= inner + 0.01) {
           y0 = Math.min(y0, keep[0]); y1 = Math.max(y1, keep[1]);
+        }
+        if (keep && !this.insets.side && (BOARD_H + 20) * s <= inner + 0.01) {
+          y0 = Math.min(y0, -10); y1 = Math.max(y1, BOARD_H + 10);
         }
         const least = y1 - (this.H - bottom - this.oy) / s, most = y0 + (this.oy - top) / s;
         if (!(y1 > y0)) break;

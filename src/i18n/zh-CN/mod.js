@@ -110,6 +110,7 @@
     'mod.b.e.line': '看不懂这一行命令。写法举例：FILL 4,4 8x6，搬运写成 COPY 4,4 8x2 > 4,9', 'mod.b.e.out': '这个方块画出了屏幕范围：横坐标是 0 到 15，竖坐标是 0 到 {h}。', 'mod.b.e.many': '最多 {n} 条命令。',
 
     // ---------------------------------------------------------------- score
+    'mod.s.col.0': '急', 'mod.s.col.1': '存电', 'mod.s.col.2': '用电', 'mod.s.col.3': '合规',
     'mod.s.n.0': '急', 'mod.s.n.1': '存电', 'mod.s.n.2': '用电', 'mod.s.n.3': '合规', 'mod.s.score': '分', 'mod.s.turn': '第几',
     'mod.s.er': '急诊', 'mod.s.shop': '电池铺', 'mod.s.depot': '仓库', 'mod.s.old': '老小区', 'mod.s.seats': '座椅站',
     'mod.s.s.er': '急诊', 'mod.s.s.shop': '电池铺', 'mod.s.s.depot': '仓库', 'mod.s.s.old': '小区', 'mod.s.s.seats': '座椅',

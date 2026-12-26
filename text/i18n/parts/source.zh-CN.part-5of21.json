@@ -260,6 +260,10 @@
     "mod.b.e.line#da8891": { "zh": "看不懂这一行命令。写法举例：FILL 4,4 8x6，搬运写成 COPY 4,4 8x2 > 4,9", "where": "现代计算机的屏幕绘制指令" },
     "mod.b.e.out#9a1a2a": { "zh": "这个方块画出了屏幕范围：横坐标是 0 到 15，竖坐标是 0 到 {h}。", "where": "现代计算机的屏幕绘制指令" },
     "mod.b.e.many#4736d0": { "zh": "最多 {n} 条命令。", "where": "现代计算机的屏幕绘制指令" },
+    "mod.s.col.0#eec997": { "zh": "急", "where": "现代计算机的本地助手排序" },
+    "mod.s.col.1#3df90f": { "zh": "存电", "where": "现代计算机的本地助手排序" },
+    "mod.s.col.2#14e4c4": { "zh": "用电", "where": "现代计算机的本地助手排序" },
+    "mod.s.col.3#540bc8": { "zh": "合规", "where": "现代计算机的本地助手排序" },
     "mod.s.n.0#eec997": { "zh": "急", "where": "现代计算机的本地助手排序" },
     "mod.s.n.1#3df90f": { "zh": "存电", "where": "现代计算机的本地助手排序" },
     "mod.s.n.2#14e4c4": { "zh": "用电", "where": "现代计算机的本地助手排序" },
@@ -415,8 +419,6 @@
     "mod.f.e.miss#0a9b49": { "zh": "名单里少了 {j}。", "where": "现代计算机的最终调度与供电权限" },
     "vhdl.tab.main#46b64b": { "zh": "卡片", "where": "VHDL 关的手机面板标签，尽量短" },
     "vhdl.tab.net#b78397": { "zh": "VHDL", "where": "VHDL 关的手机面板标签，尽量短" },
-    "vhdl.title.net#db5087": { "zh": "VHDL 文本", "where": "VHDL 关的面板标题" },
-    "vhdl.manual.1#49f714": { "zh": "一张卡就是一句 VHDL 代码。点一张卡，它的词会排成一行；点其中某个词，就能挑别的词换上去。加卡点「＋」，挪卡点箭头，删卡点「删掉」。文本会跟着变，熟悉语法的话也可以直接改文本。", "where": "VHDL 关的操作说明" },
-    "vhdl.manual.2#c30c6d": { "zh": "entity 规定对外有哪些脚：in 是往里进，out 是往外送，buffer 是既往外送、内部又能读。architecture 写内部电路：每一句都是一块一直通电的电路，谁写在前头都一样；只有带 rising_edge(CLK) 的那句，才在时钟跳变的一瞬间动作。", "where": "VHDL 关的操作说明" }
+    "vhdl.title.net#db5087": { "zh": "VHDL 文本", "where": "VHDL 关的面板标题" }
   }
 }

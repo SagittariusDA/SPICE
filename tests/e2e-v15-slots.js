@@ -44,7 +44,7 @@ function saveUpTo({ id, ...opts }) {
 }
 
 async function open(browser, save, phone = false, fixture) {
-  const p = await browser.newPage({
+  const p = await browser.newPage({ locale: 'zh-CN',
     viewport: phone ? { width: 390, height: 844 } : { width: 1440, height: 900 },
     isMobile: phone, hasTouch: phone, reducedMotion: 'reduce',
   });

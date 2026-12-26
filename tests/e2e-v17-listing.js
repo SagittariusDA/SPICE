@@ -44,7 +44,7 @@ function makeSave(last) {
 }
 async function open(browser, size, opts) {
   opts = opts || {};
-  const ctx = await browser.newContext({ viewport: { width: size.w, height: size.h }, deviceScaleFactor: SHOTS ? 2 : 1, hasTouch: !!size.touch, isMobile: !!size.touch, reducedMotion: opts.still ? 'reduce' : 'no-preference', permissions: opts.noClipboard ? [] : ['clipboard-read', 'clipboard-write'] });
+  const ctx = await browser.newContext({ locale: 'zh-CN', viewport: { width: size.w, height: size.h }, deviceScaleFactor: SHOTS ? 2 : 1, hasTouch: !!size.touch, isMobile: !!size.touch, reducedMotion: opts.still ? 'reduce' : 'no-preference', permissions: opts.noClipboard ? [] : ['clipboard-read', 'clipboard-write'] });
   const page = await ctx.newPage(), label = size.w + 'x' + size.h;
   page.on('console', (m) => { if (m.type() === 'error' || (m.type() === 'warning' && /\[SPICE\.UI\]/.test(m.text()))) problems.push(label + ': ' + m.text()); });
   page.on('pageerror', (e) => problems.push(label + ' pageerror: ' + (e && e.message)));

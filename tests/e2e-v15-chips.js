@@ -44,7 +44,7 @@ function watch(page, label) {
 const dbg = (page, fn, arg) => page.evaluate(fn, arg);
 const PHONE = { w: 390, h: 844, touch: true }, DESK = { w: 1440, h: 900 };
 async function open(browser, size) {
-  const ctx = await browser.newContext(Object.assign({ viewport: { width: size.w, height: size.h }, deviceScaleFactor: SHOTS ? 2 : 1 },
+  const ctx = await browser.newContext(Object.assign({ locale: 'zh-CN', viewport: { width: size.w, height: size.h }, deviceScaleFactor: SHOTS ? 2 : 1 },
     size.touch ? { hasTouch: true, isMobile: true } : {}));
   const page = await ctx.newPage();
   const problems = watch(page, size.w + 'x' + size.h);

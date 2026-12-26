@@ -53,7 +53,7 @@ function hook() {
   if (AC && make) BaseAudioContext.prototype.createOscillator = function () { const o = make.apply(this, arguments), set = o.frequency.setValueAtTime; o.frequency.setValueAtTime = function (f) { if (f === 1320) window.__ticks.push(performance.now()); return set.apply(o.frequency, arguments); }; return o; };
 }
 async function open(browser, w, h, touch, more, flags) {
-  const ctx = await browser.newContext(Object.assign({ viewport: { width: w, height: h }, deviceScaleFactor: touch ? 2 : 1, hasTouch: !!touch, isMobile: !!touch }, more));
+  const ctx = await browser.newContext(Object.assign({ locale: 'zh-CN', viewport: { width: w, height: h }, deviceScaleFactor: touch ? 2 : 1, hasTouch: !!touch, isMobile: !!touch }, more));
   const page = await ctx.newPage(), problems = [], label = w + 'x' + h;
   page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') problems.push(label + ' console: ' + m.text()); });
   page.on('pageerror', (e) => problems.push(label + ' pageerror: ' + (e && e.message)));
@@ -477,7 +477,7 @@ const PARTS = {
       check(two.stars === 2 && two.rows[0][3] === '✓' && two.rows[1][3] === '还能更好' && two.rows[1][1] === '9.25 mW' && two.note === RULE + ' 你的最佳成绩是 3 星。', name + '2 stars after 3: the best result stands beside the rule', two);
       await lastRow(P, name + 'rule and best', '.res-note');
       const part = await pass('can-2', 'ref');
-      check(part.part && /^新零件入库：二极管（D）单行道：A 比 K 高出约 0\.7 V 才导通/.test(part.part.replace(/\s+单/, '单')) && part.over <= 0, name + 'a new part, in the words of the volts', part.part);
+      check(part.part && /^新零件入库：二极管（D）单行道：A 端比 K 端高出约 0\.7 V 才导通/.test(part.part.replace(/\s+单/, '单')) && part.over <= 0, name + 'a new part, in the words of the volts', part.part);
       await lastRow(P, name + 'new part', '.res-unlock p');
       if (!touch) {
         await P.page.waitForTimeout(700);                       // the save is written with a delay

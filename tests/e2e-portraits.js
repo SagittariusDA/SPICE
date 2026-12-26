@@ -68,7 +68,7 @@ function watch(page, label) {
   return problems;
 }
 async function open(browser, label, opts, query) {
-  const ctx = await browser.newContext(Object.assign({ deviceScaleFactor: 1 }, opts));
+  const ctx = await browser.newContext(Object.assign({ locale: 'zh-CN', deviceScaleFactor: 1 }, opts));
   const page = await ctx.newPage();
   const problems = watch(page, label);
   await page.goto(URL0 + query);

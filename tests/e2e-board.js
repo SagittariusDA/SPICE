@@ -53,7 +53,7 @@ const edRect = (page, target) => dbg(page, t => { const ed = SPICE.UI.debug.edit
 const circuit = page => dbg(page, () => SPICE.UI.debug.getCircuit());
 async function open(browser, w, h, opts) {
   opts = opts || {};
-  const ctx = await browser.newContext(Object.assign({ viewport: { width: w, height: h }, deviceScaleFactor: 1 },
+  const ctx = await browser.newContext(Object.assign({ locale: 'zh-CN', viewport: { width: w, height: h }, deviceScaleFactor: 1 },
     opts.touch ? { hasTouch: true, isMobile: true } : {}));
   const page = await ctx.newPage();
   const problems = watch(page, opts.label || (w + 'x' + h));
@@ -601,7 +601,7 @@ async function b6(browser) {
     await page.tap('[data-testid=palette-HA]'); await sleep(400);
     let m = await layoutFacts(page);
     const whole = L => L.liveParts.length > 0 && L.liveParts.every(p => p.left >= L.live.left - 0.5 && p.right <= L.live.right + 0.5 && p.top >= L.live.top - 0.5 && p.bottom <= L.live.bottom + 0.5);
-    check(/X1 有 2 个输入没接，按 0 处理/.test(m.liveText), 'the status line carries a warning (v1.4 E6: one per part)', m.liveText);
+    check(/X1 有 2 个输入引脚没接导线，先按 0 来算/.test(m.liveText), 'the status line carries a warning (v1.4 E6: one per part)', m.liveText);
     check(!m.liveCut && whole(m), 'every value and the whole warning are visible (nothing cut off)', { cut: m.liveCut, live: m.live, last: m.liveParts[m.liveParts.length - 1] });
     check(m.live.right <= m.canvas.right && m.live.h <= 80, 'the status line stays inside the canvas, at most three lines', m.live);
     // a run with the reference solution: sample while the badge counts

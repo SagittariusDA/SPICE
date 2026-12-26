@@ -617,8 +617,10 @@
      */
     function guideRoom(step) {
       const E = U.el, kind = (step.until || 'next').split(':')[0], small = /tall$|^side/.test(U.mode) ? E.smallBox : null, sheets = [small, E.paper], board = E.strip.parentNode.querySelector('.canvas-wrap');
-      if (kind === 'value') return { ban: ['comp:' + step.until.slice(6), E.strip, ...sheets], soft: [[E.bar, 2]], goal: 0.4, side: 0.1, own: 12, palette: false };
-      if (kind === 'scanned') return { ban: [E.bar, ...U.level.inputs.map((n) => 'input:' + n), ...U.level.outputs.map((n) => 'output:' + n)], soft: [[board, 3], [E.strip, 0.3], [small, 0.3]], goal: 0.4, side: 0.01, own: 4, palette: false };
+      // Changing a component updates the same voltage readouts as a sweep.
+      const meters = () => [...U.level.inputs.map((n) => 'input:' + n), ...U.level.outputs.map((n) => 'output:' + n)];
+      if (kind === 'value') return { ban: ['comp:' + step.until.slice(6), E.strip, ...sheets, ...meters()], soft: [[E.bar, 2]], goal: 0.4, side: 0.1, own: 12, palette: false };
+      if (kind === 'scanned') return { ban: [E.bar, ...meters()], soft: [[board, 3], [E.strip, 0.3], [small, 0.3]], goal: 0.4, side: 0.01, own: 4, palette: false };
       if (kind === 'ran') return { ban: [E.strip, ...sheets], soft: [[board, 0.3], [E.bar, 2]], goal: 0.4, side: 0.01, own: 12, palette: false };
       return { ban: [], soft: [[E.strip, 0.03], [E.bar, 0.03]], goal: 2, side: 0.3, own: 12, palette: true };
     }
