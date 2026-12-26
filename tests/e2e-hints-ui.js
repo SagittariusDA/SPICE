@@ -110,7 +110,7 @@ async function hints(browser) {
     let c = await hintCard(page);
     check(!!c && (await state(page)).hintsShown === 0, 'the hint button opens the card with 0 hints revealed', c);
     check(c && c.items.length === 0 && c.head === '提示 0/4' && c.btn === '0/4', 'header and button counter say 0/4', c);
-    check(c && c.text.indexOf('提示一共 4 条，从浅到深。先自己想想，卡住了再看。') >= 0, 'with nothing revealed the card says how many hints there are', c && c.text);
+    check(c && c.text.indexOf('提示一共有 4 条，从浅到深。可以先自己想想，卡住了再点开看。') >= 0, 'with nothing revealed the card says how many hints there are', c && c.text);
     check(c && c.next === '看第 1 条提示', 'the reveal button reads 看第 1 条提示', c && c.next);
     check(await focusTid(page) === 'hint-card', 'focus (K-2a, repair): a mouse click on 「提示」 puts the focus on the card, not on the reveal button', await focusTid(page));
     await shot(page, 'hint-0');

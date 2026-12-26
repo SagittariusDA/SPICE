@@ -157,7 +157,7 @@ const STEPS = {
     step: 'the both-0 detector within 2 levels: OR(A, B), or a NAND of 非A and 非B',
     give: [/各自取反|都取反|分别取反|先(把\s*A、\s*B\s*)?取反/, /“?都是 0”?就(成|变)(了|成)?“?都是 1/, /零件栏里也有一个门/,
       /或\s*\(\s*A\s*,\s*B\s*\)/, /与非\s*\(\s*非A\s*,\s*非B\s*\)/, /(\bOR\b|或门)[^。？]{0,8}(探测器|只在)/],
-    hintsOnly: [/\bOR\b|或门|“或”|取反|非A|非B|\bNOR\b|或非/]
+    hintsOnly: [/\bOR\b|(?<![异同])或门|“或”|取反|非A|非B|\bNOR\b|或非/]
   },
   'gate-8': {
     step: 'the three-input NAND from two parts: the last NAND takes one detector and an AND of the other two',
@@ -279,7 +279,7 @@ test('hint steps: every level is under the last-hint standard or a listed except
   assert.equal(m1.solution.comps.length, 0, 'the mos-1 reference has no parts');
   assert.deepEqual(m1.solution.wires.map(w => wireKey(w.a.comp + '.' + w.a.pin, w.b.comp + '.' + w.b.pin)), [wireKey('IN:A.P', 'OUT:Y.P')]);
   assert.match(m1.goal, /^Y = A：/, 'the goal says Y = A');
-  assert.match(SPICE.LEVEL_STORY['mos-1'].brief, /缺一根导线/, 'the brief says one wire is missing');
+  assert.match(SPICE.LEVEL_STORY['mos-1'].brief, /缺了一根导线/, 'the brief says one wire is missing');
   assert.match(m1.hints[2], /「运行测试」/, 'mos-1 hint 3 stays a how-to that ends on 「运行测试」');
 });
 
@@ -311,8 +311,8 @@ for (const [id, s] of Object.entries(STEPS)) {
 
 // ---------------------------------------------------------------- the hints' claims, in the simulator
 test('hint steps: gate-2 claims hold and the hinted circuit gets ★★★', () => {
-  says('gate-2', 2, /零件栏里正好有非门（NOT）/);
-  says('gate-2', 3, /再把它的输出直接接到 Y：真值表四行全都反了/);
+  says('gate-2', 2, /再做一次“非”就能把上一次抵消掉，两次“非”等于没有“非”，就像数学里的负负得正。零件栏里刚好有一个非门（NOT）。/);
+  says('gate-2', 3, /把两把钥匙 A 和 B 都接进与非门，再直接接到 Y，真值表四行结果全都反了。那这个非门应该接在什么位置，才能把四行一起扳回来？/);
   const nandY = run('gate-2', circ([['X1', 'NAND']], ['IN:A.P-X1.A', 'IN:B.P-X1.B', 'X1.Y-OUT:Y.P']));
   assert.ok(nandY.rows.every(r => r.actual.Y === 1 - r.expected.Y), 'H3: NAND straight to Y gets all four rows reversed');
   const outNot = run('gate-2', circ([['X1', 'NAND'], ['X2', 'NOT']], ['IN:A.P-X1.A', 'IN:B.P-X1.B', 'X1.Y-X2.A', 'X2.Y-OUT:Y.P']));
@@ -324,13 +324,13 @@ test('hint steps: gate-2 claims hold and the hinted circuit gets ★★★', () 
 });
 
 test('hint steps: gate-4 claims hold and the hinted circuit gets ★★★', () => {
-  says('gate-4', 2, /先照「或门」那一关，用 NOT、NOT、NAND 搭出“或”，再接一个 NOT 取反：四个零件就能算出 Y，可控制盒只塞得下 3 块/);
-  says('gate-4', 3, /有两个相连的合起来，正好是零件栏里的一块芯片/, /换上它就是三星解法/);
+  says('gate-4', 2, /可以先照着「或门」那一关，用 NOT、NOT、NAND 搭出“或”，再接一个 NOT 取反。这样四个零件就能算出 Y，但控制盒只放得下 3 块，所以得省掉一块。/);
+  says('gate-4', 3, /在 NOT、NOT、NAND、NOT 这四个零件里，有两个连在一起的零件合起来正好就是零件栏里的另一块芯片。到底是哪两个？换掉它就是三星解法。/);
   const lv = L('gate-4');
   const four = run('gate-4', circ([['X1', 'NOT'], ['X2', 'NOT'], ['X3', 'NAND'], ['X4', 'NOT']],
     ['IN:A.P-X1.A', 'IN:B.P-X2.A', 'X1.Y-X3.A', 'X2.Y-X3.B', 'X3.Y-X4.A', 'X4.Y-OUT:Y.P']));
   assert.ok(four.rows.every(r => r.passed), 'H2: NOT, NOT, NAND, NOT computes Y on every row');
-  assert.ok(!four.passed && four.errors.some(e => /零件太多/.test(e)), 'H2: … but four parts do not fit (maxParts 3)');
+  assert.ok(!four.passed && four.errors.some(e => /零件放太多/.test(e)), 'H2: … but four parts do not fit (maxParts 3)');
   // H3: of the connected pairs in that chain, only NAND → NOT is one palette chip (AND)
   const table = f => [[0, 0], [0, 1], [1, 0], [1, 1]].map(([a, b]) => f(a, b)).join('');
   const NAND = (a, b) => SPICE.LIB.NAND.eval([a, b])[0], NOT = a => SPICE.LIB.NOT.eval([a])[0];
@@ -345,8 +345,8 @@ test('hint steps: gate-4 claims hold and the hinted circuit gets ★★★', () 
 });
 
 test('hint steps: gate-5 claims hold and the hinted circuit gets ★★★', () => {
-  says('gate-5', 2, /Y = \(A 或 B\) 且 与非\(A, B\)：3 个零件就能过关/, /与非\(A, 非B\) 只在 A=1、B=0 时输出 0/);
-  says('gate-5', 3, /探测器要用两个非门，一共 5 个零件/, /A=1 时，与非\(A, B\) 和 非B 一样吗？B=1 时，它又和谁一样？/);
+  says('gate-5', 2, /用 3 个零件搭出 Y = \(A 或 B\) 且 与非\(A, B\) 就能过关。想拿三星？与非\(A, 非B\) 只在 A=1、B=0 时输出 0。给 A=0、B=1 也配一个，最后用与非门汇总。/);
+  says('gate-5', 3, /用两个探测器需要加两个非门，一共 5 个零件。只用 4 块与非门的关键在于：当 A=1 时，与非\(A, B\) 的结果和 非B 一样吗？那当 B=1 时，它又和谁一样？/);
   const pass = run('gate-5', circ([['X1', 'OR'], ['X2', 'NAND'], ['X3', 'AND']],
     ['IN:A.P-X1.A', 'IN:B.P-X1.B', 'IN:A.P-X2.A', 'IN:B.P-X2.B', 'X1.Y-X3.A', 'X2.Y-X3.B', 'X3.Y-OUT:Y.P']));
   assert.ok(pass.passed && pass.metrics.parts === 3, 'H2: (A 或 B) 且 与非(A, B) passes with 3 parts');
@@ -391,8 +391,8 @@ function circuitsFor(id, out, maxParts, costCap) {
 }
 
 test('hint steps: gate-7 claims hold and the hinted circuit gets ★★★', () => {
-  says('gate-7', 2, /“B 通过” = B 且 S，“A 通过”也是一个“且”，两路“或”起来就能过关/);
-  says('gate-7', 3, /三星解法正好 4 个零件/, /可与非门要两个输入都是 1 才输出 0/);
+  says('gate-7', 2, /可以想成两路开关：“B 通过”是 B 且 S，“A 通过”也是一个“且”，把这两路“或”起来就能过关。想更省更快的话，就和「同或门」一样用与非门当探测器来汇总。/);
+  says('gate-7', 3, /三星解法刚好用 4 个零件：两个探测器、一个汇总，还多出一个。“A 通过”的探测器要在 S=0、A=1 时输出 0，可是与非门要两个输入都是 1 才出 0，多出的零件怎么用？/);
   const lv = L('gate-7');
   const pass = run('gate-7', circ([['X1', 'NOT'], ['X2', 'AND'], ['X3', 'AND'], ['X4', 'OR']],
     ['IN:S.P-X1.A', 'IN:A.P-X2.A', 'X1.Y-X2.B', 'IN:B.P-X3.A', 'IN:S.P-X3.B', 'X2.Y-X4.A', 'X3.Y-X4.B', 'X4.Y-OUT:Y.P']));
@@ -414,7 +414,7 @@ test('hint steps: gate-7 claims hold and the hinted circuit gets ★★★', () 
 });
 
 test('hint steps: add-2 claims hold and the hinted circuit gets ★★★', () => {
-  says('add-2', 3, /两个 HA 的进位 C 不能直接接到 COUT/, /再加一个门把它们合起来，3 个零件就能拿三颗星/, /1\+1\+0 和 0\+1\+1 各是哪个 HA 出的进位/);
+  says('add-2', 3, /两个 HA 的进位 C 不能直接连到同一个 COUT 上，因为两个输出不能接在同一个节点。再加一个门把它们合起来，3 个零件就能拿三颗星。先看 1\+1\+0 和 0\+1\+1 分别是哪个 HA 出了进位？/);
   const base = ['IN:A.P-X1.A', 'IN:B.P-X1.B', 'X1.S-X2.A', 'IN:CIN.P-X2.B', 'X2.S-OUT:S.P'];
   const both = run('add-2', circ([['X1', 'HA'], ['X2', 'HA']], base.concat(['X1.C-OUT:COUT.P', 'X2.C-OUT:COUT.P'])));
   const msg = both.errors.join(' ') + ' ' + both.rows.map(r => r.message || '').join(' ');
@@ -427,8 +427,8 @@ test('hint steps: add-2 claims hold and the hinted circuit gets ★★★', () =
 });
 
 test('hint steps: add-3 claims hold and the hinted circuit gets ★★★', () => {
-  says('add-3', 2, /最低位也放一个 FA，就能过关/);
-  says('add-3', 3, /两个 FA 能过关，可只有一颗星；2 个零件就能拿三颗星/);
+  says('add-3', 2, /每一列各用一个加法零件：高一列要加 A1、B1 和低位送来的进位，所以用 FA，进位接进它的 CIN。最低位也放一个 FA 的话就能过关。/);
+  says('add-3', 3, /用两个 FA 虽然能过关，但只能拿一颗星；其实 2 个零件就能拿三颗星。比较一下这两列，它们真正需要相加的数是一样多的吗？/);
   const twoFA = run('add-3', circ([['X1', 'FA'], ['X2', 'FA']], ['IN:A0.P-X1.A', 'IN:B0.P-X1.B', 'X1.S-OUT:S0.P',
     'IN:A1.P-X2.A', 'IN:B1.P-X2.B', 'X1.COUT-X2.CIN', 'X2.S-OUT:S1.P', 'X2.COUT-OUT:S2.P']));
   assert.ok(twoFA.passed && twoFA.stars === 1, 'H2/H3: two FAs (lowest CIN open) pass with one star');
@@ -448,7 +448,7 @@ test('hint steps: add-3 claims hold and the hinted circuit gets ★★★', () =
 
 test('hint steps: mos-4 claims hold and the hinted circuit gets ★★★', () => {
   says('mos-4', 2, /PMOS 的 S 接 VDD、D 接 Y；NMOS 的 D 接 Y、S 接 GND/);
-  says('mos-4', 3, /都通就短路/);
+  says('mos-4', 3, /A=0 时 Y=1，A=1 时 Y=0。每种情况下只能有一只管子导通，两只都通就会短路。那么 A=0 时该哪只导通，A=1 时又是哪只？照它们的导通条件，两个栅极 G 各该接哪里？/);
   const ds = ['M1.S-VDD.P', 'M1.D-OUT:Y.P', 'M2.D-OUT:Y.P', 'M2.S-GND.P']; // H2's wiring
   const sig = { A: 'IN:A.P', VDD: 'VDD.P', GND: 'GND.P', Y: 'OUT:Y.P' };
   const passing = [];
@@ -472,8 +472,8 @@ function gateChoices(id, type, ds) {
 }
 
 test('hint steps: mos-2 claims hold and the hinted circuit gets ★★★', () => {
-  says('mos-2', 2, /D 接 Y，S 接 GND。它一导通，就把 Y 狠狠拽到 0，电阻拗不过它/);
-  says('mos-2', 3, /门口有人（A=1）时灯要灭，NMOS 得导通；没人（A=0）时灯要亮，它得断开/, /两行才都对/);
+  says('mos-2', 2, /让 NMOS 守在 Y 和 GND 之间，也就是 D 接 Y、S 接 GND。只要它导通，就能抢过电阻把 Y 拽到 0。那你觉得它该在什么时候导通呢？/);
+  says('mos-2', 3, /门口有人（A=1）时灯要灭，所以 NMOS 得导通；没人（A=0）时灯要亮，它得断开。照这个条件，栅极 G 接哪个信号，两行结果才都对？/);
   const lv = L('mos-2');
   assert.deepEqual(lv.tests.map(t => [t.inputs.A, t.expected.Y]), [[0, 1], [1, 0]], 'H3: 有人 (A=1) the lamp is off, 没人 (A=0) on');
   const r = gateChoices('mos-2', 'NMOS', ['M1.D-OUT:Y.P', 'M1.S-GND.P']);
@@ -484,8 +484,8 @@ test('hint steps: mos-2 claims hold and the hinted circuit gets ★★★', () =
 });
 
 test('hint steps: mos-3 claims hold and the hinted circuit gets ★★★', () => {
-  says('mos-3', 2, /S 接 VDD，D 接 Y。它一导通，Y 就接上 VDD，灯亮/);
-  says('mos-3', 3, /电量不足（A=0）时灯要亮，PMOS 得导通；电量正常（A=1）时灯要灭，它得断开/, /两行才都对/);
+  says('mos-3', 2, /这次电阻把 Y 往 0 拉，所以要让 PMOS 接在 VDD 和 Y 之间：S 接 VDD，D 接 Y。只要它一导通，Y 就会连上 VDD，灯就亮。那它该在什么时候导通？/);
+  says('mos-3', 3, /电量不足（A=0）时灯要亮，PMOS 得导通；电量正常（A=1）时灯要灭，它得断开。照它的导通条件，栅极 G 接哪个信号，两行结果才都对？/);
   const lv = L('mos-3');
   assert.deepEqual(lv.tests.map(t => [t.inputs.A, t.expected.Y]), [[0, 1], [1, 0]], 'H3: 电量不足 (A=0) the lamp is on, 正常 (A=1) off');
   const r = gateChoices('mos-3', 'PMOS', ['M1.S-VDD.P', 'M1.D-OUT:Y.P']);
@@ -497,9 +497,8 @@ test('hint steps: mos-3 claims hold and the hinted circuit gets ★★★', () =
 
 test('hint steps: mos-5 claims hold and the hinted circuit gets ★★★', () => {
   says('mos-5', 1, /只有一行要把 Y 接到 GND/, /其余三行要把 Y 接到 VDD/);
-  says('mos-5', 2, /两只都导通才接通/, /任一只导通就接通/);
-  says('mos-5', 3, /4 只管子就够三颗星：每一路两只，栅极一只接 A、一只接 B/,
-    /A=1、B=0 时，每一路都是一只导通、一只断开，可 Y 得接到 VDD、不能接到 GND/);
+  says('mos-5', 2, /两只管子排成纵队、首尾相接叫串联，两只都导通整条路才通，效果像“且”。两只并肩站、两头分别接在一起叫并联，任一只导通就通，效果像“或”。接 GND 和接 VDD 各该用哪种？/);
+  says('mos-5', 3, /只用 4 只管子就能拿三颗星：每路各两只，栅极一只接 A、一只接 B。A=1、B=0 时两路各有一只通、一只断，但这时 Y 必须接到 VDD 不能接到 GND。那么哪一路排纵队，哪一路并肩站？/);
   const lv = L('mos-5');
   // two NMOS N1 (gate A), N2 (gate B) between Y and GND; two PMOS P1 (gate A), P2 (gate B) between VDD and Y
   const gnd = { series: ['OUT:Y.P-N1.D', 'N1.S-N2.D', 'N2.S-GND.P'], parallel: ['OUT:Y.P-N1.D', 'OUT:Y.P-N2.D', 'N1.S-GND.P', 'N2.S-GND.P'] };
@@ -528,8 +527,8 @@ test('hint steps: mos-5 claims hold and the hinted circuit gets ★★★', () =
 });
 
 test('hint steps: gate-1 claims hold and the hinted circuit gets ★★★', () => {
-  says('gate-1', 2, /1 与非 1 = 0，0 与非 0 = 1/);
-  says('gate-1', 3, /只把开关 A 接到一个输入引脚时，另一个空着，按 0 算：与非门一直输出 1，灯一直亮/);
+  says('gate-1', 2, /两个输入相同时，1 与非 1 等于 0，0 与非 0 等于 1，输出总是和输入相反，正好是“非”。所以关键是让两个输入永远一样。/);
+  says('gate-1', 3, /如果只把开关 A 接到一个输入引脚上，另一个空着会按 0 算，结果与非门一直输出 1，灯一直亮着。想让两个输入永远一样，空着的那个脚该接到哪里？/);
   for (const pin of ['A', 'B']) {
     const one = run('gate-1', circ([['X1', 'NAND']], ['IN:A.P-X1.' + pin, 'X1.Y-OUT:Y.P']));
     assert.deepEqual(one.rows.map(r => r.actual.Y), [1, 1], 'H3: A on input ' + pin + ' only, the other open (0): the NAND always gives 1, the lamp stays on');
@@ -541,8 +540,8 @@ test('hint steps: gate-1 claims hold and the hinted circuit gets ★★★', () 
 });
 
 test('hint steps: gate-3 claims hold and the hinted circuit gets ★★★', () => {
-  says('gate-3', 2, /照着它搭，就能过关/);
-  says('gate-3', 3, /要 NOT、NOT、AND、NOT 四个零件，只有一颗星；三星解法只要三个/, /得省掉一块：怎么省？/);
+  says('gate-3', 2, /集合铃不响就是 非A 且 非B，反过来铃响就是 非\(非A 且 非B\)，这就是德·摩根定律。先照着这个式子搭出来，就可以过关了。/);
+  says('gate-3', 3, /如果照着 非\(非A 且 非B\) 直接搭，需要 NOT、NOT、AND、NOT 一共四个零件，只能拿一颗星。三星解法只要三个零件，想想怎么省掉一块？/);
   const lv = L('gate-3');
   const four = run('gate-3', circ([['X1', 'NOT'], ['X2', 'NOT'], ['X3', 'AND'], ['X4', 'NOT']],
     ['IN:A.P-X1.A', 'IN:B.P-X2.A', 'X1.Y-X3.A', 'X2.Y-X3.B', 'X3.Y-X4.A', 'X4.Y-OUT:Y.P']));
@@ -569,9 +568,9 @@ test('hint steps: gate-3 claims hold and the hinted circuit gets ★★★', () 
 });
 
 test('hint steps: gate-6 claims hold and the hinted circuits get ★★★', () => {
-  says('gate-6', 1, /异或加非门就能过关，可信号要多等一级/);
-  says('gate-6', 2, /与非\(A, B\) 只在 A、B 都是 1 时输出 0/);
-  says('gate-6', 3, /汇总的与非门算 1 级，两个探测器就都得在 2 级以内/, /与非\(A, B\) 只要 1 级/, /只该在 A=0、B=0 时输出 0/);
+  says('gate-6', 1, /用异或门再加一个非门就能过关，但信号会多等一级门。想更快的话换个思路：两位数“一样”只有两种情况，那就是都是 1，或者都是 0。/);
+  says('gate-6', 2, /用与非门当“探测器”：与非\(A, B\) 只在 A 和 B 都是 1 时输出 0。给“都是 0”也配一个探测器，最后用一个与非门汇总，只要有一个探测器输出 0，Y 就会是 1。/);
+  says('gate-6', 3, /最后汇总用的与非门算 1 级，所以两个探测器都必须控制在 2 级以内。与非\(A, B\) 只要 1 级；而“都是 0”的探测器只要在 A=0、B=0 时输出 0，2 级以内该怎么搭？/);
   const lv = L('gate-6');
   const P = SPICE.runLevel(lv, { comps: [], wires: [] }).par;
   const xorNot = run('gate-6', circ([['X1', 'XOR'], ['X2', 'NOT']], ['IN:A.P-X1.A', 'IN:B.P-X1.B', 'X1.Y-X2.A', 'X2.Y-OUT:Y.P']));
@@ -597,8 +596,8 @@ test('hint steps: gate-6 claims hold and the hinted circuits get ★★★', () 
 });
 
 test('hint steps: gate-8 claims hold and the hinted circuit gets ★★★', () => {
-  says('gate-8', 2, /零件栏里的与非门只有两个输入/);
-  says('gate-8', 3, /三输入的与非门可以用两块零件拼：最后一块是两输入的与非门/, /一共 5 个零件就够/);
+  says('gate-8', 2, /每一对用一个与非门当探测器，那一对都赞成时它就输出 0。只要三个探测器里有一个输出 0，Y 就是 1。这需要一块三输入与非门，可零件栏里只有两输入与非门。/);
+  says('gate-8', 3, /三输入与非门可以用两块零件拼出来：最后一块是两输入与非门，只在两个输入都是 1 时出 0。要让它只在三个探测器都是 1 时才出 0，两个输入各接什么？一共 5 个零件就够。/);
   const lv = L('gate-8');
   assert.deepEqual(SPICE.LIB.NAND.pins.filter(p => p.dir === 'in').length, 2, 'H2: the palette NAND has two inputs');
   // H3: two parts make a three-input NAND, the last one a two-input NAND: NAND(x, AND(y, z))
@@ -620,8 +619,8 @@ test('hint steps: gate-8 claims hold and the hinted circuit gets ★★★', () 
 });
 
 test('hint steps: add-1 claims hold and the hinted circuit gets ★★★', () => {
-  says('add-1', 2, /C 那一列只有 1\+1 那行是 1：两个都是 1 才为 1，正是你造过的与门 AND/);
-  says('add-1', 3, /S 那一列依次是 0、1、1、0/, /这样的门，你在门电路层级造过/, /2 个零件就能拿三颗星/);
+  says('add-1', 2, /S 和 C 这两列各自正好是一个逻辑门的输出。C 那一列只在 1\+1 那一行是 1，两个都是 1 才为 1，正是你搭过的与门 AND。那 S 那一列又是哪个门？/);
+  says('add-1', 3, /S 那一列按顺序是 0、1、1、0，也就是 A 和 B 怎样的时候它才是 1？这个门你在门电路层级搭过。两个门都要接 A 和 B，只用 2 个零件就能拿三颗星。/);
   const lv = L('add-1');
   assert.deepEqual(lv.tests.map(t => '' + t.inputs.A + t.inputs.B), ['00', '01', '10', '11'], 'the rows run 0+0, 0+1, 1+0, 1+1');
   assert.deepEqual(lv.tests.map(t => t.expected.C), [0, 0, 0, 1], 'H2: C is 1 only on the 1+1 row');
@@ -640,8 +639,8 @@ const rowAt = (lv, vals) => lv.tests.findIndex(t => Object.entries(vals).every((
 const wiresEach = (n, f) => Array.from({ length: n }, (_, i) => f(i)).flat();
 
 test('hint steps: alu-1 claims hold and the hinted circuit gets ★★★', () => {
-  says('alu-1', 2, /每一位要加三个数，用 FA/, /最低位的 FA 接 A0、B0 和开关 CIN，本位 S 接灯 S0/);
-  says('alu-1', 3, /四个 FA 就能拿三颗星，可这样它们各算各的/, /拨 7 \+ 1 试试/);
+  says('alu-1', 2, /每一位都要加三个数，所以用 FA。最低位的 FA 接 A0、B0 和开关 CIN，本位 S 接灯 S0；后面三位照样各放一个 FA。/);
+  says('alu-1', 3, /四个 FA 就能拿三颗星，不过接完之后它们还在各算各的。把开关拨成 7 \+ 1 试试：最低位产生的那个进位 1，应该一路送到哪里去？/);
   const fas = [['X1', 'FA'], ['X2', 'FA'], ['X3', 'FA'], ['X4', 'FA']];
   const cols = wiresEach(4, i => ['IN:A' + i + '.P-X' + (i + 1) + '.A', 'IN:B' + i + '.P-X' + (i + 1) + '.B', 'X' + (i + 1) + '.S-OUT:S' + i + '.P']);
   // H2 as it reads: four FAs, one per column, the lowest on CIN; the others' CIN open and no COUT wired: each adds alone
@@ -655,8 +654,8 @@ test('hint steps: alu-1 claims hold and the hinted circuit gets ★★★', () =
 
 test('hint steps: alu-2 claims hold and the hinted circuit gets ★★★', () => {
   says('alu-2', 1, /1111 \+ 1 = 10000/);
-  says('alu-2', 2, /把 B 的每一位取反（4 个 NOT），和 A 一起送进 ADD4，S 接 D，COUT 接 C/);
-  says('alu-2', 3, /差了 1 吧？/, /5 个零件就能拿三颗星/);
+  says('alu-2', 2, /把 B 的四位各自取反（用 4 个 NOT），再和 A 一起送进 ADD4，输出 S 接 D，COUT 接 C。接好后拨成 5 − 3 试试看，D 算出来是几？/);
+  says('alu-2', 3, /是不是刚好差了 1？把每一位取反得到的其实是 −B − 1，还得再补上一个 1。这个 1 该从哪里来，又从 ADD4 的哪个引脚进去呢？5 个零件就能拿三颗星。/);
   assert.equal((0b1111 + 1) % 16, 0, 'H1: 1111 + 1 = 10000 has 0 in its low four bits');
   const parts = [['X1', 'ADD4'], ['X2', 'NOT'], ['X3', 'NOT'], ['X4', 'NOT'], ['X5', 'NOT']];
   const ws = wiresEach(4, i => ['IN:A' + i + '.P-X1.A' + i, 'IN:B' + i + '.P-X' + (i + 2) + '.A', 'X' + (i + 2) + '.Y-X1.B' + i, 'X1.S' + i + '-OUT:D' + i + '.P'])
@@ -671,7 +670,7 @@ test('hint steps: alu-2 claims hold and the hinted circuit gets ★★★', () =
 });
 
 test('hint steps: alu-3 claims hold and the hinted circuit gets ★★★', () => {
-  says('alu-3', 2, /LT 是 C 取反/, /用或门把 D3、D2、D1、D0 合成一个信号/);
+  says('alu-3', 2, /不够减就说明 A 比 B 小，所以 LT 就是 C 取反。差的四位里只要有一个是 1，差就不是 0：可以用或门把 D3、D2、D1、D0 合起来得到这个信号。/);
   says('alu-3', 3, /“差不是 0”取反就是 EQ/, /7 个零件就能拿三颗星/);
   const sub = wiresEach(4, i => ['IN:A' + i + '.P-X1.A' + i, 'IN:B' + i + '.P-X1.B' + i]);
   const base = [['X1', 'SUB4'], ['X2', 'NOT'], ['X3', 'OR'], ['X4', 'OR'], ['X5', 'OR'], ['X6', 'NOT']];
@@ -684,8 +683,8 @@ test('hint steps: alu-3 claims hold and the hinted circuit gets ★★★', () =
 });
 
 test('hint steps: alu-4 claims hold and the hinted circuit gets ★★★', () => {
-  says('alu-4', 2, /4 个与门算出 A0B0、A1B0、A0B1、A1B1/, /中间一列 A1B0 \+ A0B1 用 HA，本位是 P1/);
-  says('alu-4', 3, /高一列再用一个 HA 加上 A1B1 能过关，延迟达标，能拿两颗星/);
+  says('alu-4', 2, /用 4 个与门算出 A0B0、A1B0、A0B1、A1B1。最低位 P0 直接就是 A0B0；中间那一列是 A1B0 \+ A0B1，用一个 HA 相加，本位接 P1，进位送去高一列。/);
+  says('alu-4', 3, /在高一列再用一个 HA 把刚才的进位加上 A1B1 也能过关，延迟达标，能拿两颗星。想拿三颗星可以看看：P3 只在哪一行是 1？那一行里第一个 HA 的进位是几？/);
   const ands = [['X1', 'AND'], ['X2', 'AND'], ['X3', 'AND'], ['X4', 'AND'], ['X5', 'HA']];
   const ws = ['IN:A1.P-X1.A', 'IN:B1.P-X1.B', 'IN:A1.P-X2.A', 'IN:B0.P-X2.B', 'IN:A0.P-X3.A', 'IN:B1.P-X3.B', 'IN:A0.P-X4.A', 'IN:B0.P-X4.B',
     'X4.Y-OUT:P0.P', 'X2.Y-X5.A', 'X3.Y-X5.B', 'X5.S-OUT:P1.P'];
@@ -705,7 +704,7 @@ test('hint steps: alu-4 claims hold and the hinted circuit gets ★★★', () =
 });
 
 test('hint steps: alu-5 claims hold and the hinted circuit gets ★★★', () => {
-  says('alu-5', 1, /每个部分积用一个与门，一共 8 个/);
+  says('alu-5', 1, /依然可以像列竖式那样算：A × B0 写一行，A × B1 往左错开一位写下一行，然后两行对齐相加。每个部分积用一个与门，一共需要 8 个与门。/);
   says('alu-5', 3, /两行部分积塞进一个 ADD4 也能过关，延迟达标，能拿两颗星/);
   const parts = wiresEach(8, i => [['X' + (i + 1), 'AND']]);
   // X1..X4 = A0..A3 × B0, X5..X8 = A0..A3 × B1
@@ -724,9 +723,9 @@ test('hint steps: alu-5 claims hold and the hinted circuit gets ★★★', () =
 });
 
 test('hint steps: alu-6 claims hold and the hinted circuit gets ★★★', () => {
-  says('alu-6', 1, /最后用一个 MUX 按 F1 挑出 Y/);
-  says('alu-6', 2, /异或门就能当这样一个“取反开关”/, /F1 管得住它/);
-  says('alu-6', 3, /与门、或门再加一个按 F0 挑的 MUX，能过关，延迟达标，能拿两颗星/, /有一个三输入的零件，第三个输入接 F0，就能一个顶三个/);
+  says('alu-6', 1, /可以分成两半来做：F1=1 是算术运算，交给 FA 处理；F1=0 是逻辑运算，算出“与”和“或”。最后再用一个 MUX 按 F1 的值挑出 Y。/);
+  says('alu-6', 2, /减法需要把 B 取反，而且只在 F0=1 的时候才取反，异或门正好能充当这样的“取反开关”。逻辑那两档要求 COUT 必须是 0，F1 正好能管住它。/);
+  says('alu-6', 3, /逻辑那一半用与门、或门再加一个按 F0 选择的 MUX 也能过关，延迟达标，能拿两颗星。想拿三颗星可以看看：有个三输入零件，把第三个输入接 F0 就能一个顶三个。/);
   const arith = ['IN:B.P-X1.A', 'IN:F0.P-X1.B', 'IN:A.P-X2.A', 'X1.Y-X2.B', 'IN:CIN.P-X2.CIN', 'X2.S-X4.B', 'IN:F1.P-X4.S', 'X4.Y-OUT:Y.P',
     'X2.COUT-X5.A', 'IN:F1.P-X5.B', 'X5.Y-OUT:COUT.P'];
   const half = [['X1', 'XOR'], ['X2', 'FA'], ['X4', 'MUX'], ['X5', 'AND']];
@@ -744,7 +743,7 @@ test('hint steps: alu-6 claims hold and the hinted circuit gets ★★★', () =
 
 test('hint steps: alu-7 claims hold and the hinted circuit gets ★★★', () => {
   says('alu-7', 2, /A − B = A \+ 非B \+ 1/, /用或门合起来再取反/);
-  says('alu-7', 3, /最低位的 CIN 空着，减法每一行都少 1/);
+  says('alu-7', 3, /如果最低位的 CIN 空着没接，做减法的每一行就都会少 1。它必须在减法时为 1、加法时为 0：对照一下四种算法的 F1F0，开关里其实有现成的。/);
   const slices = wiresEach(4, i => [['X' + (i + 1), 'ALU1']]).concat([['X5', 'OR'], ['X6', 'OR'], ['X7', 'NOR']]);
   const ws = wiresEach(4, i => ['IN:F1.P-X' + (i + 1) + '.F1', 'IN:F0.P-X' + (i + 1) + '.F0', 'IN:A' + i + '.P-X' + (i + 1) + '.A',
     'IN:B' + i + '.P-X' + (i + 1) + '.B', 'X' + (i + 1) + '.Y-OUT:Y' + i + '.P'])
@@ -769,9 +768,9 @@ const stepWhere = (id, f) => L(id).tests.findIndex((t, k) => k > 0 && f(t.inputs
 const Q4 = ['Q3', 'Q2', 'Q1', 'Q0'];
 
 test('hint steps: seq-1 claims hold and the hinted circuit gets ★★★', () => {
-  says('seq-1', 1, /或非门只要有一个输入是 1，输出就一定是 0/);
-  says('seq-1', 2, /用两个或非门：一个出 Q，一个出 QN，各自的输出接到对方的一个输入/, /剩下的两个输入，一个给 S，一个给 R/);
-  says('seq-1', 3, /S 一拨，Q 反而灭了/, /R=1 时该压灭的是哪一盏灯/);
+  says('seq-1', 1, /想让电路记住状态，输出就得绕回来接到输入上，让回路咬住自己的尾巴。记住或非门的规律：只要有一个输入是 1，它的输出就一定是 0。/);
+  says('seq-1', 2, /用两个或非门：一个输出 Q，一个输出 QN，把各自的输出接到对方的一个输入上，围成一个圈。剩下的两个输入引脚，一个接 S，一个接 R。/);
+  says('seq-1', 3, /圈围好了，可是把 S 拨到 1 时灯 Q 反而灭了？因为或非门只要有一个输入变成 1，自己的输出就会被压成 0。想想 R=1 的时候，应该被压灭的是哪一盏灯？/);
   for (const [a, b] of [[0, 1], [1, 0], [1, 1]]) assert.equal(SPICE.LIB.NOR.eval([a, b])[0], 0, 'H1: NOR(' + a + ', ' + b + ') = 0');
   const ring = (forQ, forQN) => run('seq-1', circ([['X1', 'NOR'], ['X2', 'NOR']],
     ['X1.Y-OUT:Q.P', 'X2.Y-OUT:QN.P', 'X1.Y-X2.B', 'X2.Y-X1.B', 'IN:' + forQ + '.P-X1.A', 'IN:' + forQN + '.P-X2.A']));
@@ -782,9 +781,9 @@ test('hint steps: seq-1 claims hold and the hinted circuit gets ★★★', () =
 });
 
 test('hint steps: seq-2 claims hold and the hinted circuit gets ★★★', () => {
-  says('seq-2', 1, /「记住一位」里造好的 SR 正好用得上：S=1 存 1，R=1 存 0/, /S 和 R 都得是 0，它才会保持不变/);
-  says('seq-2', 2, /用一个与门把 D 和 E 合起来接 S/);
-  says('seq-2', 3, /只接好 S，D 从 1 拨到 0 时 Q 还亮着/, /4 个零件就能拿三颗星/);
+  says('seq-2', 1, /「记住一位」里造好的 SR 锁存器正好能用上：S=1 时存下 1，R=1 时存下 0。在 E=0 的时候，必须让 S 和 R 全都是 0，它才会保持原来的值不变。/);
+  says('seq-2', 2, /在 E=1 时，D=1 要变成 S=1，所以可以用一个与门把 D 和 E 合起来接到 S。至于 R 那一边，同样也得受开关 E 的控制。/);
+  says('seq-2', 3, /如果只接好了 S，那 D 从 1 拨到 0 时 Q 还会一直亮着，因为没人给它复位。在 E=1 的时候，R 应该在 D 是几的时候变成 1 呢？4 个零件就能拿三颗星。/);
   assert.equal(L('seq-1').unlocks, 'SR', 'H1: 「记住一位」 makes the SR');
   // H1: the SR part does what the first level asks: 1 on S, 0 on R, and it keeps the bit while both are 0
   assert.equal(SPICE.runLevel(Object.assign({}, L('seq-1'), { palette: ['SR'] }), circ([['X1', 'SR']], ['IN:S.P-X1.S', 'IN:R.P-X1.R', 'X1.Q-OUT:Q.P', 'X1.QN-OUT:QN.P'])).passed, true);
@@ -797,9 +796,9 @@ test('hint steps: seq-2 claims hold and the hinted circuit gets ★★★', () =
 });
 
 test('hint steps: seq-3 claims hold and the hinted circuit gets ★★★', () => {
-  says('seq-3', 1, /一个 D 锁存器在 E=1 时一直透明，D 一变 Q 就跟着变/, /两个锁存器排成一队/);
-  says('seq-3', 2, /前一个（主）接 D，后一个（从）接主的 Q，从的 Q 接灯/, /一个的 E 直接接 CLK，另一个的先过一个非门/);
-  says('seq-3', 3, /CLK=1 时 Q 跟着主走，那时主的门要关上/, /3 个零件就能拿三颗星/);
+  says('seq-3', 1, /一个 D 锁存器在 E=1 期间一直是敞开的，D 一变 Q 就跟着变。如果想只在“那一下”取值，得把两个锁存器排成一队，像船闸的两道门那样轮流开合。/);
+  says('seq-3', 2, /前面一个叫主锁存器，接输入 D；后面一个叫从锁存器，接主的 Q，从的 Q 再接到灯。两道门不能同时打开，所以一个的 E 直接接 CLK，另一个的 E 要先过一个非门。/);
+  says('seq-3', 3, /哪一个直接接 CLK，哪一个先接非门呢？在 CLK=1 时灯 Q 会跟着主走，这时候主的门必须关上，新的 D 才进不来。3 个零件就能拿三颗星。/);
   const one = run('seq-3', circ([['X1', 'DLATCH']], ['IN:D.P-X1.D', 'IN:CLK.P-X1.E', 'X1.Q-OUT:Q.P']));
   const moves = stepWhere('seq-3', (i, p) => i.CLK === 1 && p.CLK === 1 && i.D !== p.D);
   assert.deepEqual([one.passed, one.rows[moves].actual.Q], [false, L('seq-3').tests[moves].inputs.D], 'H1: one latch lets D through while CLK = 1');
@@ -811,9 +810,9 @@ test('hint steps: seq-3 claims hold and the hinted circuit gets ★★★', () =
 });
 
 test('hint steps: seq-4 claims hold and the hinted circuit gets ★★★', () => {
-  says('seq-4', 1, /四个 DFF 各存一位，CLK 接到每一个/, /难在 LD=0 时要保持/);
-  says('seq-4', 2, /要是用与门把 CLK 和 LD 合起来，CLK=1 时 LD 一变，就会多出一个上升沿/);
-  says('seq-4', 3, /LD=1 时 DFF 该取开关 D/, /每一位用一个 MUX 来挑/, /8 个零件就能拿三颗星/);
+  says('seq-4', 1, /四个 DFF 各自存一位数据，时钟 CLK 接到每一个 DFF 上。难点在于 LD=0 时要保持旧数，因为 DFF 每个上升沿都会取一次 D，躲不开。/);
+  says('seq-4', 2, /不要去挡住时钟线：如果用与门把 CLK 和 LD 合起来，在 CLK=1 时 LD 一变就会多出一个假上升沿。应该让 DFF 每一拍都取值，只是把要取的数先挑好。/);
+  says('seq-4', 3, /LD=1 时 DFF 该取新来的开关 D；那 LD=0 时它该取什么，存着的数才算没变？给每一位配一个 MUX 来挑选，8 个零件就能拿三颗星。/);
   const dff = wiresEach(4, b => [['X' + (b + 1), 'DFF']]), lamps = wiresEach(4, b => ['X' + (b + 1) + '.Q-OUT:Q' + b + '.P']);
   const straight = wiresEach(4, b => ['IN:D' + b + '.P-X' + (b + 1) + '.D']), clk = from => wiresEach(4, b => [from + '-X' + (b + 1) + '.CLK']);
   const bare = run('seq-4', circ(dff, straight.concat(lamps, clk('IN:CLK.P'))));
@@ -828,9 +827,9 @@ test('hint steps: seq-4 claims hold and the hinted circuit gets ★★★', () =
 });
 
 test('hint steps: seq-5 claims hold and the hinted circuit gets ★★★', () => {
-  says('seq-5', 1, /从 REG4 的 Q 算出 Q \+ 1，再接回它的 D/, /LD 接 VDD/);
-  says('seq-5', 2, /每一位一个 MUX，LD=0 选 Q \+ 1，LD=1 选开关 D/, /用 ADD4 算 Q \+ 1 能过关，只有一颗星/);
-  says('seq-5', 3, /Q0 取反，Q1、Q2 各用一个 HA 加上低位的进位，Q3 只要一个 XOR/, /NOT 没有进位引脚/, /9 个零件就能拿三颗星/);
+  says('seq-5', 1, /计数其实就是每一拍把“当前的数加 1”存回寄存器：从 REG4 的 Q 算出 Q \+ 1，再接回它的 D。REG4 每一拍都要收新数，所以它的 LD 直接接 VDD。/);
+  says('seq-5', 2, /在「装入 D」和“加 1”之间二选一，可以给每一位放一个 MUX：LD=0 选 Q \+ 1，LD=1 选开关 D。用 ADD4 来算 Q \+ 1 也能过关，只是只有一颗星。/);
+  says('seq-5', 3, /其实加 1 用不着 ADD4：Q0 取反，Q1 和 Q2 各用一个 HA 加上低位的进位，最高位 Q3 只要一个 XOR。NOT 没有进位引脚，Q0 是几的时候才会进位？9 个零件就能拿三颗星。/);
   assert.deepEqual(SPICE.LIB.NOT.pins.map(p => p.name), ['A', 'Y'], 'H3: the NOT has no carry pin');
   // X1 REG4, X2 … X5 the MUX of bit 0 … 3
   const frame = [['X1', 'REG4']].concat(wiresEach(4, b => [['X' + (b + 2), 'MUX']]));
@@ -846,9 +845,9 @@ test('hint steps: seq-5 claims hold and the hinted circuit gets ★★★', () =
 });
 
 test('hint steps: seq-6 claims hold and the hinted circuit gets ★★★', () => {
-  says('seq-6', 1, /两格两个，DI 同时接到两个的 D/, /按 A 挑出一格送到 DO，每一位一个 MUX/);
-  says('seq-6', 2, /两个 REG4 的 LD 不能都接 WE/, /CLK 两个都接/);
-  says('seq-6', 3, /第 1 格的 LD 要在 WE=1 且 A=1 时为 1/, /9 个零件就能拿三颗星/);
+  says('seq-6', 1, /每一格就是一个 REG4，两格一共放两个，把 DI 同时接到两个的 D 上。读出的时候按 A 挑出一格送到 DO，每一位各用一个 MUX 就行。/);
+  says('seq-6', 2, /写入时只能改写第 A 格，所以两个 REG4 的 LD 不能直接都接 WE。不过时钟 CLK 两个都要接上，不要去挡住时钟线。/);
+  says('seq-6', 3, /第 1 格的 LD 应该在 WE=1 且 A=1 的时候才是 1。那么第 0 格的 LD 又该在什么时候为 1 呢？9 个零件就能拿三颗星。/);
   const frame = [['X1', 'REG4'], ['X2', 'REG4']].concat(wiresEach(4, b => [['X' + (b + 3), 'MUX']]));   // word 0, word 1, read
   const common = ['IN:CLK.P-X1.CLK', 'IN:CLK.P-X2.CLK'].concat(wiresEach(4, b => ['IN:DI' + b + '.P-X1.D' + b, 'IN:DI' + b + '.P-X2.D' + b,
     'X1.Q' + b + '-X' + (b + 3) + '.A', 'X2.Q' + b + '-X' + (b + 3) + '.B', 'IN:A.P-X' + (b + 3) + '.S', 'X' + (b + 3) + '.Y-OUT:DO' + b + '.P']));
@@ -859,9 +858,9 @@ test('hint steps: seq-6 claims hold and the hinted circuit gets ★★★', () =
 });
 
 test('hint steps: seq-7 claims hold and the hinted circuit gets ★★★', () => {
-  says('seq-7', 1, /REG4 的 Q 接回 ALU4 的 A，ALU4 的 Y 存回 REG4 的 D/);
-  says('seq-7', 2, /每一位一个 MUX，按 LD 挑/, /照「四位运算器」那一关，用或门合起来再取反/);
-  says('seq-7', 3, /REG4 的 LD 只接开关 EN，装入时它不收数；只接开关 LD，算的时候又不收/, /10 个零件就能拿三颗星/);
+  says('seq-7', 1, /让 ALU4 负责算，让 REG4 负责记：把 REG4 的输出 Q 接回 ALU4 的 A 输入，再把 ALU4 的结果 Y 存回 REG4 的 D。B 和 F 直接接开关就行。/);
+  says('seq-7', 2, /装入的时候 REG4 要收的是 B 而不是 Y，所以每一位放一个 MUX 按 LD 来挑。灯 Z 看的是存着的数：照「四位运算器」那一关的办法，先用或门合起来再取反。/);
+  says('seq-7', 3, /如果 REG4 的 LD 只接开关 EN，装入的时候它就不会收数；如果只接开关 LD，做运算的时候又不会收。它到底在哪几种情况下都得收数？10 个零件就能拿三颗星。/);
   assert.equal(L('alu-7').title, '四位运算器');
   assert.match(L('alu-7').hints[1], /用或门合起来再取反/, 'H2: that level\'s hint puts the zero detector the same way');
   // X1 ALU4, X2 REG4, X3 … X6 the MUX of bit 0 … 3, X7 OR, X8 OR, X9 NOR for Z
@@ -888,9 +887,9 @@ const outAt = (r, name, x) => r.rows.find(q => Math.abs(q.inputs[name] - x) < 1e
 const pairsOf = (id, a, b, la, lb) => [].concat(...la.map(x => lb.map(y => [x, y, run(id, valued(id, { [a]: x, [b]: y }))]))).filter(q => q[2].passed).map(q => [q[0], q[1], q[2].stars]);
 
 test('hint steps: can-1 claims hold and the hinted circuit gets ★★★', () => {
-  says('can-1', 1, /两个电阻从 BAT 串到 GND，流过它们的是同一股电流/, /电阻大的那个，两端的电压也大/);
-  says('can-1', 2, /OUT 接在两个电阻相连的地方，量到的是接 GND 那个电阻两端的电压/);
-  says('can-1', 3, /OUT 只拿三分之一，剩下的电压都归接 BAT 的那个电阻/, /电阻越大，电流越小/);
+  says('can-1', 1, /两只电阻从 BAT 串联到 GND，流过它们的电流是一样的。阻值更大的那一只，两端的电压也更大，也就是说电压会按阻值大小分家。/);
+  says('can-1', 2, /OUT 接在两只电阻相连的地方，量到的是接 GND 那只电阻两端的电压。你可以点一下电阻换个阻值，观察铅笔线怎么移动。/);
+  says('can-1', 3, /OUT 只要三分之一，剩下的电压都归接 BAT 的那只电阻。那它应该是另一只的几倍呢？比例调对了再看功耗：电阻越大，白白流过的电流就越小。/);
   const steps = L('can-1').values.R;
   for (const [a, b] of [[20e3, 10e3], [10e3, 50e3], [1e3, 1e3]]) {
     const v = board('can-1', valued('can-1', { R1: a, R2: b }), 9);
@@ -905,9 +904,9 @@ test('hint steps: can-1 claims hold and the hinted circuit gets ★★★', () =
 });
 
 test('hint steps: can-2 claims hold and the hinted circuit gets ★★★', () => {
-  says('can-2', 1, /这股电流也得流过接 BAT 的那个电阻/, /OUT 就往下掉/);
-  says('can-2', 2, /电阻越小，灯的电流造成的下掉越少/, /比例照「分压器」那一关，两个电阻一起往小调，铅笔线就慢慢变平/);
-  says('can-2', 3, /电阻越小，从电池白白流到 GND 的电流也越大/, /从最小的电阻往回调，调到哪一档还留在带子里/);
+  says('can-2', 1, /灯要从 OUT 取走电流，这股电流也得先流过接 BAT 的那只电阻。流过的电流变大了，那只电阻两端分走的电压也跟着变大，OUT 就会往下掉。/);
+  says('can-2', 2, /两只电阻的阻值越小，灯电流造成的压降就越少。保持和「分压器」相同的比例，把两只电阻一起往小调，打印纸上的铅笔线就会慢慢变平。/);
+  says('can-2', 3, /不过电阻越小，从电池直接白白流向 GND 的电流也就越大。铅笔线不用完全放平，试着从最小的阻值往回调，调到哪一档还稳稳留在绿色带子里呢？/);
   // two to one on the E6 steps, from the smallest up
   const pairs = [[220, 100], [330, 150], [470, 220], [680, 330], [1000, 470], [2200, 1000]];
   const rs = pairs.map(([a, b]) => run('can-2', valued('can-2', { R1: a, R2: b })));
@@ -923,9 +922,9 @@ test('hint steps: can-2 claims hold and the hinted circuit gets ★★★', () =
 });
 
 test('hint steps: can-3 claims hold and the hinted circuit gets ★★★', () => {
-  says('can-3', 1, /A 比 K 高出约 0\.7 V，电流才过得去；反过来就堵死/, /两个电源直接接在一起，会互相顶着短路/);
-  says('can-3', 2, /先让 GRID 经过一只二极管通到 OUT：电网高的时候已经对了/, /OUT 也不会倒流回电网/);
-  says('can-3', 3, /电网停了，OUT 跟着掉到 0/, /可电池直接接上 OUT，电网再高，OUT 也被按在 6 V/, /电池和 OUT 之间缺什么/);
+  says('can-3', 1, /二极管就像一条单行道：A 端比 K 端高出约 0\.7 V 时电流才过得去，反过来就会堵死。如果把两个电源直接连到一起，它们会互相顶着造成短路。/);
+  says('can-3', 2, /先让 GRID 经过一只二极管连到 OUT，这样电网电压高的时候就对了。等电网掉到 0 时，这只二极管会自动堵住，OUT 的电也不会倒流回电网里。/);
+  says('can-3', 3, /电网停电时 OUT 跟着掉到 0，这时该由电池接班了。可要是把电池直接接在 OUT 上，就算电网再高，OUT 也会被电池按死在 6 V。电池和 OUT 之间缺了什么？/);
   const tied = run('can-3', circ([], ['IN:GRID.P-IN:BAT.P', 'IN:GRID.P-OUT:OUT.P']));
   assert.match(tied.message, /短路/, 'H1: two supplies on one wire');
   const one = ['IN:GRID.P-D1.A', 'D1.K-OUT:OUT.P'];
@@ -944,13 +943,13 @@ test('hint steps: can-3 claims hold and the hinted circuit gets ★★★', () =
 });
 
 test('hint steps: can-4 claims hold and the hinted circuit gets ★★★', () => {
-  says('can-4', 1, /稳压管反着用才稳压：K 接电压高的一头，A 接 GND/);
-  says('can-4', 2, /稳压管不能直接跨在电池上，前面要有个电阻/, /OUT 接在电阻和稳压管相连的地方/);
-  says('can-4', 3, /电池只剩 6 V 时：电阻两端只有 0\.9 V 可用，调谐板照样要吃 5 mA/, /再大，稳压管就没电可压了/);
+  says('can-4', 1, /稳压管要反过来接才能稳压：K 端接电压高的一头，A 端接地 GND。只要电压超过 5\.1 V，它就会放一部分电流流过去，把多出来的电压牢牢压住。/);
+  says('can-4', 2, /不能把稳压管直接跨接在电池两端，前面必须串一只电阻，让电池多出来的电压都落在电阻上。输出 OUT 就接在电阻和稳压管相连的那个节点上。/);
+  says('can-4', 3, /最吃紧的情况是电池只剩 6 V 的时候：这时电阻两端只有 0\.9 V 可用，而调谐板照样要吃掉 5 mA 电流。算算这只电阻最大能取多少？再大的话稳压管就没电可压了。/);
   const frame = ['IN:BAT.P-R1.1', 'R1.2-OUT:OUT.P'], at = (v, zener) => run('can-4', volt('can-4', [['R1', 'R'], ['D1', 'DZ']], frame.concat(zener), { R1: v }));
   const good = ['D1.K-OUT:OUT.P', 'D1.A-GND.P'];
   assert.equal(at(150, ['D1.A-OUT:OUT.P', 'D1.K-GND.P']).passed, false, 'H1: the other way round it is a plain diode');
-  assert.match(run('can-4', circ([['D1', 'DZ']], ['IN:BAT.P-D1.K', 'D1.A-GND.P', 'IN:BAT.P-OUT:OUT.P'])).message, /D1 里的电流超过 10 A，等于短路/, 'H2: straight across the battery it is a short');
+  assert.match(run('can-4', circ([['D1', 'DZ']], ['IN:BAT.P-D1.K', 'D1.A-GND.P', 'IN:BAT.P-OUT:OUT.P'])).message, /D1 里的电流超过了 10 A，相当于短路/, 'H2: straight across the battery it is a short');
   // H3: 0.9 V and 5 mA: at most 176 Ω, so the step left is the largest one of the 档 below that
   const low = outAt(at(150, good), 'BAT', 6);
   assert.ok(Math.abs(6 - 5.1 - 0.9) < 1e-9 && Math.abs(low / 1000 - 5e-3) < 1e-4, 'the radio (1 kΩ) takes about 5 mA');
@@ -960,9 +959,9 @@ test('hint steps: can-4 claims hold and the hinted circuit gets ★★★', () =
 });
 
 test('hint steps: can-5 claims hold and the hinted circuit gets ★★★', () => {
-  says('can-5', 1, /靠电阻硬喂太费电/, /基极 B 进一份，集电极 C 就放过一百份，都从发射极 E 流出去/);
-  says('can-5', 2, /先用电阻和稳压管定出 5\.1 V 的一个点/, /千万别拿它直接喂放大板/, /C 接电池，E 接 OUT/);
-  says('can-5', 3, /E 总比 B 低 0\.7 V 左右/, /B 该待在几伏/, /接好以后把电阻往大调：基极只要那一小份/);
+  says('can-5', 1, /放大板要吃 50 mA，全靠一只电阻硬喂太费电。三极管可以放大电流：从基极 B 进去一份小电流，集电极 C 就能放过一百份大电流，然后一起从发射极 E 流出去。/);
+  says('can-5', 2, /先用一只电阻和稳压管稳出一个 5\.1 V 的参考点，但它只能出很少的电流，千万别直接接给放大板。大电流要走另一条路：集电极 C 接电池，发射极 E 接 OUT。/);
+  says('can-5', 3, /三极管导通时，发射极 E 的电压总比基极 B 低 0\.7 V 左右。既然 OUT 要在 4\.2–4\.7 V，那基极 B 该待在几伏？接好后可以把电阻往大调，基极只需要那一小份电流。/);
   const ref = ['IN:BAT.P-R1.1', 'R1.2-D1.K', 'D1.A-GND.P', 'IN:BAT.P-Q1.C', 'Q1.E-OUT:OUT.P'], parts = [['R1', 'R'], ['D1', 'DZ'], ['Q1', 'NPN']];
   // H1: no resistor alone, no pair of resistors holds the band inside the par
   const values = L('can-5').values.R;
@@ -980,9 +979,9 @@ test('hint steps: can-5 claims hold and the hinted circuit gets ★★★', () =
 });
 
 test('hint steps: can-6 claims hold and the hinted circuit gets ★★★', () => {
-  says('can-6', 1, /两边力气一样大的那一刻，OUT 就翻过去。一样宽的两只管子，翻得太早/);
-  says('can-6', 2, /同样宽度，PMOS 的力气只有 NMOS 的五分之二/);
-  says('can-6', 3, /要让两只管子在 2\.5 V 势均力敌，PMOS 该是 NMOS 的几倍宽/, /比例对的搭配有好几对/, /管子越窄，漏掉的电越少/);
+  says('can-6', 1, /IN 往上升的时候，NMOS 拉低的力气越来越大，PMOS 拉高的力气越来越小，两边势均力敌的那一刻输出 OUT 就翻转了。如果两只管子一样宽，翻转点就会偏早。/);
+  says('can-6', 2, /晶体管越宽，电流力气就越大。在同样的宽度下，PMOS 的力气只有 NMOS 的五分之二：它天生吃点亏，需要靠做得更宽来补回来。/);
+  says('can-6', 3, /想让两只管子在 2\.5 V 势均力敌，PMOS 该做到 NMOS 的几倍宽呢？比例对的组合有好几对；翻转瞬间两只管子会同时导通，管子越窄漏掉的电就越少。/);
   const { M1, M2 } = Object.fromEntries(L('can-6').solution.comps.map(c => [c.id, c.type]));
   assert.deepEqual([M1, M2], ['PMOS', 'NMOS']);
   const u = 1e-6, w = L('can-6').values.PMOS;
@@ -1009,9 +1008,9 @@ const halfTime = (r, name) => {
 const near = (x, want, share, msg) => assert.ok(Math.abs(x / want - 1) <= share, msg + ': ' + x + ' against ' + want);
 
 test('hint steps: spi-1 claims hold and the hinted circuit gets ★★★', () => {
-  says('spi-1', 1, /灌进电流，电压才慢慢升上来/, /越大流得越慢/);
-  says('spi-1', 2, /IN 经过电阻通到 OUT，电容从 OUT 接到 GND/, /0\.7 × R × C 这么久，电阻和电容谁大一倍，时间就长一倍/);
-  says('spi-1', 3, /10 kΩ 配 1 nF，0\.7 × R × C 是 7 µs，还不够 10 µs/, /凑得出来的搭配有好几对，电容越小，充一次电越省/);
+  says('spi-1', 1, /可以把电容想象成一只水桶：电流灌进去，电压才会慢慢升上来。电阻则像水管，阻值越大，流得就越慢。/);
+  says('spi-1', 2, /让 IN 经过电阻通到 OUT，电容从 OUT 接到 GND。充到一半电压大约需要 0\.7 × R × C 这么久，电阻和电容里随便哪一个大一倍，时间就长一倍。/);
+  says('spi-1', 3, /10 kΩ 配 1 nF 时，0\.7 × R × C 是 7 µs，还不到 10 µs。算算 R × C 该是多少？能凑出来的搭配有好几对，电容越小，充一次电越省。/);
   const at = (r, c) => run('spi-1', valued('spi-1', { R1: r, C1: c }));
   near(halfTime(at(10e3, 1e-9), 'OUT'), 0.7 * 10e3 * 1e-9, 0.03, 'H2, H3: 10 kΩ and 1 nF are half full after 7 µs');
   assert.equal(at(10e3, 1e-9).passed, false, 'H3: … which is too early');
@@ -1027,9 +1026,9 @@ test('hint steps: spi-1 claims hold and the hinted circuit gets ★★★', () =
 });
 
 test('hint steps: spi-2 claims hold and the hinted circuit gets ★★★', () => {
-  says('spi-2', 1, /先用一只二极管，只放正的那一半过来/, /两个波峰之间没人供电，OUT 又掉到 0/);
-  says('spi-2', 2, /电容在波峰存下电，低谷时放出来/, /接在二极管后面，跨在 OUT 和 GND 之间/);
-  says('spi-2', 3, /电容掉的电压 = 电流 × 时间 ÷ C/, /备份板吃 8 mA 左右，两个波峰隔 10 µs，OUT 最多只能掉 1\.2 V/, /太大也费电/);
+  says('spi-2', 1, /线圈电压一会儿正、一会儿负。先用一只二极管，只放正的那一半过来。不过两个波峰之间没人供电，OUT 又会掉回 0。/);
+  says('spi-2', 2, /波峰过去以后，得有人接着给备份板供电：电容在波峰时把电存下来，到低谷时再放出来。它应该接在二极管后面，跨接在 OUT 和 GND 之间。/);
+  says('spi-2', 3, /电容掉下去的电压等于 电流 × 时间 ÷ C。备份板大概要吃 8 mA，两个波峰间隔 10 µs，OUT 最多只能掉 1\.2 V，那么 C 至少要多大？太大了也会更费电。/);
   const outs = r => r.rows.filter(q => q.t > 3e-6).map(q => q.actual.OUT), low = r => Math.min(...outs(r)), high = r => Math.max(...outs(r));
   const bare = run('spi-2', circ([['D1', 'D']], ['IN:AC.P-D1.A', 'D1.K-OUT:OUT.P']));
   assert.ok(!bare.passed && Math.abs(low(bare)) < 0.01 && high(bare) > 7, 'H1: with the diode alone OUT is 0 between two peaks');
@@ -1044,9 +1043,9 @@ test('hint steps: spi-2 claims hold and the hinted circuit gets ★★★', () =
 });
 
 test('hint steps: spi-4 claims hold and the hinted circuit gets ★★★', () => {
-  says('spi-4', 1, /刚通电时电容是空的，两端 0 V/, /「充电要时间」那一关/);
-  says('spi-4', 2, /RST 却要干脆。让它去推一只反相器：输入爬过 2\.5 V 时，输出一下子翻到底/);
-  says('spi-4', 3, /通电时 RST 要高，反相器的输入就得先低后高/, /按 0\.7 × R × C 算，让它在 60 和 250 µs 正中间翻最稳/);
+  says('spi-4', 1, /刚通电的时候电容是空的，两端电压为 0 V，得过一会儿才能充满。「充电要时间」那一关里的这段充电时间差，正好可以拿来计时。/);
+  says('spi-4', 2, /电容上的电压是慢慢爬升的，可是 RST 需要切换得干脆利落。让电容去推一只反相器：输入爬过 2\.5 V 的时候，输出就会一下子翻到底。/);
+  says('spi-4', 3, /既然通电时 RST 要高，反相器的输入就得先低后高，想想 R 和 C 谁接 VDD、谁接 GND？再按 0\.7 × R × C 算一下，让翻转落在 60 和 250 µs 正中间最稳妥。/);
   assert.equal(L('spi-1').title, '充电要时间');
   const at = (r, c) => run('spi-4', valued('spi-4', { R1: r, C1: c })), { R, C } = L('spi-4').values;
   // H2: without the inverter RST creeps, whichever way round R and C are
@@ -1066,9 +1065,9 @@ test('hint steps: spi-4 claims hold and the hinted circuit gets ★★★', () =
 });
 
 test('hint steps: spi-3 claims hold and the hinted circuit gets ★★★', () => {
-  says('spi-3', 1, /「记住一位」那一关，两只门围成圈会咬住自己的尾巴，停在 0 或 1/, /绕一圈回来时，总和原来相反/);
-  says('spi-3', 2, /圈里有偶数只，绕一圈又变回原样，安定了；有奇数只，绕一圈正好相反，永远安定不了/);
-  says('spi-3', 3, /每只反相器大约耽误 50 ns/, /一个来回要 0\.5 µs，圈里该有几只/);
+  says('spi-3', 1, /在「记住一位」那一关里，两只门围成圈会咬住自己的尾巴，稳定停在 0 或 1。想让回路停不下来，就得让信号绕一圈回来时，总是和原来相反。/);
+  says('spi-3', 2, /一只反相器会取一次反。如果圈里有偶数只，绕一圈又变回原样，电路就安定了；如果有奇数只，绕一圈正好相反，电路就永远安定不下来。/);
+  says('spi-3', 3, /每一只反相器大约耽误 50 ns。OUT 从高变低信号要绕一圈，从低变高又要绕一圈。整个来回周期要 0\.5 µs，圈里应该放几只？/);
   assert.equal(L('seq-1').title, '记住一位');
   const ring = n => run('spi-3', circ(Array.from({ length: n }, (_, i) => ['X' + (i + 1), 'INV']),
     Array.from({ length: n }, (_, i) => 'X' + (i + 1) + '.Y-X' + ((i + 1) % n + 1) + '.A').concat(['X' + n + '.Y-OUT:OUT.P'])));
@@ -1081,9 +1080,9 @@ test('hint steps: spi-3 claims hold and the hinted circuit gets ★★★', () =
 });
 
 test('hint steps: spi-5 claims hold and the hinted circuit gets ★★★', () => {
-  says('spi-5', 1, /两只反相器排成一串：第二只的输出就是 CLK，总和第一只的输入同相/);
-  says('spi-5', 2, /电容从 CLK 接回第一只反相器的输入：CLK 一翻，就把输入狠狠推过去一把/);
-  says('spi-5', 3, /得有一个电阻把输入慢慢拉回来/, /它的另一头接哪里，才总是往反方向拉？一拍大约是 2\.5 × R × C/);
+  says('spi-5', 1, /「停不下来的圈」太快了。只用电阻和接地的电容来拖慢它，电容刚过 2\.5 V，圈一翻又把它放掉了。试试把两只反相器排成一串，第二只的输出 CLK 和第一只的输入同相。/);
+  says('spi-5', 2, /把一只电容从 CLK 接回第一只反相器的输入。这样 CLK 每次翻转，都会顺带把输入狠狠推过去一把，让翻转变得干脆，不会卡在半路。/);
+  says('spi-5', 3, /输进来的电平被推过去以后，还得有一只电阻把它慢慢拉回来，等着下一次翻转。电阻另一头该接哪里，才能总是往反方向拉？一拍大约是 2\.5 × R × C。/);
   assert.equal(L('spi-3').title, '停不下来的圈');
   const chain = ['X1.Y-X2.A', 'X2.Y-OUT:CLK.P', 'C1.1-X2.Y', 'C1.2-X1.A', 'R1.1-X1.A'], parts = [['X1', 'INV'], ['X2', 'INV'], ['R1', 'R'], ['C1', 'C']];
   const at = (end, r, c) => run('spi-5', volt('spi-5', parts, chain.concat(end ? ['R1.2-' + end] : []), { R1: r, C1: c }));

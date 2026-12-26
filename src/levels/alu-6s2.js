@@ -14,7 +14,7 @@
   SPICE._levelDefs.push(level({
     id: 'alu-6s2', tier: 'alu', num: 6.2, side: 2, parent: 'alu-6',
     title: '两片拼一起',
-    goal: '用 ALU1 做两位加法：A1A0 + B1B0 = C S1 S0（C 是进位）。',
+    goal: '用 ALU1 搭出两位加法：A1A0 + B1B0 = C S1 S0（C 是进位）。',
     mode: 'gate',
     rails: true,
     inputs: ins, outputs: outs,
@@ -29,9 +29,9 @@
     ],
     unlocks: null,
     hints: [
-      '一片 ALU1 管一位：低位一片，高位一片。两片都要做加法，F1F0 该是 10。',
-      'F1 一直是 1：接电源 VDD。F0 一直是 0：接地 GND，或者空着。',
-      '低位那一片的 COUT 要送到哪里，高位那一片才算得对？2 个零件就能拿三颗星。'
+      '一片 ALU1 负责一位：低位放一片，高位放一片。两片都要做加法运算，所以它们的 F1F0 应该都设成 10。',
+      '让 F1 一直保持为 1，就接到电源 VDD 上；让 F0 一直保持为 0，就接到地 GND 或者空着不接。',
+      '低位那一片的 COUT 必须送到哪里，高位那一片才能算对呢？只用 2 个零件就能拿三颗星。'
     ]
   }));
 

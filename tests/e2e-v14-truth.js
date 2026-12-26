@@ -596,7 +596,7 @@ async function main() {
             const want = { cls: 'tt',
               head: [[['输入', ins.length, 'grp'], ['期望', outs.length, 'grp sep'], ['实际', outs.length, 'grp sep'], ['', 1, 'grp']],
                 ins.map(n => [n, 1, 'in']).concat(outs.map((n, j) => [n, 1, 'exp' + (j === 0 ? ' sep' : '')]), outs.map((n, j) => [n, 1, 'act' + (j === 0 ? ' sep' : '')]), [['', 1, '']])],
-              rows: lv.tests.map((t, i) => ['truth-row-' + i, '0', '点一下：把输入设成这一行'].concat(
+              rows: lv.tests.map((t, i) => ['truth-row-' + i, '0', '点一下这一行，就把输入开关设成这一行的组合'].concat(
                 ins.map(n => { const v = (t.inputs || {})[n] || 0; return fv(v) + '|' + vc(v); }),
                 outs.map((n, j) => { const v = (t.expected || {})[n]; return fv(v) + '|' + vc(v) + (j === 0 ? ' sep' : ''); }),
                 outs.map((n, j) => 'act' + (j === 0 ? ' sep' : '')), ['mark'])) };

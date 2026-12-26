@@ -191,7 +191,7 @@ Two boards of the shop. Tier 8's machine reads each reading, doubles it and repo
 - 「先等一拍」 puts a bubble in (at most four). Size: latches and bypasses. Speed: beats.
 - Tests: tapes [3,5] → [6,10], [7,2] → [14,4], [1,6] → [2,12]; the judge tries the other 253 pairs too.
 
-目标 「八条指令 12 拍以内念完（原来要 32 拍），两块板报出来的数一个都不能错。」
+目标 「八条指令要在 12 拍以内念完（原来要 32 拍），而且两块板子报出来的数一个都不能错。」
 
 **Reference**: three latches, 「递给隔一条」, order `IN R0 · IN R2 · MOV R1 · MOV R3 · ADD R1 · ADD R3 · OUT R1 · OUT R3`: 4 parts, 11 beats.
 **Par 4 / 11.** Fewer than three latches is always too slow (≥ 18 beats). Eight instructions through four stations need 11 beats. With no
@@ -217,24 +217,24 @@ A value is read at decode. The register receives its new value only after writeb
 
 **提示**
 
-1. 数要到写回那一拍过完才放进柜子。紧跟着的那条、隔一条的那条，去柜子里拿都太早，得有人从锅边递过来。
-2. 先后不动，两根旁路都接上，数就全对了，只是多用一个零件。想省一根，就别让任何一条指令碰上它管的那种间隔：动一动先后，不行再等一拍。
-3. 两块板互不相干，不必修完一块再摸下一块。只留「递给隔一条」，就不能有哪条指令等着它前一条刚算的数。两块板的指令该怎么排？
-4. 先各读一个数。第一块板还没来得及把数放进柜子时，第二块板正好占住下一拍。这样就隔开了两条有依赖的指令。
-5. 把两块板的四条指令各写成一列，按行读。两条 IN 后面是两条 MOV，接着该轮到哪两条？
-6. 保留三处锁存和「递给隔一条」。两块板交错执行，依次各做一次 IN、MOV、ADD、OUT，板内的次序不动。
+1. 算出来的数要等写回那一拍过完才会放进寄存器。紧跟着的后一条、以及隔一条的指令，去寄存器里拿都太早了，必须走旁路直接从前面递过来。
+2. 先后顺序不动、两根旁路都接上，结果就全对了，只是多用了一个零件。想省掉一根，就别让任何指令碰上它负责的那种间隔：挪一挪先后，不行再等一拍。
+3. 两块板子的活儿互不相干，不必等一块全做完才摸下一块。如果只留「递给隔一条」，就不能有指令等着紧挨着前一条刚算的数。那两块板的指令该怎么排？
+4. 试着先各自读一个数进来。当第一块板还没来得及把数存进寄存器时，第二块板正好占住下一拍，这样就把两条有依赖的指令隔开了。
+5. 把两块板的四条指令各写成一列，横着按行读下去。两条 IN 后面跟着两条 MOV，接下来该轮到哪两条？
+6. 保留三处隔板和「递给隔一条」这条旁路。让两块板子的指令交错执行，依次各做一次 IN、MOV、ADD、OUT，每块板内部原本的先后顺序不变。
 
 **Guide**
 
 | bubble | text | points at | goes on when |
 |---|---|---|---|
 | 1 | 一行是一条指令，从前往后是一拍一拍。现在一条走完四道工序，下一条才进门，要 32 拍。 | `chart` | `next` |
-| 2 | 在取指和译码之间放一块隔板：前一条去译码，后一条就能来取指。 | `cut:0` | `work:cut:0` |
-| 3 | 另外两道缝也放上，四道工序各干各的。 | `stations` | `work:cuts` |
-| 4 | 只要 11 拍了，可红格拿错了数。MOV R1,R0 译码时就去柜子（寄存器）里拿 R0，这时它还没写回。 | `row:1` | `next` |
-| 5 | 接上「递给后一条」：写回手里的数，顺手递给正在执行的那条。 | `by:0` | `work:by:0` |
-| 6 | 每块板还剩一条是红的。点一下这条，看它差谁的数。 | `row:2` | `next` |
-| 7 | 怎么补由你定：再接一根旁路，等一拍，或者挪先后。没有红格了就点「运行测试」。 | `run` | `ran` |
+| 2 | 先在取指和译码之间放一块隔板：这样前一条刚去译码，后一条就能立刻进来取指了。 | `cut:0` | `work:cut:0` |
+| 3 | 再把另外两道缝隙也放上隔板，让四道工序各自同时干活。 | `stations` | `work:cuts` |
+| 4 | 现在只要 11 拍了，可是红格拿错了数。MOV R1,R0 在译码时就去读 R0，这时新数还没写回寄存器。 | `row:1` | `next` |
+| 5 | 接上「递给后一条」的旁路：写回工序手里的数，可以直接顺手递给正在执行的那一条指令。 | `by:0` | `work:by:0` |
+| 6 | 不过每块板子还剩下一条是红的。点一下那条红指令，看看它差的是谁算出来的数。 | `row:2` | `next` |
+| 7 | 怎么补由你决定：再接一根旁路、让它等一拍，或者挪动指令的先后。没有红格了就点「运行测试」。 | `run` | `ran` |
 
 Simplified: no jumps, so nothing is thrown away (said in 说明); every station takes one beat; no write-through cabinet.
 
@@ -248,7 +248,7 @@ Simplified: no jumps, so nothing is thrown away (said in 说明); every station 
 - The day, 56 pages: four customers in four rounds, each round in another order: frequency, battery, frequency again; after each round two names
   of the duty list. Size: comparators. Speed: beats.
 
-目标 「给两级缓存派好页码的每一位：拿到的页都对，九成以上不用跑仓库。」
+目标 「给两级缓存分配好页码的每一位：要求拿到的页全都正确，并且九成以上不用跑去仓库。」
 
 **Reference**: L1 `itttto`, L2 `iittoo`, one way each: 6 comparators, 94.6 % (three trips), 167 beats. **Par 6 / 167.** Of the 7296 pairs of caches 152
 pass. Four cells at hand leave four bits to compare and sixteen at the counter two, so 6 is the least; 21 pairs have that, with 167, 200, 209, 218, 221,
@@ -273,21 +273,21 @@ Each tool names its effect on the page number. The guide starts with A1 and A0 i
 
 **提示**
 
-1. 每一位都得有活：不是对暗号，就是挑行、挑格。漏了哪一位，只差这一位的两页就会被认成同一页。
-2. 三张表的 A3、A2 一模一样，拿它们挑行，三张表就挤进同一行，你进我出。柜台可以用分得开三张表的 A5、A4 挑行，A1、A0 挑格，余下的对暗号。
-3. 手边只有 4 格。办一位客人要翻频率、电池、再翻频率，接着常要紧挨着的那一页。别让频率和电池挤一行，这 4 格该分几行、一行几格？
-4. 相邻的两页常常一起用。把 A0 留给挑格，一次搬回两页。手边四格就成了两行，还要找一位负责挑行。
-5. 比较频率页和电池页的页码，挑一个刚好能分开它们的高位。两级都别漏掉剩下的暗号位，否则会认错页。
-6. 两级都用一路。L1 用 A5 挑行、A0 挑格。L2 用 A5 和 A4 挑行、A1 和 A0 挑格。每级余下的位全用来对暗号。
+1. 页码的每一位都必须派上活儿：不是用来对暗号，就是用来挑行或挑格。如果漏掉了哪一位，只差这一位的两页就会被误认成同一页。
+2. 三张表的 A3 和 A2 一模一样，拿它们来挑行，三张表就会全挤进同一行里你进我出。柜台可以用能分开它们的 A5、A4 挑行，用 A1、A0 挑格，剩下的位对暗号。
+3. 手边缓存总共只有 4 格。办一位客人常要翻频率、电池、再翻频率，接着又常翻紧挨着的那一页。别让频率和电池挤同一行，这 4 格该分几行、一行几格？
+4. 相邻的两页常常会一起用到。把 A0 留出来负责挑格，这样每次搬回一行两页。手边四格分成了两行，还得再挑一位负责挑行。
+5. 对比一下频率页和电池页的页码，挑一个刚好能把它们区分开的高位。另外两级缓存都别漏掉剩下的暗号位，不然会认错页。
+6. 两级缓存都采用一路。L1 用 A5 挑行、A0 挑格；L2 用 A5 和 A4 挑行、A1 和 A0 挑格。每一级剩下的所有位全用来对暗号。
 
 **Guide**
 
 | bubble | text | points at | goes on when |
 |---|---|---|---|
-| 1 | 三张表的页码都写成六位。哪几位三张表都一样，哪几位分得开它们？ | `pages` | `next` |
-| 2 | 先选「挑格」，再点手边的 A1。A1、A0 一起挑格，一行就能放下挨着的 4 页。 | `strip` | `work:offset` |
-| 3 | 手边剩下的四位都派「对暗号」。这几位跟要的页码一样，才算找到了。一位用一个同或门。 | `strip` | `work:L1` |
-| 4 | 柜台有 16 格。多一位「挑行」，行数就翻倍。点一列，看看怎么找页。 | `chart` | `next` |
+| 1 | 这三张表的页码都写成六位二进制。先看看哪几位三张表都一样，哪几位能把它们区分开。 | `pages` | `next` |
+| 2 | 先选「挑格」，再点手边的 A1。这样 A1、A0 就一起负责挑格，一行能放下挨着的 4 页。 | `strip` | `work:offset` |
+| 3 | 手边剩下的四位都用来「对暗号」。这几位和要的页码一样，才算找到了。每一位都要用一个同或门。 | `strip` | `work:L1` |
+| 4 | 柜台有 16 格。多一位「挑行」，行数就翻倍。时间图里一列代表一次要页，点开一列，看看那一次是怎么找的。 | `chart` | `next` |
 
 Simplified: reading only; a page found far away is copied into every nearer cache; six bits instead of thirty-two.
 
@@ -299,7 +299,7 @@ Simplified: reading only; a page found far away is copied into every nearer cach
   read of an old number; then it runs the day: 24 events, first number 3. The shortest order that fails is told with names and numbers.
 - Costs in beats: own note 1, 要数 4, 记总账 4, 作废 1. Size: rules that do something. Speed: beats of the day.
 
-目标 「填好规矩表：六处不管谁先谁后，都不许念到旧数；今天的流水 115 拍以内跑完。」
+目标 「填好缓存规矩表：保证六处无论先后顺序，都不会念到旧数；同时今天的流水在 115 拍以内跑完。」
 
 **Reference** (the protocol MSI): 空白·要念 → 喊要数，抄本; 空白·要改 → 喊作废，独占; 抄本·要改 → 喊作废，独占; 抄本·听见作废 → 空白; 独占·听见要数 → 记总账，抄本;
 独占·听见作废 → 空白. 6 rules, 88 beats. **Par 6 / 88.** Right tables with 2 … 6 rules: 2, 1, 156, 1004, 10124; within 115 beats: 0, 0, 8, 12, 732; with
@@ -325,20 +325,20 @@ Each step states the old state, event, action and beat cost. A stale read names 
 
 **提示**
 
-1. 改数的喊「作废」，听见的把自己那份变成「空白」，下回要念就得重新去要。喊了没人理，等于没喊。
-2. 「抄本」上改、「空白」上改，都得喊。改一回记一回总账，也不会出错，只是记总账一趟要 4 拍，改得越勤越吃亏。
-3. 喊过「作废」，手里就是独一份：记成「独占」，接着改谁也不用惊动。可总账从这时起就是旧的，有人要数，独占的那位该怎么办？
-4. 独占时自己再改，可以安静地改。要是别人来要，先把最新的数写回总账。交出去以后，自己手里的那份就不再是独一份了。
-5. 听见别人喊「作废」，不管原来是哪一种状态，都退回空白。下一次要自己念时，再去要一份新的。
-6. 读空白时先要数，拿到抄本。改空白或抄本时喊「作废」，转成独占。独占时有人要数，就写回总账，退回抄本。听到「作废」一律清空。
+1. 改数的时候要喊「作废」，别处听见以后，就把自己手里的那份变成「空白」，下次要念时再去重新要。要是喊了没人理，那就等于没喊。
+2. 不管是「抄本」上改，还是「空白」上改，都必须喊。改一次就记一次总账虽然也不会出错，只是记总账一趟要 4 拍，改得越勤快就越吃亏。
+3. 喊过「作废」之后，自己手里就是独一份，记成「独占」，接着再改谁也不用惊动。可总账从这时起就变旧了，如果别人来要数，独占的那一家该怎么办？
+4. 独占的时候自己再改，可以安安静静地改。但要是别人来要数，就必须先把最新的数写回总账。交出去之后，自己手里的就不再是独一份了。
+5. 只要听见别处喊了「作废」，不管自己原来是什么状态，都立刻退回空白。等到下次自己要念的时候，再去重新要一份新的。
+6. 读空白时先喊要数，拿到抄本；改空白或抄本时喊「作废」，转为独占；独占时听到别人要数，就先记总账再退回抄本；只要听到「作废」一律退回空白。
 
 **Guide**
 
 | bubble | text | points at | goes on when |
 |---|---|---|---|
-| 1 | 一格是一条规矩，管喊什么、变成什么。「空白」没记数，「抄本」跟总账一样，「独占」只有自己记着。 | `rules` | `next` |
+| 1 | 表格里每一格是一条规矩，管喊什么、变成什么状态。「空白」没记数，「抄本」跟总账一样，「独占」只有自己记着。 | `rules` | `next` |
 | 2 | 这是今天的流水，红的是有人念到了旧数。点那一列看看怎么回事。 | `chart` | `next` |
-| 3 | 「运行测试」不光跑今天的流水，还会试遍所有先后，专挑会出错的那一种。 | `run` | `ran` |
+| 3 | 点「运行测试」不光会跑完今天的流水，还会把所有可能发生的先后顺序都试一遍，专挑会出错的那一种。 | `run` | `ran` |
 
 Simplified (said in 说明): one event at a time on the bus, one number per note, no note is ever thrown out for lack of room.
 
@@ -356,7 +356,7 @@ Simplified (said in 说明): one event at a time on the bus, one number per note
 - The arbiter: when several want to speak, the bus asks down the list. A tap moves a name one place forward (the first goes to the end); the switch
   每次从头问 / 接着往下问 is fixed priority or round robin. Size: calls. Speed: seconds.
 
-目标 「把二十个街区分给六处一起算，排好总线先问谁，不到 40 秒吐出全图。」
+目标 「把二十个街区分给六处节点同时计算，排好总线问话的先后顺序。拼出全图必须少于 40 秒。」
 
 **Reference**: `AABBB AACBB ACCEB DEEEF`, asked 电池铺 仓库 地下室 修理铺 俱乐部 急诊间, every time from the start: 15 calls, 33 s.
 **Par 15 / 35.** A call costs 2 s of the one bus, so fewer borders are faster: the best times found with 14 … 20 calls are 34, 33, 35, 37, 39, 41, 43 s. 33 s is
@@ -383,21 +383,21 @@ A boundary call costs two seconds on the shared bus and assembly costs one secon
 
 **提示**
 
-1. 挨着别家的街区都得在总线上喊一声，一声 2 秒，一次只能一处喊。各处的地盘连成一团，要喊的就少。
-2. 街区不必平分：碰上要算很久的，就少拿几格，只算自己那一格也行。每格最后还要拼 1 秒，一处最多 6 格。
-3. 看最后拼完的那一处：自己的早就算完了，它在干等谁喊数？总有一处要最后喊，让谁最后喊才最不耽误大家？
-4. 试试让修理铺和俱乐部各守自己的那一格。仓库拿满六格，电池铺拿五格。先把这四处的地盘连好。
-5. 把要算 9 秒的街区交给地下室，再分给它相邻的两格。剩下四格归急诊间。排总线时，试试让俱乐部先于急诊间报数。
-6. 按下表分区，固定依次询问电池铺、仓库、地下室、修理铺、俱乐部、急诊间。这样第 35 秒就能拼完整张图。
+1. 每处挨着别家的街区都要在总线上喊一声，一次 2 秒，而且同一时间只能有一处喊。所以把各家的地盘连成一团，需要喊话的次数就会变少。
+2. 街区不用平均分配：要是碰上特别耗时的格子，就少拿几格，甚至只算自己那一格也行。每一格最后还要花 1 秒来拼装，一处最多只能拿 6 格。
+3. 看看最后拼完的那一处：它自己的活儿早就算完了，是在干等哪一处喊数呢？总得有一处排在最后喊，想想让谁排最后才最不耽误大家？
+4. 可以试着让修理铺和俱乐部各自只守住自己那一格。让仓库拿满六格，让电池铺拿五格，先把这四家的地盘连妥当。
+5. 把耗时 9 秒的那个街区交给地下室，再分给它相邻的两格，剩下的四格归急诊间。排列总线顺序时，试着让俱乐部排在急诊间前面报数。
+6. 按照规划分好街区，并固定依次询问电池铺、仓库、地下室、修理铺、俱乐部和急诊间。这样在第 35 秒就能拼出完整的调度图。
 
 **Guide**
 
 | bubble | text | points at | goes on when |
 |---|---|---|---|
 | 1 | 一格是一个街区，数字是要算几秒。写着名字的是各家自己的街区，不能让给别人。 | `map` | `next` |
-| 2 | 选一家，再点没有名字的街区，就归它算。试着换一家来算这一格。 | `block:2` | `work:give` |
+| 2 | 先选一处据点，再点一个没写名字的街区，就归它算。试着换一家来算这一格。 | `block:2` | `work:give` |
 | 3 | 带圆点的街区挨着别家，算完要上总线喊一声。一次只能一处喊，一声 2 秒。听齐了再拼自己的，一格 1 秒。 | `chart` | `next` |
-| 4 | 几处同时要喊，总线就按这个先后问。点一下名字，它往前挪一位；点头一个，它排到最后。 | `ask` | `next` |
+| 4 | 几处同时要喊时，总线就按这个顺序轮流问。点一下名字会往前挪一位，点头一个名字会排到最后。 | `ask` | `next` |
 
 Simplified: every block is counted once, neighbours' numbers are needed only for joining; the sum of all blocks is 98 s, so "三天三夜" for one board is
 explained by its small store (说明 5), not simulated.

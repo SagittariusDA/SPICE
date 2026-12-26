@@ -214,7 +214,7 @@ describe('solver: currents, ways to a solution, limits', () => {
     const ring = (o, n) => Array.from({ length: n }, (_, k) => `X${k + 1} ${k ? 'N' + k : o} ${k === n - 1 ? o : 'N' + (k + 1)} INV`).join('\n');
     for (const [id, o] of [['spi-4', 'RST'], ['spi-3', 'OUT'], ['spi-5', 'CLK']]) for (const n of [3, 9, 21]) {
       const r = ran(id, ring(o, n)), w = r.wave, el = K.compile(lvOf(id), typed(lvOf(id), ring(o, n))).el.length;
-      assert.ok(!r.passed && /周期应在|翻得太快|没翻满两个来回/.test(r.message), id + ', ring of ' + n + ': ' + r.message);
+      assert.ok(!r.passed && /周期应在|翻转得太快|没有翻满两个来回/.test(r.message), id + ', ring of ' + n + ': ' + r.message);
       assert.ok(w.steps <= 1101 && w.iters <= 6000 + 160 && w.iters * el <= 250000 + 160 * el, id + ', ring of ' + n + ': ' + w.steps + ' steps, ' + w.iters + ' iterations');
       const again = ran(id, ring(o, n)).wave;
       assert.deepEqual([again.steps, again.iters, again.t.length], [w.steps, w.iters, w.t.length]);

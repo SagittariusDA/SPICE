@@ -9,7 +9,7 @@
   SPICE._levelDefs.push(level({
     id: 'add-1s1', tier: 'adder', num: 1.1, side: 1, parent: 'add-1',
     title: '数到二',
-    goal: '数一数 A、B 两个开关有几个是 1，写成两位二进制数 N1 N0。例：两个都是 1，就是 10。',
+    goal: '数一数 A 和 B 两个开关里有几个是 1，写成两位二进制数 N1 N0。例如两个都是 1 时，输出就是 10。',
     mode: 'gate',
     inputs: ['A', 'B'], outputs: ['N1', 'N0'],
     // HA is the part to meet; OR is the one distractor (the slip add-1 warns about: 1+1 has 本位 0).
@@ -30,14 +30,14 @@
     ],
     unlocks: null,
     hints: [
-      '两个开关最多 2 个是 1，2 写成二进制是 10，所以要两盏灯：N1 是高位，N0 是低位。',
-      '一块 HA 就能把 A、B 相加：开关 A、B 接它的两个输入，S 是本位，C 是进位。',
-      '看 1+1 那一行：N1 N0 应该是 10，这时 HA 的 S、C 各是几？对上了，只用 1 个零件就能拿三颗星。'
+      '两个开关最多只能有 2 个是 1，而 2 写成二进制就是 10，所以需要两盏灯来表示：N1 是高位，N0 是低位。',
+      '只用一块 HA 就能把 A 和 B 相加：把开关 A 和 B 接进它的两个输入引脚，算出来的 S 是本位，C 是进位。',
+      '看看真值表里 1+1 那一行：N1 N0 应该是 10，这时候 HA 的 S 和 C 各自是几？对上了的话，只用 1 个零件就能拿三颗星。'
     ],
     tutorial: [
-      { text: '「一加一等于十」里用两个门搭的电路，现在封进了 HA。点零件栏里的 HA，放一个到画布上。', target: 'palette:HA', until: 'placed:HA' },
-      { text: 'HA 的两个输入接开关 A、B。两个输出：S 是本位，C 是进位。', target: 'comp:X1', until: 'next' },
-      { text: 'N1 是高位，N0 是低位。两个输出各接哪盏灯？接好后点「运行测试」。', target: 'run', until: 'ran' }
+      { text: '零件栏里多了一块 HA，就是你在「一加一等于十」里用两个门搭出来的电路，现在封装成了一块芯片。放一个 HA 到画布上。', target: 'palette:HA', until: 'placed:HA' },
+      { text: '把 HA 的两个输入接到开关 A 和 B 上。它有两个输出引脚：S 是本位，C 是进位。', target: 'comp:X1', until: 'next' },
+      { text: '结果灯里 N1 是高位，N0 是低位。想想这两个输出各该接哪盏灯，接好以后点「运行测试」。', target: 'run', until: 'ran' }
     ]
   }));
 

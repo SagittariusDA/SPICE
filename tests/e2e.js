@@ -996,7 +996,7 @@ async function round2(browser) {
       await dbg(page, () => {
         SPICE.LEVELS.find(l => l.id === 'mos-4').tutorial = [
           { text: '先放一只 PMOS。', target: 'palette:PMOS', until: 'placed:PMOS' },
-          { text: '再放一只 NMOS。', target: 'palette:NMOS', until: 'placed:NMOS' },
+          { text: '再放一只 NMOS 到画布上，和刚才那只 PMOS 搭配起来用。', target: 'palette:NMOS', until: 'placed:NMOS' },
           { text: '把下面这只 NMOS 的栅极 G 也接到输入 A。两只管子共用同一个输入。', target: 'comp:M2', until: 'next' }];
         SPICE.UI.debug.gotoLevel('mos-4', { tutorial: true });
       });

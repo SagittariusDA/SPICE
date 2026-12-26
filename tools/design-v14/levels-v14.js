@@ -39,7 +39,7 @@ module.exports = function build(SPICE) {
     };
     MAIN.push(level({
       id: 'alu-1', num: 1, title: '四位加法器',
-      goal: 'A + B + CIN = S：A、B 都是四位数（0 到 15），和 S 有五位，COUT 是最高位。',
+      goal: '计算 A + B + CIN = S：A 和 B 都是四位数（0 到 15），结果 S 有五位，COUT 是最高位进位。',
       inputs: ins, outputs: outs,
       groups: [{ name: 'A', bits: A4 }, { name: 'B', bits: B4 }, { name: 'S', bits: outs }],
       palette: G.concat(['HA', 'FA']),
@@ -60,9 +60,9 @@ module.exports = function build(SPICE) {
       ],
       unlocks: 'ADD4',
       hints: [
-        '列竖式，从最低位算起：每一位把 A、B 和低位送来的进位加起来，写下本位，进位交给高一位。',
-        '每一位要加三个数，用 FA。最低位的 FA 接 A0、B0 和开关 CIN，本位 S 接灯 S0；其余三位照样各放一个 FA。',
-        '四个 FA 就能拿三颗星，可这样它们各算各的。拨 7 + 1 试试：最低位进的那个 1，要一路走到哪里？',
+        '像平时列竖式一样，从最低位开始算起：每一位把 A、B 和低一位送来的进位相加，写下本位，再把新的进位交给高一位。',
+        '每一位都要加三个数，所以用 FA。最低位的 FA 接 A0、B0 和开关 CIN，本位 S 接灯 S0；后面三位照样各放一个 FA。',
+        '四个 FA 就能拿三颗星，不过接完之后它们还在各算各的。把开关拨成 7 + 1 试试：最低位产生的那个进位 1，应该一路送到哪里去？',
       ],
     }));
   }
@@ -85,7 +85,7 @@ module.exports = function build(SPICE) {
     };
     MAIN.push(level({
       id: 'alu-2', num: 2, title: '减法器',
-      goal: 'D = A − B。够减时 C 亮；不够减时 C 灭，D 显示借了 16 之后的差，例：3 − 5 得 14。',
+      goal: '计算 D = A − B。够减时 C 亮；不够减时 C 灭，D 显示借了 16 之后的差，例如 3 − 5 得到 14。',
       inputs: ins, outputs: outs, rails: true,
       groups: [{ name: 'A', bits: A4 }, { name: 'B', bits: B4 }, { name: 'D', bits: ['D3', 'D2', 'D1', 'D0'] }],
       palette: G.concat(['HA', 'FA', 'ADD4']),
@@ -105,9 +105,9 @@ module.exports = function build(SPICE) {
             (i === 1 ? 'X3.Y' : 'X' + (5 + i) + '.COUT') + '-X' + (6 + i) + '.CIN', 'X' + (6 + i) + '.S-OUT:D' + i + '.P']), ['X9.COUT-OUT:C.P'])) }],
       unlocks: 'SUB4',
       hints: [
-        '减去 B，就是加上 B 的“相反数”。四位数只看低四位：−1 写成 1111，因为 1111 + 1 = 10000，低四位正好是 0。',
-        '把 B 的每一位取反（4 个 NOT），和 A 一起送进 ADD4，S 接 D，COUT 接 C。拨 5 − 3 试试，D 是几？',
-        '差了 1 吧？取反只得到 −B − 1，还得再加 1。这个 1 从哪里来，又从 ADD4 的哪里进去？5 个零件就能拿三颗星。',
+        '减去 B，其实就相当于加上 B 的“相反数”。在四位数里只看低四位的话，−1 写成 1111，因为 1111 + 1 = 10000，低四位正好是 0。',
+        '把 B 的四位各自取反（用 4 个 NOT），再和 A 一起送进 ADD4，输出 S 接 D，COUT 接 C。接好后拨成 5 − 3 试试看，D 算出来是几？',
+        '是不是刚好差了 1？把每一位取反得到的其实是 −B − 1，还得再补上一个 1。这个 1 该从哪里来，又从 ADD4 的哪个引脚进去呢？5 个零件就能拿三颗星。',
       ],
     }));
   }
@@ -122,7 +122,7 @@ module.exports = function build(SPICE) {
       'X5.Y-X6.A', 'X6.Y-OUT:EQ.P', 'X1.C-X7.A', 'X5.Y-X7.B', 'X7.Y-OUT:GT.P'];
     MAIN.push(level({
       id: 'alu-3', num: 3, title: '比较器',
-      goal: '比较 A、B 两个四位数：A 比 B 大时 GT 亮，相等时 EQ 亮，A 比 B 小时 LT 亮。',
+      goal: '比较四位数 A 和 B：A 比 B 大时 GT 亮，相等时 EQ 亮，A 比 B 小时 LT 亮。',
       inputs: ins, outputs: outs,
       groups: [{ name: 'A', bits: A4 }, { name: 'B', bits: B4 }],
       // no NAND, MUX, XOR, XNOR, MAJ: with them a ripple comparator of gates costs 44 and SUB4 earns one star (extras)
@@ -147,9 +147,9 @@ module.exports = function build(SPICE) {
           'X8.Y-OUT:LT.P', 'X4.Y-X10.A', 'X3.Y-X10.B', 'X2.Y-X9.A', 'X1.Y-X9.B', 'X10.Y-X11.A', 'X9.Y-X11.B', 'X11.Y-OUT:EQ.P', 'X8.Y-X12.A', 'X11.Y-X12.B', 'X12.Y-OUT:GT.P'])) }],
       unlocks: 'CMP4',
       hints: [
-        '比大小，先做减法：A − B 够不够减、差是不是 0，就能分出三种情况。SUB4 的 C 已经说了够不够减。',
-        '不够减就是 A 比 B 小：LT 是 C 取反。差的四位只要有一个 1，差就不是 0：用或门把 D3、D2、D1、D0 合成一个信号。',
-        '“差不是 0”取反就是 EQ。GT 要同时满足两件事：是哪两件，用什么门把它们合起来？7 个零件就能拿三颗星。',
+        '想比较两个数的大小，可以先做一次减法：看 A − B 够不够减、差是不是 0，就能分出三种情况。SUB4 的 C 已经告诉我们够不够减了。',
+        '不够减就说明 A 比 B 小，所以 LT 就是 C 取反。差的四位里只要有一个是 1，差就不是 0：可以用或门把 D3、D2、D1、D0 合起来得到这个信号。',
+        '把“差不是 0”取反就是 EQ。而 GT 必须同时满足两个条件：是哪两个条件，又该用什么门把它们合起来？只用 7 个零件就能拿三颗星。',
       ],
     }));
   }
@@ -166,7 +166,7 @@ module.exports = function build(SPICE) {
       pp.concat(['X4.Y-OUT:P0.P', 'X2.Y-X5.A', 'X3.Y-X5.B', 'X5.S-OUT:P1.P', 'X1.Y-X6.A', 'X5.C-X6.B', 'X6.S-OUT:P2.P', 'X6.C-OUT:P3.P']));
     MAIN.push(level({
       id: 'alu-4', num: 4, title: '两位乘法器',
-      goal: 'P = A × B：A1A0、B1B0 都是两位数（0 到 3），积 P3P2P1P0 有四位。例：3 × 3 = 9，写成 1001。',
+      goal: '计算 P = A × B：A1A0 和 B1B0 都是两位数（0 到 3），积 P3P2P1P0 有四位，例如 3 × 3 = 9 写成 1001。',
       inputs: ins, outputs: outs,
       groups: [{ name: 'A', bits: ['A1', 'A0'] }, { name: 'B', bits: ['B1', 'B0'] }, { name: 'P', bits: outs }],
       palette: ['AND', 'OR', 'XOR', 'HA', 'FA'],
@@ -181,9 +181,9 @@ module.exports = function build(SPICE) {
       ],
       unlocks: 'MUL2',
       hints: [
-        '像列竖式乘法：A × B0 写一行，A × B1 往左错一位再写一行，两行相加。一位乘一位，只有 1 × 1 = 1，正是与门。',
-        '4 个与门算出 A0B0、A1B0、A0B1、A1B1。P0 就是 A0B0；中间一列 A1B0 + A0B1 用 HA，本位是 P1，进位送去高一列。',
-        '高一列再用一个 HA 加上 A1B1 能过关，只有一颗星。三颗星：P3 只在哪一行是 1？那一行里，第一个 HA 的进位是几？',
+        '像列竖式做乘法一样：先写下 A × B0 这一行，再把 A × B1 往左错开一位写下一行，然后两行相加。一位乘一位只有 1 × 1 = 1，这正好就是与门。',
+        '用 4 个与门算出 A0B0、A1B0、A0B1、A1B1。最低位 P0 直接就是 A0B0；中间那一列是 A1B0 + A0B1，用一个 HA 相加，本位接 P1，进位送去高一列。',
+        '在高一列再用一个 HA 把刚才的进位加上 A1B1 也能过关，延迟达标，能拿两颗星。想拿三颗星可以看看：P3 只在哪一行是 1？那一行里第一个 HA 的进位是几？',
       ],
     }));
   }
@@ -205,7 +205,7 @@ module.exports = function build(SPICE) {
       'X9.S0-OUT:P1.P', 'X9.S1-OUT:P2.P', 'X9.S2-OUT:P3.P', 'X9.S3-OUT:P4.P', 'X9.COUT-OUT:P5.P']));
     MAIN.push(level({
       id: 'alu-5', num: 5, title: '移位相加',
-      goal: 'P = A × B：A 是四位数（0 到 15），B 是两位数（0 到 3），积 P 有六位。例：15 × 3 = 45，写成 101101。',
+      goal: '计算 P = A × B：A 是四位数（0 到 15），B 是两位数（0 到 3），积 P 有六位，例如 15 × 3 = 45 写成 101101。',
       inputs: ins, outputs: outs,
       groups: [{ name: 'A', bits: A4 }, { name: 'B', bits: ['B1', 'B0'] }, { name: 'P', bits: outs }],
       palette: G.concat(['HA', 'FA', 'ADD4', 'MUL2']),
@@ -223,9 +223,9 @@ module.exports = function build(SPICE) {
       ],
       unlocks: null,
       hints: [
-        '还是竖式：A × B0 写一行，A × B1 往左错一位再写一行，两行对齐相加。每个部分积用一个与门，一共 8 个。',
-        'P0 只有 A0B0 一个数。其余每一列，把这一列的部分积和低一列送来的进位加起来，进位再往高一列送。',
-        '两行部分积塞进一个 ADD4 也能过关，只有一颗星。数一数每一列要加几个数：两个数用什么，三个数又用什么？',
+        '依然可以像列竖式那样算：A × B0 写一行，A × B1 往左错开一位写下一行，然后两行对齐相加。每个部分积用一个与门，一共需要 8 个与门。',
+        '最低位 P0 只有 A0B0 一个数。剩下每一列，都要把这一列的部分积和低一列送来的进位加起来，产生的进位再往高一列送。',
+        '把两行部分积塞进一个 ADD4 也能过关，延迟达标，能拿两颗星。试着数一数每一列到底要加几个数：两个数用什么，三个数又该用什么？',
       ],
     }));
   }
@@ -244,7 +244,7 @@ module.exports = function build(SPICE) {
         'X3.Y-X7.A', 'X6.Y-X7.B', 'IN:F0.P-X7.S', 'X7.Y-X4.A', 'X2.S-X4.B', 'IN:F1.P-X4.S', 'X4.Y-OUT:Y.P', 'X2.COUT-X5.A', 'IN:F1.P-X5.B', 'X5.Y-OUT:COUT.P']);
     MAIN.push(level({
       id: 'alu-6', num: 6, title: '一位运算单元',
-      goal: 'F1F0 选算法：00 时 Y = A 且 B，01 时 Y = A 或 B，这两种 COUT=0；10 时 A + B + CIN，11 时 A + 非B + CIN，Y 是本位，COUT 是进位。',
+      goal: 'F1F0 选算法：00 A 且 B，01 A 或 B（COUT=0）；10 A+B+CIN，11 A+非B+CIN；Y 为本位，COUT 为进位。',
       inputs: ins, outputs: outs,
       groups: [{ name: 'F', bits: ['F1', 'F0'] }],
       palette: G.concat(['HA', 'FA']),
@@ -262,9 +262,9 @@ module.exports = function build(SPICE) {
       ],
       unlocks: 'ALU1',
       hints: [
-        '先分两半：F1=1 是算术，交给 FA；F1=0 是逻辑，算“与”和“或”。最后用一个 MUX 按 F1 挑出 Y。',
-        '减法要把 B 取反，而且只在 F0=1 时取反：「翻转开关」那一关见过这一招。逻辑那两种 COUT 要是 0，F1 管得住它。',
-        '与门、或门再加一个 MUX 能过关，只有一颗星。三颗星：逻辑那一半，有一个三输入的零件，接上 F0 就能一个顶三个。',
+        '可以分成两半来做：F1=1 是算术运算，交给 FA 处理；F1=0 是逻辑运算，算出“与”和“或”。最后再用一个 MUX 按 F1 的值挑出 Y。',
+        '减法需要把 B 取反，而且只在 F0=1 的时候才取反，异或门正好能充当这样的“取反开关”。逻辑那两档要求 COUT 必须是 0，F1 正好能管住它。',
+        '逻辑那一半用与门、或门再加一个按 F0 选择的 MUX 也能过关，延迟达标，能拿两颗星。想拿三颗星可以看看：有个三输入零件，把第三个输入接 F0 就能一个顶三个。',
       ],
     }));
   }
@@ -304,9 +304,9 @@ module.exports = function build(SPICE) {
       ],
       unlocks: 'ALU4',
       hints: [
-        '四片 ALU1 并排，一片管一位，像四位加法器里的四个 FA：每一片都接同一组 F1、F0，进位一片片往高位传。',
-        '加法时最低位的 CIN 要是 0，减法时要是 1：A − B = A + 非B + 1。Z 要在四位 Y 全是 0 时亮：用或门合起来再取反。',
-        '最低位的 CIN 空着，减法每一行都少 1。它要在减法时是 1、加法时是 0：对照四种算法的 F1F0，开关里就有现成的。',
+        '把四片 ALU1 并排摆好，一片负责一位，做法和四位加法器里的四个 FA 一样：每一片都接同一组 F1、F0，进位一片片往高位传。',
+        '做加法时最低位的 CIN 必须是 0，做减法时必须是 1，因为 A − B = A + 非B + 1。灯 Z 要在四位 Y 全是 0 时亮，可以先用或门合起来再取反。',
+        '如果最低位的 CIN 空着没接，做减法的每一行就都会少 1。它必须在减法时为 1、加法时为 0：对照一下四种算法的 F1F0，开关里其实有现成的。',
       ],
     }));
   }
@@ -328,14 +328,14 @@ module.exports = function build(SPICE) {
       { why: '开关接到了高位引脚 A3A2：和变成了 4 倍', circuit: circuit([comp('X1', 'ADD4', 500, 300)], ['IN:A1.P-X1.A3', 'IN:A0.P-X1.A2', 'IN:B1.P-X1.B3', 'IN:B0.P-X1.B2', 'X1.S2-OUT:S2.P', 'X1.S1-OUT:S1.P', 'X1.S0-OUT:S0.P']) },
     ],
     hints: [
-      'ADD4 一口气能加两个四位数。两位数也能交给它：只用它的低两位，高位空着就当 0。',
-      'A1、A0 接 ADD4 的 A1、A0，B1、B0 接 B1、B0。S1、S0 直接接同名的灯。',
-      '两位数相加，最大是 3 + 3 = 6，写成 110：第三位从 ADD4 的哪个引脚出来？1 个零件就能拿三颗星。',
+      'ADD4 一口气可以加两个四位数，不过拿它来加两位数也行：只接它的低两位，高位空着就会自动按 0 算。',
+      '把 A1、A0 接到 ADD4 的 A1、A0 引脚上，把 B1、B0 接到 B1、B0 上，再把 S1、S0 直接接到同名的灯。',
+      '两个两位数相加，最大是 3 + 3 = 6，写成二进制是 110。那第三位结果 S2 该从 ADD4 的哪一个引脚出来呢？1 个零件就能拿三颗星。',
     ],
   });
   side({
     id: 'alu-1s2', title: '乘以三', num: 1.2,
-    goal: 'P = 3 × A：A 是四位数（0 到 15），积 P 有六位。例：3 × 5 = 15，写成 001111。',
+    goal: '计算 P = 3 × A：A 是四位数（0 到 15），积 P 有六位。例如 3 × 5 = 15，写成 001111。',
     inputs: A4, outputs: ['P5', 'P4', 'P3', 'P2', 'P1', 'P0'],
     groups: [{ name: 'A', bits: A4 }, { name: 'P', bits: ['P5', 'P4', 'P3', 'P2', 'P1', 'P0'] }],
     palette: ['ADD4', 'AND'],
@@ -351,7 +351,7 @@ module.exports = function build(SPICE) {
         'IN:A3.P-X1.B2', 'IN:A2.P-X1.B1', 'IN:A1.P-X1.B0', 'X1.COUT-OUT:P5.P', 'X1.S3-OUT:P4.P', 'X1.S2-OUT:P3.P', 'X1.S1-OUT:P2.P', 'X1.S0-OUT:P1.P']) },
     ],
     hints: [
-      '3 × A = 2 × A + A。二进制里乘 2 就是整体往左挪一位、末尾补 0，像十进制乘 10。',
+      '可以把 3 × A 拆成 2 × A + A。在二进制里乘以 2 就是整体往左挪一位、末尾补一个 0，和十进制里乘以 10 是一个道理。',
       '2 × A 不用零件：把 A 的每一位接到高一位的引脚就行。这样 ADD4 的一组输入是 2 × A，另一组是 A。',
       '最低位：2 × A 的末位是 0，所以 P0 等于 A0，不必进 ADD4。剩下的几位，每根线该接 ADD4 的哪一位？',
     ],
@@ -360,7 +360,7 @@ module.exports = function build(SPICE) {
   // SUB4 (home alu-2)
   side({
     id: 'alu-2s1', title: '倒计时', num: 2.1, rails: true,
-    goal: 'D = A − 1。A 是四位数；A 为 0 时不够减，C 灭，D 绕回 15（1111）。',
+    goal: '计算 D = A − 1，其中 A 是四位数。当 A 为 0 时不够减，C 灯灭，D 绕回 15（也就是 1111）。',
     inputs: A4, outputs: ['C', 'D3', 'D2', 'D1', 'D0'],
     groups: [{ name: 'A', bits: A4 }, { name: 'D', bits: ['D3', 'D2', 'D1', 'D0'] }],
     palette: ['SUB4', 'OR'],
@@ -372,14 +372,14 @@ module.exports = function build(SPICE) {
       { why: 'B 全空着：减的是 0', circuit: circuit([comp('X1', 'SUB4', 560, 300)], A4.map((n) => 'IN:' + n + '.P-X1.' + n).concat(['X1.C-OUT:C.P', 'X1.D3-OUT:D3.P', 'X1.D2-OUT:D2.P', 'X1.D1-OUT:D1.P', 'X1.D0-OUT:D0.P'])) },
     ],
     hints: [
-      'SUB4 算 A − B。这一关的 B 一直是 1，写成四位就是 0001。',
-      '一直是 1 的信号从电源 VDD 来，一直是 0 的从地 GND 来；空着的输入也按 0 算。',
-      'B 的四个引脚里，只有最低位 B0 该是 1：把它接到 VDD。1 个零件就能拿三颗星。',
+      'SUB4 计算的是 A − B。在这一关里，减数 B 永远是 1，写成四位二进制就是 0001。',
+      '一直保持为 1 的信号从电源 VDD 引出来，一直为 0 的从地 GND 引出来，空着不接的输入也会按 0 算。',
+      '减数 B 的四个引脚里，只有最低位 B0 应该是 1，把它接到 VDD 就行了。只用 1 个零件就能拿三颗星。',
     ],
   });
   side({
     id: 'alu-2s2', title: '不赊账', num: 2.2,
-    goal: 'Y = A − B，不够减就记 0。A1A0、B1B0 都是两位数。例：3 − 1 得 2；1 − 3 得 0。',
+    goal: '计算 Y = A − B，不够减时就记作 0。A1A0 和 B1B0 都是两位数，例如 3 − 1 得 2，1 − 3 得 0。',
     inputs: ['A1', 'A0', 'B1', 'B0'], outputs: ['Y1', 'Y0'],
     groups: [{ name: 'A', bits: ['A1', 'A0'] }, { name: 'B', bits: ['B1', 'B0'] }, { name: 'Y', bits: ['Y1', 'Y0'] }],
     palette: ['SUB4', 'AND', 'OR'],
@@ -393,16 +393,16 @@ module.exports = function build(SPICE) {
         ['IN:A1.P-X1.A1', 'IN:A0.P-X1.A0', 'IN:B1.P-X1.B1', 'IN:B0.P-X1.B0', 'X1.D1-X2.A', 'X1.C-X2.B', 'X1.D0-X3.A', 'X1.C-X3.B', 'X2.Y-OUT:Y1.P', 'X3.Y-OUT:Y0.P']) },
     ],
     hints: [
-      '先用 SUB4 算 A − B。够减时差就是结果；不够减时差是借过位的数，要把它压成 0。',
-      'SUB4 的 C 说明够不够减：够减是 1，不够减是 0。差的每一位都要听 C 的。',
-      '让一位差“C 是 1 才放行，C 是 0 就出 0”：哪个门能这样做？两位各用一个，3 个零件就能拿三颗星。',
+      '先用 SUB4 算出 A − B。够减的时候，差就是最终结果；不够减的时候，差是借过位的数，我们得把它压回 0。',
+      'SUB4 的输出 C 已经说明了够不够减：够减时 C 是 1，不够减时 C 是 0。所以差的每一位都要听 C 的指挥。',
+      '怎样让一位差做到“C 是 1 时就放行，C 是 0 时就输出 0”呢？哪一种门能这样做？两位各用一个的话，3 个零件就能拿三颗星。',
     ],
   });
 
   // CMP4 (home alu-3)
   side({
     id: 'alu-3s1', title: '比身高', num: 3.1,
-    goal: '比较两位数 A1A0 和 B1B0：A 大 GT 亮，一样大 EQ 亮，A 小 LT 亮。',
+    goal: '比较两个两位数 A1A0 和 B1B0：A 大时 GT 亮，一样大时 EQ 亮，A 小时 LT 亮。',
     inputs: ['A1', 'A0', 'B1', 'B0'], outputs: ['GT', 'EQ', 'LT'],
     groups: [{ name: 'A', bits: ['A1', 'A0'] }, { name: 'B', bits: ['B1', 'B0'] }],
     palette: ['CMP4', 'ADD4'],
@@ -414,8 +414,8 @@ module.exports = function build(SPICE) {
       { why: '两位接反了：A1 接到了低位', circuit: circuit([comp('X1', 'CMP4', 500, 300)], ['IN:A1.P-X1.A0', 'IN:A0.P-X1.A1', 'IN:B1.P-X1.B1', 'IN:B0.P-X1.B0', 'X1.GT-OUT:GT.P', 'X1.EQ-OUT:EQ.P', 'X1.LT-OUT:LT.P']) },
     ],
     hints: [
-      'CMP4 比的是两个四位数。两位数也能交给它：只用低两位，高位空着就当 0。',
-      'A1、A0 接 CMP4 的 A1、A0，B1、B0 接 B1、B0，三个输出接同名的灯。',
+      'CMP4 比较的是两个四位数，不过两位数也能交给它来比：只要接低两位，高位空着不接就会按 0 算。',
+      '把 A1、A0 接到 CMP4 的 A1、A0，把 B1、B0 接到 B1、B0，再把三个输出接到同名的灯上。',
       '高位都空着，两边都按 0 算，比的就是低两位。1 个零件就能拿三颗星：拨几行开关核对一下。',
     ],
   });
@@ -434,8 +434,8 @@ module.exports = function build(SPICE) {
       { why: '及格线接成了 0011（3 分）', circuit: circuit([comp('X1', 'CMP4', 480, 300), comp('X2', 'NOT', 700, 340)], A4.map((n) => 'IN:' + n + '.P-X1.' + n).concat(['VDD.P-X1.B1', 'VDD.P-X1.B0', 'X1.LT-X2.A', 'X2.Y-OUT:OK.P'])) },
     ],
     hints: [
-      '拿 A 和 6 比：B 那一组不接开关，接成固定的 6。6 写成四位二进制是 0110。',
-      '是 1 的位接电源 VDD，是 0 的位接地 GND 或者空着。CMP4 会告诉你 A 比 6 大、一样还是小。',
+      '拿 A 和 6 比一比：给 B 那一组不要接开关，直接接成固定的 6。6 写成四位二进制就是 0110。',
+      '是 1 的那几位接电源 VDD，是 0 的那几位接地 GND 或者空着不接。这样 CMP4 就会告诉你 A 比 6 大、相等还是小。',
       '“不低于 6”包括正好 6 分，单看 GT 不够。哪一个输出亮，就说明没及格？2 个零件就能拿三颗星。',
     ],
   });
@@ -443,7 +443,7 @@ module.exports = function build(SPICE) {
   // MUL2 (home alu-4)
   side({
     id: 'alu-4s1', title: '平方', num: 4.1,
-    goal: 'P = A × A：A1A0 是两位数，平方 P3P2P1P0 有四位。例：3 × 3 = 9，写成 1001。',
+    goal: '计算 P = A × A，其中 A1A0 是两位数，平方结果 P3P2P1P0 有四位。例如 3 × 3 = 9，写成 1001。',
     inputs: ['A1', 'A0'], outputs: ['P3', 'P2', 'P1', 'P0'],
     groups: [{ name: 'A', bits: ['A1', 'A0'] }, { name: 'P', bits: ['P3', 'P2', 'P1', 'P0'] }],
     palette: ['MUL2', 'HA'],
@@ -455,14 +455,14 @@ module.exports = function build(SPICE) {
       { why: 'B1、B0 交叉接了：3 × 3 对，2 × 2 错', circuit: circuit([comp('X1', 'MUL2', 500, 300)], ['IN:A1.P-X1.A1', 'IN:A0.P-X1.A0', 'IN:A1.P-X1.B0', 'IN:A0.P-X1.B1', 'X1.P3-OUT:P3.P', 'X1.P2-OUT:P2.P', 'X1.P1-OUT:P1.P', 'X1.P0-OUT:P0.P']) },
     ],
     hints: [
-      'MUL2 把两个两位数相乘。平方就是自己乘自己：两组输入接的是同一个数。',
-      '一个开关可以拉好几根导线：A1 既接 MUL2 的 A1，也接 B1。A0 也一样。',
-      '四个输出接同名的灯。1 个零件就能拿三颗星：拨到 A=3，看灯是不是 1001。',
+      'MUL2 的功能是把两个两位数相乘。平方其实就是自己乘以自己，所以它的两组输入接的是同一个数。',
+      '同一个开关可以拉出好几根导线：把 A1 同时接到 MUL2 的 A1 和 B1 上，A0 也用同样的办法处理。',
+      '把四个输出接到同名的灯上，只用 1 个零件就能拿三颗星。接好以后把 A 拨到 3，看看灯是不是显示 1001。',
     ],
   });
   side({
     id: 'alu-4s2', title: '报批', num: 4.2,
-    goal: '地块长 A1A0、宽 B1B0。面积 A × B 不小于 4 时 BIG 亮；面积是单数时 ODD 亮。',
+    goal: '地块长 A1A0、宽 B1B0。面积 A × B 不小于 4 时 BIG 灯亮；面积是单数时 ODD 灯亮。',
     inputs: ['A1', 'A0', 'B1', 'B0'], outputs: ['BIG', 'ODD'],
     groups: [{ name: 'A', bits: ['A1', 'A0'] }, { name: 'B', bits: ['B1', 'B0'] }],
     palette: ['MUL2', 'OR'],
@@ -475,16 +475,16 @@ module.exports = function build(SPICE) {
       { why: 'ODD 接了 P1', circuit: circuit([comp('X1', 'MUL2', 420, 300), comp('X2', 'OR', 680, 220)], ['IN:A1.P-X1.A1', 'IN:A0.P-X1.A0', 'IN:B1.P-X1.B1', 'IN:B0.P-X1.B0', 'X1.P3-X2.A', 'X1.P2-X2.B', 'X2.Y-OUT:BIG.P', 'X1.P1-OUT:ODD.P']) },
     ],
     hints: [
-      '先用 MUL2 算出面积 P3P2P1P0，两盏灯都看这四位。',
+      '先用 MUL2 算出地块的面积 P3P2P1P0，两盏灯都要看这四位结果。',
       '单数的二进制，最低位是 1。不小于 4 的数，P3、P2 里至少有一个是 1。',
-      'ODD 直接接一个输出就行；BIG 要看两位，再加一个门。2 个零件就能拿三颗星。',
+      'ODD 可以直接接上一个输出引脚，而 BIG 得看两位，需要再加一个门。2 个零件就能拿三颗星。',
     ],
   });
 
   // ALU1 (home alu-6)
   side({
     id: 'alu-6s1', title: '四种算法', num: 6.1,
-    goal: '把 ALU1 接上：F1F0 = 00 与，01 或，10 加，11 加非B。没接的 CIN 按 0 算。',
+    goal: '把 ALU1 接起来：F1F0 = 00 是与，01 是或，10 是加，11 是加非B。没有接线的 CIN 按 0 算。',
     inputs: ['F1', 'F0', 'A', 'B'], outputs: ['Y', 'COUT'],
     groups: [{ name: 'F', bits: ['F1', 'F0'] }],
     palette: ['ALU1', 'OR'],
@@ -497,13 +497,13 @@ module.exports = function build(SPICE) {
     ],
     hints: [
       'ALU1 就是上一关的电路：F1、F0 选算法，A、B 是两个数，CIN 是低位送来的进位。',
-      '四个开关接 ALU1 的同名引脚，CIN 空着。Y、COUT 接同名的灯。',
-      '接好后拨 F1F0 = 11、A=0、B=0：0 加上非 0 是 1。1 个零件就能拿三颗星。',
+      '把四个开关接到 ALU1 的同名引脚上，CIN 空着不接；再把输出 Y 和 COUT 接到同名的灯上。',
+      '接好后可以拨成 F1F0 = 11、A=0、B=0 试试：0 加上非 0 等于 1。只用 1 个零件就能拿三颗星。',
     ],
   });
   side({
     id: 'alu-6s2', title: '两片拼一起', num: 6.2, rails: true,
-    goal: '用 ALU1 做两位加法：A1A0 + B1B0 = C S1 S0（C 是进位）。',
+    goal: '用 ALU1 搭出两位加法：A1A0 + B1B0 = C S1 S0（C 是进位）。',
     inputs: ['A1', 'A0', 'B1', 'B0'], outputs: ['C', 'S1', 'S0'],
     groups: [{ name: 'A', bits: ['A1', 'A0'] }, { name: 'B', bits: ['B1', 'B0'] }, { name: 'S', bits: ['C', 'S1', 'S0'] }],
     palette: ['ALU1', 'OR'],
@@ -518,16 +518,16 @@ module.exports = function build(SPICE) {
         ['VDD.P-X1.F1', 'VDD.P-X2.F1', 'IN:A0.P-X1.A', 'IN:B0.P-X1.B', 'IN:A1.P-X2.A', 'IN:B1.P-X2.B', 'X1.Y-OUT:S0.P', 'X2.Y-OUT:S1.P', 'X2.COUT-OUT:C.P']) },
     ],
     hints: [
-      '一片 ALU1 管一位：低位一片，高位一片。两片都要做加法，F1F0 该是 10。',
-      'F1 一直是 1：接电源 VDD。F0 一直是 0：接地 GND，或者空着。',
-      '低位那一片的 COUT 要送到哪里，高位那一片才算得对？2 个零件就能拿三颗星。',
+      '一片 ALU1 负责一位：低位放一片，高位放一片。两片都要做加法运算，所以它们的 F1F0 应该都设成 10。',
+      '让 F1 一直保持为 1，就接到电源 VDD 上；让 F0 一直保持为 0，就接到地 GND 或者空着不接。',
+      '低位那一片的 COUT 必须送到哪里，高位那一片才能算对呢？只用 2 个零件就能拿三颗星。',
     ],
   });
 
   // ALU4 (home alu-7)
   side({
     id: 'alu-7s1', title: '对暗号', num: 7.1, rails: true,
-    goal: '两位暗号 A1A0、B1B0 一样时 EQ 亮。',
+    goal: '当两位暗号 A1A0 和 B1B0 一样时，EQ 灯亮。',
     inputs: ['A1', 'A0', 'B1', 'B0'], outputs: ['EQ'],
     palette: ['ALU4', 'OR'],
     layout: Object.assign(ioLayout(['A1', 'A0', 'B1', 'B0'], [200, 240, 360, 400], ['EQ'], [300]), { GND: { x: 800, y: 560 } }),
@@ -545,7 +545,7 @@ module.exports = function build(SPICE) {
   });
   side({
     id: 'alu-7s2', title: '相反数', num: 7.2, rails: true,
-    goal: 'N = −A：A 是四位数，N 是 0 − A 的四位补码。例：A=1 时 N=1111，A=0 时 N=0000。',
+    goal: '计算 N = −A：A 是一个四位数，N 是 0 − A 的四位补码，例如 A=1 时 N=1111，A=0 时 N=0000。',
     inputs: A4, outputs: ['N3', 'N2', 'N1', 'N0'],
     groups: [{ name: 'A', bits: A4 }, { name: 'N', bits: ['N3', 'N2', 'N1', 'N0'] }],
     palette: ['ALU4', 'AND'],

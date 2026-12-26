@@ -312,23 +312,23 @@ test('side alu: no side level computes a later main level, and alu-7’s step (C
 
 // ---------------------------------------------------------------- the hints' claims, in the simulator
 test('side alu: the meet-the-chip levels (exceptions) pass as their hints say', () => {
-  says('alu-1s1', 3, /3 \+ 3 = 6，写成 110/);
+  says('alu-1s1', 3, /两个两位数相加，最大是 3 \+ 3 = 6，写成二进制是 110。那第三位结果 S2 该从 ADD4 的哪一个引脚出来呢？1 个零件就能拿三颗星。/);
   assert.equal((6).toString(2), '110');
   const s2 = run('alu-1s1', circ([['X1', 'ADD4']], ['IN:A1.P-X1.A1', 'IN:A0.P-X1.A0', 'IN:B1.P-X1.B1', 'IN:B0.P-X1.B0', 'X1.S1-OUT:S1.P', 'X1.S0-OUT:S0.P', 'X1.COUT-OUT:S2.P']));
   assert.equal(s2.passed, false, 'alu-1s1 H3: the third bit is not COUT (it is S2)');
-  says('alu-2s1', 3, /只有最低位 B0 该是 1：把它接到 VDD/);
-  says('alu-3s1', 3, /高位都空着，两边都按 0 算/);
-  says('alu-4s1', 2, /A1 既接 MUL2 的 A1，也接 B1/);
-  says('alu-6s1', 3, /拨 F1F0 = 11、A=0、B=0：0 加上非 0 是 1/);
+  says('alu-2s1', 3, /减数 B 的四个引脚里，只有最低位 B0 应该是 1，把它接到 VDD 就行了。只用 1 个零件就能拿三颗星。/);
+  says('alu-3s1', 3, /高位全部空着时两边都会按 0 算，实际比较的就是低两位。只用 1 个零件就能拿三颗星，接好后拨几行开关仔细核对一下。/);
+  says('alu-4s1', 2, /同一个开关可以拉出好几根导线：把 A1 同时接到 MUL2 的 A1 和 B1 上，A0 也用同样的办法处理。/);
+  says('alu-6s1', 3, /接好后可以拨成 F1F0 = 11、A=0、B=0 试试：0 加上非 0 等于 1。只用 1 个零件就能拿三颗星。/);
   const r = L('alu-6s1').tests.find(t => t.inputs.F1 && t.inputs.F0 && !t.inputs.A && !t.inputs.B);
   assert.deepEqual(r.expected, { Y: 1, COUT: 0 }, 'alu-6s1 H3: 0 + 非0 = 1');
   for (const id of Object.keys(EXCEPTIONS)) assert.equal(run(id, L(id).solution).stars, 3, id + ' reference ★★★');
 });
 
 test('side alu: alu-1s2 hint claims hold and the hinted circuit gets ★★★', () => {
-  says('alu-1s2', 1, /3 × A = 2 × A \+ A/);
-  says('alu-1s2', 2, /ADD4 只有四位，A3 再往上挪就没有引脚了/, /先把最低位单独拿出来/);
-  says('alu-1s2', 3, /P0 等于 A0，不必进 ADD4/, /其余五盏灯合起来，是 A 加上“A 去掉最低位”/);
+  says('alu-1s2', 1, /可以把 3 × A 拆成 2 × A \+ A。在二进制里乘以 2 就是整体往左挪一位、末尾补一个 0，和十进制里乘以 10 是一个道理。/);
+  says('alu-1s2', 2, /算 2 × A 不需要零件，把 A 整排往高位挪一位就行。可是 ADD4 只有四位，A3 再往上挪就没有引脚接了。换个思路：先把最低位单独拿出来。/);
+  says('alu-1s2', 3, /2 × A 的末位一定是 0，所以 P0 就等于 A0，不用进 ADD4。剩下的五盏灯合起来，正好是 A 加上“A 去掉最低位”：这两个数各该接 ADD4 的哪一组、哪几位？/);
   for (let a = 0; a < 16; a++) assert.equal((3 * a) % 2, a % 2, 'H3: P0 is A0');
   for (let a = 0; a < 16; a++) assert.equal(Math.floor(3 * a / 2), a + (a >> 1), 'H3: P5 … P1 read A + (A without its lowest bit)');
   assert.ok(15 + (15 >> 1) < 32, 'H3: that sum fits in ADD4’s five output bits');
@@ -342,7 +342,7 @@ test('side alu: alu-1s2 hint claims hold and the hinted circuit gets ★★★',
 });
 
 test('side alu: alu-2s2, alu-3s2 and alu-4s2 hint claims hold and the hinted circuits get ★★★', () => {
-  says('alu-2s2', 2, /够减是 1，不够减是 0/);
+  says('alu-2s2', 2, /SUB4 的输出 C 已经说明了够不够减：够减时 C 是 1，不够减时 C 是 0。所以差的每一位都要听 C 的指挥。/);
   says('alu-2s2', 3, /3 个零件就能拿三颗星/);
   const sub = ['IN:A1.P-X1.A1', 'IN:A0.P-X1.A0', 'IN:B1.P-X1.B1', 'IN:B0.P-X1.B0'];
   const plain = run('alu-2s2', circ([['X1', 'SUB4']], sub.concat(['X1.D1-OUT:Y1.P', 'X1.D0-OUT:Y0.P'])));
@@ -350,16 +350,16 @@ test('side alu: alu-2s2, alu-3s2 and alu-4s2 hint claims hold and the hinted cir
   const and = run('alu-2s2', circ([['X1', 'SUB4'], ['X2', 'AND'], ['X3', 'AND']], sub.concat(['X1.D1-X2.A', 'X1.C-X2.B', 'X1.D0-X3.A', 'X1.C-X3.B', 'X2.Y-OUT:Y1.P', 'X3.Y-OUT:Y0.P'])));
   assert.ok(and.stars === 3 && and.metrics.parts === 3, 'H3: each bit through an AND with C: ★★★');
 
-  says('alu-3s2', 1, /6 写成四位二进制是 0110/);
-  says('alu-3s2', 3, /单看 GT 不够/, /2 个零件就能拿三颗星/);
+  says('alu-3s2', 1, /拿 A 和 6 比一比：给 B 那一组不要接开关，直接接成固定的 6。6 写成四位二进制就是 0110。/);
+  says('alu-3s2', 3, /「不低于 6」也包括正好 6 分的情况，只看 GT 是不够的。那想一想，哪一个输出亮起来就说明没及格呢？2 个零件就能拿三颗星。/);
   const six = ['IN:A3.P-X1.A3', 'IN:A2.P-X1.A2', 'IN:A1.P-X1.A1', 'IN:A0.P-X1.A0', 'VDD.P-X1.B2', 'VDD.P-X1.B1'];
   const gt = run('alu-3s2', circ([['X1', 'CMP4']], six.concat(['X1.GT-OUT:OK.P'])));
   assert.equal(gt.passed, false, 'H3: GT alone misses 6');
   const notLT = run('alu-3s2', circ([['X1', 'CMP4'], ['X2', 'NOT']], six.concat(['X1.LT-X2.A', 'X2.Y-OUT:OK.P'])));
   assert.ok(notLT.stars === 3 && notLT.metrics.parts === 2, 'H3: 非 LT: ★★★');
 
-  says('alu-4s2', 2, /单数的二进制，最低位是 1/);
-  says('alu-4s2', 3, /ODD 直接接一个输出就行/, /2 个零件就能拿三颗星/);
+  says('alu-4s2', 2, /单数写成二进制时，最低位一定是 1。那不小于 4 的数有什么规律呢？把 4、6、9 写成四位二进制对比看看。/);
+  says('alu-4s2', 3, /ODD 可以直接接上一个输出引脚，而 BIG 得看两位，需要再加一个门。2 个零件就能拿三颗星。/);
   for (let p = 0; p < 16; p++) assert.equal(p >= 4, (((p >> 3) & 1) | ((p >> 2) & 1)) === 1, 'a number of at least 4 has P3 or P2');
   const mul = ['IN:A1.P-X1.A1', 'IN:A0.P-X1.A0', 'IN:B1.P-X1.B1', 'IN:B0.P-X1.B0', 'X1.P0-OUT:ODD.P'];
   const or = run('alu-4s2', circ([['X1', 'MUL2'], ['X2', 'OR']], mul.concat(['X1.P3-X2.A', 'X1.P2-X2.B', 'X2.Y-OUT:BIG.P'])));
@@ -390,23 +390,23 @@ test('side alu: the gift switch leaves the high bits alone, two loaded crates ca
 });
 
 test('side alu: alu-6s2, alu-7s1 and alu-7s2 hint claims hold and the hinted circuits get ★★★', () => {
-  says('alu-6s2', 1, /F1F0 该是 10/);
-  says('alu-6s2', 2, /F1 一直是 1：接电源 VDD。F0 一直是 0：接地 GND，或者空着/);
+  says('alu-6s2', 1, /一片 ALU1 负责一位：低位放一片，高位放一片。两片都要做加法运算，所以它们的 F1F0 应该都设成 10。/);
+  says('alu-6s2', 2, /让 F1 一直保持为 1，就接到电源 VDD 上；让 F0 一直保持为 0，就接到地 GND 或者空着不接。/);
   const two = ['VDD.P-X1.F1', 'VDD.P-X2.F1', 'IN:A0.P-X1.A', 'IN:B0.P-X1.B', 'IN:A1.P-X2.A', 'IN:B1.P-X2.B', 'X1.Y-OUT:S0.P', 'X2.Y-OUT:S1.P', 'X2.COUT-OUT:C.P'];
   const parts = [['X1', 'ALU1'], ['X2', 'ALU1']];
   assert.equal(run('alu-6s2', circ(parts, two)).passed, false, 'H3: without the carry between the slices it fails');
   const chain = run('alu-6s2', circ(parts, two.concat(['X1.COUT-X2.CIN'])));
   assert.ok(chain.stars === 3 && chain.metrics.parts === 2, 'H3: the low COUT into the high CIN: ★★★');
 
-  says('alu-7s1', 1, /两个数一样，它们的差就是 0/, /F1F0 = 11/);
+  says('alu-7s1', 1, /两个数如果一样，它们的差就一定是 0。ALU4 正好会做减法，对应的是 F1F0 = 11。/);
   says('alu-7s1', 2, /两个选择引脚都接电源 VDD/);
   const eq = ['VDD.P-X1.F1', 'VDD.P-X1.F0', 'IN:A1.P-X1.A1', 'IN:A0.P-X1.A0', 'IN:B1.P-X1.B1', 'IN:B0.P-X1.B0'];
   const z = run('alu-7s1', circ([['X1', 'ALU4']], eq.concat(['X1.Z-OUT:EQ.P'])));
   assert.ok(z.stars === 3 && z.metrics.parts === 1, 'H3: after the subtraction Z on EQ: ★★★');
   assert.equal(run('alu-7s1', circ([['X1', 'ALU4']], eq.concat(['X1.C-OUT:EQ.P']))).passed, false, 'C is not the answer');
 
-  says('alu-7s2', 1, /F1F0 = 11，两个选择引脚都接电源 VDD/);
-  says('alu-7s2', 3, /ALU4 算的是 A − B/, /A=1 时 N 是不是 1111/);
+  says('alu-7s2', 1, /−A 其实就是 0 − A。ALU4 会做减法，对应的选择端是 F1F0 = 11，所以两个选择引脚都要接到电源 VDD。/);
+  says('alu-7s2', 3, /ALU4 计算的是 A − B，那么 0 该放在哪一组输入，开关 A 又该接在哪一组呢？1 个零件就能拿三颗星，接好后试一下 A=1 时 N 是不是 1111？/);
   const neg = ['VDD.P-X1.F1', 'VDD.P-X1.F0', 'X1.Y3-OUT:N3.P', 'X1.Y2-OUT:N2.P', 'X1.Y1-OUT:N1.P', 'X1.Y0-OUT:N0.P'];
   const toA = run('alu-7s2', circ([['X1', 'ALU4']], neg.concat(A4.map(n => 'IN:' + n + '.P-X1.' + n))));
   assert.equal(toA.passed, false, 'H3: the switches on the A group compute A − 0');

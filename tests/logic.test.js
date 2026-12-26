@@ -446,7 +446,7 @@ describe('simulate: switch mode', () => {
     const r = SPICE.simulate(lv, c, { A: 0 });
     assert.equal(r.ok, false);
     assert.equal(r.status, 'oscillation');
-    assert.match(r.message, /^电路振荡，无法稳定/);
+    assert.match(r.message, /^电路在振荡，停不下来/);
   });
 
   it('no rails (mos-1): input wired straight to output', () => {
@@ -538,7 +538,7 @@ describe('simulate: gate mode', () => {
     const r = SPICE.simulate(LV_G, c, {});
     assert.equal(r.ok, false);
     assert.equal(r.status, 'oscillation');
-    assert.match(r.message, /^电路振荡，无法稳定/);
+    assert.match(r.message, /^电路在振荡，停不下来/);
     assert.equal(r.outputs.Y, 'X');
   });
 
@@ -567,7 +567,7 @@ describe('simulate: gate mode', () => {
       assert.equal(r.passed, false, 'Q = ' + q);
       assert.equal(r.rows[0].passed, true, 'A=0 gives 1 whatever Q is');
       assert.equal(r.rows[1].actual.Y, 'X');
-      assert.match(r.rows[1].message, /^输出 Y 不确定：/);
+      assert.match(r.rows[1].message, /^输出 Y 的值不确定：/);
     }
   });
 
@@ -586,8 +586,8 @@ describe('simulate: gate mode', () => {
     const c = circuit([{ id: 'X1', type: 'NAND' }, { id: 'X2', type: 'NOT' }], [['IN:A.P', 'X1.A'], ['X1.Y', 'OUT:Y.P']]);
     const r = SPICE.simulate(LV_G, c, { A: 1 });
     assert.equal(r.outputs.Y, 1); // NAND(1, 0)
-    assert.ok(r.warnings.includes('X1 的输入 B 没有连接，按 0 处理'), r.warnings.join());
-    assert.ok(r.warnings.includes('X2 的输入 A 没有连接，按 0 处理'));
+    assert.ok(r.warnings.includes('X1 的输入引脚 B 没接导线，先按 0 来算'), r.warnings.join());
+    assert.ok(r.warnings.includes('X2 的输入引脚 A 没接导线，先按 0 来算'));
     assert.equal(r.outputs.Z, 'Z');
     assert.equal(r.nets[r.netOfPin['OUT:Z.P']].strength, null);
     assert.equal(r.pinValues['X1.B'], 'Z');
@@ -599,7 +599,7 @@ describe('simulate: gate mode', () => {
     const r = SPICE.simulate(LV_G, c, {});
     assert.equal(r.outputs.Y, 1);
     assert.equal(r.outputs.Z, 'Z');
-    assert.ok(r.warnings.some((w) => w.startsWith('X1 的输入 A')));
+    assert.ok(r.warnings.some((w) => w.startsWith('X1 的输入引脚 A')));
   });
 });
 
@@ -699,7 +699,7 @@ describe('runLevel', () => {
     assert.equal(res.rows[0].message, '输出 Y 应为 1，实际为 0');
     // floating
     res = SPICE.runLevel(LV_INV, SPICE.emptyCircuit());
-    assert.equal(res.rows[0].message, '输出 Y 悬空：没有接到任何信号');
+    assert.equal(res.rows[0].message, '输出 Y 悬空了，没有接到任何信号，检查有没有漏接');
     // short when A = 1 (second row)
     const shorty = circuit([{ id: 'M1', type: 'PMOS' }, { id: 'M2', type: 'NMOS' }],
       [['M1.S', 'VDD.P'], ['M1.D', 'OUT:Y.P'], ['M1.G', 'GND.P'], ['M2.D', 'OUT:Y.P'], ['M2.G', 'IN:A.P'], ['M2.S', 'GND.P']]);
@@ -713,7 +713,7 @@ describe('runLevel', () => {
     assert.match(res.rows[0].message, /^两个信号源接在了一起：输入 A、X1 的输出 Y/); // an input and a gate output
     // oscillation
     res = SPICE.runLevel(lvY, circuit([{ id: 'X1', type: 'NOT' }], [['X1.Y', 'X1.A'], ['X1.Y', 'OUT:Y.P']]));
-    assert.match(res.rows[0].message, /^电路振荡，无法稳定/);
+    assert.match(res.rows[0].message, /^电路在振荡，停不下来/);
     // weak X
     const lvR = mkLevel({ id: 'r-x', mode: 'switch', rails: true, inputs: ['A'], outputs: ['Y'], palette: ['R'], tests: SPICE.truthTable(['A'], ['Y'], notTT) });
     res = SPICE.runLevel(lvR, circuit([{ id: 'R1', type: 'R' }, { id: 'R2', type: 'R' }], [['VDD.P', 'R1.1'], ['R1.2', 'OUT:Y.P'], ['OUT:Y.P', 'R2.1'], ['R2.2', 'GND.P']]));
@@ -725,14 +725,14 @@ describe('runLevel', () => {
     let res = SPICE.runLevel(LV_XOR, withXor);
     assert.equal(res.firstFail, -1); // every row is right ...
     assert.equal(res.passed, false); // ... but XOR is not allowed here
-    assert.deepEqual(res.errors, ['本关不能使用 XOR（还没解锁，或本关不允许）']);
+    assert.deepEqual(res.errors, ['这一关不能用 XOR，可能是还没解锁，也可能是本关限制使用']);
     assert.equal(res.stars, 0);
     const lv = Object.assign({}, LV_NAND, { id: 'nand-max', maxParts: 3 });
     res = SPICE.runLevel(lv, CMOS_NAND);
     assert.equal(res.passed, false);
-    assert.deepEqual(res.errors, ['零件太多了：本关最多 3 个，现在有 4 个']);
+    assert.deepEqual(res.errors, ['零件放太多了：本关最多只能用 3 个，现在用了 4 个']);
     res = SPICE.runLevel(LV_XOR, { comps: [{ id: 'X1', type: 'BLOB', x: 0, y: 0 }, { id: 'IN:A', type: 'IN', x: 0, y: 0 }], wires: [] });
-    assert.deepEqual(res.errors, ['不认识的零件类型 BLOB', '零件编号 IN:A 和关卡自带的零件重复了']);
+    assert.deepEqual(res.errors, ['不认识的零件类型 BLOB', '零件编号 IN:A 和关卡自带的零件重名了，请换一个编号']);
   });
 
   it('delay metric: direct wire = 0, no path = null, loop on the path = null', () => {
@@ -928,10 +928,10 @@ describe('parseNetlist', () => {
   it('error: element in the wrong mode', () => {
     let e = one(LV_INV, '* x\nX1 A A Y NAND');
     assert.equal(e.line, 2);
-    assert.match(e.message, /^本关是晶体管关卡/);
+    assert.match(e.message, /^这一关是晶体管关卡/);
     e = one(LV_XOR, 'M1 Y A 0 0 NMOS');
     assert.equal(e.line, 1);
-    assert.match(e.message, /^本关是门电路关卡/);
+    assert.match(e.message, /^这一关是门电路关卡/);
     e = one(LV_XOR, 'R1 A Y 10k');
     assert.match(e.message, /不能放电阻/);
   });
@@ -943,7 +943,7 @@ describe('parseNetlist', () => {
     assert.match(one(LV_INV, 'R1 Y').message, /R1 的节点数不对/);
     const x = one(LV_XOR, 'X1 A B NAND\nX2 A B Y NAND');
     assert.equal(x.line, 1);
-    assert.equal(x.message, 'X1 是 NAND，需要 3 个节点（A B Y），这里写了 2 个');
+    assert.equal(x.message, 'X1 是 NAND，需要 3 个节点（A B Y），可这里写了 2 个');
     assert.match(one(LV_XOR, 'X1').message, /少了门的类型/);
     assert.match(one(LV_XOR, 'V1 A').message, /V1 的写法不对/);
     assert.match(one(LV_XOR, 'V1 A Y AC 0').message, /V1 的写法不对/);
@@ -952,7 +952,7 @@ describe('parseNetlist', () => {
   it('error: unknown model / gate type', () => {
     assert.match(one(LV_INV, 'M1 Y A 0 0 FET').message, /型号 NMOS 或 PMOS.*FET/);
     const e = one(LV_XOR, 'X1 A B Y FOO');
-    assert.match(e.message, /^不认识的门类型 “FOO”/);
+    assert.match(e.message, /^不认识门类型“FOO”/);
     assert.match(e.message, /NAND/);
     assert.match(one(LV_XOR, 'X1 A B Y NMOS').message, /NMOS 不是门/);
   });
@@ -960,9 +960,9 @@ describe('parseNetlist', () => {
   it('error: type not in level.palette', () => {
     const e = one(LV_XOR, 'X1 A B Y NAND\nX2 A B Y2 XOR');
     assert.equal(e.line, 2);
-    assert.equal(e.message, '本关不能使用 XOR（还没解锁，或本关不允许）');
-    assert.equal(one(LV_PULL, 'M1 Y A vdd vdd PMOS').message, '本关不能使用 PMOS（还没解锁，或本关不允许）');
-    assert.equal(one(LV_PULL, 'R1 vdd Y 10k').message, '本关不能使用 R（还没解锁，或本关不允许）');
+    assert.equal(e.message, '这一关不能用 XOR，可能是还没解锁，也可能是本关限制使用');
+    assert.equal(one(LV_PULL, 'M1 Y A vdd vdd PMOS').message, '这一关不能用 PMOS，可能是还没解锁，也可能是本关限制使用');
+    assert.equal(one(LV_PULL, 'R1 vdd Y 10k').message, '这一关不能用 R，可能是还没解锁，也可能是本关限制使用');
   });
 
   it('error: duplicate names (case-insensitive)', () => {
@@ -976,7 +976,7 @@ describe('parseNetlist', () => {
     assert.equal(e.line, 2);
     assert.match(e.message, /R0 已被关卡自带的零件占用/);
     assert.match(one(LV_INV, 'VA A Y DC 0').message, /VA 已被输入 A 的电压源占用/);
-    assert.match(one(LV_INV, 'VDD A Y DC 0').message, /VDD 已被电源占用/);
+    assert.match(one(LV_INV, 'VDD A Y DC 0').message, /VDD 这个名字已经被电源占用了/);
   });
 
   it('error: V sources must be 0 V', () => {
@@ -993,7 +993,7 @@ describe('parseNetlist', () => {
 
   it('error: bad resistor values; good ones are read with k / meg / m', () => {
     const lv = mkLevel({ mode: 'switch', rails: true, inputs: ['A'], outputs: ['Y'], palette: ['R'] });
-    assert.match(one(lv, 'R1 vdd Y abc').message, /阻值 “abc” 看不懂/);
+    assert.match(one(lv, 'R1 vdd Y abc').message, /看不懂电阻 R1 的阻值“abc”/);
     assert.match(one(lv, 'R1 vdd Y 0').message, /必须大于 0/);
     const r = SPICE.parseNetlist(lv, 'R1 vdd Y 4.7k\nR2 Y 0 1MEG\nR3 Y NC 470\nR4 Y NC2\nR5 Y NC3 10K', null);
     assert.deepEqual(r.errors, []);
@@ -1009,14 +1009,14 @@ describe('parseNetlist', () => {
     assert.match(e2.message, /^节点 A 被两个信号源同时驱动（输入 A、X1 的输出 Y）/);
     const e3 = one(LV_XOR, 'V1 A B DC 0');
     assert.equal(e3.line, 1);
-    assert.match(e3.message, /^V1 把节点 A 和 B 接在了一起，结果两个输入同时驱动它们/);
+    assert.match(e3.message, /^V1 把节点 A 和 B 接在了一起，结果两个输入同时在驱动它们/);
   });
 
   it('error: more components than level.maxParts', () => {
     const lv = Object.assign({}, LV_NAND, { maxParts: 2 });
     const e = one(lv, 'M1 Y A vdd vdd PMOS\nM2 Y B vdd vdd PMOS\nM3 Y A n1 0 NMOS');
     assert.equal(e.line, null);
-    assert.equal(e.message, '零件太多了：本关最多 2 个，网表里有 3 个');
+    assert.equal(e.message, '零件太多了：本关最多允许 2 个，现在网表里有 3 个');
   });
 
   it('collects several errors at once', () => {
@@ -1122,7 +1122,7 @@ describe('parseNetlist', () => {
 
   it('error: odd element names and continuation lines', () => {
     const e = one(LV_INV, 'M1.2 Y A 0 0 NMOS');
-    assert.match(e.message, /只能由字母、数字和下划线组成/);
+    assert.match(e.message, /只能有字母、数字和下划线/);
     const errs = errOf(LV_INV, 'M1 Y A 0\n+ 0 NMOS');
     assert.deepEqual(errs.map((x) => x.line), [1, 2]);
     assert.match(errs[1].message, /续行/);
@@ -1251,7 +1251,7 @@ describe('parseNetlist: messages', () => {
     assert.deepEqual(wireKeys(r.circuit), ['IN:A.P-X1.A', 'IN:A.P-X1.B', 'OUT:Y.P-X1.Y']);
     assert.equal(r.warnings.length, 1);
     assert.equal(r.warnings[0].line, 2);
-    assert.match(r.warnings[0].message, /^V1 .*节点 0.*不连接.*已忽略/);
+    assert.match(r.warnings[0].message, /^V1 .*节点 0.*不连接.*已经忽略/);
     assert.equal(SPICE.runLevel(LV_N, r.circuit).passed, true);
   });
 
@@ -1266,10 +1266,10 @@ describe('parseNetlist: messages', () => {
   });
 
   it('R5: a type the level forbids is reported before a wrong node count', () => {
-    assert.deepEqual(errs(LV_N, 'X1 A A Y NOT').map((e) => e.message), ['本关不能使用 NOT（还没解锁，或本关不允许）']);
-    assert.deepEqual(errs(LV_N, 'X1 A Y NOT').map((e) => e.message), ['本关不能使用 NOT（还没解锁，或本关不允许）']);
-    assert.deepEqual(errs(LV_PULL, 'M1 Y A PMOS').map((e) => e.message), ['本关不能使用 PMOS（还没解锁，或本关不允许）']);
-    assert.deepEqual(errs(LV_PULL, 'R1 Y').map((e) => e.message), ['本关不能使用 R（还没解锁，或本关不允许）']);
+    assert.deepEqual(errs(LV_N, 'X1 A A Y NOT').map((e) => e.message), ['这一关不能用 NOT，可能是还没解锁，也可能是本关限制使用']);
+    assert.deepEqual(errs(LV_N, 'X1 A Y NOT').map((e) => e.message), ['这一关不能用 NOT，可能是还没解锁，也可能是本关限制使用']);
+    assert.deepEqual(errs(LV_PULL, 'M1 Y A PMOS').map((e) => e.message), ['这一关不能用 PMOS，可能是还没解锁，也可能是本关限制使用']);
+    assert.deepEqual(errs(LV_PULL, 'R1 Y').map((e) => e.message), ['这一关不能用 R，可能是还没解锁，也可能是本关限制使用']);
     // allowed type, wrong count: still the node-count message
     assert.match(errs(LV_N, 'X1 A Y NAND')[0].message, /^X1 是 NAND，需要 3 个节点/);
   });
@@ -1286,12 +1286,12 @@ describe('parseNetlist: messages', () => {
     const e = errs(LV_N, 'X1 A A Y NAND\nV1 Y A');
     assert.equal(e.length, 1);
     assert.equal(e[0].line, 2);
-    assert.equal(e[0].message, 'V1 把节点 Y 和 A 接在了一起，结果两个信号源同时驱动它们（输入 A、X1 的输出 Y）');
+    assert.equal(e[0].message, 'V1 把节点 Y 和 A 接在了一起，结果两个信号源同时在驱动它们（输入 A、X1 的输出 Y）');
     // a chain of V lines: the one that closes the gap is blamed
     const c = errs(LV_XOR, 'X1 A B N1 NAND\nV1 N1 N2\nV2 N2 Y\nX2 A B Y NAND');
     assert.equal(c.length, 1);
     assert.equal(c[0].line, 3);
-    assert.match(c[0].message, /^V2 把节点 N2 和 Y 接在了一起，结果两个输出同时驱动它们/);
+    assert.match(c[0].message, /^V2 把节点 N2 和 Y 接在了一起，结果两个输出同时在驱动它们/);
     // drivers written on the same node: the later driver's line, as before
     const d = errs(LV_XOR, 'X1 A B N1 NAND\nV9 A A\nX2 A B N1 NAND');
     assert.equal(d[0].line, 3);
@@ -1299,12 +1299,12 @@ describe('parseNetlist: messages', () => {
   });
 
   it('R9: conflict wording names inputs as inputs and spells counts in Chinese', () => {
-    assert.match(errs(LV_XOR, 'V1 A B')[0].message, /两个输入同时驱动它们（输入 A、输入 B）/);
+    assert.match(errs(LV_XOR, 'V1 A B')[0].message, /两个输入同时在驱动它们（输入 A、输入 B）/);
     const three = errs(LV_XOR, 'X1 A B N1 NAND\nX2 A B N1 NAND\nX3 A B N1 NAND\nX4 N1 N1 Y NAND');
     assert.match(three[0].message, /^节点 N1 被三个输出同时驱动/);
     const sim = SPICE.simulate(LV_G, circuit([], [['IN:A.P', 'IN:B.P']]), { A: 1 });
     assert.equal(sim.status, 'conflict');
-    assert.equal(sim.message, '两个输入接在了一起：输入 A、输入 B 接到了同一个节点 A');
+    assert.equal(sim.message, '两个输入接在了一起：输入 A、输入 B 都接到了节点 A，它们会互相冲突');
     const mixed = SPICE.simulate(LV_G, circuit([{ id: 'X1', type: 'NOT' }], [['IN:A.P', 'X1.Y']]), {});
     assert.match(mixed.message, /^两个信号源接在了一起：输入 A、X1 的输出 Y/);
     const many = SPICE.simulate(LV_G, circuit([], [['IN:A.P', 'IN:B.P'], ['IN:B.P', 'IN:C.P']]), {});
@@ -1341,7 +1341,7 @@ describe('simulate: switch-mode loops that never got started', () => {
       const r = SPICE.simulate(LV_INV, c, { A });
       assert.equal(r.ok, false);
       assert.equal(r.status, 'oscillation');
-      assert.match(r.message, /^电路振荡，无法稳定/);
+      assert.match(r.message, /^电路在振荡，停不下来/);
     }
     assert.equal(SPICE.runLevel(LV_INV, c).passed, false);
     // the gate-mode twin

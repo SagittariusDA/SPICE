@@ -382,9 +382,9 @@ test('gate-b no spoilers: the parts that build add-1, add-2 and gate-8 at three 
 
 // ---------------------------------------------------------------- the hints' claims, in the simulator
 test('gate-b hints: gate-5s1 claims hold and the hinted circuit gets ★★★', () => {
-  says('gate-5s1', 1, /S=0 的两行，Y 照抄 A；S=1 的两行，Y 和 A 相反/, /非门只会一直翻，它不看 S/);
+  says('gate-5s1', 1, /按开关 S 把真值表分成两半看：S=0 的两行，Y 直接照抄 A；S=1 的两行，Y 和 A 相反。非门只会一直翻转，它看不了 S。/);
   says('gate-5s1', 2, /1 个零件、3 根导线就够了/);
-  says('gate-5s1', 3, /异或门的一个输入是 0 时，输出总和另一个输入一样吗？是 1 时呢？/);
+  says('gate-5s1', 3, /异或门有一个输入是 0 时，输出总和另一个输入一样吗？如果有一个输入是 1 呢？想明白这两点，再决定两个输入各接谁？/);
   const lv = L('gate-5s1');
   assert.ok(lv.tests.every(r => r.expected.Y === (r.inputs.S ? 1 - r.inputs.A : r.inputs.A)), 'H1: the two halves of the table');
   const notOnly = run('gate-5s1', circ([['X1', 'NOT']], ['IN:A.P-X1.A', 'X1.Y-OUT:Y.P']));
@@ -401,9 +401,9 @@ test('gate-b hints: gate-5s1 claims hold and the hinted circuit gets ★★★',
 });
 
 test('gate-b hints: gate-5s2 claims hold and the hinted circuit gets ★★★', () => {
-  says('gate-5s2', 1, /两个输入不一样时输出 1，一样时输出 0。A、B 一对，C、D 一对，各配一块异或门/);
-  says('gate-5s2', 2, /两块异或门的输出，还得再经过一块门才能接到 Y/);
-  says('gate-5s2', 3, /3 个零件就能拿三颗星/, /顺手再拿一块异或门？先看两对都对不上的那几行/);
+  says('gate-5s2', 1, /异或门比较的正好是一对输入：两个不一样时输出 1，一样时输出 0。你可以给 A 和 B 这一对、C 和 D 这一对各配一块异或门。/);
+  says('gate-5s2', 2, /两块异或门各自回答“这一对是不是对不上”。灯 Y 需要把这两个判断合成一路信号，所以两块异或门的输出还得再经过一块门才能接到 Y。/);
+  says('gate-5s2', 3, /3 个零件就能拿三颗星。想合成一路，顺手再拿一块异或门行不行？先去看看两对都对不上的那几行：Y 应该亮还是灭，那块门又会给出几？/);
   const XOR = (a, b) => SPICE.LIB.XOR.eval([a, b])[0];
   assert.deepEqual([[0, 0], [0, 1], [1, 0], [1, 1]].map(([a, b]) => XOR(a, b)), [0, 1, 1, 0], 'H1');
   const pairs = run('gate-5s2', circ([['X1', 'XOR'], ['X2', 'XOR']], ['IN:A.P-X1.A', 'IN:B.P-X1.B', 'IN:C.P-X2.A', 'IN:D.P-X2.B']));
@@ -418,9 +418,9 @@ test('gate-b hints: gate-5s2 claims hold and the hinted circuit gets ★★★',
 });
 
 test('gate-b hints: gate-5s3 claims hold and the hinted circuit gets ★★★', () => {
-  says('gate-5s3', 1, /与非门只在两个输入都是 1 时输出 0，其余三行都输出 1/);
-  says('gate-5s3', 2, /A、B 直接接进与非门，它守的是 A=1、B=1 那一行/);
-  says('gate-5s3', 3, /2 个零件就能拿三颗星。A=1、B=0 那一行，与非门的两个输入都得是 1/);
+  says('gate-5s3', 1, /与非门只有在两个输入都是 1 时输出 0，其余三行都输出 1。像这样只在一行输出 0 的与非门就是个“探测器”，灯 Y 正好需要这样一个。/);
+  says('gate-5s3', 2, /如果把 A 和 B 直接接进与非门，它守住的是 A=1、B=1 那一行，并不是我们要的那一行。想要换到另一行，就得先改一改送进去的信号。/);
+  says('gate-5s3', 3, /2 个零件就能拿三颗星。在 A=1、B=0 那一行，与非门的两个输入都得是 1：A 已经是 1 了，那哪个开关还不够格？零件栏里还有什么能帮它？/);
   const NAND = (a, b) => SPICE.LIB.NAND.eval([a, b])[0];
   assert.deepEqual([[0, 0], [0, 1], [1, 0], [1, 1]].map(([a, b]) => NAND(a, b)), [1, 1, 1, 0], 'H1');
   assert.equal(L('gate-5s3').tests.filter(t => t.expected.Y === 0).length, 1, 'H1: Y is 0 on one row');
@@ -435,8 +435,8 @@ test('gate-b hints: gate-5s3 claims hold and the hinted circuit gets ★★★',
 });
 
 test('gate-b hints: gate-6s1 claims hold and the hinted circuit gets ★★★', () => {
-  says('gate-6s1', 2, /同或门 XNOR 正好回答第一件事：A、B 一样时输出 1，不一样时输出 0/);
-  says('gate-6s1', 3, /2 个零件就能拿三颗星/, /按 XNOR 的输出把真值表分成两半：输出 0 的那几行，Y 全是 0；输出 1 的那几行，Y 跟着谁走/);
+  says('gate-6s1', 2, /同或门 XNOR 正好回答第一件事：A 和 B 一样时输出 1，不一样时输出 0。接着再用一块门，把它的结果和 M 合成灯 Y 就行了。/);
+  says('gate-6s1', 3, /2 个零件就能拿三颗星。按 XNOR 的输出把真值表分成两半看：它输出 0 的那几行，Y 全都是 0；输出 1 的那几行，Y 跟着谁走？哪一种门正好是这个规律？/);
   assert.ok(L('gate-6s1').tests.every(t => t.expected.Y === (t.inputs.A === t.inputs.B ? t.inputs.M : 0)), 'H3: XNOR 0 → Y 0; XNOR 1 → Y follows M');
   const xn = run('gate-6s1', circ([['X1', 'XNOR']], ['IN:A.P-X1.A', 'IN:B.P-X1.B', 'X1.Y-OUT:Y.P']));
   assert.ok(xn.rows.every(r => r.actual.Y === (r.inputs.A === r.inputs.B ? 1 : 0)), 'H2: XNOR(A, B) is 1 exactly when A = B');
@@ -449,8 +449,8 @@ test('gate-b hints: gate-6s1 claims hold and the hinted circuit gets ★★★',
 });
 
 test('gate-b hints: gate-6s2 claims hold and the hinted circuit gets ★★★', () => {
-  says('gate-6s2', 2, /A 和 B、A 和 C、B 和 C 各用一个 XNOR，再用与门把结果合起来/, /这样就能过关/);
-  says('gate-6s2', 3, /三对都比要 5 个零件，只有一颗星；3 个零件就能拿三颗星/);
+  says('gate-6s2', 2, /如果把三对全都比一遍：A 和 B、A 和 C、B 和 C 各用一个 XNOR，再用与门把三个结果合起来，全都是 1 时 Y 才是 1。这样做也能过关。/);
+  says('gate-6s2', 3, /把三对都比一遍需要 5 个零件，只能拿一颗星，其实 3 个零件就能拿三颗星。想想看，这三对比较里面，真的每一对都非比不可吗？/);
   const all = run('gate-6s2', circ([['X1', 'XNOR'], ['X2', 'XNOR'], ['X3', 'XNOR'], ['X4', 'AND'], ['X5', 'AND']],
     ['IN:A.P-X1.A', 'IN:B.P-X1.B', 'IN:A.P-X2.A', 'IN:C.P-X2.B', 'IN:B.P-X3.A', 'IN:C.P-X3.B', 'X1.Y-X4.A', 'X2.Y-X4.B', 'X4.Y-X5.A', 'X3.Y-X5.B', 'X5.Y-OUT:Y.P']));
   assert.ok(all.passed && all.metrics.parts === 5 && all.stars === 1, 'H2/H3: three pairs joined by two ANDs pass with 5 parts, ★');
@@ -465,8 +465,8 @@ test('gate-b hints: gate-6s2 claims hold and the hinted circuit gets ★★★',
 });
 
 test('gate-b hints: gate-7s1 claims hold and the hinted circuit gets ★★★', () => {
-  says('gate-7s1', 2, /Y 用一个 MUX：A 接标着 0 的输入，B 接标着 1 的输入，S 接选择端。Z 也用一个 MUX/);
-  says('gate-7s1', 3, /Z 那个 MUX 加一个非门把 S 反过来，也能过关，可只有一颗星。2 个零件就能拿三颗星：S 照旧接选择端/);
+  says('gate-7s1', 2, /给灯 Y 配一个 MUX：A 接标着 0 的输入，B 接标着 1 的输入，S 接选择端。灯 Z 也同样用一个 MUX。/);
+  says('gate-7s1', 3, /给 Z 的那个 MUX 再加一个非门把 S 反过来也能过关，但只有一颗星。2 个零件就能拿三颗星：如果 S 照旧接选择端，Z 的 MUX 还能在别处怎么调整呢？/);
   const MUX = SPICE.LIB.MUX;
   assert.deepEqual(MUX.pins.map(p => p.name), ['A', 'B', 'S', 'Y'], 'pin A is the input marked 0, B the one marked 1');
   for (const [a, b] of [[0, 1], [1, 0]]) {
@@ -484,8 +484,8 @@ test('gate-b hints: gate-7s1 claims hold and the hinted circuit gets ★★★',
 });
 
 test('gate-b hints: gate-7s2 claims hold and the hinted circuit gets ★★★', () => {
-  says('gate-7s2', 2, /A、B 两路各用一个与门管住，再送进 MUX，就能过关/);
-  says('gate-7s2', 3, /两个与门能过关，延迟达标，能拿两颗星；2 个零件就能拿三颗星/);
+  says('gate-7s2', 2, /想让 E 管住信号得用到“且”，也就是 E=1 而且信号本身是 1，Y 才是 1。给 A 和 B 两路各用一个与门管住，再送进 MUX，也能过关。/);
+  says('gate-7s2', 3, /用两个与门能过关，延迟也达标，能拿两颗星；但 2 个零件就能拿三颗星。既然 E=0 时不管 S 选中谁都要输出 0，那只放一个与门守在哪里就够了？/);
   const lv = L('gate-7s2');
   assert.ok(lv.tests.filter(r => r.inputs.E === 0).every(r => r.expected.Y === 0), 'H1/H3: E=0 rows are all 0');
   const both = run('gate-7s2', circ([['X1', 'AND'], ['X2', 'AND'], ['X3', 'MUX']], ['IN:A.P-X1.A', 'IN:E.P-X1.B', 'IN:B.P-X2.A', 'IN:E.P-X2.B',
@@ -497,7 +497,7 @@ test('gate-b hints: gate-7s2 claims hold and the hinted circuit gets ★★★',
 });
 
 test('gate-b hints: gate-8s1 claims hold and the hinted circuit gets ★★★', () => {
-  says('gate-8s1', 2, /A、B 都是 1 时它一定输出 1，都是 0 时一定输出 0/);
+  says('gate-8s1', 2, /MAJ 要求三个输入里至少有两个是 1。先把 A 和 B 接上它的两个输入：A 和 B 都是 1 时它一定输出 1，都是 0 时一定输出 0。/);
   says('gate-8s1', 3, /由第三个输入说了算/, /1 个零件就能拿三颗星/);
   const MAJ = (a, b, c) => SPICE.LIB.MAJ.eval([a, b, c])[0];
   for (const x of [0, 1]) {
@@ -511,8 +511,8 @@ test('gate-b hints: gate-8s1 claims hold and the hinted circuit gets ★★★',
 });
 
 test('gate-b hints: gate-8s2 claims hold and the hinted circuit gets ★★★', () => {
-  says('gate-8s2', 2, /V=0 时 Y 就是表决结果；V=1 时 Y 一律是 0/, /用一块与门，把表决结果和 V 那一路合起来/);
-  says('gate-8s2', 3, /3 个零件就能拿三颗星/, /与门要两个输入都是 1 才输出 1/, /第三块零件该用哪一种，放在哪儿/);
+  says('gate-8s2', 2, /V=0 时灯 Y 就等于表决结果；V=1 时灯 Y 一律保持为 0。这又要用到“且”：拿一块与门，把表决结果和 V 那一路信号合起来。/);
+  says('gate-8s2', 3, /3 个零件就能拿三颗星。与门必须两个输入都是 1 才会输出 1，可是在 V=1 的时候我们恰恰要把它拦住，那么第三块零件该用哪一种，又该放在哪儿？/);
   const lv = L('gate-8s2');
   assert.ok(lv.tests.every(r => r.expected.Y === (r.inputs.V ? 0 : (r.inputs.A + r.inputs.B + r.inputs.C >= 2 ? 1 : 0))), 'H2');
   assert.deepEqual([0, 1].map(m => [0, 1].map(v => SPICE.LIB.AND.eval([m, v])[0])), [[0, 0], [0, 1]], 'H3: AND is 1 only for 1, 1');

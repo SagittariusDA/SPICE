@@ -48,7 +48,7 @@ Pars come from the reference solutions in `tools/design-v14/levels-v14.js`, run 
 
 **alu-1 四位加法器** (guided tutorial level, like add-1)
 - Client: LEG 仓库 — 老管理员要把两排货架的电池数合在一起报给街坊，一排最多 15 节，两位数早就不够用了。
-- Goal: `A + B + CIN = S：A、B 都是四位数（0 到 15），和 S 有五位，COUT 是最高位。`
+- Goal: `计算 A + B + CIN = S：A 和 B 都是四位数（0 到 15），结果 S 有五位，COUT 是最高位进位。`
 - IO: A3 A2 A1 A0 B3 B2 B1 B0 CIN → COUT S3 S2 S1 S0; groups A, B, S (= COUT S3‥S0 read as one 5-bit number).
 - 零件栏: all gates, HA, FA. Unlocks ADD4. Par 4 / 36 / 24 (four FA in a ripple chain).
 - Why first: nothing new in logic (add-3 already chained an adder), so the player meets the new things (switch banks,
@@ -56,7 +56,7 @@ Pars come from the reference solutions in `tools/design-v14/levels-v14.js`, run 
 
 **alu-2 减法器**
 - Client: LEG 电池铺老板 — 老板每天要算库存减去卖出的数，可手里只有加法器。
-- Goal: `D = A − B。够减时 C 亮；不够减时 C 灭，D 显示借了 16 之后的差，例：3 − 5 得 14。`
+- Goal: `计算 D = A − B。够减时 C 亮；不够减时 C 灭，D 显示借了 16 之后的差，例如 3 − 5 得到 14。`
 - IO: A3‥A0 B3‥B0 → C D3 D2 D1 D0; `rails: true` (VDD = 常量 1, GND = 常量 0 in gate mode, E5).
 - 零件栏: all gates, HA, FA, ADD4. Unlocks SUB4. Par 5 / 40 / 13 (ADD4 + 4 NOT, VDD → CIN, COUT → C).
 - One idea: two's complement (invert, then +1). Step: the +1 goes in at CIN, from VDD. A cheaper build exists (bit 0
@@ -64,7 +64,7 @@ Pars come from the reference solutions in `tools/design-v14/levels-v14.js`, run 
 
 **alu-3 比较器**
 - Client: 接地会 — 今晚放哨的人数 A 和巡逻无人机数 B 一比，三盏灯就知道该冲、该躲还是该撤。
-- Goal: `比较 A、B 两个四位数：A 比 B 大时 GT 亮，相等时 EQ 亮，A 比 B 小时 LT 亮。`
+- Goal: `比较四位数 A 和 B：A 比 B 大时 GT 亮，相等时 EQ 亮，A 比 B 小时 LT 亮。`
 - 零件栏: SUB4, NOT, AND, OR, NOR (narrow on purpose, like gate-4 without OR: with XOR and MUX a ripple comparator
   of gates costs 44, verified, and the SUB4 idea would earn one star). Unlocks CMP4. Par 7 / 53 / 19:
   LT = 非C; N = OR(OR(D3, D2), OR(D1, D0)); EQ = 非N; GT = C 且 N.
@@ -72,7 +72,7 @@ Pars come from the reference solutions in `tools/design-v14/levels-v14.js`, run 
 
 **alu-4 两位乘法器** (a small table on purpose: a breather between two 256-row levels)
 - Client: 小伏 — 小伏要把电池摆成长方形的阵，想先算出一共几节。
-- Goal: `P = A × B：A1A0、B1B0 都是两位数（0 到 3），积 P3P2P1P0 有四位。例：3 × 3 = 9，写成 1001。`
+- Goal: `计算 P = A × B：A1A0 和 B1B0 都是两位数（0 到 3），积 P3P2P1P0 有四位，例如 3 × 3 = 9 写成 1001。`
 - 零件栏: AND, OR, XOR, HA, FA (no NAND/NOT tricks; with them the best known build is 14, the MUL2 chip cost).
   Unlocks MUL2. Par 6 / 17 / 8, **proved minimal** in this palette (search.js `mul`). The textbook array (4 AND +
   2 HA, cost 18) earns ★. Step for ★★★: the first HA's carry is already P3 (only 3 × 3 = 1001 has P3 = 1, and only
@@ -80,7 +80,7 @@ Pars come from the reference solutions in `tools/design-v14/levels-v14.js`, run 
 
 **alu-5 移位相加**
 - Client: 接地会 — 信标的新频率是基准码 A 乘上倍率 B，无人机还没学会乘法。
-- Goal: `P = A × B：A 是四位数（0 到 15），B 是两位数（0 到 3），积 P 有六位。例：15 × 3 = 45，写成 101101。`
+- Goal: `计算 P = A × B：A 是四位数（0 到 15），B 是两位数（0 到 3），积 P 有六位，例如 15 × 3 = 45 写成 101101。`
 - 零件栏: all gates, HA, FA, ADD4, MUL2. No unlock (like add-3). Par 12 / 44 / 20: 8 AND (partial products),
   then per column HA, FA, FA, HA. The obvious build (8 AND + one ADD4, two inputs left open) passes with ★ (52).
 - Combines alu-4 (partial products) with add-3's lesson (a column of two numbers needs an HA, not an FA). Step:
@@ -88,7 +88,7 @@ Pars come from the reference solutions in `tools/design-v14/levels-v14.js`, run 
 
 **alu-6 一位运算单元**
 - Client: Latot 档案 — 档案里夹着一张草图：一位电路，拨两个开关，就能在与、或、加、减之间换。
-- Goal: `F1F0 选算法：00 时 Y = A 且 B，01 时 Y = A 或 B，这两种 COUT=0；10 时 A + B + CIN，11 时 A + 非B + CIN，Y 是本位，COUT 是进位。`
+- Goal: `F1F0 选算法：00 A 且 B，01 A 或 B（COUT=0）；10 A+B+CIN，11 A+非B+CIN；Y 为本位，COUT 为进位。`
 - 零件栏: all gates, HA, FA. Unlocks ALU1. Par 5 / 25 / 12: B' = XOR(B, F0) (gate-5s1 「翻转开关」), FA(A, B', CIN);
   logic = MAJ(A, B, F0) (F0 = 0: 与, 1: 或); Y = MUX(logic, S, F1); COUT = AND(FA.COUT, F1). The plain logic half
   (AND + OR + MUX, cost 28) earns ★. Step: MAJ with F0 as its third input.
@@ -300,44 +300,44 @@ alu-1) or the previous level's pass card. Hint 3 is still a strong nudge.
 
 **alu-1** — step: the carry chain (each FA's COUT into the next FA's CIN, the last COUT to the lamp).
 1. 列竖式，从最低位算起：每一位把 A、B 和低位送来的进位加起来，写下本位，进位交给高一位。
-2. 每一位要加三个数，用 FA。最低位的 FA 接 A0、B0 和开关 CIN，本位 S 接灯 S0；其余三位照样各放一个 FA。
-3. 四个 FA 就能拿三颗星，可这样它们各算各的。拨 7 + 1 试试：最低位进的那个 1，要一路走到哪里？
+2. 每一位都要加三个数，所以用 FA。最低位的 FA 接 A0、B0 和开关 CIN，本位 S 接灯 S0；后面三位照样各放一个 FA。
+3. 四个 FA 就能拿三颗星，不过接完之后它们还在各算各的。把开关拨成 7 + 1 试试：最低位产生的那个进位 1，应该一路送到哪里去？
 
 Tutorial (guided, draft; the bubbles dictate the answer as add-1's do):
 「这一关的开关四个一组：A3A2A1A0 是一个四位数 A，B 也一样。」(target null) → 「真值表把每组读成一个数。表有 512 行，这里摆出
-16 行；「运行测试」会把 512 行全查一遍。点一行，开关就拨成那一行。」(truth) → 「最低位放一个 FA。」(palette:FA) → three wires
-A0, B0, CIN → 「FA 的 S 接灯 S0。」 → 「再放一个 FA，管 A1、B1。」 → 「把低位 FA 的 COUT 接到它的 CIN：进位往上走。」 →
+16 行；「运行测试」会把 512 行全查一遍。点一行，开关就拨成那一行。」(truth) → 「先在最低位放一个全加器 FA。」(palette:FA) → three wires
+A0, B0, CIN → 「把 FA 的本位输出 S 接到灯 S0 上。」 → 「再放第二个 FA，用来处理第二位 A1 和 B1。」 → 「把低位 FA 的 COUT 接到它的 CIN：进位往上走。」 →
 「剩下两位照做，最高位的 COUT 接灯 COUT。」(next) → 「点「运行测试」。」(run).
 
 **alu-2** — step: VDD → ADD4's CIN (the +1). No tutorial (rails are on the board; the VDD tooltip says 永远是强 1).
-1. 减去 B，就是加上 B 的“相反数”。四位数只看低四位：−1 写成 1111，因为 1111 + 1 = 10000，低四位正好是 0。
-2. 把 B 的每一位取反（4 个 NOT），和 A 一起送进 ADD4，S 接 D，COUT 接 C。拨 5 − 3 试试，D 是几？
-3. 差了 1 吧？取反只得到 −B − 1，还得再加 1。这个 1 从哪里来，又从 ADD4 的哪里进去？5 个零件就能拿三颗星。
+1. 减去 B，其实就相当于加上 B 的“相反数”。在四位数里只看低四位的话，−1 写成 1111，因为 1111 + 1 = 10000，低四位正好是 0。
+2. 把 B 的四位各自取反（用 4 个 NOT），再和 A 一起送进 ADD4，输出 S 接 D，COUT 接 C。接好后拨成 5 − 3 试试看，D 算出来是几？
+3. 是不是刚好差了 1？把每一位取反得到的其实是 −B − 1，还得再补上一个 1。这个 1 该从哪里来，又从 ADD4 的哪个引脚进去呢？5 个零件就能拿三颗星。
 
 **alu-3** — step: GT = C 且 “差不是 0” (one AND).
-1. 比大小，先做减法：A − B 够不够减、差是不是 0，就能分出三种情况。SUB4 的 C 已经说了够不够减。
-2. 不够减就是 A 比 B 小：LT 是 C 取反。差的四位只要有一个 1，差就不是 0：用或门把 D3、D2、D1、D0 合成一个信号。
-3. “差不是 0”取反就是 EQ。GT 要同时满足两件事：是哪两件，用什么门把它们合起来？7 个零件就能拿三颗星。
+1. 想比较两个数的大小，可以先做一次减法：看 A − B 够不够减、差是不是 0，就能分出三种情况。SUB4 的 C 已经告诉我们够不够减了。
+2. 不够减就说明 A 比 B 小，所以 LT 就是 C 取反。差的四位里只要有一个是 1，差就不是 0：可以用或门把 D3、D2、D1、D0 合起来得到这个信号。
+3. 把“差不是 0”取反就是 EQ。而 GT 必须同时满足两个条件：是哪两个条件，又该用什么门把它们合起来？只用 7 个零件就能拿三颗星。
 
 **alu-4** — step: the first HA's carry is P3; P2 = A1B1 异或 that carry.
-1. 像列竖式乘法：A × B0 写一行，A × B1 往左错一位再写一行，两行相加。一位乘一位，只有 1 × 1 = 1，正是与门。
-2. 4 个与门算出 A0B0、A1B0、A0B1、A1B1。P0 就是 A0B0；中间一列 A1B0 + A0B1 用 HA，本位是 P1，进位送去高一列。
+1. 像列竖式做乘法一样：先写下 A × B0 这一行，再把 A × B1 往左错开一位写下一行，然后两行相加。一位乘一位只有 1 × 1 = 1，这正好就是与门。
+2. 用 4 个与门算出 A0B0、A1B0、A0B1、A1B1。最低位 P0 直接就是 A0B0；中间那一列是 A1B0 + A0B1，用一个 HA 相加，本位接 P1，进位送去高一列。
 3. 高一列再用一个 HA 加上 A1B1 能过关，只有一颗星。三颗星：P3 只在哪一行是 1？那一行里，第一个 HA 的进位是几？
 
 **alu-5** — step: HA for the two-number columns (P1, P4), FA for the three-number ones (P2, P3).
-1. 还是竖式：A × B0 写一行，A × B1 往左错一位再写一行，两行对齐相加。每个部分积用一个与门，一共 8 个。
-2. P0 只有 A0B0 一个数。其余每一列，把这一列的部分积和低一列送来的进位加起来，进位再往高一列送。
+1. 依然可以像列竖式那样算：A × B0 写一行，A × B1 往左错开一位写下一行，然后两行对齐相加。每个部分积用一个与门，一共需要 8 个与门。
+2. 最低位 P0 只有 A0B0 一个数。剩下每一列，都要把这一列的部分积和低一列送来的进位加起来，产生的进位再往高一列送。
 3. 两行部分积塞进一个 ADD4 也能过关，只有一颗星。数一数每一列要加几个数：两个数用什么，三个数又用什么？
 
 **alu-6** — step: MAJ(A, B, F0) is the whole logic half.
-1. 先分两半：F1=1 是算术，交给 FA；F1=0 是逻辑，算“与”和“或”。最后用一个 MUX 按 F1 挑出 Y。
+1. 可以分成两半来做：F1=1 是算术运算，交给 FA 处理；F1=0 是逻辑运算，算出“与”和“或”。最后再用一个 MUX 按 F1 的值挑出 Y。
 2. 减法要把 B 取反，而且只在 F0=1 时取反：「翻转开关」那一关见过这一招。逻辑那两种 COUT 要是 0，F1 管得住它。
 3. 与门、或门再加一个 MUX 能过关，只有一颗星。三颗星：逻辑那一半，有一个三输入的零件，接上 F0 就能一个顶三个。
 
 **alu-7** — step: the first slice's CIN = switch F0.
-1. 四片 ALU1 并排，一片管一位，像四位加法器里的四个 FA：每一片都接同一组 F1、F0，进位一片片往高位传。
-2. 加法时最低位的 CIN 要是 0，减法时要是 1：A − B = A + 非B + 1。Z 要在四位 Y 全是 0 时亮：用或门合起来再取反。
-3. 最低位的 CIN 空着，减法每一行都少 1。它要在减法时是 1、加法时是 0：对照四种算法的 F1F0，开关里就有现成的。
+1. 把四片 ALU1 并排摆好，一片负责一位，做法和四位加法器里的四个 FA 一样：每一片都接同一组 F1、F0，进位一片片往高位传。
+2. 做加法时最低位的 CIN 必须是 0，做减法时必须是 1，因为 A − B = A + 非B + 1。灯 Z 要在四位 Y 全是 0 时亮，可以先用或门合起来再取反。
+3. 如果最低位的 CIN 空着没接，做减法的每一行就都会少 1。它必须在减法时为 1、加法时为 0：对照一下四种算法的 F1F0，开关里其实有现成的。
 
 ## 8. Risks and open questions (with recommendations)
 

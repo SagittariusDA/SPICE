@@ -9,7 +9,7 @@
   SPICE._levelDefs.push(level({
     id: 'mos-2', tier: 'mos', num: 2,
     title: 'N 管下拉',
-    goal: 'Y = 非 A：门口有人（A=1）灯灭，没人（A=0）灯亮。',
+    goal: 'Y = 非 A：门口有人（A=1）时灯 Y 灭，没人（A=0）时灯 Y 亮。',
     mode: 'switch', rails: true,
     inputs: ['A'], outputs: ['Y'],
     palette: ['NMOS'],
@@ -27,19 +27,19 @@
     ],
     unlocks: 'PMOS',
     hints: [
-      'NMOS 像一道闸门：栅极 G=1 时，D 和 S 之间导通；G=0 时断开。电阻只能轻轻地把 Y 拉向 1。',
-      '让 NMOS 守在 Y 和 GND 之间：D 接 Y，S 接 GND。它一导通，就把 Y 狠狠拽到 0，电阻拗不过它。那它该在什么时候导通？',
-      '门口有人（A=1）时灯要灭，NMOS 得导通；没人（A=0）时灯要亮，它得断开。照 NMOS 的导通条件，栅极 G 接哪个信号，两行才都对？',
-      '放一只 NMOS。G 接 A，D 接灯 Y，S 接地。A 拨到 1，管子导通，把 Y 拉到 0。'
+      '可以把 NMOS 当成一道闸门：栅极 G=1 时，D 和 S 之间导通；G=0 时就断开。那只电阻的力量不大，只能轻轻把 Y 拉向 1。',
+      '让 NMOS 守在 Y 和 GND 之间，也就是 D 接 Y、S 接 GND。只要它导通，就能抢过电阻把 Y 拽到 0。那你觉得它该在什么时候导通呢？',
+      '门口有人（A=1）时灯要灭，所以 NMOS 得导通；没人（A=0）时灯要亮，它得断开。照这个条件，栅极 G 接哪个信号，两行结果才都对？',
+      '放一只 NMOS，把 G 接到 A，D 接到灯 Y，S 接到地 GND。这样 A 拨到 1 时管子导通，直接把 Y 拉成 0，灯就灭了。'
     ],
     tutorial: [
-      { text: '零件栏里有 NMOS（N 管）。点它，放一只到画布上。', target: 'palette:NMOS', until: 'placed:NMOS' },
-      { text: 'NMOS 有三个引脚，管子上标着 G、D、S。栅极 G 是开关把手：G=1 时管子导通。把 G 连到开关 A。', target: 'pin:M1.G', until: 'wire:M1.G-IN:A.P' },
-      { text: '把漏极 D 连到灯 Y。灯上已经接好一只电阻，它一直把 Y 轻轻拉向 1。', target: 'pin:M1.D', until: 'wire:M1.D-OUT:Y.P' },
-      { text: '把源极 S 连到地 GND。管子导通时，Y 就被拽到 0。', target: 'pin:M1.S', until: 'wire:M1.S-GND.P' },
-      { text: '拨一下开关 A 试试：A=1 时管子导通，灯被拽灭；A=0 时管子断开，电阻又把灯拉亮。', target: 'input:A', until: 'toggled' },
-      { text: '网表多了一行 M1，后面依次是 D、G、S、衬底所接的节点和型号。节点 0 就是地 GND。', target: 'netlist', until: 'next' },
-      { text: '点「运行测试」，检验真值表的每一行。', target: 'run', until: 'ran' }
+      { text: '零件栏里新添了 NMOS（N 管）。点一下它，放一只到画布上。', target: 'palette:NMOS', until: 'placed:NMOS' },
+      { text: 'NMOS 有三个引脚，分别是 G、D、S。栅极 G 就像开关的把手，G=1 时管子导通。先把 G 连到开关 A。', target: 'pin:M1.G', until: 'wire:M1.G-IN:A.P' },
+      { text: '再把漏极 D 连到灯 Y。灯上已经接好了一只电阻，它平时一直把 Y 轻轻拉向 1。', target: 'pin:M1.D', until: 'wire:M1.D-OUT:Y.P' },
+      { text: '最后把源极 S 连到地 GND。这样管子一旦导通，就能把 Y 接到地上，拽成 0。', target: 'pin:M1.S', until: 'wire:M1.S-GND.P' },
+      { text: '拨一下开关 A 试试看：A=1 时管子导通，灯会被拽灭；A=0 时管子断开，电阻又会把灯拉亮。', target: 'input:A', until: 'toggled' },
+      { text: '网表里多了一行 M1，后面按顺序写着 D、G、S、衬底各自连着的节点，以及晶体管型号。其中节点 0 就是地 GND。', target: 'netlist', until: 'next' },
+      { text: '现在点「运行测试」，让游戏逐行检查真值表里的每种情况。', target: 'run', until: 'ran' }
     ]
   }));
 

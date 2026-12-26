@@ -15,7 +15,7 @@ const PARTS = {
     ins: ['A3', 'A2', 'A1', 'A0', 'B3', 'B2', 'B1', 'B0', 'CIN'], outs: ['COUT', 'S3', 'S2', 'S1', 'S0'],
     fn: (v) => { const s = num(v.slice(0, 4)) + num(v.slice(4, 8)) + v[8]; return bits(s, 5); },
     cost: 36, delay: 12,
-    desc: '把两个四位二进制数 A3A2A1A0、B3B2B1B0 和进位 CIN 相加：S3S2S1S0 是和，COUT 是第五位（进位）。',
+    desc: '把两个四位二进制数 A3A2A1A0、B3B2B1B0 和进位 CIN 相加：S3S2S1S0 是和，COUT 是第五位进位。',
   },
   // alu-2: 4-bit subtractor, two's complement (A + 非B + 1); C = 1 when A ≥ B (no borrow)
   SUB4: {
@@ -23,7 +23,7 @@ const PARTS = {
     ins: ['A3', 'A2', 'A1', 'A0', 'B3', 'B2', 'B1', 'B0'], outs: ['C', 'D3', 'D2', 'D1', 'D0'],
     fn: (v) => { const a = num(v.slice(0, 4)), b = num(v.slice(4, 8)); return [a >= b ? 1 : 0].concat(bits((a - b + 16) & 15, 4)); },
     cost: 40, delay: 13,
-    desc: 'D3D2D1D0 = A − B（四位）。够减时 C=1；不够减时 C=0，D 是借了 16 之后的差（补码）。',
+    desc: '计算四位减法 D3D2D1D0 = A − B。够减时 C=1；不够减时 C=0，D 显示借了 16 之后的差（补码）。',
   },
   // alu-3: 4-bit magnitude comparator (TTL 7485, without the cascade inputs)
   CMP4: {
@@ -31,7 +31,7 @@ const PARTS = {
     ins: ['A3', 'A2', 'A1', 'A0', 'B3', 'B2', 'B1', 'B0'], outs: ['GT', 'EQ', 'LT'],
     fn: (v) => { const a = num(v.slice(0, 4)), b = num(v.slice(4, 8)); return [a > b ? 1 : 0, a === b ? 1 : 0, a < b ? 1 : 0]; },
     cost: 44, delay: 14,
-    desc: '比较两个四位数 A、B：A 大于 B 时 GT=1，相等时 EQ=1，小于时 LT=1。',
+    desc: '比较两个四位数 A 和 B：A 大于 B 时 GT=1，相等时 EQ=1，小于时 LT=1。',
   },
   // alu-4: 2-bit × 2-bit multiplier
   MUL2: {
@@ -39,7 +39,7 @@ const PARTS = {
     ins: ['A1', 'A0', 'B1', 'B0'], outs: ['P3', 'P2', 'P1', 'P0'],
     fn: (v) => bits(num(v.slice(0, 2)) * num(v.slice(2, 4)), 4),
     cost: 14, delay: 4,
-    desc: 'P3P2P1P0 = A1A0 × B1B0（两个两位数相乘，积最多四位）。',
+    desc: '计算 P3P2P1P0 = A1A0 × B1B0，也就是两个两位数相乘，积最多有四位。',
   },
   // alu-6: one-bit ALU slice. F1F0: 00 与，01 或，10 加，11 减（B 取反后相加）; COUT = 0 in the logic modes
   ALU1: {
@@ -52,7 +52,7 @@ const PARTS = {
       return [s & 1, s >> 1];
     },
     cost: 25, delay: 11,
-    desc: '一位的运算单元：F1F0 = 00 时 Y = A 且 B，01 时 Y = A 或 B（这两种 COUT=0）；10 时加 A + B + CIN，11 时加 A + 非B + CIN。',
+    desc: '一位运算单元：F1F0 = 00 时 Y = A 且 B，01 时 Y = A 或 B（这两种 COUT=0）；10 时算 A + B + CIN，11 时算 A + 非B + CIN。',
   },
   // alu-7: 4-bit ALU (74181 era, four ops) with carry and zero flags
   ALU4: {

@@ -12,7 +12,7 @@
   SPICE._levelDefs.push(level({
     id: 'alu-4s2', tier: 'alu', num: 4.2, side: 2, parent: 'alu-4',
     title: '报批',
-    goal: '地块长 A1A0、宽 B1B0。面积 A × B 不小于 4 时 BIG 亮；面积是单数时 ODD 亮。',
+    goal: '地块长 A1A0、宽 B1B0。面积 A × B 不小于 4 时 BIG 灯亮；面积是单数时 ODD 灯亮。',
     mode: 'gate',
     inputs: ins, outputs: outs,
     groups: [{ name: 'A', bits: ['A1', 'A0'] }, { name: 'B', bits: ['B1', 'B0'] }],
@@ -26,9 +26,9 @@
     ],
     unlocks: null,
     hints: [
-      '先用 MUL2 算出面积 P3P2P1P0，两盏灯都看这四位。',
-      '单数的二进制，最低位是 1。不小于 4 的数呢？把 4、6、9 写成四位二进制看看。',
-      'ODD 直接接一个输出就行；BIG 要看两位，再加一个门。2 个零件就能拿三颗星。'
+      '先用 MUL2 算出地块的面积 P3P2P1P0，两盏灯都要看这四位结果。',
+      '单数写成二进制时，最低位一定是 1。那不小于 4 的数有什么规律呢？把 4、6、9 写成四位二进制对比看看。',
+      'ODD 可以直接接上一个输出引脚，而 BIG 得看两位，需要再加一个门。2 个零件就能拿三颗星。'
     ]
   }));
 

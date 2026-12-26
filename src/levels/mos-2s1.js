@@ -13,7 +13,7 @@
   SPICE._levelDefs.push(level({
     id: 'mos-2s1', tier: 'mos', num: 2.1, side: 1, parent: 'mos-2',
     title: '一管两灯',
-    goal: 'Y = 非 A，Z = 非 A：门口有人（A=1）时，两盏灯要一起灭。',
+    goal: 'Y = 非 A，Z = 非 A：门口有人（A=1）时，Y 和 Z 两盏灯要一起灭掉。',
     mode: 'switch', rails: true,
     inputs: ['A'], outputs: ['Y', 'Z'],
     palette: ['NMOS'],
@@ -35,15 +35,15 @@
     ],
     unlocks: null,
     hints: [
-      'NMOS 导通时，把 D 所在的节点狠狠拽到 0，电阻拗不过它。这回有两盏灯：门口有人（A=1）时，两盏都要被拽到 0。',
-      '每盏灯配一只 NMOS 也能过关，只是零件多了，能拿两颗星。一只 NMOS 就够三颗星。',
-      '一只 NMOS 导通时，能拽到 0 的只有 D 所在的那一个节点。要让 Y、Z 两盏灯一起灭，导线该怎么连？'
+      'NMOS 导通的时候，会把漏极 D 所在的节点直接拽到 0，电阻拉不过它。这一关有两盏灯，门口有人（A=1）时，两盏灯都要被拽到 0。',
+      '给每盏灯各自配一只 NMOS 也能过关，只是多用了一个零件，只能拿两颗星。其实只用一只 NMOS 就能拿到三颗星。',
+      '一只 NMOS 导通的时候，只能把漏极 D 所在的那个节点拽到 0。如果想同时让 Y 和 Z 两盏灯都灭掉，导线应该怎么连？'
     ],
     tutorial: [
-      { text: '这回有两盏灯 Y、Z，各挂着一只电阻，平时都亮着。先放一只 NMOS。', target: 'palette:NMOS', until: 'placed:NMOS' },
-      { text: '栅极 G 是开关把手，连到开关 A。', target: 'pin:M1.G', until: 'wire:M1.G-IN:A.P' },
-      { text: '源极 S 连到地 GND。', target: 'pin:M1.S', until: 'wire:M1.S-GND.P' },
-      { text: '剩下漏极 D 交给你：A=1 时，两盏灯都得灭。接好后点「运行测试」。', target: 'run', until: 'ran' }
+      { text: '这一关有两盏灯 Y 和 Z，各挂着一只电阻，平时都亮着。先从零件栏放一只 NMOS 到画布上。', target: 'palette:NMOS', until: 'placed:NMOS' },
+      { text: 'NMOS 的栅极 G 是开关把手，把它连到开关 A 上，让开关 A 控制管子的通断。', target: 'pin:M1.G', until: 'wire:M1.G-IN:A.P' },
+      { text: '把源极 S 连到地 GND 上，这样管子导通以后才能把信号拉到 0。', target: 'pin:M1.S', until: 'wire:M1.S-GND.P' },
+      { text: '剩下的漏极 D 交给你来接，目标是 A=1 时让两盏灯都灭掉。接好以后点「运行测试」看看。', target: 'run', until: 'ran' }
     ]
   }));
 

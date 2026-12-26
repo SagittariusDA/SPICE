@@ -55,7 +55,7 @@ test('I18N: a language file translates its keys; every other key falls back to C
   assert.equal(G.LIB.NMOS.name, 'N-type transistor');
   assert.equal(G.CHARACTERS.delta.title, 'Former general');
   assert.match(G.STORY.prologue[0].text, /^The air always carries/);
-  assert.match(G.STORY.prologue[1].text, /Latot la Noitcif 搞出/);
+  assert.match(G.STORY.prologue[1].text, /Latot la Noitcif 发明了量子无线充电/);
   // and back: the Chinese text is the one the game started with
   G.I18N.setLang('zh-CN');
   assert.equal(mos1.title, '接通');

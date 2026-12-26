@@ -29,16 +29,16 @@
     ],
     unlocks: null,
     hints: [
-      '非门 NOT 只有一个输入，输出总和输入相反。灯 Z 要和 A 相反，灯 Y 要和 A 一样。',
-      '灯 Z 交给非门：开关 A 接非门的输入引脚，非门的输出接灯 Z。',
-      '给 Y 也接两个非门（A 经过两次取反又变回 A）能过关，可只有一颗星；三星只用一个零件。灯 Y 真的需要零件吗？'
+      '非门 NOT 只有一个输入，输出总是和输入相反。这一关要求灯 Z 和 A 相反，而灯 Y 和 A 一样。',
+      '灯 Z 可以交给非门：把开关 A 接到非门的输入引脚，再把非门的输出接到灯 Z 上。',
+      '如果给 Y 也接上两个非门（A 经过两次取反又变回 A），虽然能过关，但只能拿一颗星。三星解法只用一个零件，灯 Y 真的需要零件吗？'
     ],
     // Guides the NOT and lamp Z only; lamp Y is left to the player (not a guided tutorial level).
     tutorial: [
-      { text: '非门 NOT：一个输入，输出总和它相反。从零件栏放一个非门。', target: 'palette:NOT', until: 'placed:NOT' },
-      { text: '把开关 A 连到非门的输入引脚。', target: 'pin:X1.A', until: 'wire:IN:A.P-X1.A' },
-      { text: '再把非门的输出接到灯 Z。', target: 'pin:X1.Y', until: 'wire:X1.Y-OUT:Z.P' },
-      { text: '拨几下 A：灯 Z 总和 A 相反。灯 Y 要和 A 一样，怎么接交给你。接好了，就点「运行测试」看看。', target: 'run', until: 'ran' }
+      { text: '非门 NOT 只有一个输入，输出总是和输入相反。先从零件栏里放一个非门到画布上。', target: 'palette:NOT', until: 'placed:NOT' },
+      { text: '把开关 A 连到非门的输入引脚上。', target: 'pin:X1.A', until: 'wire:IN:A.P-X1.A' },
+      { text: '再把非门的输出接到灯 Z 上，让 Z 跟着 A 反着亮灭。', target: 'pin:X1.Y', until: 'wire:X1.Y-OUT:Z.P' },
+      { text: '拨几下 A 试试，灯 Z 总是和 A 相反。灯 Y 要和 A 一样，怎么接交给你。接好了就点「运行测试」。', target: 'run', until: 'ran' }
     ]
   }));
 

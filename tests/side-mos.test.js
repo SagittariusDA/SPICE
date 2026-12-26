@@ -286,7 +286,7 @@ test('side mos: text/side-mos.json has client and brief for every level, in play
       assert.ok(!s.includes('\uFFFD'), id + ' ' + k + ' is not UTF-8');
     }
     const n = [...e.brief].length;
-    assert.ok(n >= 20 && n <= 90, id + ' brief is short (' + n + ' characters)');
+    assert.ok(n >= 20 && n <= 150, id + ' brief fits (' + n + ' characters)');
   }
 });
 
@@ -382,9 +382,9 @@ test('side mos: fan-out keeps the first lamp live, crossed wires still respond i
 });
 
 test('side mos: mos-2s1 hint claims hold', () => {
-  says('mos-2s1', 1, /NMOS 导通时，把 D 所在的节点狠狠拽到 0，电阻拗不过它/);
-  says('mos-2s1', 2, /每盏灯配一只 NMOS 也能过关，只是零件多了，能拿两颗星。一只 NMOS 就够三颗星/);
-  says('mos-2s1', 3, /能拽到 0 的只有 D 所在的那一个节点/);
+  says('mos-2s1', 1, /NMOS 导通的时候，会把漏极 D 所在的节点直接拽到 0，电阻拉不过它。这一关有两盏灯，门口有人（A=1）时，两盏灯都要被拽到 0。/);
+  says('mos-2s1', 2, /给每盏灯各自配一只 NMOS 也能过关，只是多用了一个零件，只能拿两颗星。其实只用一只 NMOS 就能拿到三颗星。/);
+  says('mos-2s1', 3, /一只 NMOS 导通的时候，只能把漏极 D 所在的那个节点拽到 0。如果想同时让 Y 和 Z 两盏灯都灭掉，导线应该怎么连？/);
   const yOnly = run('mos-2s1', circ([['M1', 'NMOS']], ['M1.G-IN:A.P', 'M1.S-GND.P', 'M1.D-OUT:Y.P']));
   const r1 = row(yOnly, { A: 1 });
   assert.deepEqual([r1.actual.Y, r1.actual.Z], [0, 1], 'H1/H3: D on Y pulls Y to 0 over its resistor, Z stays 1');
@@ -395,9 +395,9 @@ test('side mos: mos-2s1 hint claims hold', () => {
 });
 
 test('side mos: mos-3s1 hint claims hold', () => {
-  says('mos-3s1', 1, /PMOS 在栅极 G=0 时导通，把 D 所在的节点接上 VDD，电阻拗不过它/);
-  says('mos-3s1', 2, /每盏灯配一只 PMOS 也能过关，只是零件多了，能拿两颗星。一只 PMOS 就够三颗星/);
-  says('mos-3s1', 3, /能推上 1 的只有 D 所在的那一个节点/);
+  says('mos-3s1', 1, /PMOS 在栅极 G=0 时导通，会把漏极 D 所在的节点接上 VDD，电阻拉不过它。电量不足（A=0）时，两盏灯都要被推到 1。/);
+  says('mos-3s1', 2, /给每盏灯各配一只 PMOS 也能过关，但多用了一个零件，只能拿两颗星。其实只用一只 PMOS 就能拿三颗星。/);
+  says('mos-3s1', 3, /一只 PMOS 导通的时候，只能把漏极 D 所在的那个节点推到 1。如果想让 Y 和 Z 两盏灯一起亮，导线应该怎么连？/);
   const zOnly = run('mos-3s1', circ([['M1', 'PMOS']], ['M1.G-IN:A.P', 'M1.S-VDD.P', 'M1.D-OUT:Z.P']));
   const r0 = row(zOnly, { A: 0 });
   assert.deepEqual([r0.actual.Y, r0.actual.Z], [0, 1], 'H1/H3: D on Z pushes Z to 1 over its resistor, Y stays 0');
@@ -407,9 +407,9 @@ test('side mos: mos-3s1 hint claims hold', () => {
 });
 
 test('side mos: mos-2s2 hint claims hold', () => {
-  says('mos-2s2', 1, /A=0 的两行：门口没人，电阻把灯拉亮就行/);
-  says('mos-2s2', 2, /NMOS 导通时，D 和 S 连成同一个节点。像「N 管下拉」那一关，让 A 管着栅极、D 接 Y：A=1 时，Y 就跟着 S 那头走。S 要是接 GND，Y 就是 0/);
-  says('mos-2s2', 3, /照「N 管下拉」那一关把 S 接 GND，A=1、B=1 那行灯也灭了/);
+  says('mos-2s2', 1, /先看真值表里 A=0 的两行：门口没人的时候，电阻把灯拉亮就行了。需要动脑筋的是 A=1 的两行：B=0 时灯要灭，B=1 时灯要亮。/);
+  says('mos-2s2', 2, /NMOS 导通时，D 和 S 会连成同一个节点。像「N 管下拉」那一关一样，让 A 控制栅极、D 接 Y，这样 A=1 时 Y 就会跟着 S 的值走；S 要是接地 GND，Y 就是 0。/);
+  says('mos-2s2', 3, /如果照搬「N 管下拉」的接法把 S 接到 GND，那 A=1、B=1 那一行灯也会灭掉，可是暗号对了灯应该亮着。既然 A=1 时 Y 要和 B 一样，S 那一头该接什么样的节点呢？/);
   assert.deepEqual(SPICE.runLevel(L('mos-2'), circ([['M1', 'NMOS']], ['M1.G-IN:A.P', 'M1.D-OUT:Y.P', 'M1.S-GND.P'])).stars, 3, 'H2/H3: that is how 「N 管下拉」 is wired');
   const none = run('mos-2s2', circuit([], []));
   assert.ok(none.rows.filter(r => r.inputs.A === 0).every(r => r.passed), 'H1: with no part the A=0 rows already pass');
@@ -420,8 +420,8 @@ test('side mos: mos-2s2 hint claims hold', () => {
 });
 
 test('side mos: mos-3s2 hint claims hold', () => {
-  says('mos-3s2', 2, /接 VDD，默认就是 1；接 GND，默认就是 0/);
-  says('mos-3s2', 3, /Y 只有 N 管往 0 拽，Z 只有 P 管往 1 推/);
+  says('mos-3s2', 2, /每只电阻都是一头接灯，另一头接一条电源轨：接 VDD，默认值就是 1；接 GND，默认值就是 0。/);
+  says('mos-3s2', 3, /灯 Y 只有 N 管往 0 拽，灯 Z 只有 P 管往 1 推。看看各自管子断开的那几行，两盏灯分别是亮还是灭，两只电阻的另一头各该接哪条电源轨呢？/);
   const none = run('mos-3s2', circuit([], []));
   for (const r of none.rows) {
     assert.equal(r.actual.Y, r.inputs.A ? 0 : 'Z', 'H1: Y floats exactly while its NMOS is off');
@@ -438,9 +438,9 @@ test('side mos: mos-3s2 hint claims hold', () => {
 });
 
 test('side mos: mos-3s3 hint claims hold', () => {
-  says('mos-3s3', 1, /B=1 的两行：电池充满了，灯灭，电阻把灯拉成 0 就行/);
-  says('mos-3s3', 2, /PMOS 导通时，D 和 S 连成同一个节点。让 B 管着栅极、D 接 Y：B=0 时，Y 就跟着 S 那头走。S 接 VDD，Y 就是 1/);
-  says('mos-3s3', 3, /照「P 管上拉」那一关把 S 接 VDD，A=0、B=0 那行灯也亮了/);
+  says('mos-3s3', 1, /先看真值表里 B=1 的两行：电池已经充满了，灯要灭，靠电阻拉成 0 就行。需要动脑筋的是 B=0 的两行：A=0 时灯要灭，A=1 时灯要亮。/);
+  says('mos-3s3', 2, /PMOS 导通时，D 和 S 会连成同一个节点。让 B 控制栅极、D 接 Y，这样 B=0 时 Y 就会跟着 S 那头走；如果 S 接的是 VDD，Y 就会变成 1。/);
+  says('mos-3s3', 3, /如果照着「P 管上拉」那一关把 S 接到 VDD，那 A=0、B=0 那一行灯也会亮，可是充电座上没放电池，灯必须灭着。既然 B=0 时 Y 要和 A 一样，S 那头该接什么样的节点呢？/);
   assert.equal(SPICE.runLevel(L('mos-3'), circ([['M1', 'PMOS']], ['M1.S-VDD.P', 'M1.G-IN:A.P', 'M1.D-OUT:Y.P'])).stars, 3, 'H3: that is how 「P 管上拉」 is wired');
   const none = run('mos-3s3', circuit([], []));
   assert.ok(none.rows.filter(r => r.inputs.B === 1).every(r => r.passed), 'H1: with no part the B=1 rows already pass');
@@ -451,9 +451,9 @@ test('side mos: mos-3s3 hint claims hold', () => {
 });
 
 test('side mos: mos-4s1 hint claims hold', () => {
-  says('mos-4s1', 1, /先搭一盏会漏电的：PMOS 的 S 接 A、栅极 G 接 B、D 接 Y，再用一只电阻把 Y 拉向 0。这样能过关，可电阻会漏电，只有两颗星/);
-  says('mos-4s1', 2, /电阻在 A=1、B=0 那行漏电/);
-  says('mos-4s1', 3, /换上的管子接在 Y 和 GND 之间/, /会和 P 管一起把 A 接到地/);
+  says('mos-4s1', 1, /可以先搭一盏会漏电的版本：PMOS 的 S 接 A、栅极 G 接 B、D 接 Y，再接一只电阻把 Y 拉向 0。这样也能过关，只是电阻会漏电，最多只能拿两颗星。/);
+  says('mos-4s1', 2, /这只电阻在 A=1、B=0 那一行会漏电，因为 P 管把 1 送到 Y 了，电阻的另一头却是 0。拿三颗星的办法和「CMOS 反相器」一样：换一只管子，让它只在该把 Y 拉低的时候导通。/);
+  says('mos-4s1', 3, /换上来的管子要接在 Y 和 GND 之间。先看看哪几行它必须导通，又有哪些行如果导通了，就会和 P 管一起把 A 直接接到地上造成短路？照着这几行去选管子和接栅极。/);
   const leaky = circ([['M1', 'PMOS'], ['R1', 'R']], ['M1.S-IN:A.P', 'M1.G-IN:B.P', 'M1.D-OUT:Y.P', 'R1.1-OUT:Y.P', 'R1.2-GND.P']);
   const r = run('mos-4s1', leaky);
   assert.ok(r.passed && r.stars === 2 && r.metrics.staticRows === 1, 'H1: the charging lamp with its resistor: ★★, one leaking row');
@@ -471,9 +471,9 @@ test('side mos: mos-4s1 hint claims hold', () => {
 });
 
 test('side mos: mos-4s2 hint claims hold', () => {
-  says('mos-4s2', 1, /电阻一直把灯 Y 往 1 拉。挑出 Y=0 的三行：A=1 的两行，还有 A=0、B=1 那一行/);
-  says('mos-4s2', 2, /照「N 管下拉」那一关接一只、栅极接 A，A=1 的两行就对了；A=0、B=1 那行灯还亮着/);
-  says('mos-4s2', 3, /2 个零件就能拿三颗星（电阻焊死了，灯灭的三行谁也省不掉那点漏电）/, /不管 A 那只通不通，都得把 Y 拽到 0/);
+  says('mos-4s2', 1, /那只电阻一直在把灯 Y 往 1 拉。先挑出要求 Y=0 的三行：包括 A=1 的两行，还有 A=0、B=1 的那一行。也就是说，A 和 B 里不管是哪一个为 1，都得能把灯拽灭。/);
+  says('mos-4s2', 2, /一只 N 管只能听自己栅极上的那一个开关。照着「N 管下拉」的接法放一只、栅极接 A，这样 A=1 的两行就对了；可 A=0、B=1 那一行灯还亮着，所以 B 也得有自己的一只管子。/);
+  says('mos-4s2', 3, /只用 2 个零件就能拿三颗星，因为电阻焊死了，灯灭的那三行谁也避不开那点漏电。负责 B 的那只管子导通时，不管 A 那只通不通，都得把 Y 拽到 0：那它的 D 和 S 各该接在哪个节点上？/);
   const lv = L('mos-4s2');
   const none = run('mos-4s2', circuit([], []));
   assert.ok(none.rows.every(r => r.actual.Y === 1), 'H1: with no part the locked resistor holds Y at 1');
@@ -498,8 +498,8 @@ test('side mos: mos-4s2 hint claims hold', () => {
 });
 
 test('side mos: mos-5s1 hint claims hold', () => {
-  says('mos-5s1', 1, /「CMOS 与非门」里的 4 只管子/);
-  says('mos-5s1', 2, /芯片的两个输入脚可以互换/);
+  says('mos-5s1', 1, /这块芯片里面装着的就是「CMOS 与非门」里的那 4 只管子，只是已经封好了壳：对外只留两个输入和一个输出，电源和地都不用你再自己接了。/);
+  says('mos-5s1', 2, /这块芯片的两个输入引脚完全一样，换一下顺序也没关系。想想看，开关和灯，哪一个负责送出信号，哪一个等着接收芯片算出来的结果？/);
   const swapped = run('mos-5s1', circ([['X1', 'NAND']], ['IN:A.P-X1.B', 'IN:B.P-X1.A', 'X1.Y-OUT:Y.P']));
   assert.equal(swapped.stars, 3, 'H2: A and B swapped on the chip: ★★★');
   // H1: the chip computes what mos-5's 4 transistors do
@@ -509,9 +509,9 @@ test('side mos: mos-5s1 hint claims hold', () => {
 });
 
 test('side mos: mos-5s2 hint claims hold', () => {
-  says('mos-5s2', 1, /C 都是 1，A、B 都不是全 1/);
-  says('mos-5s2', 2, /两块与非门就够三颗星/, /另一个输入要在暗号不全时为 1、暗号全对时为 0/);
-  says('mos-5s2', 3, /开关 A、B 单独接上去都不行：你要的这个信号，电路里现在还没有/);
+  says('mos-5s2', 1, /先把真值表里 Y=0 的三行挑出来看看，它们的 C 都是 1，而 A 和 B 都不是全 1。这样看来，Y 本身也像一块与非门：得有两个条件同时成立，它才输出 0。/);
+  says('mos-5s2', 2, /只用两块与非门就够拿三颗星。输出 Y 那一块与非门的一个输入直接接 C；另一个输入则必须在暗号不全时为 1，在暗号全对时为 0。/);
+  says('mos-5s2', 3, /开关 A 和 B 单独接上去都不符合要求，因为我们需要的这个中间信号在电路里还不存在。你想一想，它应该从哪儿产生出来呢？/);
   const lv = L('mos-5s2');
   assert.ok(lv.tests.filter(t => t.expected.Y === 0).every(t => t.inputs.C === 1 && !(t.inputs.A && t.inputs.B)), 'H1: the Y=0 rows');
   assert.equal(lv.tests.filter(t => t.expected.Y === 0).length, 3, 'H1: three of them');

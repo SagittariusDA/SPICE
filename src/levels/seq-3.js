@@ -25,7 +25,7 @@
   SPICE._levelDefs.push(level({
     id: 'seq-3', tier: 'seq', num: 3,
     title: '主从触发器',
-    goal: 'Q 只在 CLK 从 0 变 1 的那一下取 D 的值；其余时候不管 D 怎么变，Q 都不变。',
+    goal: 'Q 只在 CLK 从 0 变到 1 的那一瞬取 D 的值；其余时间不管 D 怎么变化，Q 都保持不变。',
     mode: 'gate',
     sequence: true, clocks: ['CLK'],
     inputs: ins, outputs: outs,
@@ -48,17 +48,17 @@
     ],
     unlocks: 'DFF',
     hints: [
-      '一个 D 锁存器在 E=1 时一直透明，D 一变 Q 就跟着变。要只在“那一下”取值，得用两个锁存器排成一队，像船闸的两道门。',
-      '前一个（主）接 D，后一个（从）接主的 Q，从的 Q 接灯。两道门不能同时开：一个的 E 直接接 CLK，另一个的先过一个非门。',
-      '谁直接接 CLK，谁接非门？CLK=1 时 Q 跟着主走，那时主的门要关上，D 才进不来。3 个零件就能拿三颗星。',
-      '把 CLK 停在 0，来回拨 D。这时第一个锁存器应当跟着变，第二个必须守住原来的值。',
-      '把 CLK 拨到 1，两个锁存器就得交换职责。两只 E 脚需要一对互补信号。',
-      '第一个 DLATCH 的 D 接输入，E 接取反的 CLK。它的 Q 送给第二个的 D。第二个 E 直接接 CLK，Q 接灯。'
+      '一个 D 锁存器在 E=1 期间一直是敞开的，D 一变 Q 就跟着变。如果想只在“那一下”取值，得把两个锁存器排成一队，像船闸的两道门那样轮流开合。',
+      '前面一个叫主锁存器，接输入 D；后面一个叫从锁存器，接主的 Q，从的 Q 再接到灯。两道门不能同时打开，所以一个的 E 直接接 CLK，另一个的 E 要先过一个非门。',
+      '哪一个直接接 CLK，哪一个先接非门呢？在 CLK=1 时灯 Q 会跟着主走，这时候主的门必须关上，新的 D 才进不来。3 个零件就能拿三颗星。',
+      '试着把 CLK 停在 0，然后来回拨动 D。这时候第一个锁存器应该跟着 D 变化，第二个必须稳稳守住原来的值不动。',
+      '把 CLK 拨到 1 时，两个锁存器就要互换职责了。也就是说，两只 E 引脚需要接上一对正好相反的信号。',
+      '第一个 DLATCH 的 D 接输入 D，E 接取反后的 CLK，再把它的 Q 接到第二个 DLATCH 的 D。第二个的 E 直接接 CLK，Q 接到输出灯，这样就能只在上升沿锁存数据。'
     ],
     // the first clock: what ↑ and ↓ mean, and that CLK is a button to hold (its tip needs a mouse, a phone has none)
     tutorial: [
-      { text: 'CLK 是 Clock 的缩写，指时钟信号。从 0 变 1 是上升沿 ↑，从 1 变回 0 是下降沿 ↓。', target: 'truth', until: 'next' },
-      { text: '平时由振荡器自动打拍子。这关先用按钮代替它，按住是 1，松开是 0。按一下 CLK 试试。', target: 'input:CLK', until: 'toggled' }
+      { text: 'CLK 是英文 Clock 的缩写，指的是时钟信号。它从 0 变到 1 叫上升沿 ↑，从 1 变回 0 叫下降沿 ↓。', target: 'truth', until: 'next' },
+      { text: '平时时钟由振荡器自动打拍子，这一关先用按钮代替它：按住就是 1，松开就是 0。你按一下 CLK 试试。', target: 'input:CLK', until: 'toggled' }
     ]
   }));
 

@@ -222,7 +222,7 @@ async function s(browser, size) {
       check(/\bsteps\b/.test(t.truthCls) && /\btt-steps\b/.test(t.cls), what + ': the panel shows a 步骤表', [t.truthCls, t.cls]);
       check(t.title === '步骤表' && t.note === '共 ' + want.steps + ' 步' && L.n === want.steps, what + ': heading 步骤表, 共 ' + want.steps + ' 步', [t.title, t.note, L.n]);
       check(same(t.legend, want.rises ? ['? 未知', '– 不检查', '↑ 上升沿'] : ['? 未知', '– 不检查']), what + ': the legend', t.legend);
-      check(t.tip === '点一行：从上电开始重放到这一步', what + ': the tip', t.tip);
+      check(t.tip === '点一下某一行，机器就会从刚上电开始重放到这一步', what + ': the tip', t.tip);
       check(same(L.ins, want.ins) && same(L.outs, want.outs), what + ': the level has the columns of the design', [L.ins, L.outs]);
       check(t.head.length === 2 && same(t.head[0].map(c => c.t), ['步', '输入'].concat(want.outs, '')) && t.head[0][1].span === want.ins.length && t.head[0].slice(2, -1).every(c => c.span === 1),
         what + ': first header row 步 | 输入 | ' + want.outs.join(' | '), t.head[0]);
@@ -242,7 +242,7 @@ async function s(browser, size) {
       check(arrows === want.rises && L.rises === want.rises, what + ': ' + want.rises + ' rising steps show ↑', [arrows, L.rises]);
       check(want.rises ? falls >= want.rises - 1 && falls <= want.rises : falls === 0, what + ': the falling steps show ↓', falls);
       check(t.rows.every(r => r.act.every(x => x === '·') && r.mark === '' && !/\b(live|pass|fail|running)\b/.test(r.cls)), what + ': no actual values and no marks before anything is run', t.rows.filter(r => r.act.some(x => x !== '·')).length);
-      check(t.rows.every(r => r.title === '点一行：从上电开始重放到这一步'), what + ': every row carries the tip as its title');
+      check(t.rows.every(r => r.title === '点一下某一行，机器就会从刚上电开始重放到这一步'), what + ': every row carries the tip as its title');
       // 1-bit columns are strips: filled for 1, a line for 0
       const strips = await P.page.evaluate(() => Array.from(document.querySelectorAll('.tt-steps tbody tr')).map(tr => Array.from(tr.querySelectorAll('td.st-in, td.st-out .e')).map(c => {
         const cs = getComputedStyle(c);
@@ -657,7 +657,7 @@ async function o(browser, size) {
           col: !!tt.querySelector('colgroup'), stepCells: tt.querySelectorAll('.st-n, .st-in, .st-out, .st-ea').length, tip: truth.querySelector('.tt-tip span').textContent, note: truth.querySelector('.sec-h .note').textContent,
           sticky: getComputedStyle(tt.querySelector('thead')).position, over: getComputedStyle(truth.querySelector('.tt-wrap')).overflowY, rowTitle: (tt.querySelector('tbody tr') || {}).title };
       });
-      if (x.cls !== 'truth' || /steps/.test(x.tt) || x.title !== '真值表' || x.legend || x.col || x.stepCells || x.tip !== '点表里的一行，输入开关就拨成那一行，马上能看到实际输出。' || !/^\d+ 行测试$/.test(x.note) || x.sticky !== 'static' || x.over !== 'hidden' || x.rowTitle !== '点一下：把输入设成这一行') bad.push([id, x]);
+      if (x.cls !== 'truth' || /steps/.test(x.tt) || x.title !== '真值表' || x.legend || x.col || x.stepCells || x.tip !== '点真值表里的一行，输入开关就会拨成那一组，马上能看到实际输出。' || !/^\d+ 行测试$/.test(x.note) || x.sticky !== 'static' || x.over !== 'hidden' || x.rowTitle !== '点一下这一行，就把输入开关设成这一行的组合') bad.push([id, x]);
     }
     check(!bad.length, 'every one of them (' + size.tag + '): 真值表, its own words, no legend, no step cells, no sticky header', bad.slice(0, 2));
     // v1.6: a level in volts has neither table: its 任务 panel holds the 打印纸

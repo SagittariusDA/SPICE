@@ -60,14 +60,14 @@ const STRAY = 0.1e-12;                     // F, from every net to GND in a tran
                                            // it keeps the equations solvable when only capacitors hold a net
 // name, desc: what the 零件栏 and the part card say in this mode (R, NMOS, PMOS keep their 0/1 text in mode 'switch')
 const PARTS = {
-  R: { name: '电阻', desc: '电流 = 两端的电压 ÷ 阻值。阻值越大，电流越小，费的电也越少。', letter: 'R', pins: ['1', '2'], unit: 'Ω', at: { 1: [0, -40], 2: [0, 40] }, rect: [-13, -26, 13, 26] },
-  C: { name: '电容', desc: '存电的小桶：灌进电流，两端的电压慢慢升；放出电流，慢慢降。容量越大越慢。不动的电压过不去。', letter: 'C', pins: ['1', '2'], unit: 'F', at: { 1: [0, -40], 2: [0, 40] }, rect: [-18, -26, 18, 26] },
-  D: { name: '二极管', desc: '单行道：A 比 K 高出约 0.7 V 才导通，反过来就堵死。', letter: 'D', pins: ['A', 'K'], model: 'D', at: { A: [-40, 0], K: [40, 0] }, rect: [-26, -16, 26, 16] },
-  DZ: { name: '稳压管', desc: '正着用和普通二极管一样。反着用，K 比 A 高出 5.1 V 才导通，把多出来的电压压住。', letter: 'D', pins: ['A', 'K'], model: 'DZ', at: { K: [0, -40], A: [0, 40] }, rect: [-18, -26, 18, 26] },
-  NPN: { name: '三极管', desc: '基极 B 进一份电流，集电极 C 就放过一百份，都从发射极 E 流出去。导通时 B 比 E 高约 0.7 V。', letter: 'Q', pins: ['C', 'B', 'E'], model: 'NPN', at: { C: [20, -40], B: [-40, 0], E: [20, 40] }, rect: [-26, -28, 28, 28] },
-  NMOS: { name: 'N 型晶体管', desc: '栅极 G 比源极 S 高出 0.7 V 才开始导通。高得越多、沟道越宽，拉得越狠。', letter: 'M', pins: ['D', 'G', 'S'], model: 'NMOS', unit: 'm', at: { D: [20, -40], G: [-40, 0], S: [20, 40] }, rect: [-26, -28, 28, 28] },
-  PMOS: { name: 'P 型晶体管', desc: '反过来：栅极 G 比源极 S 低 0.7 V 以上才导通。同样宽度，力气只有 NMOS 的五分之二。', letter: 'M', pins: ['D', 'G', 'S'], model: 'PMOS', unit: 'm', at: { S: [20, -40], G: [-40, 0], D: [20, 40] }, rect: [-26, -28, 28, 28] },
-  INV: { name: '反相器', desc: '「翻转点」那一关造出来的：输入过了 2.5 V，输出就翻过去。每经过一只，大约耽误 50 ns。', letter: 'X', pins: ['A', 'Y'], at: { A: [-60, 0], Y: [60, 0] }, rect: [-40, -30, 40, 30] },
+  R: { name: '电阻', desc: '电流 = 两端的电压 ÷ 阻值。阻值越大，电流越小，耗费的电也越少。', letter: 'R', pins: ['1', '2'], unit: 'Ω', at: { 1: [0, -40], 2: [0, 40] }, rect: [-13, -26, 13, 26] },
+  C: { name: '电容', desc: '存电的小桶：灌进电流时两端电压慢慢上升，放出电流时慢慢下降，容量越大变化越慢。不动的直流电压过不去。', letter: 'C', pins: ['1', '2'], unit: 'F', at: { 1: [0, -40], 2: [0, 40] }, rect: [-18, -26, 18, 26] },
+  D: { name: '二极管', desc: '单行道：A 端比 K 端高出约 0.7 V 才导通，反过来就会堵死。', letter: 'D', pins: ['A', 'K'], model: 'D', at: { A: [-40, 0], K: [40, 0] }, rect: [-26, -16, 26, 16] },
+  DZ: { name: '稳压管', desc: '正向接法和普通二极管一样。反向接时，K 端比 A 端高出 5.1 V 才导通，把多出来的电压压住。', letter: 'D', pins: ['A', 'K'], model: 'DZ', at: { K: [0, -40], A: [0, 40] }, rect: [-18, -26, 18, 26] },
+  NPN: { name: '三极管', desc: '基极 B 进一份小电流，集电极 C 就放过一百份大电流，一起从发射极 E 流出去。导通时 B 比 E 高约 0.7 V。', letter: 'Q', pins: ['C', 'B', 'E'], model: 'NPN', at: { C: [20, -40], B: [-40, 0], E: [20, 40] }, rect: [-26, -28, 28, 28] },
+  NMOS: { name: 'N 型晶体管', desc: '栅极 G 比源极 S 高出 0.7 V 才开始导通。电压高得越多、沟道越宽，下拉得就越狠。', letter: 'M', pins: ['D', 'G', 'S'], model: 'NMOS', unit: 'm', at: { D: [20, -40], G: [-40, 0], S: [20, 40] }, rect: [-26, -28, 28, 28] },
+  PMOS: { name: 'P 型晶体管', desc: '和 NMOS 相反：栅极 G 比源极 S 低 0.7 V 以上才导通。在同样宽度下，驱动力只有 NMOS 的五分之二。', letter: 'M', pins: ['D', 'G', 'S'], model: 'PMOS', unit: 'm', at: { S: [20, -40], G: [-40, 0], D: [20, 40] }, rect: [-26, -28, 28, 28] },
+  INV: { name: '反相器', desc: '「翻转点」那一关造出的反相器：输入过了 2.5 V 输出就会翻转。每经过一只大约耽误 50 ns。', letter: 'X', pins: ['A', 'Y'], at: { A: [-60, 0], Y: [60, 0] }, rect: [-40, -30, 40, 30] },
 };
 
 module.exports = function build(SPICE) {

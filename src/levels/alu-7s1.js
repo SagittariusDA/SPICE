@@ -13,7 +13,7 @@
   SPICE._levelDefs.push(level({
     id: 'alu-7s1', tier: 'alu', num: 7.1, side: 1, parent: 'alu-7',
     title: '对暗号',
-    goal: '两位暗号 A1A0、B1B0 一样时 EQ 亮。',
+    goal: '当两位暗号 A1A0 和 B1B0 一样时，EQ 灯亮。',
     mode: 'gate',
     rails: true,
     inputs: ins, outputs: ['EQ'],
@@ -28,9 +28,9 @@
     ],
     unlocks: null,
     hints: [
-      '两个数一样，它们的差就是 0。ALU4 能做减法：F1F0 = 11。',
-      '两个选择引脚都接电源 VDD。暗号接 ALU4 的 A、B 的低两位，高位空着。',
-      '减法做好了，ALU4 的哪一个输出正好说明“差是 0”？1 个零件就能拿三颗星。'
+      '两个数如果一样，它们的差就一定是 0。ALU4 正好会做减法，对应的是 F1F0 = 11。',
+      '把 F1 和 F0 两个选择引脚都接电源 VDD，把两人的暗号分别接进 ALU4 的 A 和 B 的低两位，高位空着不接。',
+      '减法算好了，ALU4 的哪一个输出正好能说明“差等于 0”呢？只用 1 个零件就能拿三颗星。'
     ]
   }));
 

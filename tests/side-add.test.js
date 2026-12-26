@@ -273,7 +273,7 @@ test('side add: every side level is under the last-hint standard or a listed exc
   for (const id of Object.keys(EXCEPTIONS)) assert.equal(L(id).side, 1, id + ': only an s1 may be an exception (§13)');
   // the exceptions hold: one part, and each input pin of it on its own switch, so nothing is left to choose but the
   // lamp of each output, which the home's pass card reads off (S=0，C=1，真是“10” / S=1，COUT=1)
-  for (const [id, after] of [['add-1s1', /S=0，C=1，[就真]是“10”/], ['add-2s1', /S=1，COUT=1/]]) {
+  for (const [id, after] of [['add-1s1', /S=0、C=1，合起来就是二进制里的“10”/], ['add-2s1', /S=1、COUT=1/]]) {
     const lv = L(id);
     assert.equal(lv.solution.comps.length, 1, id + ': one part');
     assert.ok(SPICE.LEVEL_STORY[lv.parent].dialogueAfter.some(d => after.test(d.text)), id + ': the home pass card reads the digits');
@@ -385,9 +385,9 @@ test('side add: boarding at three and changing seats exercise distinct carry pat
 });
 
 test('side add: add-1s1 hint claims hold and the hinted circuit gets ★★★; sloppy circuits get fewer stars', () => {
-  says('add-1s1', 1, /两个开关最多 2 个是 1，2 写成二进制是 10，所以要两盏灯：N1 是高位，N0 是低位/);
-  says('add-1s1', 2, /一块 HA 就能把 A、B 相加：开关 A、B 接它的两个输入，S 是本位，C 是进位/);
-  says('add-1s1', 3, /看 1\+1 那一行：N1 N0 应该是 10/, /1 个零件就能拿三颗星/);
+  says('add-1s1', 1, /两个开关最多只能有 2 个是 1，而 2 写成二进制就是 10，所以需要两盏灯来表示：N1 是高位，N0 是低位。/);
+  says('add-1s1', 2, /只用一块 HA 就能把 A 和 B 相加：把开关 A 和 B 接进它的两个输入引脚，算出来的 S 是本位，C 是进位。/);
+  says('add-1s1', 3, /看看真值表里 1\+1 那一行：N1 N0 应该是 10，这时候 HA 的 S 和 C 各自是几？对上了的话，只用 1 个零件就能拿三颗星。/);
   const lv = L('add-1s1');
   assert.equal(Math.max(...lv.tests.map(t => t.inputs.A + t.inputs.B)), 2, 'H1: at most 2 are 1');
   assert.equal((2).toString(2), '10', 'H1: 2 is 10');
@@ -408,9 +408,9 @@ test('side add: add-1s1 hint claims hold and the hinted circuit gets ★★★; 
 });
 
 test('side add: add-1s2 hint claims hold and the hinted circuit gets ★★★; sloppy circuits get fewer stars', () => {
-  says('add-1s2', 1, /0 − 0 = 0，1 − 0 = 1，1 − 1 = 0；0 − 1 不够减，借 1 来算 10 − 1 = 1，所以 D=1，BO=1/);
-  says('add-1s2', 2, /D 那一列依次是 0、1、1、0，和 HA 的本位 S 一样/, /BO 只在 A=0、B=1 那一行是 1，可零件栏里没有非门/);
-  says('add-1s2', 3, /S 在 0 − 1 和 1 − 0 两行都是 1，BO 只要 0 − 1 那一行/, /拿一个开关和 S 一起送进一个门/, /2 个零件就能拿三颗星/);
+  says('add-1s2', 1, /先把四种情况列出来：0 − 0 = 0，1 − 0 = 1，1 − 1 = 0；到了 0 − 1 不够减，要向高位借 1 来算 10 − 1 = 1，所以这时 D=1、BO=1。/);
+  says('add-1s2', 2, /差 D 那一列按顺序是 0、1、1、0，和 HA 的本位 S 一模一样。而借位 BO 只在 A=0、B=1 那一行才是 1，可是这一关的零件栏里没有非门。/);
+  says('add-1s2', 3, /S 在 0 − 1 和 1 − 0 这两行都是 1，但 BO 只要 0 − 1 那一行。如果拿其中一个开关和 S 一起送进一个门，就能把它单独挑出来，只用 2 个零件就能拿三颗星。/);
   const lv = L('add-1s2');
   const row = (a, b) => lv.tests.find(t => t.inputs.A === a && t.inputs.B === b).expected;
   assert.deepEqual([row(0, 0), row(1, 0), row(1, 1), row(0, 1)], [{ D: 0, BO: 0 }, { D: 1, BO: 0 }, { D: 0, BO: 0 }, { D: 1, BO: 1 }], 'H1: the four rows');
@@ -431,9 +431,9 @@ test('side add: add-1s2 hint claims hold and the hinted circuit gets ★★★; 
 });
 
 test('side add: add-2s1 hint claims hold and the hinted circuit gets ★★★; sloppy circuits get fewer stars', () => {
-  says('add-2s1', 1, /三个开关最多 3 个是 1，3 写成二进制是 11，两位就够：N1 是高位，N0 是低位/);
-  says('add-2s1', 2, /FA 能把三个一位数相加：A、B、CIN 三个输入地位一样，三个开关各接一个。S 是本位，COUT 是进位/);
-  says('add-2s1', 3, /看 A、B 是 1、C 是 0 那一行：N1 N0 应该是 10/, /1 个零件就能拿三颗星/);
+  says('add-2s1', 1, /三个开关里最多有 3 个是 1，而 3 写成二进制是 11，所以用两位就够表示了：N1 是高位，N0 是低位。/);
+  says('add-2s1', 2, /FA 刚好能把三个一位数相加，它的 A、B、CIN 三个输入地位是一样的，把三个开关各接一个就行。输出的 S 是本位，COUT 是进位。/);
+  says('add-2s1', 3, /看看 A 和 B 是 1、C 是 0 那一行：N1 N0 应该是 10，这时候 FA 的 S 和 COUT 各自是几？接对了的话，只用 1 个零件就能拿三颗星。/);
   const lv = L('add-2s1');
   assert.equal(Math.max(...lv.tests.map(t => t.inputs.A + t.inputs.B + t.inputs.C)), 3, 'H1: at most 3');
   assert.equal((3).toString(2), '11', 'H1: 3 is 11');
@@ -462,9 +462,9 @@ test('side add: add-2s1 hint claims hold and the hinted circuit gets ★★★; 
 });
 
 test('side add: add-2s2 hint claims hold and the hinted circuit gets ★★★; sloppy circuits get fewer stars', () => {
-  says('add-2s2', 1, /先用 FA 把三票加起来：COUT S 这两位就是赞成的票数，比如 2 票是 10，1 票是 01/);
-  says('add-2s2', 2, /T 要至少两票，就是票数为 10 或 11 的时候：这时 COUT 都是 1，T 直接接 COUT 就行。Q 只在 3 票时亮/);
-  says('add-2s2', 3, /Q 用三个开关自己算也能过关，延迟达标，能拿两颗星/, /再加一个门，2 个零件就能拿三颗星/);
+  says('add-2s2', 1, /可以先用一块 FA 把三张票加起来，它输出的两位数就是赞成的票数，比如 2 票是 10，1 票是 01。/);
+  says('add-2s2', 2, /通过灯 T 要求至少两票，也就是票数为 10 或 11 的时候。这两种情况下 COUT 都是 1，所以 T 直接接 COUT 就行了。全票灯 Q 则只在 3 票时才亮。/);
+  says('add-2s2', 3, /全票灯 Q 用三个开关另外自己算也能过关，延迟也达标，能拿两颗星。不过票数 FA 已经帮你算好了，直接从它这里读出来就行：再加一个门，2 个零件就能拿三颗星。/);
   const lv = L('add-2s2');
   const faOut = t => SPICE.LIB.FA.eval([t.inputs.A, t.inputs.B, t.inputs.C]).map(Number);
   for (const t of lv.tests) {

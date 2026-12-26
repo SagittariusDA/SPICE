@@ -18,7 +18,7 @@
   const cnt = [comp('X1', 'CNT4', 240, 240)], w = ['IN:CLK.P-X1.CLK', 'IN:RST.P-X1.LD', 'X1.Q-XROM.A', 'X1.Q-OUT:LINE.P'];
   SPICE._levelDefs.push(level({
     id: 'cpu-2', tier: 'cpu', num: 2, title: '自己翻页的书', mode: 'gate', bus: true, sequence: true, clocks: ['CLK'],
-    goal: '接好取指：RST 让机器从第 0 行念起，每来一次 CLK 念下一行。第 3 行还空着，把 ADD R0,#3 拨成十二位。',
+    goal: '接好取指电路：RST 让机器回到第 0 行开始念，每来一次 CLK 往下念一行。把第 3 行的 ADD R0,#3 拨成十二位。',
     inputs: ['RST', 'CLK'], outputs: four('LINE').concat(four('Q')), groups: [bus('LINE'), bus('R0', four('Q'))],
     palette: ['CNT4', 'REG4', 'NOT', 'AND', 'OR'],
     layout: ioLayout(['RST', 'CLK'], [240, 320], ['LINE', 'R0'], [120, 340]),
@@ -38,18 +38,18 @@
       { why: '用寄存器代替计数器：行号不会加 1', circuit: board([comp('X1', 'REG4', 240, 240)], w, words(mine)) },
     ],
     hints: [
-      '刚上电时，计数器停在哪一行谁也不知道。先让 RST 把它拉回第 0 行，再说往下念。',
-      '计数器的 Q 就是行号：用一根总线送到程序存储器的 A，再送到 LINE 灯。D 空着不接，读出来就是 0000。',
-      'RST 接 LD。第 3 行的前四位是操作码：ADD 是 0001，要用本行的数，就把最前面一位改成 1。中间四位是 R0，全是 0。后四位呢？',
-      'CNT4 的 CLK 接时钟，LD 接 RST，D 留空。Q 同时接 LINE 和程序存储器的 A。第 3 行拨成 1001 0000 0011，就是 ADD R0,#3。',
+      '刚通电的时候，计数器停在哪一行是说不准的。得先让 RST 把它拉回第 0 行，再谈往下逐行读取。',
+      '计数器的输出 Q 就是当前的行号：用一根总线把它送到程序存储器的 A，再送到 LINE 灯。D 端空着不接，读出来就是 0000。',
+      '把 RST 接到 LD。第 3 行前四位是操作码：ADD 是 0001，要是想用这一行自带的数字，就把最前面一位改成 1。中间四位是 R0 全为 0，后四位呢？',
+      'CNT4 的 CLK 接时钟，LD 接 RST，D 端留空；Q 同时接 LINE 和程序存储器的 A。第 3 行拨成 1001 0000 0011，这就是 ADD R0,#3。',
     ],
     tutorial: [
-      { text: '机器的后半截已经接好：给它一行，它就照着做一次。缺的是翻页的手。放一个 CNT4。', target: 'palette:CNT4', until: 'placed:CNT4' },
-      { text: '从 Q 拖到程序存储器的 A。粗线一次就接好四根。', target: 'pin:XROM.A', until: 'wire:X1.Q-XROM.A' },
-      { text: 'LINE 灯也接上 Q，它会亮出行号。', target: 'output:LINE', until: 'wire:X1.Q-OUT:LINE.P' },
-      { text: 'CLK 接上时钟。每来一次 CLK，行号加 1。', target: 'input:CLK', until: 'wire:IN:CLK.P-X1.CLK' },
+      { text: '机器的后半截已经接好了，只要给它一行指令，它就照着做一次。现在缺一只自动翻页的手，放一个 CNT4。', target: 'palette:CNT4', until: 'placed:CNT4' },
+      { text: '把 CNT4 的输出 Q 拖到程序存储器的 A 上。粗线总线一次就能接好四根线。', target: 'pin:XROM.A', until: 'wire:X1.Q-XROM.A' },
+      { text: '把 LINE 灯也接上 Q，这样就能看见现在读到第几行了。', target: 'output:LINE', until: 'wire:X1.Q-OUT:LINE.P' },
+      { text: '把 CLK 接到时钟。这样每来一次 CLK 脉冲，行号就会自动加 1。', target: 'input:CLK', until: 'wire:IN:CLK.P-X1.CLK' },
       { text: '第 3 行要写 ADD R0,#3。ADD 是 0001，要用本行的数，最前面一位就拨成 1。后四位是这个数。', target: 'rom:XROM.3', until: 'data:XROM.3' },
-      { text: '上电时停在哪一行，谁也不知道。RST = 1 时要回到第 0 行，它该接哪只脚？接好按「运行测试」。', target: 'input:RST', until: 'ran' },
+      { text: '刚上电时停在哪一行谁也不知道。RST = 1 时必须回到第 0 行，想想 RST 该接哪只脚？接好按「运行测试」。', target: 'input:RST', until: 'ran' },
     ],
   }));
 

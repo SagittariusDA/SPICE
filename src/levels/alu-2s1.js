@@ -14,7 +14,7 @@
   SPICE._levelDefs.push(level({
     id: 'alu-2s1', tier: 'alu', num: 2.1, side: 1, parent: 'alu-2',
     title: '倒计时',
-    goal: 'D = A − 1。A 是四位数；A 为 0 时不够减，C 灭，D 绕回 15（1111）。',
+    goal: '计算 D = A − 1，其中 A 是四位数。当 A 为 0 时不够减，C 灯灭，D 绕回 15（也就是 1111）。',
     mode: 'gate',
     rails: true,
     inputs: A, outputs: outs,
@@ -29,12 +29,12 @@
     ],
     unlocks: null,
     hints: [
-      'SUB4 算 A − B。这一关的 B 一直是 1，写成四位就是 0001。',
-      '一直是 1 的信号从电源 VDD 来，一直是 0 的从地 GND 来；空着的输入也按 0 算。',
-      'B 的四个引脚里，只有最低位 B0 该是 1：把它接到 VDD。1 个零件就能拿三颗星。'
+      'SUB4 计算的是 A − B。在这一关里，减数 B 永远是 1，写成四位二进制就是 0001。',
+      '一直保持为 1 的信号从电源 VDD 引出来，一直为 0 的从地 GND 引出来，空着不接的输入也会按 0 算。',
+      '减数 B 的四个引脚里，只有最低位 B0 应该是 1，把它接到 VDD 就行了。只用 1 个零件就能拿三颗星。'
     ],
     tutorial: [
-      { text: '零件栏里多了一块 SUB4：「减法器」那一关的电路。放一个 SUB4，再看看电源 VDD 和地 GND。', target: 'palette:SUB4', until: 'placed:SUB4' }
+      { text: '零件栏里多了一块 SUB4，就是「减法器」那一关的电路。先放一个 SUB4 到画布上，再留意一下电源 VDD 和地 GND。', target: 'palette:SUB4', until: 'placed:SUB4' }
     ]
   }));
 

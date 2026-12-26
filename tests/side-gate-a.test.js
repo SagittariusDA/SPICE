@@ -307,30 +307,30 @@ test('gate-a steps: the patterns catch texts that hand the step over', () => {
 
 // ---------------------------------------------------------------- the hints' claims, in the simulator
 test('gate-a claims: gate-1s1', () => {
-  says('gate-1s1', 1, /输出总和输入相反/);
+  says('gate-1s1', 1, /非门 NOT 只有一个输入，输出总是和输入相反。这一关要求灯 Z 和 A 相反，而灯 Y 和 A 一样。/);
   for (const a of [0, 1]) assert.equal(SPICE.LIB.NOT.eval([a])[0], 1 - a, 'H1: NOT inverts');
-  says('gate-1s1', 2, /开关 A 接非门的输入引脚，非门的输出接灯 Z/);
+  says('gate-1s1', 2, /灯 Z 可以交给非门：把开关 A 接到非门的输入引脚，再把非门的输出接到灯 Z 上。/);
   assert.ok(rowsOK(run('gate-1s1', circ([['X1', 'NOT']], ['IN:A.P-X1.A', 'X1.Y-OUT:Z.P'])), 'Z'), 'H2: that wiring gets Z right');
-  says('gate-1s1', 3, /给 Y 也接两个非门（A 经过两次取反又变回 A）能过关，可只有一颗星；三星只用一个零件/);
+  says('gate-1s1', 3, /如果给 Y 也接上两个非门（A 经过两次取反又变回 A），虽然能过关，但只能拿一颗星。三星解法只用一个零件，灯 Y 真的需要零件吗？/);
   assert.equal(SLOPPY['gate-1s1'][0], 1);
   assert.equal(PAR['gate-1s1'].parts, 1);
   assert.equal(run('gate-1s1', L('gate-1s1').solution).stars, 3, 'the step: a plain wire from A to Y, ★★★');
 });
 
 test('gate-a claims: gate-1s2', () => {
-  says('gate-1s2', 1, /Y 总是和这个非门的输入相反/);
+  says('gate-1s2', 1, /灯 Y 已经焊死在这个非门的输出上了，所以 Y 的值总是和这个非门的输入相反。/);
   const direct = run('gate-1s2', circ([], ['IN:A.P-X0.A']));
   assert.ok(direct.rows.every(r => r.actual.Y === 1 - r.inputs.A), 'H1: A straight into X0 gives Y = 非A');
-  says('gate-1s2', 2, /再放一个非门，把 A 变成 非 A，送进焊死的那个非门/);
+  says('gate-1s2', 2, /如果想让 Y 等于 A，这个焊死的非门收到的输入就必须是 非 A。再放一个非门，先把 A 变成 非 A，再送进焊死的那个非门里。/);
   assert.ok(rowsOK(run('gate-1s2', circ([['X1', 'NOT']], ['IN:A.P-X1.A', 'X1.Y-X0.A'])), 'Y'), 'H2: Y = A on every row');
-  says('gate-1s2', 3, /给灯 Z 再放一个非门也能过关，延迟达标，能拿两颗星；三星只用一个零件/);
+  says('gate-1s2', 3, /给灯 Z 再放一个非门也能过关，延迟也达标，能拿两颗星；不过三星只用一个零件。你想想，灯 Z 需要的 非 A，电路里是不是已经有了？/);
   assert.equal(run('gate-1s2', SLOPPY['gate-1s2'][1]).stars, 2);
   assert.equal(run('gate-1s2', L('gate-1s2').solution).stars, 3, 'the step: Z off the same NOT, ★★★');
   assert.ok(run('gate-1s2', L('gate-1s2').wrong[1].circuit).rows.some(r => /接在了一起/.test(r.message)), 'A straight on Y is refused');
 });
 
 test('gate-a claims: gate-2s1', () => {
-  says('gate-2s1', 1, /一个输入是 0 时它输出 0；是 1 时，它的输出和另一个输入一样/);
+  says('gate-2s1', 1, /与门 AND 在两个输入都是 1 时才输出 1。所以只要有一个输入是 0，它就输出 0；如果是 1，它的输出就和另一个输入一样。/);
   for (const x of [0, 1]) { assert.equal(SPICE.LIB.AND.eval([0, x])[0], 0); assert.equal(SPICE.LIB.AND.eval([1, x])[0], x); }
   says('gate-2s1', 3, /两个与门还各空着一个输入引脚/);
   const half = run('gate-2s1', circ([['X1', 'AND'], ['X2', 'AND']], ['IN:A.P-X1.A', 'X1.Y-OUT:Y.P', 'IN:B.P-X2.A', 'X2.Y-OUT:Z.P']));
@@ -339,28 +339,28 @@ test('gate-a claims: gate-2s1', () => {
 });
 
 test('gate-a claims: gate-2s2', () => {
-  says('gate-2s2', 1, /一共要几块/);
+  says('gate-2s2', 1, /一块与门只有两个输入引脚，可是我们有四把钥匙要合成一路。每块与门能把两路合成一路，那总共需要几块与门呢？/);
   assert.equal(PAR['gate-2s2'].parts, 3);
-  says('gate-2s2', 2, /A 且 B，再且 C，再且 D，就能过关/, /延迟 6，只有两颗星/);
+  says('gate-2s2', 2, /把三块与门排成一串：先算 A 且 B，再且 C，最后且 D，这样也能过关。但钥匙 A 的信号得穿过三块与门，延迟达到 6，只能拿两颗星。/);
   const chain = run('gate-2s2', SLOPPY['gate-2s2'][1]);
   assert.ok(chain.passed && chain.metrics.delay === 6 && chain.stars === 2, 'H2: the chain passes, delay 6, ★★');
-  says('gate-2s2', 3, /三星要求延迟 4：每把钥匙最多穿过两块与门。块数不变/);
+  says('gate-2s2', 3, /拿三颗星要求延迟只有 4，也就是说每把钥匙最多穿过两块与门。与门的总块数不用变，只需换一种排法：别让四把钥匙排成一长串，该怎么排？/);
   assert.equal(chain.par.delay, 4);
   assert.equal(SPICE.LIB.AND.delay, 2, 'two ANDs = delay 4');
   const tree = run('gate-2s2', L('gate-2s2').solution);
   assert.ok(tree.stars === 3 && tree.metrics.parts === 3, 'the step: the tree, three ANDs, ★★★');
   says('gate-2s2', 1, /与门只有两个输入/);
-  assert.equal(L('gate-2s2').tutorial[1].text.includes('与门算 2 级'), true);
+  assert.equal(L('gate-2s2').tutorial[1].text.includes('与门算作 2 级'), true);
   // the first 16-row table of the gate tier (v1.3: the tip moved here from gate-5s2): tapping a row sets the switches
   assert.equal(L('gate-2s2').tests.length, 16);
   assert.ok(!SPICE.LEVELS.slice(0, SPICE.LEVELS.indexOf(L('gate-2s2'))).some(l => l.tier === 'gate' && l.tests.length >= 16), 'no earlier gate level has 16 rows');
-  assert.match(L('gate-2s2').tutorial[0].text, /点表里任意一行/);
+  assert.match(L('gate-2s2').tutorial[0].text, /点表里的任意一行/);
 });
 
 test('gate-a claims: gate-3s1', () => {
-  says('gate-3s1', 1, /至少一个输入是 1，就输出 1/);
+  says('gate-3s1', 1, /或门 OR 只要至少有一个输入是 1，就会输出 1。不过它只有两个输入引脚，而我们现在有三个哨兵要看。/);
   for (const [a, b] of [[0, 0], [0, 1], [1, 0], [1, 1]]) assert.equal(SPICE.LIB.OR.eval([a, b])[0], a | b);
-  says('gate-3s1', 2, /一块或门输出 1，就说明它的两个输入里至少有一个是 1。它的输出也是一个信号，可以再接进别的零件/);
+  says('gate-3s1', 2, /一块或门输出 1，说明它的两个输入里至少有一个是 1。别忘了它的输出也是一个信号，同样可以再接进下一个零件的输入里。/);
   const ab = run('gate-3s1', circ([['X1', 'OR']], ['IN:A.P-X1.A', 'IN:B.P-X1.B', 'X1.Y-OUT:Y.P']));
   assert.ok(ab.rows.every(r => r.actual.Y === (r.inputs.A | r.inputs.B)), 'H2: an OR says whether one of its inputs is 1');
   assert.ok(!ab.passed, '… and one OR cannot hear three sentries');
@@ -371,12 +371,12 @@ test('gate-a claims: gate-3s1', () => {
 });
 
 test('gate-a claims: gate-3s2', () => {
-  says('gate-3s2', 1, /E=0 的四行，Y 全是 0；E=1 的四行，Y 只看门 A 和窗 B/);
+  says('gate-3s2', 1, /把真值表分成两半来看：在 E=0 的那四行里，Y 全都是 0；到了 E=1 的四行，Y 就只看门 A 和窗 B 的状态。/);
   const lv = L('gate-3s2');
   assert.ok(lv.tests.filter(t => !t.inputs.E).every(t => t.expected.Y === 0));
   assert.ok(lv.tests.filter(t => t.inputs.E).every(t => t.expected.Y === (t.inputs.A | t.inputs.B)));
-  says('gate-3s2', 2, /两路用或门合起来，就能过关/);
-  says('gate-3s2', 3, /这样要 3 个零件，能拿两颗星；三星只要 2 个/);
+  says('gate-3s2', 2, /“E=1 且门开着”可以用一个与门，“E=1 且窗开着”再用一个与门，最后把两路结果用或门合起来，这样就能过关了。/);
+  says('gate-3s2', 3, /按刚才的接法要 3 个零件，能拿两颗星；三星解法只要 2 个零件。那两个与门都在等同一个 E，能不能只让 E 把一次关呢？/);
   const two = run('gate-3s2', SLOPPY['gate-3s2'][1]);
   assert.ok(two.passed && two.metrics.parts === 3 && two.stars === 2, 'H2/H3: two ANDs and an OR pass, 3 parts, ★★');
   assert.equal(PAR['gate-3s2'].parts, 2);
@@ -384,11 +384,11 @@ test('gate-a claims: gate-3s2', () => {
 });
 
 test('gate-a claims: gate-4s1', () => {
-  says('gate-4s1', 1, /两个输入都是 0 才输出 1。绿灯 Y 正好就是一块或非门/);
+  says('gate-4s1', 1, /或非门 NOR 只有在两个输入都是 0 的时候才输出 1。这么一看，绿灯 Y 想要的正好就是一块或非门的输出。/);
   assert.ok(rowsOK(run('gate-4s1', circ([['X1', 'NOR']], ['IN:A.P-X1.A', 'IN:B.P-X1.B', 'X1.Y-OUT:Y.P'])), 'Y'), 'H1');
-  says('gate-4s1', 2, /零件栏里没有或门，只剩下非门可用/);
+  says('gate-4s1', 2, /把两个探头接进或非门，输出接到绿灯 Y。红灯 Z 要的是“或”的结果，但是零件栏里没有或门，只剩下非门还能用。/);
   assert.deepEqual(L('gate-4s1').palette.slice().sort(), ['NOR', 'NOT']);
-  says('gate-4s1', 3, /2 个零件就能拿三颗星。把非门放在探头和或非门之间，算出来的不是 Z/, /拿 Z 那一列和电路里已经有的信号比一比/);
+  says('gate-4s1', 3, /只用 2 个零件就能拿三颗星。如果把非门放在探头和或非门之间，算出来的结果并不是 Z。对照真值表，把 Z 那一列和电路里已有的信号比一比：非门该接在哪里？/);
   assert.equal(PAR['gate-4s1'].parts, 2);
   const inNot = [['IN:A.P-X2.A', 'X2.Y-X1.A', 'IN:B.P-X1.B'], ['IN:A.P-X1.A', 'IN:B.P-X2.A', 'X2.Y-X1.B'],
     ['IN:A.P-X2.A', 'X2.Y-X1.A', 'IN:B.P-X3.A', 'X3.Y-X1.B']];
@@ -401,12 +401,12 @@ test('gate-a claims: gate-4s1', () => {
 });
 
 test('gate-a claims: gate-4s2', () => {
-  says('gate-4s2', 1, /一块或非门一次能管两个探头/);
+  says('gate-4s2', 1, /三个探头必须全都是 0，绿灯 Y 才会是 1。而一块或非门一次能管住两个探头。/);
   assert.equal(SPICE.LIB.NOR.pins.filter(p => p.dir === 'in').length, 2);
-  says('gate-4s2', 2, /它输出 1，说明这两个探头都没动静。还剩楼梯口的探头 C，和两块零件的位置/);
+  says('gate-4s2', 2, /先让一块或非门管住 A 和 B，它输出 1 就说明这两个探头都没动静。现在还剩下楼梯口的探头 C，以及两块零件的空位。/);
   for (const [a, b] of [[0, 0], [0, 1], [1, 0], [1, 1]]) assert.equal(SPICE.LIB.NOR.eval([a, b])[0], a === 0 && b === 0 ? 1 : 0);
   assert.equal(L('gate-4s2').maxParts, 3);
-  says('gate-4s2', 3, /最后用一块与门汇总：两个输入都是 1，它才输出 1。三个探头都没动静的那一行，与门的两个输入该是几？它们各从哪儿来/);
+  says('gate-4s2', 3, /最后用一块与门把两路结果汇总起来，它要两个输入都是 1 才输出 1。在三个探头都没动静的那一行，与门的两个输入该是几，又分别从哪里来呢？/);
   for (const [a, b] of [[0, 0], [0, 1], [1, 0], [1, 1]]) assert.equal(SPICE.LIB.AND.eval([a, b])[0], a & b, 'H3: the AND');
   // H3: on the quiet row, the NOR side gives 1 and the bare C gives 0, so the AND sees 1, 0
   const q = run('gate-4s2', circ([['X1', 'NOR'], ['X2', 'AND']], ['IN:A.P-X1.A', 'IN:B.P-X1.B', 'X1.Y-X2.A', 'IN:C.P-X2.B', 'X2.Y-OUT:Y.P']));
@@ -416,7 +416,7 @@ test('gate-a claims: gate-4s2', () => {
   assert.ok(!raw.passed, 'H3: C straight into the AND fails');
   const four = run('gate-4s2', circ([['X1', 'NOT'], ['X2', 'NOT'], ['X3', 'NOT'], ['X4', 'AND'], ['X5', 'AND']],
     ['IN:A.P-X1.A', 'IN:B.P-X2.A', 'IN:C.P-X3.A', 'X1.Y-X4.A', 'X2.Y-X4.B', 'X4.Y-X5.A', 'X3.Y-X5.B', 'X5.Y-OUT:Y.P']));
-  assert.ok(!four.passed && four.errors.some(e => /零件太多/.test(e)), 'gate-4’s way for three probes (5 parts) does not fit the box');
+  assert.ok(!four.passed && four.errors.some(e => /零件放太多/.test(e)), 'gate-4’s way for three probes (5 parts) does not fit the box');
   assert.equal(run('gate-4s2', L('gate-4s2').solution).stars, 3, 'the step: a NOT on C before the AND, ★★★');
 });
 

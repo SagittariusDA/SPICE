@@ -423,7 +423,7 @@ console.log('\nHints: every number they give');
   says('can-3', 1, /0\.7 V/); { const d = A.runLevel(L('can-3'), L('can-3').solution).rows.map((q) => Math.max(q.inputs.GRID, 6) - q.actual.OUT); ok(Math.min(...d) > 0.66 && Math.max(...d) < 0.74, 'can-3: the drop is ' + Math.min(...d) + ' … ' + Math.max(...d)); console.log('  can-3 “约 0.7 V”: ' + Math.min(...d).toFixed(3) + ' … ' + Math.max(...d).toFixed(3) + ' V'); }
   says('can-4', 3, /只有 0\.9 V/, /5 mA/); { ok(val('can-4', { R1: 150 }).passed && !val('can-4', { R1: 220 }).passed, 'can-4: 150 passes, 220 does not'); const i = 5.1 / 1000; console.log('  can-4: 0.9 V ÷ ' + (1000 * i).toFixed(1) + ' mA = ' + (0.9 / i).toFixed(0) + ' Ω: 150 passes, 220 fails'); }
   says('can-5', 1, /一百份/); says('can-5', 3, /0\.7 V/); { const d = A.runLevel(L('can-5'), L('can-5').solution); const v = d.rows.map((q) => q.actual.OUT); console.log('  can-5: OUT ' + Math.min(...v).toFixed(2) + ' … ' + Math.max(...v).toFixed(2) + ' V with the base at 5.1 V'); }
-  says('can-6', 2, /五分之二/); near(A.MODELS.PMOS.p.KP / A.MODELS.NMOS.p.KP, 0.4, 1e-12, 'PMOS strength'); says('can-6', 1, /翻得太早/);
+  says('can-6', 2, /五分之二/); near(A.MODELS.PMOS.p.KP / A.MODELS.NMOS.p.KP, 0.4, 1e-12, 'PMOS strength'); says('can-6', 1, /翻转点就会偏早/);
   says('spi-1', 2, /0\.7 × R × C/); near(Math.LN2, 0.7, 0.01, 'half-time'); says('spi-1', 3, /7 µs/, /10 µs/);
   says('spi-2', 3, /8 mA/, /10 µs/, /1\.2 V/); { const c = 8e-3 * 10e-6 / 1.2; ok(val('spi-2', { C1: 68e-9 }).passed && !val('spi-2', { C1: 47e-9 }).passed, 'spi-2: 68n passes, 47n does not'); console.log('  spi-2: 8 mA × 10 µs ÷ 1.2 V = ' + (c * 1e9).toFixed(0) + ' nF: 68 nF passes, 47 nF fails'); }
   says('spi-4', 3, /0\.7 × R × C/, /60 和 250 µs/); { const lv = L('spi-4'), r = A.runLevel(lv, lv.solution), k = A.compile(lv, lv.solution).netOfPin['OUT:RST.P'], e = A.edgesOf(r.wave, k, 2.5).down[0]; ok(e > 140e-6 && e < 170e-6, 'spi-4: RST falls at ' + e); console.log('  spi-4: RST falls through 2.5 V at ' + A.show(e, 's') + ', 0.7 × R × C = ' + A.show(0.7 * 220e-6, 's')); }
@@ -439,12 +439,12 @@ console.log('\nTyping cards');
   for (const [t, x] of [['330p', 330e-12], ['330PF', 330e-12], ['0.33n', 330e-12], ['1u', null], ['10nF', 10e-9]]) { const q = v('C1 OUT 0 ' + t, L('spi-1')); if (x != null) ok(Math.abs(q / x - 1) < 1e-9, 'C value ' + t + ' reads as ' + q); }
   // put right, with a note
   const said = (t, p) => { const m = p.errors[0] || p.warnings[0]; console.log('  ' + t.replace(/\n/g, ' | ') + ' → ' + (m ? (m.line ? '第 ' + m.line + ' 行：' : '') + m.message + (p.errors.length ? '' : ' (read)') : 'read')); };
-  for (const [t, value, note, l] of [['R1 BAT OUT 5k', 4700, /没有 5 kΩ 这一档，改用最近的 4\.7 kΩ/], ['R1 BAT OUT', 1000, null], ['Ｒ１　ＢＡＴ　ＯＵＴ　４．７ｋ；电阻', 4700, null], ['.DC VBAT 0 9 1\nR1 BAT OUT 1k', 1000, /已忽略指令 \.DC/], ['M1 OUT IN 0 vdd NMOS W = 16u L=10u', 16e-6, /衬底固定接 0/, L('can-6')], ['M1 OUT IN 0 NMOS L=5u AD=1p', 25e-6, /已忽略参数 AD=1p/, L('can-6')], ['C1 OUT 0', 10e-9, null, L('spi-1')], ['R1 vdd OUT 1k', 1000, /没有电源轨/]]) {
+  for (const [t, value, note, l] of [['R1 BAT OUT 5k', 4700, /没有 5 kΩ 这一档，已经改用最接近的 4\.7 kΩ/], ['R1 BAT OUT', 1000, null], ['Ｒ１　ＢＡＴ　ＯＵＴ　４．７ｋ；电阻', 4700, null], ['.DC VBAT 0 9 1\nR1 BAT OUT 1k', 1000, /已忽略指令 \.DC/], ['M1 OUT IN 0 vdd NMOS W = 16u L=10u', 16e-6, /衬底固定接在 0/, L('can-6')], ['M1 OUT IN 0 NMOS L=5u AD=1p', 25e-6, /已忽略参数 AD=1p/, L('can-6')], ['C1 OUT 0', 10e-9, null, L('spi-1')], ['R1 vdd OUT 1k', 1000, /没有电源轨/]]) {
     const p = one(t, l), got = p.circuit && p.circuit.comps[0].value; said(t, p);
     ok(!p.errors.length && Math.abs(got / value - 1) < 1e-9 && (note ? p.warnings.some((w) => note.test(w.message)) : !p.warnings.length), 'typed “' + t + '”: ' + got + ' ' + JSON.stringify(p));
   }
   // not understood: the line, and what to write instead
-  for (const [t, re, l] of [['R1 BAT', /节点数不对/], ['R1 BAT OUT abc', /看不懂/], ['R1 BAT OUT 0', /必须大于 0/], ['+ OUT 0 1k', /续行/], ['L1 BAT OUT 1m', /只能写 R（电阻）、D（二极管）、Q（三极管）或 V/], ['D1 0 OUT', /节点数不对/], ['D1 0 OUT ZZ', /型号 D 或 DZ/], ['Q1 BAT N1 OUT PNP', /型号 NPN/], ['Q1 BAT N1 NPN', /三个节点/], ['R1 BAT OUT 1k\nR1 OUT 0 1k', /重复了：第 1 行/], ['C1 OUT 0 1n', /本关不能使用 C/], ['DLOAD 0 OUT D', /关卡自带/], ['VBAT BAT 0 DC 9', /已被输入 BAT 的电压源占用/], ['V1 BAT OUT DC 5', /必须是 0/], ['V1 BAT OUT DC', /少了电压值/], ['X1 N1 RST NAND', /本关可用的有 INV/, L('spi-4')], ['X1 N1 N2 RST INV', /需要 2 个节点（A Y），这里写了 3 个/, L('spi-4')], ['M1 OUT IN 0 NMOS W=x', /宽度 “x” 看不懂/, L('can-6')], ['DZ1 0 OUT DZ', /本关不能使用 DZ/, L('can-3')]]) {
+  for (const [t, re, l] of [['R1 BAT', /节点数不对/], ['R1 BAT OUT abc', /看不懂/], ['R1 BAT OUT 0', /必须大于 0/], ['+ OUT 0 1k', /续行/], ['L1 BAT OUT 1m', /只能写 R（电阻）、D（二极管）、Q（三极管）或 V/], ['D1 0 OUT', /节点数不对/], ['D1 0 OUT ZZ', /型号 D 或 DZ/], ['Q1 BAT N1 OUT PNP', /型号 NPN/], ['Q1 BAT N1 NPN', /三个节点/], ['R1 BAT OUT 1k\nR1 OUT 0 1k', /重复了：第 1 行/], ['C1 OUT 0 1n', /这一关不能用 C/], ['DLOAD 0 OUT D', /关卡自带/], ['VBAT BAT 0 DC 9', /已被输入 BAT 的电压源占用/], ['V1 BAT OUT DC 5', /必须是 0/], ['V1 BAT OUT DC', /少了电压值/], ['X1 N1 RST NAND', /本关可用的门有 INV/, L('spi-4')], ['X1 N1 N2 RST INV', /需要 2 个节点（A Y），可这里写了 3 个/, L('spi-4')], ['M1 OUT IN 0 NMOS W=x', /看不懂 M1 的宽度“x”/, L('can-6')], ['DZ1 0 OUT DZ', /这一关不能用 DZ/, L('can-3')]]) {
     const p = one(t, l); said(t, p); ok(p.errors.length === 1 && !p.circuit && re.test(p.errors[0].message), 'typed “' + t.replace('\n', ' | ') + '”: ' + JSON.stringify(p.errors));
   }
 }
@@ -553,7 +553,7 @@ console.log('\nPart cards');
   let worst = 0, at = '';
   for (const [id, o] of [['spi-4', 'RST'], ['spi-3', 'OUT'], ['spi-5', 'CLK']]) for (const n of [3, 7, 9, 11, 15, 21]) {
     const lv = Object.assign({}, L(id), { palette: null }), c = A.parseDeck(lv, ring(o, n), null).circuit, r = A.runLevel(lv, c), t = ms(() => A.runLevel(lv, c), 5);
-    ok(!r.passed && /周期应在|翻得太快|没翻满两个来回/.test(r.message), 'a ring of ' + n + ' in ' + id + ': ' + r.message); if (t > worst) { worst = t; at = n + ' inverters in ' + id + ': ' + r.message; }
+    ok(!r.passed && /周期应在|翻转得太快|没有翻满两个来回/.test(r.message), 'a ring of ' + n + ' in ' + id + ': ' + r.message); if (t > worst) { worst = t; at = n + ' inverters in ' + id + ': ' + r.message; }
   }
   ok(worst < 200, 'the dearest run takes ' + worst + ' ms');
   console.log('\nThe dearest runs (rings of 3 … 21 inverters, ended by the beat limit or the work limit): at most ' + worst.toFixed(1) + ' ms (' + at + ')');

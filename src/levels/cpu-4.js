@@ -18,7 +18,7 @@
   const latch = comp('X1', 'DLATCH', 700, 480), lat = ['XEX.Z-X1.D', 'XEX.CAL-X1.E'];
   SPICE._levelDefs.push(level({
     id: 'cpu-4', tier: 'cpu', num: 4, title: '学会看脸色拐弯', mode: 'gate', bus: true, sequence: true, clocks: ['CLK'], boss: true,
-    goal: '让机器会拐弯：JMP 一定跳到第 N 行；JZ 只有最近一次算出来是 0 才跳，中间隔着别的指令也不能忘。',
+    goal: '让机器学会跳转：JMP 一定跳到第 N 行；JZ 只有最近一次算出来是 0 时才跳，就算中间隔着别的指令也不能忘。',
     inputs: ['RST', 'CLK'].concat(four('IN')), outputs: four('LINE').concat(four('OUT'), ['WR', 'RD']), groups: [bus('IN'), bus('LINE'), bus('OUT')],
     palette: ['DLATCH', 'DFF', 'NOT', 'NAND', 'AND', 'OR'],
     layout: ioLayout(['RST', 'CLK', 'IN'], [180, 240, 340], ['LINE', 'OUT', 'WR', 'RD'], [60, 180, 260, 320]),
@@ -38,12 +38,12 @@
       { why: '不是 0 才跳：NAND 前面多了一个 NOT', circuit: board([comp('X1', 'DLATCH', 820, 480), comp('X7', 'NOT', 660, 480)].concat(G), lat.concat(J, or.map((x) => (x === 'X1.Q-X5.B' ? 'X1.Q-X7.A' : x)), ['X7.Y-X5.B'], tail)) },
     ],
     hints: [
-      'JZ 问的是最近一次算的结果。念到 JZ 那一行时，运算器已经在忙别的，所以 Z 得先存起来。',
-      '只有 CAL = 1 的那一拍才算过数，才该存 Z，别的时候要守住。N 接到 PC 的 D，让 LD = 1 就是跳。',
-      '后三位都是 1 才是跳转指令：最前面一位是 1 就是 JMP，一定跳；是 0 就是 JZ，要看存着的 Z。把这两种“该跳”合成一根线，接到 LD。',
-      '先让运算结果为 0，接着执行一次搬运。此时 Z 可能已经变了，但跳转要看的还是上一次运算。只在 CAL 有效时更新锁存器。',
-      '把 OP2、OP1、OP0 取与，得到“是跳转”。一条路再看 OP3，另一条路看锁存的 Z。任一条成立都要装入新地址。',
-      'DLATCH 用 CAL 保存 Z。后三位全为 1 时，只要 OP3 或存下的 Z 为 1，就拉高 LD。把地址 N 接到 D。'
+      'JZ 问的是最近一次运算的结果。可是念到 JZ 那一行的时候，运算器可能已经去忙别的事了，所以 Z 的值必须先存起来。',
+      '只有 CAL = 1 的那一拍才真的算过数，这时候才该更新存着的 Z，别的时候要守住旧值。把目标行号 N 接到 PC 的 D，让 LD = 1 就能跳过去。',
+      '操作码后三位都是 1 才是跳转指令：最前面一位是 1 就是 JMP（一定跳），是 0 就是 JZ（要看存着的 Z）。把这两种“该跳”合成一根线，接到 LD。',
+      '先让运算结果等于 0，再执行一次数据搬运。这时实时 Z 可能已经变了，但跳转要看的还是上一次运算的结果，所以只在 CAL 有效时更新锁存器。',
+      '把 OP2、OP1、OP0 取与，就得到了“是跳转指令”。然后一条路再看 OP3，另一条路看锁存下来的 Z，只要任何一条成立就拉高 LD 装入新地址。',
+      '用 DLATCH 在 CAL 有效时保存 Z。当 OP2、OP1、OP0 全为 1 时，只要 OP3 或存下来的 Z 为 1 就拉高 LD，同时把跳转地址 N 接到 PC 的 D。'
     ],
     tutorial: [
       { text: 'EX 把前几关的零件装在了一起。点一下它，看 Z 和 CAL 说的是什么。', target: 'comp:XEX', until: 'next' },

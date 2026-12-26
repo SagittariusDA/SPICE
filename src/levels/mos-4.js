@@ -9,7 +9,7 @@
   SPICE._levelDefs.push(level({
     id: 'mos-4', tier: 'mos', num: 4,
     title: 'CMOS 反相器',
-    goal: 'Y = 非 A。想拿三颗星：别用电阻，别漏电。',
+    goal: 'Y = 非 A。如果想拿到三颗星，就不要使用电阻，也不要出现漏电。',
     mode: 'switch', rails: true,
     inputs: ['A'], outputs: ['Y'],
     palette: ['NMOS', 'PMOS', 'R'],
@@ -30,15 +30,15 @@
     ],
     unlocks: null,
     hints: [
-      '用电阻会漏电，最多两颗星。想拿三颗星，换成一对管子：PMOS 在 G=0 时导通，负责把 Y 接到 VDD；NMOS 在 G=1 时导通，负责把 Y 接到 GND。',
-      '照「N 管下拉」「P 管上拉」两关的接法各放一只：PMOS 的 S 接 VDD、D 接 Y；NMOS 的 D 接 Y、S 接 GND。两只管子的栅极 G 又该接谁？',
-      'A=0 时 Y=1，A=1 时 Y=0。每一行只该有一只管子导通，都通就短路：A=0 时是哪一只？A=1 时呢？照它们的导通条件，两个栅极 G 各该接哪里？',
-      'PMOS 的 S 接 VDD，NMOS 的 S 接地。两个 G 都接 A，两个 D 都接 Y。拨动 A，两只管子轮流导通。'
+      '用电阻会一直漏电，最多只能拿两颗星。想拿三颗星就要换成一对管子：PMOS 在 G=0 时导通，负责把 Y 接到 VDD；NMOS 在 G=1 时导通，负责把 Y 接到 GND。',
+      '照「N 管下拉」和「P 管上拉」两关的接法各放一只：PMOS 的 S 接 VDD、D 接 Y；NMOS 的 D 接 Y、S 接 GND。那两只管子的栅极 G 又该接谁呢？',
+      'A=0 时 Y=1，A=1 时 Y=0。每种情况下只能有一只管子导通，两只都通就会短路。那么 A=0 时该哪只导通，A=1 时又是哪只？照它们的导通条件，两个栅极 G 各该接哪里？',
+      '把 PMOS 的 S 接到 VDD，NMOS 的 S 接到地 GND，两个 G 都接到 A，两个 D 都接到 Y。这样拨动 A 时，两只管子会轮流导通，不会同时通电，所以不会漏电。'
     ],
     tutorial: [
-      { text: '电阻能用，但会漏电，最多两颗星。想拿三颗星：PMOS 负责拉高，NMOS 负责拉低。先放一只 PMOS。', target: 'palette:PMOS', until: 'placed:PMOS' },
-      { text: '再放一只 NMOS。', target: 'palette:NMOS', until: 'placed:NMOS' },
-      { text: '零件也能挪：按住零件本身（不是引脚）拖动，想放哪就放哪。再想想：谁接 VDD，谁接 GND，栅极接谁？', target: 'comp:M1', until: 'next' }
+      { text: '电阻也能用，但会漏电，最多拿两颗星。想拿三颗星，就让 PMOS 拉高、NMOS 拉低。先放一只 PMOS。', target: 'palette:PMOS', until: 'placed:PMOS' },
+      { text: '再放一只 NMOS 到画布上，和刚才那只 PMOS 搭配起来用。', target: 'palette:NMOS', until: 'placed:NMOS' },
+      { text: '零件的位置也能调整，按住零件本体（不要按引脚）就能拖动。接着再想想，哪只接 VDD，哪只接 GND，两只的栅极各该接谁？', target: 'comp:M1', until: 'next' }
     ]
   }));
 

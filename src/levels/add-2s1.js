@@ -9,7 +9,7 @@
   SPICE._levelDefs.push(level({
     id: 'add-2s1', tier: 'adder', num: 2.1, side: 1, parent: 'add-2',
     title: '数到三',
-    goal: '数一数 A、B、C 三个开关有几个是 1，写成两位二进制数 N1 N0。例：三个都是 1，就是 11。',
+    goal: '数一数 A、B、C 三个开关里有几个是 1，写成两位二进制数 N1 N0。例如三个都是 1 时，结果就是 11。',
     mode: 'gate',
     inputs: ['A', 'B', 'C'], outputs: ['N1', 'N0'],
     // FA is the part to meet; HA is the one distractor (it takes only two inputs).
@@ -31,14 +31,14 @@
     ],
     unlocks: null,
     hints: [
-      '三个开关最多 3 个是 1，3 写成二进制是 11，两位就够：N1 是高位，N0 是低位。',
-      'FA 能把三个一位数相加：A、B、CIN 三个输入地位一样，三个开关各接一个。S 是本位，COUT 是进位。',
-      '看 A、B 是 1、C 是 0 那一行：N1 N0 应该是 10，这时 FA 的 S、COUT 各是几？对上了，1 个零件就能拿三颗星。'
+      '三个开关里最多有 3 个是 1，而 3 写成二进制是 11，所以用两位就够表示了：N1 是高位，N0 是低位。',
+      'FA 刚好能把三个一位数相加，它的 A、B、CIN 三个输入地位是一样的，把三个开关各接一个就行。输出的 S 是本位，COUT 是进位。',
+      '看看 A 和 B 是 1、C 是 0 那一行：N1 N0 应该是 10，这时候 FA 的 S 和 COUT 各自是几？接对了的话，只用 1 个零件就能拿三颗星。'
     ],
     tutorial: [
-      { text: '「全加器」里搭好的电路，现在封进了 FA。点零件栏里的 FA，放一个到画布上。', target: 'palette:FA', until: 'placed:FA' },
-      { text: 'CIN 平时接低位送来的进位。这里它就是第三个输入：把开关 C 接到 CIN。', target: 'pin:X1.CIN', until: 'wire:IN:C.P-X1.CIN' },
-      { text: '再接好 A、B 和两盏灯，点「运行测试」。', target: 'run', until: 'ran' }
+      { text: '零件栏里多了一块 FA，就是你在「全加器」里搭的电路，现在已经装进一块芯片里了。先放一个 FA 到画布上。', target: 'palette:FA', until: 'placed:FA' },
+      { text: 'CIN 平时用来接低位送来的进位，但在这里它就是第三个输入，所以把开关 C 接到 CIN 上。', target: 'pin:X1.CIN', until: 'wire:IN:C.P-X1.CIN' },
+      { text: '接着再接好开关 A、B 和两盏输出灯，然后点「运行测试」。', target: 'run', until: 'ran' }
     ]
   }));
 

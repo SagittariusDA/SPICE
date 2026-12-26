@@ -9,7 +9,7 @@
   SPICE._levelDefs.push(level({
     id: 'gate-4', tier: 'gate', num: 4,
     title: '或非门',
-    goal: 'Y = 非(A 或 B)：只有 A=0 且 B=0 时 Y=1。没有或门，最多 3 个零件。',
+    goal: 'Y = 非(A 或 B)：只有在 A=0 且 B=0 时 Y=1。没有或门，最多使用 3 个零件。',
     mode: 'gate',
     inputs: ['A', 'B'], outputs: ['Y'],
     // OR (unlocked by gate-3) is held back for this one level on purpose: with OR + NOT the level
@@ -38,10 +38,10 @@
     ],
     unlocks: 'NOR',
     hints: [
-      '再读一遍目标里的「只有 A=0 且 B=0 时 Y=1」。这里面藏着一个“且”。',
-      '先照「或门」那一关，用 NOT、NOT、NAND 搭出“或”，再接一个 NOT 取反：四个零件就能算出 Y，可控制盒只塞得下 3 块，得省掉一块。',
-      'NOT、NOT、NAND、NOT 这四个零件里，有两个相连的合起来，正好是零件栏里的一块芯片。是哪两个？换上它就是三星解法。',
-      '给 A、B 各接一个 NOT，再把两路送进 AND，输出接 Y。两个探头都安静时，AND 才能收到两个 1。'
+      '再仔细读一遍目标里的那句话：「只有在 A=0 且 B=0 时 Y=1」。你会发现这里面其实藏着一个“且”的关系。',
+      '可以先照着「或门」那一关，用 NOT、NOT、NAND 搭出“或”，再接一个 NOT 取反。这样四个零件就能算出 Y，但控制盒只放得下 3 块，所以得省掉一块。',
+      '在 NOT、NOT、NAND、NOT 这四个零件里，有两个连在一起的零件合起来正好就是零件栏里的另一块芯片。到底是哪两个？换掉它就是三星解法。',
+      '给 A 和 B 各自接一个 NOT，再把这两路输出送进一个 AND，最后把输出接到 Y。只有两个探头都没有动静时，AND 才会收到两个 1 并点亮绿灯。'
     ]
   }));
 

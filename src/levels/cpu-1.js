@@ -14,7 +14,7 @@
   const base = ['IN:OP1.P-XALU.F0', 'IN:OP2.P-X1.A', 'X1.Y-XALU.F1'];
   SPICE._levelDefs.push(level({
     id: 'cpu-1', tier: 'cpu', num: 1, title: '给操作码起外号', mode: 'gate', bus: true,
-    goal: '看操作码 OP，给出 F1、F0 和 MV，让 Y 等于这条指令的结果。MV = 1 是搬运：Y = B。只考表里的五个操作码。',
+    goal: '读取操作码 OP，输出 F1、F0 和 MV，让 Y 等于这条指令的结果。MV = 1 时做搬运，Y = B。只考察表里的五个操作码。',
     codes: [['0001', 'ADD', '加', 'Y = A + B'], ['0010', 'SUB', '减', 'Y = A − B'], ['0100', 'MOV', '搬', 'Y = B'], ['0101', 'AND', '与', '同一位都是 1 才得 1'], ['0110', 'OR', '或', '同一位有 1 就得 1']],
     inputs: four('OP').concat(four('A'), four('B')), outputs: four('Y'),
     groups: [Object.assign(bus('OP'), { split: true, labels: { 1: 'ADD', 2: 'SUB', 4: 'MOV', 5: 'AND', 6: 'OR' } }), bus('A'), bus('B'), bus('Y')],
@@ -32,18 +32,18 @@
       { why: '后两位里有 0 就当搬运（NAND）：加减也变成搬运', circuit: board([comp('X1', 'NOT', 280, 120), comp('X2', 'NAND', 320, 220)], base.concat(['IN:OP1.P-X2.A', 'IN:OP0.P-X2.B', 'X2.Y-XSEL.S'])) },
     ],
     hints: [
-      '把五个操作码竖着排好，一列一列地看。最前面那一位总是 0，先不管它。',
-      '加、减两行的 OP2 是 0，与、或两行是 1；减、或两行的 OP1 都是 1。再看运算器的 F1F0：00 与，01 或，10 加，11 减。',
-      'F0 就是 OP1，F1 是 OP2 反过来。剩下 MV：五行里只有 MOV 要它是 1，拿它的后两位和另外四行比一比。',
-      'OP2 过一个 NOT 接 F1，OP1 直接接 F0。再把 OP1 和 OP0 接进 NOR，输出接 MV。低两位都是 0 时就搬运 B。',
+      '把五个操作码竖着排在一起，一列一列地找规律。最前面那一位 OP3 在这五行里全都是 0，先不用管它。',
+      '加和减两行的 OP2 是 0，与和或两行是 1；减和或两行的 OP1 都是 1。对照运算器的 F1F0：00 与、01 或、10 加、11 减。',
+      '所以 F0 就是 OP1，F1 是 OP2 取反。现在只剩下 MV 了：五行里只有 MOV 要求它是 1，把它的后两位和另外四行比一比？',
+      '把 OP2 经过一个 NOT 接到 F1，把 OP1 直接接到 F0。再把 OP1 和 OP0 接进一个 NOR，输出接到 MV。这样低两位都是 0 时就会搬运 B。',
     ],
     tutorial: [
-      { text: '以前你拨 F1F0 换算法，现在机器只拿到一个操作码。先看看表：0001 是 ADD，0010 是 SUB。', target: 'codes', until: 'next' },
-      { text: '粗线是总线：一根顶四根，A、B、Y 这种四位数都走它。细线还是一根管一位。', target: 'comp:XALU', until: 'next' },
-      { text: '减和或都要 F0 = 1，它们的 OP1 也都是 1。把 OP1 接到 F0。', target: 'input:OP1', until: 'wire:IN:OP1.P-XALU.F0' },
-      { text: 'F1 和 OP2 正好相反。放一个 NOT。', target: 'palette:NOT', until: 'placed:NOT' },
-      { text: 'OP2 接进 NOT，再从 NOT 接到 F1。', target: 'pin:XALU.F1', until: 'wire:X1.Y-XALU.F1' },
-      { text: '还差 MV，它管选择器的 S：1 就搬 B。哪些行该是 1？接好按「运行测试」。', target: 'pin:XSEL.S', until: 'ran' },
+      { text: '以前要靠你手动拨 F1F0 来换算法，现在机器只拿到一个四位操作码。先看表：0001 是 ADD，0010 是 SUB。', target: 'codes', until: 'next' },
+      { text: '画面上的粗线是总线，一根就能顶四根，像 A、B、Y 这样的四位数都走总线。细线还是一根只管一位。', target: 'comp:XALU', until: 'next' },
+      { text: '减法和或运算都要求 F0 = 1，而它们操作码里的 OP1 也刚好都是 1。所以直接把 OP1 接到 F0。', target: 'input:OP1', until: 'wire:IN:OP1.P-XALU.F0' },
+      { text: '再看 F1，它和 OP2 正好相反。从零件栏放一个非门 NOT 到画布上。', target: 'palette:NOT', until: 'placed:NOT' },
+      { text: '把 OP2 接进这个 NOT，再把 NOT 的输出接到 F1 上。', target: 'pin:XALU.F1', until: 'wire:X1.Y-XALU.F1' },
+      { text: '现在还差控制线 MV，它控制选择器的 S：为 1 就直接搬运 B。哪些行应该为 1？接好后点「运行测试」。', target: 'pin:XSEL.S', until: 'ran' },
     ],
   }));
 

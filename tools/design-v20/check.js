@@ -142,7 +142,7 @@ refuses('fpga-4', [['B7 = 0 0 0 0 0 0 0 0', 'parse.boards'], ['B1 = 0 0 0', 'par
   // hint 3: everything but the delay of G3
   const h = [0, 1, 2, 3].filter((d) => E.judge(l, E.edit.delay(l, l.solution, 2, d)).stars === 3); ok(same(h, [1, 2]), 'fpga-3: hint 3, delays of G3 that work: ' + h);
   // the text of the rules has the numbers of the level
-  const rules = SPICE.I18N.t('fpga.view.rules.gates'); ok(rules.includes('后 ' + s.lag + ' ns') && rules.includes('同开 ' + s.both + ' ns') && rules.includes('空开 ' + s.idle + ' ns') && rules.includes('最多装 ' + s.cap), 'fpga-3: the rules in words');
+  const rules = SPICE.I18N.t('fpga.view.rules.gates'); ok(rules.includes('后要过 ' + s.lag + ' ns') && rules.includes('同开 ' + s.both + ' ns') && rules.includes('空开 ' + s.idle + ' ns') && rules.includes('最多装 ' + s.cap + ' 格'), 'fpga-3: the rules in words');
   ok(l.goal.includes('同开 ' + s.both + ' ns') && l.goal.includes('空开 ' + s.idle + ' ns'), 'fpga-3: the numbers in the goal');
   ok(E.reached(l, E.edit.toggle(l, l.start, 0, 2), 'opened') && !E.reached(l, l.start, 'opened') && E.reached(l, l.solution, 'covered') && E.reached(l, l.solution, 'first') && E.reached(l, l.solution, 'delayed'), 'fpga-3: what bubbles may wait for');
 }
@@ -162,7 +162,7 @@ refuses('fpga-4', [['B7 = 0 0 0 0 0 0 0 0', 'parse.boards'], ['B1 = 0 0 0', 'par
   const B6 = [0, 1, 1, 4, 0, 0, 4, 0], B5 = [0, 0, 0, 0, 4, 4, 0, 0], told = (first) => (k, beat, w) => (k === 5 ? w === B6[beat] : k === 4 ? w === B5[beat] : beat === 2 || beat === 3 ? w === 0 || w === 4 : beat === 0 && first != null ? w === 0 || w === first : true);
   const h3 = [null, 1, 2, 3].map((w) => X.pulses(s, l.tests, l.par.speed, told(w))); say('  hint 3 leaves ' + h3[0].plans + ' plans of ' + h3[0].pulses + ' pulses; with a pulse of 1, 2, 3 in beat 0: ' + h3.slice(1).map((r) => (r.pulses === l.par.size ? r.plans : 0)).join(', '));
   ok(h3[0].pulses === l.par.size && h3[3].pulses === l.par.size && h3[3].plans > h3[0].plans / 2, 'fpga-4: hint 3, the pulse of 3 in beat 0 is the way'); ok(E.judge(l, { cells: h3[3].plan }).stars === 3, 'fpga-4: hint 3 leads to three stars');
-  const rules = SPICE.I18N.t('fpga.view.rules.boards'); ok(rules.includes('最多存 ' + s.cap + ' 格') && rules.includes('一拍最多 ' + s.wide + ' 格') && rules.includes('歇 ' + s.gap + ' 格') && rules.includes('充满 ' + s.cells[0].size + ' 格') && rules.includes('设计费电池头两口每口只能 1 格') && s.cells[5].sips === 2 && rules.includes('每给一次电，闸跳一下'), 'fpga-4: the rules in words');
+  const rules = SPICE.I18N.t('fpga.view.rules.boards'); ok(rules.includes('最多存 ' + s.cap + ' 格') && rules.includes('一拍最多 ' + s.wide + ' 格') && rules.includes('歇 ' + s.gap + ' 格') && rules.includes('充满 ' + s.cells[0].size + ' 格') && rules.includes('设计费电池头两次每次只能充 1 格') && s.cells[5].sips === 2 && rules.includes('每充一次，保护闸跳一下'), 'fpga-4: the rules in words');
   ok(l.goal.includes('最多跳十九下') && s.clicks === 19, 'fpga-4: the limit in the goal');
   let w = E.edit.put(l, l.start, 0, 1, 4); ok(w.cells[0][1] === 4 && E.reached(l, w, 'pulse')); w = E.edit.put(l, w, 0, 1, 2); ok(w.cells[0][1] === 2); ok(same(E.edit.put(l, w, 0, 1, 2), l.start), 'fpga-4: the same width again takes the pulse away');
   ok(E.reached(l, l.solution, 'full') && E.reached(l, l.solution, 'B6') && !E.reached(l, l.start, 'B6'), 'fpga-4: what bubbles may wait for');
