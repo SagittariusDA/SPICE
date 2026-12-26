@@ -381,7 +381,9 @@ async function desktop(browser) {
 
     section('reset progress');
     await dbg(page, () => SPICE.UI.debug.showTitle());
+    await page.click('[data-testid=title-settings]');
     await page.click('[data-testid=reset-progress]');
+    await page.click('[data-testid=reset-confirm]');
     st = await state(page);
     check(Object.keys(st.save.done).length === 0 && st.unlocked.length === 1, 'reset-progress clears the save', { done: Object.keys(st.save.done).length, unlocked: st.unlocked });
     check(/开始/.test(await page.textContent('[data-testid=start]')), 'start button back to 开始游戏');
@@ -1036,7 +1038,9 @@ async function fixBoard(browser) {
       await page.waitForSelector('[data-testid=title-screen]', { timeout: 10000 });
       const pressed = () => page.getAttribute('[data-testid=mute]', 'aria-pressed');
       check((await pressed()) !== 'true' && (await state(page)).save.settings.sound === true, 'sound starts on');
+      await page.click('[data-testid=title-settings]');
       await page.click('[data-testid=reset-progress]');
+      await page.click('[data-testid=reset-confirm]');
       await page.click('[data-testid=mute]');
       let st = await state(page);
       check((await pressed()) === 'true' && st.save.settings.sound === false && Object.keys(st.save.done).length === 0, 'after 清除进度 and the sound button: muted, progress gone');
@@ -1454,7 +1458,9 @@ async function round4(browser) {
   {
     const { ctx, page, problems } = await openCtx(browser, 390, 844, 1, 'r4-title');
     try {
-      check(!(await page.$('[data-testid=reset-progress]')), 'a fresh title has no 清除进度 button');
+      await page.tap('[data-testid=title-settings]');
+      check(!(await page.$('[data-testid=reset-progress]')), 'fresh settings have no 清除进度 button');
+      await page.tap('[data-testid=settings-close]');
       check(/开始游戏/.test(await page.textContent('[data-testid=start]')), 'and offers 开始游戏');
       const foot = await page.textContent('[data-testid=title-foot]');
       check(/v2\.1(?!\d)/.test(foot) && /试玩版/.test(foot) && /从晶体管到\s*现代计算机/.test(foot) && foot.includes('主线 ' + MAIN_COUNT + ' 关'), 'the title footer says v2.1, names the tiers that have levels and counts the main levels', foot);
@@ -1467,18 +1473,24 @@ async function round4(browser) {
       await sleep(700);
       await dbg(page, () => SPICE.UI.debug.showTitle());
       let st = await state(page);
+      await page.tap('[data-testid=title-settings]');
       check(Object.keys(st.save.done).length === 0 && !!st.save.circuits['mos-2'] && await page.isVisible('[data-testid=reset-progress]'), 'with only a saved board the button is there', { circuits: Object.keys(st.save.circuits) });
+      await page.tap('[data-testid=settings-close]');
       await runWith(page, 'mos-1');
       await dbg(page, () => SPICE.UI.debug.showTitle());
+      await page.tap('[data-testid=title-settings]');
       check(await page.isVisible('[data-testid=reset-progress]'), 'after a passed level the button is there');
       await shot(page, 'r4-title-progress');
       await page.tap('[data-testid=reset-progress]');
+      check(!!(await state(page)).save.done['mos-1'], 'opening confirmation leaves progress alone');
+      await page.tap('[data-testid=reset-confirm]');
       st = await state(page);
       check(Object.keys(st.save.done).length === 0 && Object.keys(st.save.circuits).length === 0, '清除进度 clears the save');
       check(!(await page.$('[data-testid=reset-progress]')), 'and the button is gone again');
       check(/撤销/.test(await page.textContent('.toast')), 'the 撤销 toast is offered');
       await page.tap('.toast button');
       st = await state(page);
+      await page.tap('[data-testid=title-settings]');
       check(!!st.save.done['mos-1'] && await page.isVisible('[data-testid=reset-progress]'), '撤销 brings the progress and the button back', Object.keys(st.save.done));
     } catch (e) { check(false, 'r4 title threw', String(e && e.stack || e)); }
     problems.forEach(p => check(false, p));

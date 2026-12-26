@@ -125,7 +125,7 @@
   // ------------------------------------------------------------------ save
   const SAVE_KEY = 'spice.save.v1';
   const TEXT_SPEEDS = { slow: 1.8, normal: 1, fast: 0.45, instant: 0 }; // multiplier on the v1.0 typing delays; 0 = whole line at once
-  function defaultSave() { return { version: 1, done: {}, circuits: {}, seen: {}, hints: {}, settings: { sound: true, textSpeed: 'normal' } }; }
+  function defaultSave() { return { version: 1, done: {}, circuits: {}, drafts: {}, resumeSide: null, seen: {}, hints: {}, settings: { sound: true, textSpeed: 'normal' } }; }
   function plainObj(v) { return !!v && typeof v === 'object' && !Array.isArray(v); }
   function clampStars(n) { n = Number(n); return n >= 0 ? Math.min(3, Math.floor(n)) : 0; }
   // a count of revealed hints from the save: only a finite number counts (true, '2', [2], null, NaN read as 0)
@@ -137,13 +137,18 @@
     if (!s || typeof s !== 'object' || s.version !== 1) return d;
     const out = {
       version: 1, done: {}, circuits: obj(s.circuits), seen: obj(s.seen), hints: {},
+      drafts: obj(s.drafts), resumeSide: typeof s.resumeSide === 'string' ? s.resumeSide : null,
       settings: Object.assign(d.settings, obj(s.settings)),
     };
     // a damaged or hand-edited save: a level counts as done only with a record object, stars stay 0–3
     const done = obj(s.done);
     Object.keys(done).forEach(id => {
       const r = done[id];
-      if (plainObj(r)) out.done[id] = { stars: clampStars(r.stars), metrics: plainObj(r.metrics) ? r.metrics : null };
+      if (!plainObj(r)) return;
+      out.done[id] = { stars: clampStars(r.stars), metrics: plainObj(r.metrics) ? r.metrics : null };
+      if (plainObj(r.last) && plainObj(r.last.metrics)) {
+        out.done[id].last = { stars: clampStars(r.last.stars), metrics: r.last.metrics };
+      }
     });
     // revealed hints per level (since v1.1 fixes; older saves have none)
     const hints = obj(s.hints);
@@ -225,7 +230,11 @@
       h('span', { class: 'hint-stat' }, h('span', { 'aria-hidden': 'true', html: icon('bulb') }), tx(scope), tx('ui.hint.read'), h('b', { text: counts.hints })),
       h('span', { class: 'hint-stat' }, tx('ui.hint.answers'), h('b', { text: counts.answers })));
   }
-  // the next level of the main path (「继续游戏」 never lands on a side level)
+  function unfinishedSide() {
+    const l = levelById(S.save.resumeSide);
+    return isSide(l) && isOpen(l) && !S.save.done[l.id] ? l : null;
+  }
+  // Story progression and the highlight on the level list always follow the main path.
   function nextPlayable() {
     const L = mainLevels();
     for (let i = 0; i < L.length; i++) if (isOpen(L[i]) && !S.save.done[L[i].id]) return L[i];
@@ -629,28 +638,80 @@
   }
 
   // ------------------------------------------------------------------ title screen
-  function showTitle() {
-    teardownLevel(); closeAllOverlays(); clearTitleTimers();
-    S.screen = 'title'; syncScore();
-    const anyProgress = Object.keys(S.save.done).length > 0 || S.save.seen.prologue;
-    // 清除进度 is offered only when there is something to clear: a passed level, a seen scene, a saved board or a
-    // revealed hint (a fresh save shows no red button). After a clear its 撤销 toast is the way back.
-    const canClear = anyProgress || ['done', 'seen', 'circuits', 'hints'].some(k => Object.keys(obj(S.save[k])).length > 0);
-    const resetBtn = h('button', { class: 'btn btn-danger btn-sm', testid: 'reset-progress', text: tx('ui.title.reset') });
-    resetBtn.addEventListener('click', () => {
-      // one tap clears at once (no blocking confirm); the toast offers an undo for a few seconds
-      const before = clone(S.save);
-      S.save = defaultSave(); S.save.settings = before.settings; persist();
-      Sound.play('delete');
-      showTitle();
-      toast(tx('ui.title.resetDone'), { action: tx('ui.undo'), ms: 6000, fn: () => {
-        // the progress comes back; the settings stay as they are now (sound or text speed may have been changed since)
-        const cur = S.save.settings;
-        S.save = before; S.save.settings = cur; persist();
-        updateMute();
-        if (S.screen === 'title') showTitle();
+  function canReset() {
+    return S.screen === 'title' && (!!S.save.resumeSide ||
+      ['done', 'seen', 'circuits', 'drafts', 'hints'].some(k => Object.keys(S.save[k]).length > 0));
+  }
+
+  // Use the settings overlay's existing keyboard trap. Esc, the backdrop and the
+  // initially focused button all back out without touching the save.
+  function confirmReset(opener) {
+    if (!canReset() || !S.setEl || S.setEl._cancelReset) return;
+    const panel = S.setEl, settings = panel.querySelector('.set-card');
+    const cancel = h('button', { class: 'btn', testid: 'reset-cancel', text: tx('ui.reset.cancel'), onclick: () => closeSettings() });
+    const confirm = h('button', { class: 'btn btn-danger', testid: 'reset-confirm', text: tx('ui.reset.confirm'),
+      onclick: () => {
+        if (panel !== S.setEl || !dialog.isConnected || !canReset()) return;
+        const before = S.save;
+        S.save = defaultSave();
+        S.save.settings = before.settings;
+        persist();
+        Sound.play('delete');
+        showTitle();
+        offerResetUndo(before);
       } });
-    });
+    const dialog = h('div', { class: 'set-card reset-card', testid: 'reset-dialog' },
+      h('h2', { text: tx('ui.reset.title') }),
+      h('p', { id: 'reset-description', text: tx('ui.reset.detail') }),
+      h('div', { class: 'reset-actions' }, cancel, confirm));
+    settings.hidden = true;
+    panel.appendChild(dialog);
+    panel.setAttribute('role', 'alertdialog');
+    panel.setAttribute('aria-label', tx('ui.reset.title'));
+    panel.setAttribute('aria-describedby', 'reset-description');
+    panel._cancelReset = () => {
+      dialog.remove();
+      settings.hidden = false;
+      panel.removeAttribute('aria-describedby');
+      panel.setAttribute('aria-label', tx('ui.settings.title'));
+      panel.setAttribute('role', 'dialog');
+      panel._cancelReset = null;
+      opener.focus();
+    };
+    cancel.focus();
+  }
+  // This one recovery action belongs to the whole game. Level changes and other
+  // toasts must not shorten its six seconds or overwrite the restored progress.
+  function offerResetUndo(before) {
+    const previous = S.overlays.querySelector('.reset-undo');
+    if (previous) previous.remove();
+    const undo = h('button', { class: 'btn btn-sm btn-amber', testid: 'reset-undo',
+      text: tx('ui.undo'), 'aria-label': tx('ui.reset.undo'), onclick: () => {
+        if (!message.isConnected) return;
+        clearTimeout(timer);
+        message.remove();
+        showTitle(before);
+      } });
+    const message = h('div', { class: 'toast reset-undo', role: 'status' },
+      h('span', { text: tx('ui.title.resetDone') }), undo);
+    S.overlays.appendChild(message);
+    const timer = setTimeout(() => message.remove(), 6000);
+  }
+
+  function showTitle(restore) {
+    teardownLevel(); closeAllOverlays(); clearTitleTimers();
+    if (restore) {
+      restore.settings = S.save.settings;
+      S.save = restore;
+      persist(); updateMute();
+    }
+    S.screen = 'title'; syncScore();
+    const side = unfinishedSide(), next = nextPlayable();
+    const anyProgress = side || Object.keys(S.save.done).length > 0 || S.save.seen.prologue;
+    const start = h('button', { class: 'btn btn-primary btn-lg', testid: 'start', onclick: onStart },
+      iconEl('play'), h('span', { class: 'start-label' },
+        tx(anyProgress ? 'ui.title.continue' : 'ui.title.start'),
+        side ? h('small', { text: tx('ui.title.resumeSide', { title: side.title }) }) : null));
     const played = tiers().filter(t => mainLevels().some(l => l.tier === t.id));
     const el = h('section', { class: 'title-screen', testid: 'title-screen' },
       h('div', { class: 'title-left' },
@@ -658,10 +719,11 @@
         h('p', { class: 'tagline' },
           rich(tx('ui.title.tagline1')), h('br'), rich(tx('ui.title.tagline2'))),
         h('div', { class: 'title-actions' },
-          h('button', { class: 'btn btn-primary btn-lg', testid: 'start', html: icon('play') + '<span>' + esc(tx(anyProgress ? 'ui.title.continue' : 'ui.title.start')) + '</span>', onclick: onStart }),
+          start,
+          side ? h('button', { class: 'btn resume-main', testid: 'continue-main', onclick: startMain,
+            text: next ? tx('ui.title.resumeMain', { title: next.title }) : tx('ui.title.mainDone') }) : null,
           h('button', { class: 'btn btn-lg', testid: 'open-levels', onclick: () => { Sound.play('click'); showSelect(); } }, iconEl('grid'), tx('ui.title.levels')),
-          h('button', { class: 'btn btn-lg', testid: 'title-settings', 'aria-haspopup': 'dialog', onclick: e => { Sound.play('click'); openSettings(e.currentTarget); } }, iconEl('gear'), tx('ui.settings.title')),
-          canClear ? h('div', { class: 'reset-row' }, resetBtn) : null)),
+          h('button', { class: 'btn btn-lg', testid: 'title-settings', 'aria-haspopup': 'dialog', onclick: e => { Sound.play('click'); openSettings(e.currentTarget); } }, iconEl('gear'), tx('ui.settings.title')))),
       h('div', { class: 'title-art', 'aria-hidden': 'true', html: deltaArt() }),
       h('button', { class: 'btn btn-sm music-enable', testid: 'music-enable', hidden: true, onclick: unlockAudio },
         iconEl('play'), tx('ui.title.playMusic')),
@@ -673,6 +735,12 @@
     startLogoFx(el);
   }
   function onStart() {
+    const side = unfinishedSide();
+    if (!side) { startMain(); return; }
+    Sound.play('click');
+    enterLevel(side.id);
+  }
+  function startMain() {
     Sound.play('click');
     const lvl = nextPlayable();
     if (!lvl) { showSelect(); playMissedEnding(); return; }
@@ -688,7 +756,7 @@
     const total = L.length * 3;
     const got = L.reduce((a, l) => a + bestStars(l.id), 0);
     const sideGot = SL.reduce((a, l) => a + bestStars(l.id), 0);
-    const next = nextPlayable();
+    const next = nextPlayable(), resume = unfinishedSide();
     const el = h('section', { class: 'select-screen', testid: 'level-select' },
       h('div', { class: 'sel-head' },
         h('button', { class: 'btn btn-ghost', 'aria-label': tx('ui.select.backAria'), html: icon('back') + '<span>' + esc(tx('ui.select.back')) + '</span>', onclick: () => { Sound.play('click'); showTitle(); } }),
@@ -723,13 +791,16 @@
         const list = h('div', { class: 'side-row', role: 'group', 'aria-label': tx('ui.select.sideGroupAria', { title: l.title }) });
         sides.forEach(sl => {
           const sun = isOpen(sl), sdone = !!S.save.done[sl.id], st = bestStars(sl.id);
+          const marker = resume === sl ? tx('ui.select.resume') :
+            sun && !sdone && (S.save.circuits[sl.id] || typeof S.save.drafts[sl.id] === 'string') ? tx('ui.select.draft') : '';
           const sb = h('button', {
-            class: 'side-btn' + (sdone ? ' done' : ''), testid: 'level-' + sl.id, disabled: !sun, title: sl.title,
-            'aria-label': tx(sun ? (sdone ? 'ui.select.sideAriaDone' : 'ui.select.sideAria') : 'ui.select.sideAriaLocked', { n: sl.side, title: sl.title, stars: st, home: l.title }),
+            class: 'side-btn' + (sdone ? ' done' : '') + (resume === sl ? ' resume' : ''), testid: 'level-' + sl.id, disabled: !sun, title: sl.title,
+            'aria-label': tx(sun ? (sdone ? 'ui.select.sideAriaDone' : 'ui.select.sideAria') : 'ui.select.sideAriaLocked', { n: sl.side, title: sl.title, stars: st, home: l.title }) + (marker ? ' · ' + marker : ''),
           },
           h('span', { class: 'tag', text: tx('ui.select.sideTag', { n: sl.side }) }),
           h('span', { class: 'name', text: sl.title }),
-          sun ? starsEl(st) : h('span', { class: 'lock', html: icon('lock') }));
+          marker ? h('span', { class: 'side-marker', text: marker }) :
+            sun ? starsEl(st) : h('span', { class: 'lock', html: icon('lock') }));
           if (sun) sb.addEventListener('click', () => { Sound.play('click'); enterLevel(sl.id, { story: true }); });
           list.appendChild(sb);
         });
@@ -836,6 +907,10 @@
     teardownLevel(); closeAllOverlays(); clearTitleTimers();
     const token = S.levelToken;
     S.screen = 'level'; S.level = level; syncScore();
+    S.previousPass = null;
+    // Only the last open, unfinished exercise takes over Continue. Choosing a main level opts out.
+    const resume = isSide(level) && isOpen(level) && !S.save.done[id] ? id : null;
+    if (resume !== S.save.resumeSide) { S.save.resumeSide = resume; persist(); }
     S.inputs = {}; (level.inputs || []).forEach(n => { S.inputs[n] = 0; });
     S.hintsShown = savedHints(level); S.runMarks = {}; S.selection = null; S.lastResult = null;
     S.nl = { dirty: false, focused: false, timer: 0, okText: null, errLines: [], errors: [] };
@@ -909,6 +984,13 @@
     if (isBus(level)) edCall('setBits', TRUTH_BITS && !UP.walks(level));   // v1.8: the thick wires read as the table does
     simulateLive();
     refreshNetlist(true);
+    const draft = S.save.drafts[level.id];
+    if (typeof draft === 'string') {
+      S.ref.nlInput.value = draft;
+      S.nl.dirty = true;
+      parseNetlistNow(true);
+      if (S.nl.dirty) setTab('net');
+    }
     if (isBus(level)) syncInsets(); // keep clock inputs in view from the very first frame
     requestAnimationFrame(() => { if (S.levelToken === token) edCall('resize'); });
   }
@@ -928,6 +1010,7 @@
   // its hints and its tutorial step; a dialogue goes on from the line it was at.
   function setLanguage(id) {
     if (id === I18N.lang) return;
+    flushCircuitSave(); // parse text in the language in which it was typed
     I18N.setLang(id, { save: true });
     applyDocLang();
     const settingsOpen = !!S.setEl;
@@ -1547,7 +1630,13 @@
   function syncChipHeight() {
     const R = S.ref, wrap = R.canvasWrap, row = R.chipRow;
     if (!wrap || !row || !row.offsetHeight) return;
-    wrap.style.setProperty('--chip-h', row.offsetHeight + 'px');
+    const height = row.offsetHeight + 'px';
+    if (height === wrap.style.getPropertyValue('--chip-h')) return;
+    wrap.style.setProperty('--chip-h', height);
+    // A second status line shifts the strip up, sometimes onto a pin. Recheck
+    // while the strip is on the board, but keep it still once docked in the title.
+    const f = R.fail;
+    if (f && !f.hidden && f._compact && f.parentNode === wrap && !isStage(S.level)) placeFail();
   }
 
   // a device with a touch screen and no mouse or trackpad (a phone, a tablet): keyboard shortcuts are not named there
@@ -1588,6 +1677,10 @@
     R.liveChip = h('div', { class: 'chip live-chip', 'aria-live': 'polite' });
     R.runChip = h('div', { class: 'chip run-chip', hidden: true });
     R.fail = h('div', { class: 'fail-msg', testid: 'fail-message', role: 'alert', hidden: true });
+    // Wait for a click, not pointerdown: scrolling a long message must not move or dismiss it.
+    R.fail.addEventListener('click', e => {
+      if (!e.target.closest('button') && !R.fail.classList.contains('scrolls')) setFailCompact(true);
+    });
     // the status line and the run badge share one row at the bottom: they can never cover each other
     R.chipRow = h('div', { class: 'chip-row' }, R.liveChip, R.runChip, isSeq(level) ? buildStepChip() : null);
     const wrap = h('div', { class: 'canvas-wrap' }, host, R.goalChip, R.chipRow, R.fail);
@@ -1688,6 +1781,8 @@
   }
   function isPhone() { return layoutMode() === 'tabs'; }
   function setTab(t) {
+    if (S.nl.timer && t !== 'net') flushNetlistEdit();
+    if (t !== 'main' && isPhone() && S.ref.fail.parentNode !== S.ref.canvasWrap) S.ref.canvasWrap.appendChild(S.ref.fail);
     UST.closeGoal(S.ref.goalChip);
     if (t === 'info' || t === 'net' || t === 'hint') S.side = t;
     S.tab = t;
@@ -1835,7 +1930,7 @@
       cur.wires.splice(Math.min(g.at, cur.wires.length), 0, w);
     });
     edCall('load', lvl, cur);
-    onCircuitChanged({ force: true, guide });
+    onCircuitChanged({ guide });
   }
   // stay (清空, v1.5: a board has up to 41 wires by now): the offer has no time limit until the player changes the
   // board again; from that change on it has the usual 5 s (undoGuard)
@@ -1910,7 +2005,7 @@
     if (S.running) abortRun();
     withdrawUndo();
     edCall('load', S.level, entry.circuit);
-    onCircuitChanged({ force: true, hist: true, guide: entry.guide });
+    onCircuitChanged({ hist: true, guide: entry.guide });
     Sound.play('click');
   }
   function withdrawUndo() {
@@ -2003,7 +2098,7 @@
     S.circuit = getCircuit();
     if (!opts.hist) histNote(was, opts.merge || (opts.fromNetlist ? 'net' : null), opts.guideOnly);
     simulateLive();
-    if (!opts.fromNetlist) refreshNetlist(!!opts.force);
+    if (!opts.fromNetlist) refreshNetlist();
     scheduleCircuitSave();
     if (!tutRestore(opts.guide)) tutSync();
     undoGuard(opts);
@@ -2245,7 +2340,12 @@
     S.save.circuits[S.level.id] = clone(S.circuit);
     persist();
   }
-  function flushCircuitSave() { if (S.saveTimer) { clearTimeout(S.saveTimer); saveCircuitNow(); } }
+  // The parser and the board autosave have independent timers. Run them in order
+  // before tearing down the editor, switching language, hiding or unloading the page.
+  function flushCircuitSave() {
+    if (S.level && S.nl.timer) flushNetlistEdit();
+    if (S.saveTimer) { clearTimeout(S.saveTimer); saveCircuitNow(); }
+  }
 
   // ------------------------------------------------------------------ netlist panel
   function refreshNetlist(force) {
@@ -2258,11 +2358,11 @@
     setNlPre(R.nlFoot, String(nl.footer || '').replace(/\n+$/, ''));
     R.nlHead.hidden = !R.nlHead.textContent;
     R.nlFoot.hidden = !R.nlFoot.textContent;
-    if (!force && S.nl.dirty && S.nl.focused) return; // player is mid-edit: don't clobber
+    if (!force && S.nl.dirty) return; // keep unfinished text apart from the working board
     const body = String(nl.body || '');
     if (R.nlInput.value !== body) R.nlInput.value = body;
     S.nl.dirty = false; S.nl.errLines = []; S.nl.errors = [];
-    clearTimeout(S.nl.timer);
+    clearTimeout(S.nl.timer); S.nl.timer = 0;
     renderGutter();
     if (S.nl.okText) { setNlStatus('ok', S.nl.okText); S.nl.okText = null; }
     else setNlStatus('', tx(isStage(lvl) ? 'stage.inSync' : 'ui.net.inSync'));
@@ -2362,7 +2462,8 @@
     const n = e.line != null && S.level.stage === 'asm' && S.ref.nlInput ? SPICE.asm.lineNumbers(S.ref.nlInput.value)[e.line - 1] : e.line;
     return n != null && n !== '' ? tx('ui.net.line', { n, msg: e.message }) : e.message;
   }
-  function parseNetlistNow() {
+  function parseNetlistNow(restoring) {
+    S.nl.timer = 0;
     const R = S.ref, lvl = S.level;
     if (!lvl || !R.nlInput) return;
     const text = R.nlInput.value, history = S.nl.history;
@@ -2373,12 +2474,17 @@
       res = { circuit: null, errors: [{ line: null, message: tx('ui.net.parseFailedWhy', { why: String(e && e.message ? e.message : e) }) }], warnings: [] };
     }
     const errors = (res && res.errors) || [], warnings = (res && res.warnings) || [];
-    if (errors.length || !res.circuit) {
+    if (!res || errors.length || !res.circuit) {
+      // An incomplete line must survive leaving the level without replacing the last valid circuit.
+      if (S.save.drafts[lvl.id] !== text) {
+        S.save.drafts[lvl.id] = text;
+        persist();
+      }
       S.nl.errors = errors.length ? errors : [{ line: null, message: tx('ui.net.parseFailed') }];
       S.nl.errLines = errors.map(e => e.line).filter(n => n != null);
       renderGutter();
-      Sound.play('error');
-      setNlStatus('err', h('ul', null, errors.map(e => h('li', { class: 'e', text: lineMsg(e) }))));
+      if (!restoring) Sound.play('error');
+      setNlStatus('err', h('ul', null, S.nl.errors.map(e => h('li', { class: 'e', text: lineMsg(e) }))));
       return;
     }
     S.nl.errLines = []; S.nl.errors = [];
@@ -2387,7 +2493,8 @@
     const entry = history && histMove(history === 'historyUndo', res.circuit);
     if (S.ed) { try { S.ed.load(lvl, entry ? entry.circuit : res.circuit); } catch (e) { warn('Editor.load failed', e); } }
     S.nl.dirty = false;
-    onCircuitChanged({ fromNetlist: !!S.nl.focused, force: !S.nl.focused, hist: !!entry, guide: entry && entry.guide });
+    delete S.save.drafts[lvl.id];
+    onCircuitChanged({ fromNetlist: !!S.nl.focused, hist: !!entry, guide: entry && entry.guide });
     const items = [h('li', { text: tx('ui.net.synced') })];
     warnings.forEach(w => items.push(h('li', { class: 'w', text: lineMsg(w) })));
     setNlStatus('ok', h('ul', null, items));
@@ -2913,10 +3020,8 @@
 
   // ------------------------------------------------------------------ run
   function hideFail() { const f = S.ref.fail; if (f) f.hidden = true; }
-  // The fail card never blocks the board (v1.1 f6 G1). Touches go through it to the board everywhere except its
-  // own buttons, and the first press on the board folds it into a one-line strip; a window under FAIL_SHORT_PX
-  // tall (a phone on its side) shows the strip from the start. 「展开」 on the strip brings the whole text back.
-  // The strip's buttons are put where no switch, lamp or part lies under them (placeFail).
+  // The message owns its entire rectangle. A click on the text folds it; a press
+  // outside it still reaches the board. Short screens start with the one-line strip.
   const FAIL_SHORT_PX = 430;
   function showFail(title, detail, action, cls) {
     const f = S.ref.fail; if (!f) return;
@@ -2932,6 +3037,7 @@
     f.hidden = false;
     UST.closeGoal(S.ref.goalChip);
     f._compact = window.innerHeight < FAIL_SHORT_PX || (isStage(S.level) && isPhone() && !!S.tut);
+    f.style.animation = f._compact ? 'none' : '';
     placeFail();
     f.scrollTop = 0;
   }
@@ -2941,7 +3047,7 @@
     f.style.animation = 'none'; // folding and unfolding is not a new message: no entrance
     placeFail();
   }
-  // a press on the board folds the open card (the press itself has already gone through to the board)
+  // A press on the exposed part of the board folds the open card.
   function failBoardPress(e) {
     UST.closeGoal(S.ref.goalChip);
     if (isStage(S.level)) {
@@ -2962,6 +3068,8 @@
   function placeFail() {
     const f = S.ref.fail; if (!f || f.hidden) return;
     const tg = f._tg, c = !!f._compact;
+    const wrap = S.ref.canvasWrap;
+    if (f.parentNode !== wrap) wrap.appendChild(f);
     f.classList.remove('at-top', 'btn-left', 'scrolls');
     f.classList.toggle('compact', c);
     if (tg) {
@@ -2970,13 +3078,13 @@
       tg.setAttribute('aria-label', tx(c ? 'ui.fail.expand' : 'ui.fail.fold'));
       tg.title = tx(c ? 'ui.fail.expand' : 'ui.fail.fold');
     }
-    // the whole text does not fit the canvas: the card must be scrolled, so it takes touches after all
+    // A scrollable message keeps its full height on taps so the player can read it.
     if (!c && f.scrollHeight > f.clientHeight + 1) { f.classList.add('scrolls'); return; }
     const cut = e => !!e && e.scrollWidth > e.clientWidth + 1;
     if (c && tg) tg.hidden = !(f._more || cut(f.querySelector('.t')) || cut(f.querySelector('.d')));
     // where the buttons go: over no switch, lamp or part (pins stick out a little: 8 px around each). The strip
     // can also move to the top of the canvas; the open card only swaps the side its buttons are on.
-    const wrap = f.parentNode, g = S.ref.goalChip;
+    const g = S.ref.goalChip;
     if (isStage(S.level)) {
       f.style.removeProperty('--fail-in');
       if (g && g.offsetParent) wrap.style.setProperty('--stage-goal-h', g.offsetHeight + 'px');
@@ -2985,6 +3093,15 @@
     if (wrap && g) wrap.style.setProperty('--fail-top', (g.parentNode === wrap && g.offsetParent ? g.offsetTop + g.offsetHeight + 6 : 6) + 'px');
     else if (wrap) wrap.style.removeProperty('--fail-top');
     const parts = partRects(), M = 8;
+    // Rail and component pins can be outside the symbol's own rectangle.
+    if (c) {
+      const pins = new Set();
+      for (const w of S.circuit.wires) for (const end of [w.a, w.b]) pins.add(end.comp + '.' + end.pin);
+      for (const pin of pins) {
+        const r = edCall('getScreenRect', 'pin:' + pin);
+        if (r) parts.push(r);
+      }
+    }
     const hits = (own, mid) => {   // mid: only what has its middle (where a press goes) under a button
       let n = 0;
       [tg, f.querySelector('.x')].forEach(b => {
@@ -3018,6 +3135,16 @@
     }
     moveIn(best.px);
     f.classList.toggle('at-top', best.cand[0]); f.classList.toggle('btn-left', best.cand[1]);
+    // A compact message used to let taps through. On a crowded board, borrow
+    // the non-interactive title instead of swallowing touches on a part or pin.
+    if (c && (window.innerHeight < FAIL_SHORT_PX || covers(false) || covers(true))) {
+      const title = S.ref.root.querySelector('.lv-title');
+      if (title && title.clientWidth >= 100) {
+        f.classList.remove('at-top', 'btn-left');
+        title.appendChild(f);
+        if (tg) tg.hidden = false;
+      }
+    }
   }
   function abortRun() {
     S.runToken = null; S.running = false;
@@ -3054,7 +3181,10 @@
     hideFail();
     showFail(tx('ui.fail.netTitle'),
       (e ? lineMsg(e) + ' ' : '') + tx('ui.fail.netDetail'),
-      { label: tx('ui.fail.netDrop'), fn: () => { S.nl.dirty = false; S.nl.errors = []; refreshNetlist(true); hideFail(); } });
+      { label: tx('ui.fail.netDrop'), fn: () => {
+        delete S.save.drafts[S.level.id];
+        refreshNetlist(true); hideFail(); persist();
+      } });
     Sound.play('fail');
     edCall('flash', 'fail');
   }
@@ -3323,7 +3453,12 @@
 
   function onPassed(lvl, res) {
     const prev = S.save.done[lvl.id];
-    if (!prev || (res.stars | 0) >= (prev.stars | 0)) S.save.done[lvl.id] = { stars: res.stars | 0, metrics: clone(res.metrics || {}) };
+    // A lower-scoring pass is still the next comparison baseline, never the new best.
+    // Keep a separate record only while these two runs differ.
+    S.previousPass = prev && (prev.last || prev);
+    const pass = { stars: res.stars | 0, metrics: clone(res.metrics || {}) };
+    S.save.done[lvl.id] = prev && prev.stars > pass.stars ? { ...prev, last: pass } : pass;
+    if (S.save.resumeSide === lvl.id) S.save.resumeSide = null;
     S.save.circuits[lvl.id] = clone(S.circuit);
     persist();
     Sound.play('pass');
@@ -3337,6 +3472,34 @@
     if (S.ref.best) { S.ref.best.replaceChildren(starsEl(bestStars(lvl.id), 'stars')); }
     tutEvent('passed', {});
     endTutorial(true);
+  }
+
+  // A comparison is local to one level. Rebuilding a result after a language
+  // change reuses the same snapshot, without recording a second win.
+  function comparePass(rows, metrics) {
+    const prev = S.previousPass;
+    if (!prev || !prev.metrics) return null;
+    const items = [];
+    for (const [key, label] of rows) {
+      const before = prev.metrics[key], now = metrics[key];
+      if (![before, now].every(v => Number.isFinite(v) && v >= 0)) continue;
+      const power = key === 'power';
+      // Compare base units, not the rounded strings in the score table.
+      const delta = now - before;
+      const same = power ? Math.abs(delta) <= Math.max(before, now) * 1e-9 : delta === 0;
+      const numbers = [before, now, Math.abs(delta)];
+      const [from, to, amount] = power ? SPICE.analog.inSameUnit(numbers, 'W').map(UA.nb) : numbers.map(String);
+      items.push(h('div', { class: 'compare-row', 'data-metric': key },
+        h('span', { class: 'compare-label', text: label }),
+        h('span', { class: 'compare-values' }, h('span', { text: from }), ' → ', h('b', { text: to })),
+        h('span', { class: 'compare-delta ' + (same ? 'same' : delta < 0 ? 'lower' : 'higher'),
+          text: same ? tx('ui.result.same') : (delta < 0 ? '−' : '+') + amount })));
+    }
+    if (!items.length) return null;
+    return h('section', { class: 'res-compare', testid: 'result-comparison' },
+      h('div', { class: 'compare-head' }, tx('ui.result.comparison'),
+        h('span', { text: tx('ui.result.change') })),
+      items);
   }
 
   // ------------------------------------------------------------------ result overlay
@@ -3415,6 +3578,7 @@
       stars,
       isStage(lvl) && res.message ? h('p', { class: 'stage-verdict', testid: 'stage-verdict', text: res.message }) : null,
       tbl,
+      comparePass(rowsDef, m),
       h('p', { class: 'res-note' + (isAnalog(lvl) ? ' an-words' : ''), text: note }),
       blocks,
       h('div', { class: 'res-actions' }, moreBtn, retryBtn, nextBtn));
@@ -4140,7 +4304,12 @@
           seg, preview, speedNote),
         logBtn ? h('section', { class: 'set-sec set-row' },
           h('div', null, h('h3', null, iconEl('scroll'), tx('ui.storyLog.title')), h('p', { class: 'set-desc', text: tx('ui.settings.storyLogDesc') })),
-          logBtn) : null));
+          logBtn) : null,
+        canReset() ? h('section', { class: 'set-sec set-row set-reset' },
+          h('div', null, h('h3', { text: tx('ui.reset.progress') }),
+            h('p', { class: 'set-desc', text: tx('ui.reset.local') })),
+          h('button', { class: 'btn btn-sm btn-danger', testid: 'reset-progress', text: tx('ui.title.reset'),
+            'aria-haspopup': 'dialog', onclick: e => confirmReset(e.currentTarget) })) : null));
     const el = h('div', { class: 'overlay set', testid: 'settings', role: 'dialog', 'aria-modal': 'true', 'aria-label': tx('ui.settings.title') }, h('div', { class: 'backdrop', onclick: () => closeSettings() }), card);
     S.overlays.appendChild(el);
     S.setEl = el; S.setPreview = P;
@@ -4149,6 +4318,7 @@
   }
   function closeSettings(noFocus) {
     if (!S.setEl) return;
+    if (!noFocus && S.setEl._cancelReset) { S.setEl._cancelReset(); return; }
     if (S.setPreview) clearTimeout(S.setPreview.timer);
     S.setEl.remove(); S.setEl = null; S.setPreview = null; S.soundSwitch = null;
     guardDialogueEsc();
@@ -5602,7 +5772,7 @@
       if (S.ed) { try { S.ed.load(S.level, cc); } catch (e) { warn('Editor.load failed', e); } }
       S.circuit = cc;
       histNote(was, null);
-      onCircuitChanged({ force: true });
+      onCircuitChanged();
       return true;
     },
     getCircuit() { return S.level ? getCircuit() : null; },

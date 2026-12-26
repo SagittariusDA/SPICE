@@ -135,7 +135,6 @@ button { cursor:pointer; }
 .tagline { margin:20px 0 0 6px; max-width:34em; color:var(--muted); font-size:16px; line-height:1.75; }
 .tagline b { color:var(--text); font-weight:600; }
 .title-actions { display:flex; flex-wrap:wrap; gap:12px; margin:34px 0 0 6px; }
-.title-actions .reset-row { flex-basis:100%; margin-top:6px; }
 /* f6: both edges set and balanced lines, so a narrow phone does not leave 「玩。」 alone on the last line */
 .title-foot { position:absolute; left:clamp(20px,6vw,96px); right:clamp(20px,6vw,96px); bottom:18px; text-wrap:balance; font-size:12px; color:var(--muted); opacity:.7; }
 
@@ -355,19 +354,18 @@ button { cursor:pointer; }
 }
 .fail-msg .ico { color:var(--bad); flex:none; margin-top:2px; }
 .fail-msg .ico svg { width:20px; height:20px; display:block; }
-.fail-msg .body { flex:1; min-width:0; }
+.fail-msg .body { flex:1; min-width:0; overflow-wrap:anywhere; }
 .fail-msg .t { font-weight:700; color:#fff; }
 .fail-msg .d { font-size:14px; margin-top:2px; }
 .fail-msg .act { margin-top:8px; }
 .fail-msg .x { flex:none; width:40px; height:40px; border:0; background:transparent; color:#ffd5dd; border-radius:6px; font-size:20px; line-height:1; }
 .fail-msg .x:hover, .fail-msg .tg:hover { background:rgba(255,255,255,.08); }
 .fail-msg .x svg, .fail-msg .tg svg, .hint-card .x svg { width:18px; height:18px; display:block; margin:auto; }
-/* v1.1 f6 G1: the fail card never blocks the board. Touches pass through it everywhere except its buttons
-   (ui.js folds it into the one-line strip below on the first press on the board, and shows the strip from the
-   start in a window under 430 px tall). .scrolls: the text does not fit the canvas, so the card must be scrolled. */
-.fail-msg { pointer-events:none; }
-.fail-msg .x, .fail-msg .tg, .fail-msg .act, .fail-msg.scrolls { pointer-events:auto; }
+/* Even the compact text must catch presses over hidden editor controls. */
+.fail-msg { pointer-events:auto; }
+.fail-msg:not(.compact):not(.scrolls) { cursor:pointer; }
 .fail-msg .btns { flex:none; display:flex; flex-direction:column; }
+.fail-msg.scrolls .btns { position:sticky; top:0; }
 .fail-msg .btns .x { height:35px; }
 .fail-msg .tg { flex:none; width:40px; height:35px; border:0; background:transparent; color:#ffd5dd; border-radius:6px; }
 .fail-msg .tg[hidden] { display:none; }
@@ -468,7 +466,7 @@ button { cursor:pointer; }
 .nl-status.err { color:var(--bad); }
 .nl-status.busy { color:var(--warn); }
 .nl-status ul { margin:0; padding:0; list-style:none; }
-.nl-status li { padding:2px 0; }
+.nl-status li { padding:2px 0; overflow-wrap:anywhere; }
 .nl-status li.w { color:var(--warn); }
 .nl-status li.e { color:var(--bad); }
 .nl-help { margin-left:auto; }

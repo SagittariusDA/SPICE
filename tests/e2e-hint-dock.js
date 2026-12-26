@@ -193,7 +193,9 @@ async function savedProgress(p) {
   assert.equal((await state(p)).lastResult.stars, 3);
   await p.reload();
   assert.deepEqual((await state(p)).save.hintStats.total, counts);
+  await elem(p, 'title-settings').click();
   await elem(p, 'reset-progress').click();
+  await elem(p, 'reset-confirm').click();
   assert.deepEqual((await state(p)).save.hintStats.total, { hints: 0, answers: 0 });
   await p.locator('.toast button').click();
   await p.reload();

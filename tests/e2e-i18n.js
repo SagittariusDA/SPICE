@@ -301,9 +301,11 @@ async function sample(browser) {
     await page.waitForSelector(T('manual'));
     check(await page.$(T('manual-lang')) !== null, '游戏说明 says where the language is changed');
     await page.click(T('manual-close'));
+    await page.click(T('title-settings'));
     const reset = await page.$(T('reset-progress'));
-    if (check(!!reset, 'the title offers 清除进度 with a save')) {
+    if (check(!!reset, 'title settings offer 清除进度 with a save')) {
       await reset.click();
+      await page.click(T('reset-confirm'));
       await sleep(300);
       const cleared = await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('spice.save.v1')).done).length);
       check(cleared === 0, '清除进度 clears the progress', cleared);
@@ -450,9 +452,13 @@ async function pseudo(browser) {
       await sleep(900); await look('netlist-errors');
       await page.fill(T('netlist-input'), 'X1 A B Y NAND\nX2 A B Y NAND');
       await sleep(900); await look('netlist-conflict');
+      // Correct the invalid draft in the editor before running the example.
+      const solution = await page.evaluate(() => {
+        const level = SPICE.LEVELS.find(x => x.id === 'gate-3');
+        return SPICE.toNetlist(level, level.solution).body;
+      });
+      await page.fill(T('netlist-input'), solution);
       if (tabbed) await lvTabs[1].click();
-      await page.evaluate(() => { const l = SPICE.LEVELS.find(x => x.id === 'gate-3'); SPICE.UI.debug.setCircuit(l.solution); });
-      await sleep(300);
       await page.click(T('run')); await page.waitForSelector(T('result-pass')); await sleep(500);
       await look('result');
       await page.evaluate(() => { const c = document.querySelector('.res-card'); if (c) c.scrollTop = c.scrollHeight; }); await look('result-end');

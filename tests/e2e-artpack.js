@@ -64,7 +64,7 @@ async function openSettings(page) { await page.click(T('open-settings')); await 
 async function speaker(page, level, who) {
   // a scene plays once per save: start from a clean one (清除进度 keeps the art; a save with nothing to clear has no
   // 清除进度 button, and is clean already)
-  await page.evaluate(() => { SPICE.UI.debug.closeOverlays(); SPICE.UI.debug.showTitle(); const b = document.querySelector('[data-testid=reset-progress]'); if (b) b.click(); });
+  await freshTitle(page);
   page.evaluate((id) => { SPICE.UI.debug.gotoLevel(id, { story: true }); }, level).catch(() => {});
   try { await page.waitForSelector(T('dialogue'), { timeout: 5000 }); } catch (e) { return false; }
   for (let k = 0; k < 40; k++) {
@@ -155,8 +155,16 @@ async function walkLines(page, each) {
   }
   return out;
 }
+async function freshTitle(page) {
+  await page.evaluate(() => { SPICE.UI.debug.closeOverlays(); SPICE.UI.debug.showTitle(); });
+  await page.click(T('title-settings'));
+  if (await page.$(T('reset-progress'))) {
+    await page.click(T('reset-progress'));
+    await page.click(T('reset-confirm'));
+  } else await page.click(T('settings-close'));
+}
 async function startStory(page, level) {
-  await page.evaluate(() => { SPICE.UI.debug.closeOverlays(); SPICE.UI.debug.showTitle(); const b = document.querySelector('[data-testid=reset-progress]'); if (b) b.click(); });
+  await freshTitle(page);
   page.evaluate((id) => { SPICE.UI.debug.gotoLevel(id, { story: true }); }, level).catch(() => {});
   return page.waitForSelector(T('dialogue'), { timeout: 5000 }).then(() => true, () => false);
 }

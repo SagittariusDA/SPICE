@@ -704,6 +704,11 @@
   SPICE.analog = {
     run, curves, trouble, lines, opening, place, at, view, picture, supplies, loads,
     steps, step, initial, tidy, numbers, range, show, card, read, deck, parse,
+    // Pick the scale once, including for the difference (e.g. 9.25 → 0.925 mW).
+    inSameUnit(values, unit) {
+      const u = axisUnit(Math.max(...values.map(Math.abs)), unit);
+      return values.map(v => inUnit(v, u));
+    },
   };
   // Internals, exposed for unit tests and debugging only (not part of the contract).
   SPICE._analog = { MODELS, PARTS, INV, VDD, L_MOS, BURN, compile, waveAt, constants, sourcesAt, measure, sayBand, axisUnit, xAxis, inUnit, topOf, valueOf };

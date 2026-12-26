@@ -289,7 +289,7 @@ async function main() {
       const st = await state(page);
       const hintStats = { total: { hints: 2, answers: 0 }, tiers: {} };
       for (const tier of game.tiers) hintStats.tiers[tier] = { hints: tier === game.main[1].tier ? 2 : 0, answers: 0 };
-      const migrated = { ...old, settings: { ...old.settings, master: 85, music: 55, effects: 85, resolution: 'auto' }, hintStats };
+      const migrated = { ...old, drafts: {}, resumeSide: null, settings: { ...old.settings, master: 85, music: 55, effects: 85, resolution: 'auto' }, hintStats };
       check(require('node:util').isDeepStrictEqual(st.save, migrated), 'v1 progress and preferences survive, new settings default and old hint counts carry over', { got: st.save, want: migrated });
       check(await page.evaluate(() => /继续游戏/.test(document.querySelector('[data-testid=start]').textContent)), 'the title offers 「继续游戏」');
       const wantOpen = game.all.filter(l => (l.side == null ? mainIdx(l.id) <= mainIdx(through) + 1 : mainIdx(l.parent) <= mainIdx(through))).map(l => l.id);

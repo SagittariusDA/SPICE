@@ -311,11 +311,15 @@ async function hints(browser) {
     await page.click('[data-testid=hint]');
     // 清除进度 forgets them, 撤销 brings them back
     await dbg(page, () => SPICE.UI.debug.showTitle());
+    await page.click('[data-testid=title-settings]');
     await page.click('[data-testid=reset-progress]');
+    await page.click('[data-testid=reset-confirm]');
     check(Object.keys((await state(page)).save.hints).length === 0, '清除进度 clears the revealed hints');
     await page.click('.toast button');
     check((await state(page)).save.hints['gate-5'] === 2, '撤销 brings them back');
+    await page.click('[data-testid=title-settings]');
     await page.click('[data-testid=reset-progress]');
+    await page.click('[data-testid=reset-confirm]');
     await goto(page, 'gate-2');
     check((await state(page)).hintsShown === 0, 'after 清除进度 gate-2 starts at 0');
     // manual sentence

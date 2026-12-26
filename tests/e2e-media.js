@@ -130,8 +130,8 @@ async function main() {
     assert.equal(migrated.circuits['mos-1'].wires.length, 1);
     await mix(0);
     assert.deepEqual([migrated.settings.master, migrated.settings.music, migrated.settings.effects, migrated.settings.resolution], [85, 55, 85, 'auto']);
-    await get('settings-close').click();
     await get('reset-progress').click();
+    await get('reset-confirm').click();
     assert.deepEqual((await saved()).settings, migrated.settings);
     assert.deepEqual((await saved()).done, {});
     assert.deepEqual(problems, []);

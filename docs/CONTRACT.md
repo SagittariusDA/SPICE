@@ -1117,8 +1117,8 @@ and `<canvas id="fx-bg"></canvas><div id="app"></div><canvas id="fx-top"></canva
 `DOMContentLoaded` via `SPICE.UI.start(document.getElementById('app'))`.
 
 Stable test ids (`data-testid`), required:
-- title screen `title-screen`; buttons `start`, `open-levels`, `title-settings`, `reset-progress` (only when the save holds something to
-  clear: a passed level, a seen scene, a saved board or a revealed hint; since v1.1 round 4, r4-result)
+- title screen `title-screen` with `start`, `open-levels` and `title-settings`. An unfinished side level adds `continue-main` (§13).
+  Title settings offer `reset-progress` only with progress to clear, then `reset-dialog` with `reset-cancel` and `reset-confirm`.
 - level select `level-select`; one button per level `level-<id>` (disabled when locked), side levels too (v1.2: a
   main level with side levels is a `.lvl-cell` holding its `.lvl-btn` chip and a `.side-row` of `.side-btn` nodes);
   `side-total` in the header (支线 ★ a / b, only when the game has side levels)
@@ -1186,9 +1186,11 @@ Behaviour:
   text). The numbers are measured again whenever the field's width changes, **also from no width to some** (v1.4
   review P3-11): on a phone the 网表 is a tab of its own, and a text that arrived while another tab was showing is
   numbered when the tab is opened, without the field ever having the focus.
-  Canvas edits regenerate it (unless the textarea has focus and unsaved edits). Typing → debounce
+  Canvas edits regenerate it unless text edits are pending or invalid. Typing → debounce
   400 ms → `SPICE.parseNetlist`; success → `ed.load(level, circuit)` and status "✓ 已同步到画布";
-  errors → red list "第 3 行：…", canvas untouched.
+  errors → red list "第 3 行：…", canvas untouched. Leaving the text tab, changing language, hiding the page or leaving a level
+  flushes the parser before the pending board save. Invalid input lives in `drafts[id]` until corrected or explicitly discarded.
+  Re-entering restores the last valid board and opens the text editor on the unfinished input.
 - Run: step through the rows (300 ms each at most, see §11 'Run pacing'; instantly with `?fast=1`), highlight the
   current truth row, show the row's sim on the canvas, stop at the first failure with `fail-message`; on success
   save, `SPICE.FX.flash`/`burst`, show `result-pass`. No run starts while `SPICE.Transition.active()`.
@@ -1329,19 +1331,22 @@ Behaviour:
     the part and never begins a wire; a tap only selects it (the value strip says the rest).
   - Tests: `debug.analog()` → `{ rows, printed, scan: { x, line }, volts, message, result: { passed, stars, power, named } }`, `null` on
     any other level; `debug.state().inputs` = what every source gives at the place of the scan bar, in volts and amperes.
-- Persistence: `localStorage['spice.save.v1']` = `{version:1, done:{[id]:{stars, metrics}}, circuits:{[id]: playerCircuit}, seen:{[key]:true}, hints:{[id]: revealedCount}, hintStats:{total,tiers}, settings:{sound:true, textSpeed:'normal', master:85, music:55, effects:85, resolution:'auto'}}` (settings since v1.1: see §11). The player's language is `localStorage['spice.lang.v1']` (§14), not part of the save: 清除进度 keeps it. Two sibling keys are not part of the save and survive 清除进度: `spice.text.v1` (an imported story text, §10) and `spice.art.v1` (imported art, §12).
+- Persistence: `localStorage['spice.save.v1']` = `{version:1, done:{[id]:{stars, metrics, last?:{stars, metrics}}}, circuits:{[id]: playerCircuit}, drafts:{[id]:string}, resumeSide:string|null, seen:{[key]:true}, hints:{[id]: revealedCount}, hintStats:{total,tiers}, settings:{sound:true, textSpeed:'normal', master:85, music:55, effects:85, resolution:'auto'}}` (settings since v1.1: see §11). The player's language is `localStorage['spice.lang.v1']` (§14), not part of the save: 清除进度 keeps it. Two sibling keys are not part of the save and survive 清除进度: `spice.text.v1` (an imported story text, §10) and `spice.art.v1` (imported art, §12).
   Each `hintStats.total` and `hintStats.tiers[tierId]` holds `{hints, answers}`. Rebuild from the current levels and saved reveal counts on load, reveal and reset.
   Include side levels and count a sixth reveal once in both columns. Reopening a panel or copying a reference costs nothing.
   Only the level selector displays the totals. The hint page shows the current level's step number.
   `hints` (since the v1.1 fixes) = how many hints the player has revealed on each level; a save without it loads as `{}`,
   and a count is read as 0…the level's number of hints (only a finite number counts; any other value reads as 0). `loadSave` normalises what it reads: `done` keeps only entries
   that are objects, with `stars` cut to 0–3 (so the totals never pass 3 a level), anything else is dropped.
-  清除进度 = `defaultSave()` with the current settings kept (done, circuits, seen and hints go); its 撤销 brings the old
-  progress back and keeps the settings as they are at that moment.
-  Main level i (of `SPICE.MAIN_LEVELS`) is unlocked when i = 0 or main level i-1 is done; a side level (§13) when its
-  parent is done; `?unlockall=1` unlocks everything, side levels too. The save has no new field for side levels:
-  `done[<side id>]`, `circuits[…]`, `hints[…]` and `seen['tut:<side id>']` are keyed by level id like the others, so
-  a v1.1 save loads unchanged. A side level never sets a `lvl:<id>:before` / `:after` key (it plays no scene).
+  The highest star count stays at `done[id].stars`. When the last successful run scored fewer stars, `last` holds that run.
+  Beginning with the second win, `result-comparison` shows the previous win and the current run for each shared numerical
+  score row. The change is current minus previous. Both power readings and their difference share one unit. Failures leave
+  the comparison baseline unchanged.
+  清除进度 restores `defaultSave()` and keeps settings. For six seconds `reset-undo` can restore the previous save
+  even after starting a level. It retains the settings in use at the time of undo.
+  Main level i (of `SPICE.MAIN_LEVELS`) opens when i = 0 or main level i-1 is done. Side levels (§13) open when their
+  parent is done. `?unlockall=1` unlocks all levels. Side records use their own level ids just like main levels.
+  A side level never sets a `lvl:<id>:before` / `:after` key (it plays no scene).
   Story keys: `prologue`, `tier:<id>:intro`, `tier:<id>:outro`, `lvl:<id>:before`, `lvl:<id>:after`, `tut:<id>`, `epilogue`.
   **The ending and old saves (v1.4, v1.5).** `seen.epilogue` belongs to the scene after the *last* main level. When a
   version adds a tier, the old ending's lines move into the closing scene of the tier before (v1.4: `tiers.adder.outro`;
@@ -1720,20 +1725,13 @@ built-in text and writes `text/story.zh-CN.json`, pretty-printed; nothing is wri
   Editor event `hover` `{ kind:'comp', id, type, clientX, clientY } | null`, emitted when the hovered part changes;
   `ed.resetHover()` makes the next mouse move report the part again (ui.js calls it when a key press, scroll, resize
   or overlay hid the tooltip).
-- **Fail card** (`fail-message`, ui.js `showFail` / `placeFail`, f6 G1): it never blocks the board. The card has
-  `pointer-events:none`; only its buttons take presses: `fail-close` (×), `fail-toggle` (展开 / 收起,
-  `aria-expanded`) and the action button of a refused run (`.act`). A press on the board under the card reaches
-  the board, and the first one folds the card into a one-line strip (class `compact`: title and detail on one
-  line, cut with an ellipsis; `fail-toggle` is shown when something is cut or there is an action). In a window
-  under 430 px tall (a phone on its side) the card is the strip from the start. The strip sits above the status
-  line or at the top of the canvas (`at-top`), with its buttons at either end (`btn-left`): the place where the
-  buttons lie on no switch, lamp or part and the strip covers the fewest of them (`partRects`, 8 px around each).
-  Where every place has something under a button (v1.5: seq-4 and seq-6 have a switch or a lamp in all four
-  corners), first of all no button lies over the middle of anything, so that a press on it still arrives; where no
-  place gives even that (seq-6 at 667×375), the strip moves in from its edge, 8 px at a time and 40 at most
-  (`--fail-in`), until its buttons pass between two rows;
-  placed again after a pan or zoom and on resize. The open card can only swap the side of its buttons. A card whose
-  text does not fit the canvas (class `scrolls`) takes touches so it can be scrolled. Any circuit change hides it.
+- **Fail card** (`fail-message`, ui.js `showFail` / `placeFail`, f6 G1). The whole card receives pointer input.
+  A click on the text folds it into a single line (`compact`). Long text (`scrolls`) stays open for scrolling.
+  `fail-close` closes the card, `fail-toggle` folds or expands it (`aria-expanded`), and `.act` handles a refused run.
+  A press outside the card can still operate the board and fold the message. Screens under 430 px high start folded.
+  On circuit boards the strip tries both edges, swaps the buttons left or right and checks component and pin positions.
+  On short or crowded boards the strip can occupy the level title without resizing the canvas. Recheck placement
+  after panning, zooming, resizing the window or wrapping the status line. An edit dismisses the message.
 - **Pass card and the HUD** (ui.js `showResult` `syncHud`, f6 G8): while the pass card's box meets the HUD's box (a
   narrow phone: the card reaches the corner), the HUD has class `under-card` (`visibility:hidden`); it is back when
   the card closes or no longer reaches it. Nothing in the card moves.
@@ -1811,8 +1809,8 @@ built-in text and writes `text/story.zh-CN.json`, pretty-printed; nothing is wri
     is true while it is open). Its words are interface text in ui.js, not part of the story text pack.
   - The closing note's last sentence follows the stars: 「全部 195 颗星都到手了，干得漂亮。」 at full stars, otherwise
     「还差 n 颗星：回头把每一关都拿满三星吧。」.
-  - `reset-progress` (清除进度) is rendered only when the save has something to clear (any key in `done`, `seen`,
-    `circuits` or `hints`); a fresh title has no such button. After a clear the 撤销 toast is the way back.
+  - Title settings offer `reset-progress` (清除进度) only when a save has records, boards, drafts, a side level to resume,
+    seen scenes or hints. The confirmation focuses Cancel. Escape and the backdrop also cancel.
   - Version: `SPICE.UI.version` = `'2.1.0'`. The title footer (`title-foot`) and the end card keep 「试玩版」 and 「v2.1」. The footer
     names the first and the last tier that has main levels (`{first}`, `{last}`, from `SPICE.TIERS`) and counts the levels from the
     data: 「从晶体管到现代计算机　·　主线 65 关，支线 132 关」 (the side part only when the game has side levels).
@@ -2074,8 +2072,11 @@ levels only (a rewrite made from `text/story.zh-CN.json` alone) still checks and
   level. Its result card: 下一关 → the next side level of the same home, else the main level after the home (完成 →
   the level list when there is none); no 新零件 block, no 支线练习 block, 历史档案 only with a fact; no transition. A card
   with no block still has the cue `result-more` when it is cut on a small screen (「还有更多」).
-- 「继续游戏」, `?level=`, the end of the game and the end card (「65 关全部通过」, ★ a / 195) go by the main path; the end
-  card adds `end-side` 「支线 a / b：…」.
+- On entering an open, unfinished side level, `resumeSide` stores its id. The title's 「继续游戏」 resumes that level
+  and `continue-main` follows the main path. Completing the exercise or entering a main level clears that preference.
+  Ignore a missing, locked or finished target. Other saved exercises remain available in level select.
+  The main path controls `?level=`, the ending and the end card (「65 关全部通过」, ★ a / 195), with `end-side` for side totals.
+- `tests/e2e-progress.js` covers fast exits, drafts, error messages, resuming a side level, clearing or recovering progress and score comparisons.
 - Tests: `tests/e2e-side.js` (the game's side levels, or the fixture build when it has none; `--fixtures` forces the
   fixtures), `tests/steps/*.js` merged by `tests/hints-steps.test.js`, and
   `NODE_OPTIONS="--require ./tests/fixtures/side-preload.js" node --test tests/` runs the unit tests with the fixture

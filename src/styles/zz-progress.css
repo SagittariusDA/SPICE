@@ -1,0 +1,75 @@
+/* Resume a practice without losing the direct path to the next main level. */
+.start-label { display:grid; gap:2px; min-width:0; text-align:center; }
+.start-label small { font-size:13px; line-height:1.35; font-weight:600; letter-spacing:.025em; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.title-actions .btn-primary:has(small) { padding-inline:12%; }
+.title-actions .resume-main {
+  grid-column:1/-1; color:#a6f7ff; background:#0b233def; min-height:44px;
+  border-color:#3a7493; font-size:15px; white-space:normal; line-height:1.4; padding:7px 12px;
+}
+.title-actions .resume-main:hover { border-color:var(--cyan); background:#143453; }
+.side-btn.resume { border-color:#50dced; background:#0e314d; }
+.side-marker { grid-row:1; grid-column:2; font-size:11px; font-weight:600; color:var(--cyan); }
+@media (max-height:600px) {
+  .panorama .title-actions:has(.resume-main) { margin-top:10px; gap:7px; }
+  .start-label small { font-size:12px; }
+}
+
+/* Progress can be cleared only from the title screen's settings. */
+.set-reset .btn-danger { flex:none; min-height:44px; }
+.set-card.reset-card { width:min(420px,100%); display:block; padding:22px; overflow:auto; border-color:#ac536d; }
+.reset-card h2 { margin:0; font-size:20px; }
+.reset-card p { margin:12px 0 20px; color:#cbdbef; line-height:1.7; font-size:14px; text-wrap:pretty; }
+.reset-actions { display:flex; gap:12px; flex-wrap:wrap; }
+.reset-actions .btn { flex:1 1 110px; min-height:44px; }
+.reset-actions .btn:first-child { color:var(--cyan); border-color:var(--cyan); }
+.reset-actions .btn:focus-visible { outline:2px solid var(--cyan); outline-offset:3px; }
+.reset-undo {
+  display:flex; align-items:center; gap:10px; padding:4px 6px 4px 14px;
+  white-space:nowrap; animation:none; pointer-events:auto;
+}
+.reset-undo .btn { min-height:40px; }
+.screen-host:has(.title-screen) ~ .overlay-host .reset-undo { top:max(64px,calc(env(safe-area-inset-top) + 56px)); bottom:auto; }
+/* If the player starts immediately, keep recovery above the editor, clear of its tools. */
+.screen-host:has(.lv) ~ .overlay-host .reset-undo { top:5px; bottom:auto; }
+@media (max-width:700px) {
+  .screen-host:has(.lv) ~ .overlay-host .reset-undo {
+    left:58px; transform:none; padding:2px 5px; gap:4px; font-size:12px;
+  }
+  .screen-host:has(.lv) ~ .overlay-host .reset-undo .btn { padding-inline:8px; }
+}
+@media (max-width:385px) {
+  .screen-host:has(.lv) ~ .overlay-host .reset-undo span { display:none; }
+}
+
+/* Leave the title in the layout so folding an alert never resizes the board. */
+.lv-title:has(> .fail-msg.compact) { position:relative; }
+.lv-title:has(> .fail-msg.compact:not([hidden])) > :not(.fail-msg) { visibility:hidden; }
+.lv-title > .fail-msg.compact {
+  top:50%; bottom:auto; left:0; transform:translateY(-50%);
+  width:100%; max-width:560px; padding:2px 3px 2px 7px; gap:4px;
+}
+.lv-title > .fail-msg.compact .ico { display:none; }
+.lv-title > .fail-msg.compact .body { gap:3px; }
+.lv-title > .fail-msg.compact .btns button { width:34px; }
+
+/* The score table keeps the par. Compare against the preceding win underneath. */
+.res-compare {
+  margin:9px 0; padding:9px 12px; font-size:13px; line-height:1.45;
+  background:#081d32; border:1px solid #25516b; border-radius:8px;
+}
+.compare-head, .compare-row { display:flex; align-items:baseline; gap:6px; }
+.compare-head { justify-content:space-between; color:#9ac5da; font-size:12px; font-weight:600; margin-bottom:4px; }
+.compare-row { padding-block:2px; color:#e5f4ff; font-variant-numeric:tabular-nums; }
+.compare-label { flex:1; min-width:0; overflow-wrap:anywhere; }
+.compare-values { color:var(--muted); text-align:right; }
+.compare-values b { color:var(--text); }
+.compare-delta { min-width:4.4em; text-align:right; font-weight:600; }
+.compare-delta.lower { color:var(--good); }
+.compare-delta.higher { color:var(--warn); }
+.compare-delta.same { color:var(--muted); font-weight:400; }
+.res-card.is-narrow .res-compare { padding:7px 8px; }
+.res-card.is-narrow .compare-row { flex-wrap:wrap; font-size:12px; }
+.res-card.is-narrow .compare-label { flex:1 0 4em; }
+.res-card.is-narrow .compare-values { margin-left:auto; }
+.res-card.is-narrow .compare-delta { min-width:3.4em; margin-left:auto; }
+.res-card.is-tiny .compare-row[data-metric="power"] .compare-label { flex-basis:100%; }

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // SPICE：静电纪元 — v1.1 f6 "flow" fixes (docs/NOTES-v11-f6-flow.md): one section per item.
 //   node build.js && node tests/e2e-flow.js      (-v lists every check; --only=g1,g3 runs some sections)
-//   G1   the fail card never blocks the board (844×390, 667×375, 390×844, 1440×900)
+//   G1   the fail card keeps its presses and leaves controls accessible (844×390, 667×375, 390×844, 1440×900)
 //   G10  Esc on the pass card = 再优化一次; one press closes one thing
 //   G8   no HUD button over the pass card's title on a narrow phone (360×740, 320×568)
 //   G9   the verdict (third star lit) is over about 1.7 s after the press
@@ -103,7 +103,7 @@ function boardProbe(page) {
   });
 }
 async function g1(browser) {
-  section('G1: the fail card never blocks the board');
+  section('G1: the fail card keeps its presses and leaves controls accessible');
   for (const [w, h] of [[844, 390], [667, 375]]) {
     const tag = w + 'x' + h;
     const { ctx, page } = await open(browser, w, h, true, 'fast=1&unlockall=1&nostory=1', 'g1-' + tag);
@@ -141,10 +141,10 @@ async function g1(browser) {
           let q = await boardProbe(page);
           check(!q.compact && !q.cut && /接到了同一个节点 COUT/.test(q.text), tag + ' add-2: 展开 shows the whole message', q);
           const free = await page.evaluate(() => { const b = SPICE.UI.debug.editor().getScreenRect('board'), f = document.querySelector('[data-testid=fail-message]').getBoundingClientRect(); return [b.x + b.w / 2, f.top + f.height / 2]; });
-          await page.touchscreen.tap(free[0], free[1]);   // on the open card's text: the board is under it
+          await page.touchscreen.tap(free[0], free[1]);   // a press on the open card's text
           await sleep(120);
           q = await boardProbe(page);
-          check(q.compact && await failShown(page), tag + ' add-2: a press on the board (through the card\'s text) folds it into the line again', q.fail);
+          check(q.compact && await failShown(page), tag + ' add-2: a press on the card folds it into the line again', q.fail);
           await page.tap(T('fail-close'));
           await sleep(60);
           check(!(await failShown(page)), tag + ' add-2: × closes it');
@@ -169,7 +169,7 @@ async function g1(browser) {
     } catch (e) { check(false, tag + ' G1 threw', String(e && e.stack || e)); }
     await ctx.close();
   }
-  // upright phone and desktop: the whole text from the start, and still no touch is swallowed
+  // upright phone and desktop: the whole text from the start, and the message owns its presses
   for (const [w, h, touch] of [[390, 844, 1], [1440, 900, 0]]) {
     const tag = w + 'x' + h;
     const { ctx, page } = await open(browser, w, h, touch, 'fast=1&unlockall=1&nostory=1', 'g1-' + tag);
@@ -182,13 +182,13 @@ async function g1(browser) {
       let p = await boardProbe(page);
       check(!p.compact && !p.cut && /第 1 行没通过/.test(p.text) && /接到了同一个节点 COUT/.test(p.text), tag + ': the fail card shows its whole text (not the one-line strip)', p);
       await shot(page, 'g1-' + tag + '-add-2');
-      // a press on the card's text reaches the board and folds the card
-      const at = await page.evaluate(() => { const f = document.querySelector('[data-testid=fail-message] .t').getBoundingClientRect(); const e = document.elementFromPoint(f.left + 20, f.top + f.height / 2); return { x: f.left + 20, y: f.top + f.height / 2, canvas: !!(e && e.closest('[data-testid=canvas]')) }; });
-      check(at.canvas, tag + ': the point under the card\'s text belongs to the board (touches pass through)', at);
+      // The card folds without passing the press through to the board.
+      const at = await page.evaluate(() => { const f = document.querySelector('[data-testid=fail-message] .t').getBoundingClientRect(); const e = document.elementFromPoint(f.left + 20, f.top + f.height / 2); return { x: f.left + 20, y: f.top + f.height / 2, card: !!(e && e.closest('[data-testid=fail-message]')) }; });
+      check(at.card, tag + ': pressing the message cannot reach the board', at);
       if (touch) await page.touchscreen.tap(at.x, at.y); else await page.mouse.click(at.x, at.y);
       await sleep(150);
       p = await boardProbe(page);
-      check(p.compact && p.fail[3] <= 52 && await failShown(page), tag + ': the first press on the board folds the card into one line', p.fail);
+      check(p.compact && p.fail[3] <= 52 && await failShown(page), tag + ': a press on the message folds it into one line', p.fail);
       check(p.blocked.length === 0, tag + ': folded, nothing that takes a press lies under it', p.blocked);
       if (touch) await page.tap(T('fail-toggle')); else await page.click(T('fail-toggle'));
       await sleep(80);

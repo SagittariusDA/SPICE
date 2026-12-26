@@ -185,7 +185,9 @@ const noHScroll = page => page.evaluate(() => document.documentElement.scrollWid
       await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('spice.save.v1')); s.seen.prologue = true; localStorage.setItem('spice.save.v1', JSON.stringify(s)); });
       await page.reload();
       await page.waitForSelector(T('title-screen'));
+      await page.click(T('title-settings'));
       await page.click(T('reset-progress'));
+      await page.click(T('reset-confirm'));
       await sleep(100);
       check((await state(page)).save.settings.textSpeed === 'fast', '清除进度 keeps textSpeed');
       // a broken value falls back to normal

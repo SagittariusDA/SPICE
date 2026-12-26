@@ -71,9 +71,6 @@ body { background:radial-gradient(ellipse at 14% 0,#11284288,transparent 58%),ra
 }
 .title-actions .btn-primary:hover:not(:disabled) { color:#031d36; background:#acfbff; box-shadow:0 0 28px #38dfff66; }
 html:not(:lang(zh)) .title-actions .btn { letter-spacing:.015em; }
-.title-actions .reset-row { grid-column:1/-1; text-align:center; margin:0; }
-.title-actions .reset-row .btn { color:#b3bfd5; border-color:transparent; background:none; font-size:13px; }
-.title-actions .reset-row .btn:hover { color:#ffaaaf; border-color:#ff8b996b; background:#350d2359; }
 html .title-screen .title-foot {
   position:absolute; z-index:2; left:var(--gutter); bottom:max(25px,env(safe-area-inset-bottom));
   right:auto; max-width:88%; margin:0; word-break:keep-all; color:#afc2dd; opacity:1; font-size:clamp(12px,.88vw,16px); text-shadow:0 1px 4px #010613;
@@ -95,7 +92,6 @@ html .title-screen .title-foot {
   .title-left .tagline { font-size:13px; margin-top:10px; line-height:1.6; }
   .title-actions { margin:14px 0 0; gap:8px; }
   .title-actions .btn-lg { min-height:44px; font-size:15px; }
-  .title-actions .reset-row .btn { min-height:30px; }
   html .title-screen .title-foot { bottom:15px; max-width:85%; }
 }
 @media (max-height:470px) and (min-aspect-ratio:6/5) {
@@ -119,7 +115,6 @@ html .title-screen .title-foot {
   .panorama .title-actions { margin:20px 0 0; gap:10px; }
   .panorama .title-actions .btn-lg { min-height:48px; font-size:16px; }
   .panorama .title-actions .btn-primary { min-height:53px; font-size:18px; }
-  .panorama .reset-row .btn { min-height:32px; }
   html .title-screen.panorama .title-foot { position:relative; left:auto; bottom:auto; max-width:440px; text-align:center; margin-top:14px; font-size:11px; }
 }
 @media (max-aspect-ratio:6/5) and (max-height:730px) {
