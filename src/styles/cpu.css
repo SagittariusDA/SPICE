@@ -129,6 +129,12 @@
   .pg-bit { height:44px; }
   .pg-bar .pg-buttons { flex:1 1 100%; }
   .pg-bar .pg-btn { flex:1 1 auto; }
+  html:not([data-lang='zh-CN']) .pg-buttons { min-width:0; max-width:100%; gap:4px; }
+  html:not([data-lang='zh-CN']) .pg-buttons .pg-btn { min-width:44px; white-space:normal; padding-inline:5px; gap:4px; line-height:1.1; text-align:center; }
+  html:not([data-lang='zh-CN']) .pg-buttons .pg-btn span { min-width:0; overflow-wrap:anywhere; font-size:13px; }
+  @media (max-width:360px) {
+    html:not([data-lang='zh-CN']) .pg-buttons .pg-btn svg { display:none; }
+  }
   .pg-bar .grow { flex:1 1 0; order:1; }
   .pg-regs { order:0; }
   .pg-tape { order:2; }
@@ -155,6 +161,9 @@
   .pg-bit { height:40px; }
   .pg-bar { flex-wrap:wrap; padding:6px 8px; }
   .pg-btn span { font-size:13px; }
-  .pg-foot .pg-buttons { flex:1 1 100%; gap:6px; }
+  .pg-foot .pg-buttons { flex:1 1 100%; gap:6px; min-width:0; }
+  html:not([data-lang='zh-CN']) .pg-foot .pg-btn { white-space:normal; text-align:center; line-height:1.12; overflow-wrap:anywhere; }
+  html:not([data-lang='zh-CN']) .pg-foot .pg-btn svg { display:none; }
+  html:not([data-lang='zh-CN']) .pg-foot .pg-btn span { min-width:0; font-size:12px; }
   .pg-foot .pg-btn { flex:1 1 0; min-width:0; padding:0 4px; gap:4px; }   /* three words share the 236 px of the column */
 }

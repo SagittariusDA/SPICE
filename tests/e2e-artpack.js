@@ -179,7 +179,7 @@ function returns(lines, who) {
 // ---------------------------------------------------------------- the shipped build, desktop
 async function desktop(browser) {
   section('desktop 1440×900: the six shipped pictures, where they show, the mirror, no 立绘 section');
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const ctx = await browser.newContext({ locale: 'zh-CN', viewport: { width: 1440, height: 900 } });
   const page = await ctx.newPage();
   const problems = watch(page, 'desktop');
   try {
@@ -255,7 +255,7 @@ async function desktop(browser) {
 // ---------------------------------------------------------------- what a v1.1 game stored
 async function stored(browser) {
   section('a v1.1 record under spice.art.v1: ignored, removed at start, the save untouched');
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const ctx = await browser.newContext({ locale: 'zh-CN', viewport: { width: 1440, height: 900 } });
   const page = await ctx.newPage();
   const problems = watch(page, 'stored');
   try {
@@ -318,7 +318,7 @@ async function fallback(browser) {
   fs.copyFileSync(path.join(ART, 'rewop.webp'), path.join(artDir, 'reference', 'rewop.webp'));
   const dist = path.join(TMP, 'dead-art.html');
   require(path.join(ROOT, 'build.js')).build({ out: dist, artDir: artDir, quiet: true });
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const ctx = await browser.newContext({ locale: 'zh-CN', viewport: { width: 1440, height: 900 } });
   const page = await ctx.newPage();
   const problems = watch(page, 'fallback');
   try {
@@ -372,7 +372,7 @@ async function noArt(browser) {
   fs.mkdirSync(artDir, { recursive: true });
   const dist = path.join(TMP, 'no-art.html');
   require(path.join(ROOT, 'build.js')).build({ out: dist, artDir: artDir, quiet: true });
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const ctx = await browser.newContext({ locale: 'zh-CN', viewport: { width: 1440, height: 900 } });
   const page = await ctx.newPage();
   const problems = watch(page, 'no-art');
   try {
@@ -399,7 +399,7 @@ async function noArt(browser) {
 // ---------------------------------------------------------------- phone
 async function phone(browser) {
   section('phone 390×844 (touch): title, dialogue, face; landscape 844×390');
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
+  const ctx = await browser.newContext({ locale: 'zh-CN', viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
   const page = await ctx.newPage();
   const problems = watch(page, 'phone');
   try {
@@ -456,7 +456,7 @@ async function phone(browser) {
 // ---------------------------------------------------------------- reduced motion
 async function reduced(browser) {
   section('reduced motion');
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+  const ctx = await browser.newContext({ locale: 'zh-CN', viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
   const page = await ctx.newPage();
   try {
     await page.goto(pathToFileURL(DIST).href + '?unlockall=1');

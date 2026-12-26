@@ -82,7 +82,7 @@ const ONLY = (process.argv.find(a => a.startsWith('--only=')) || '').slice(7); /
     // ================================================================= keyboard only, fresh save, no URL flags
     if (!ONLY) {
       section('keyboard only, 1440×900, fresh save: title → opening dialogue');
-      const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
+      const ctx = await browser.newContext({ locale: 'zh-CN', viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
       const page = await ctx.newPage();
       allProblems.push(watch(page, 'keyboard'));
       try { // (a build without the round-4 fixes loses its way here: the rest of the file still runs)
@@ -275,7 +275,7 @@ const ONLY = (process.argv.find(a => a.startsWith('--only=')) || '').slice(7); /
     // ================================================================= the 说明 text (K-3, K-4)
     if (!ONLY) {
       section('说明 text against the game (K-3)');
-      const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
+      const ctx = await browser.newContext({ locale: 'zh-CN', viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
       const page = await ctx.newPage();
       allProblems.push(watch(page, 'manual'));
       await page.goto(BASE + '?fast=1&nostory=1&unlockall=1');
@@ -289,18 +289,18 @@ const ONLY = (process.argv.find(a => a.startsWith('--only=')) || '').slice(7); /
         texts[name] = await page.$eval(T('manual') + ' .man-body', b => b.innerText);
       }
       const play = texts['怎么玩'], spice = texts['SPICE 网表'], all = play + '\n' + texts['零件'] + '\n' + spice;
-      check(spice.indexOf('你在画布上连线，网表会跟着变') >= 0 && spice.indexOf('右边的网表') < 0, 'SPICE tab: 「网表会跟着变」, without 「右边的」');
+      check(spice.indexOf('你在画布上连线时，网表会跟着更新') >= 0 && spice.indexOf('右边的网表') < 0, 'SPICE tab: 「网表会跟着更新」, without 「右边的」');
       const pos = all.match(/左边|右边|上边|下边|上方|下方|左侧|右侧|顶部|底部|旁边|左上|右上|左下|右下/g);
       check(!pos, 'no screen-position word anywhere in 说明', pos);
       check(play.indexOf('看下一条提示') < 0 && play.indexOf('「看第 1 条提示」') >= 0, 'the hint button is described as it reads: 「看第 1 条提示」');
-      check(/方向键平移（选中零件时是移动这个零件）/.test(play), 'the canvas keys say that the arrow keys move a selected part (N-3)');
+      check(/方向键可以平移（选中零件时是移动它）/.test(play), 'the canvas keys say that the arrow keys move a selected part (N-3)');
       await page.keyboard.press('Escape');
       await page.click(T('hint'));
       check(await page.$eval(T('hint-next'), b => b.textContent) === '看第 1 条提示', 'and the real button reads 「看第 1 条提示」');
       await page.click(T('hint'));
-      check(['支线只有三条提示，不提供参考答案', '主线普通关的第四条', '难关的第六条给出完整解法', '不重复计数', '选关页', '看提示不扣星'].every(t => play.includes(t)), 'the hint rules cover explicit fourth and sixth answers, counts and stars');
-      check(['每达标一项就再得一星', '成本超了，通关也有两星', '反过来也一样', '两项都达标就是三星'].every(s => play.includes(s)), 'pass, cost and delay each earn a star');
-      check(['晶体管关看零件数和漏电行数', '电压关看零件数和平均功率', '门电路关看成本', '其他关卡看任务里标星的两项要求'].every(s => play.includes(s)), 'the manual covers the different targets');
+      check(['支线只有三条提示，不提供参考答案', '主线普通关的第四条', '难关的第六条给出完整解法', '不重复计数', '选关页', '看提示不会扣星'].every(t => play.includes(t)), 'the hint rules cover explicit fourth and sixth answers, counts and stars');
+      check(['每达标一项就再多得一颗星', '成本超了也能拿两星', '反过来也一样', '两项都达标就是三星'].every(s => play.includes(s)), 'pass, cost and delay each earn a star');
+      check(['晶体管关看零件数和漏电行数', '电压关看零件数和平均功率', '门电路关看成本', '其他关卡看任务栏标星的两项要求'].every(s => play.includes(s)), 'the manual covers the different targets');
       const tierModes = await page.evaluate(() => SPICE.TIERS.map(t => t.mode));
       check(tierModes.join() === 'switch,gate,gate,gate,gate,analog,analog,gate,stage,stage,stage,stage', 'the twelve tiers use all four scoring families', tierModes);
       check(['晶体管关', '门电路和其他层级的关', '电压关'].every(h => spice.split('\n').some(l => l.trim() === h)), 'and the SPICE tab shows how each of the three kinds is written', spice.split('\n').filter(l => /关$/.test(l.trim())));
@@ -320,10 +320,10 @@ const ONLY = (process.argv.find(a => a.startsWith('--only=')) || '').slice(7); /
       const h0 = await heads();
       check(JSON.stringify(h0) === JSON.stringify(['目标', '操作', '颜色', '步骤表和时钟', '电压关', '星级']), 'on gate-1: 步骤表和时钟 and 电压关 stand after 颜色', h0);
       const steps = await page.$eval(T('manual-steps'), e => e.innerText);
-      check(steps.indexOf('按住是 1，松开是 0') >= 0 && steps.indexOf('「?」是未知') >= 0 && steps.indexOf('「–」是不检查') >= 0, 'it explains the clock button, 「?」 and 「–」', steps);
+      check(steps.indexOf('按住是 1，松开是 0') >= 0 && steps.indexOf('「?」表示未知') >= 0 && steps.indexOf('「–」表示不检查') >= 0, 'it explains the clock button, 「?」 and 「–」', steps);
       check(/CLK/.test(steps) && /振荡器/.test(steps) && /上升沿/.test(steps) && /下降沿/.test(steps) && await has(page, 'clock-guide'), 'the manual connects the push button, oscillator and clock cycle', steps);
       check(/另一根手指/.test(steps) && /按住空格键/.test(steps), 'and how to flip a switch while the clock is held: a second finger, or Space');
-      check(/真值表.*会记事，就看步骤表。到了电压关，看打印纸/.test(play), '目标 does not say that every level has a 真值表');
+      check(/真值表.*会记事，就看步骤表；到了电压关，就看打印纸/.test(play), '目标 does not say that every level has a 真值表');
       await page.keyboard.press('Escape');
       await page.evaluate(() => { SPICE.UI.debug.gotoLevel('seq-4'); });
       await page.waitForSelector(T('repower'));
@@ -345,8 +345,8 @@ const ONLY = (process.argv.find(a => a.startsWith('--only=')) || '').slice(7); /
       await page.evaluate(() => { SPICE.UI.debug.gotoLevel('can-5', { tutorial: false }); });
       await page.waitForSelector(T('paper'));
       const an = await page.evaluate(() => { const t = SPICE.I18N.t; return { sheet: t('ui.paper.title'), down: document.querySelector('[data-testid=value-down]').textContent, up: document.querySelector('[data-testid=value-up]').textContent, run: document.querySelector('[data-testid=run]').textContent.trim(), tier: SPICE.TIERS.find(x => x.mode === 'analog').name }; });
-      check([an.sheet, an.down, an.up, an.run, an.tier].every(w => w && volts.indexOf(w) >= 0) && /绿带/.test(volts) && /铅笔线/.test(volts) && /扫描条/.test(volts) && /档位/.test(volts), 'it names the sheet, the two buttons of the value strip and the run button as the level screen does', [an, volts]);
-      check(/\* 表示落在绿带里，X 表示超出范围/.test(volts), 'and says what * and X on the sheet mean');
+      check([an.sheet, an.down, an.up, an.run, an.tier].every(w => w && volts.indexOf(w) >= 0) && /绿色带/.test(volts) && /铅笔线/.test(volts) && /扫描条/.test(volts) && /档位/.test(volts), 'it names the sheet, the two buttons of the value strip and the run button as the level screen does', [an, volts]);
+      check(/\* 表示落在绿色带里，X 表示超出了范围/.test(volts), 'and says what * and X on the sheet mean');
       await page.click(T('open-manual'));
       const h2 = await heads();
       check(JSON.stringify(h2) === JSON.stringify(['目标', '电压关', '操作', '颜色', '步骤表和时钟', '星级']), 'on can-5: right after 目标', h2);
@@ -370,7 +370,7 @@ const ONLY = (process.argv.find(a => a.startsWith('--only=')) || '').slice(7); /
       // what 零件 counts as still to come: the types that some level offers or hands over and that the player has not met.
       // Opening spi-1 makes C available. Completing spi-5 unlocks the clock even without a palette entry.
       section('说明 → 零件: the clock and the components still to come');
-      const c3 = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
+      const c3 = await browser.newContext({ locale: 'zh-CN', viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
       const p3 = await c3.newPage();
       allProblems.push(watch(p3, 'manual-parts'));
       await p3.goto(BASE + '?fast=1&nostory=1');
@@ -391,17 +391,17 @@ const ONLY = (process.argv.find(a => a.startsWith('--only=')) || '').slice(7); /
         await p3.click(T('manual') + ' .tab:text-is("零件")');
         const g = await p3.evaluate(() => {
           const body = document.querySelector('[data-testid=manual] .man-body');
-          return { types: [...body.querySelectorAll('.part .nm .mono')].map(e => e.textContent).filter(t => !['IN', 'OUT', 'VDD', 'GND'].includes(t)), line: (/还有 (\d+) 种零件等你亲手造出来。/.exec(body.textContent) || [])[1] || null };
+          return { types: [...body.querySelectorAll('.part .nm .mono')].map(e => e.textContent).filter(t => !['IN', 'OUT', 'VDD', 'GND'].includes(t)), line: (/还有 (\d+) 种零件等着你亲手造出来。/.exec(body.textContent) || [])[1] || null };
         });
         const tag = through ? 'passed up to ' + through : 'a fresh save';
         check(g.types.length === shown && has.every(t => g.types.includes(t)) && g.types.includes('C') === (shown >= 32) && g.types.includes('CLKGEN') === (shown >= 34), tag + ': ' + shown + ' parts are shown' + (has.length ? ', ' + has.join(', ') + ' among them' : ''), g.types);
-        check(g.line === (toCome ? String(toCome) : null), tag + ': ' + (toCome ? '「还有 ' + toCome + ' 种零件等你亲手造出来。」' : 'nothing is left to come, so nothing is said about it'), g.line);
+        check(g.line === (toCome ? String(toCome) : null), tag + ': ' + (toCome ? '「还有 ' + toCome + ' 种零件等着你亲手造出来。」' : 'nothing is left to come, so nothing is said about it'), g.line);
       }
       await c3.close();
 
       for (const vp of [{ width: 390, height: 844 }, { width: 844, height: 390 }]) {
         section('说明 on a touch device ' + vp.width + '×' + vp.height + ' (K-4)');
-        const c2 = await browser.newContext({ viewport: vp, deviceScaleFactor: 1, hasTouch: true, isMobile: true });
+        const c2 = await browser.newContext({ locale: 'zh-CN', viewport: vp, deviceScaleFactor: 1, hasTouch: true, isMobile: true });
         const p2 = await c2.newPage();
         allProblems.push(watch(p2, 'manual-touch'));
         await p2.goto(BASE + '?fast=1&nostory=1');
@@ -428,7 +428,7 @@ const ONLY = (process.argv.find(a => a.startsWith('--only=')) || '').slice(7); /
     // focus arrived, so the sixth press 90 ms apart revealed a hint).
     if (!ONLY || ONLY === 'kr') {
       section('the hint card\'s key guard: held Space, quick presses (f5 KR-1, KR-2)');
-      const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
+      const ctx = await browser.newContext({ locale: 'zh-CN', viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
       const page = await ctx.newPage();
       allProblems.push(watch(page, 'hint keys'));
       await page.goto(BASE + '?nostory=1&unlockall=1');

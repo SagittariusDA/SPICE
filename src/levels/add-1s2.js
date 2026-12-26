@@ -10,7 +10,7 @@
   SPICE._levelDefs.push(level({
     id: 'add-1s2', tier: 'adder', num: 1.2, side: 2, parent: 'add-1',
     title: '不够减',
-    goal: 'A − B：D 是差，BO 是借位。不够减（0 − 1）时向高位借 1，BO=1，这时 D=1。',
+    goal: '计算 A − B，其中 D 是差，BO 是借位。不够减（也就是 0 − 1）时向高位借 1，BO=1，这时 D=1。',
     mode: 'gate',
     inputs: ['A', 'B'], outputs: ['D', 'BO'],
     // HA and AND are what the practice needs; OR is the one distractor. No NOT and no XOR: with them the HA is not needed.
@@ -34,9 +34,9 @@
     ],
     unlocks: null,
     hints: [
-      '列出四种情况：0 − 0 = 0，1 − 0 = 1，1 − 1 = 0；0 − 1 不够减，借 1 来算 10 − 1 = 1，所以 D=1，BO=1。',
-      'D 那一列依次是 0、1、1、0，和 HA 的本位 S 一样。BO 只在 A=0、B=1 那一行是 1，可零件栏里没有非门。',
-      'S 在 0 − 1 和 1 − 0 两行都是 1，BO 只要 0 − 1 那一行。拿一个开关和 S 一起送进一个门，把它挑出来：2 个零件就能拿三颗星。'
+      '先把四种情况列出来：0 − 0 = 0，1 − 0 = 1，1 − 1 = 0；到了 0 − 1 不够减，要向高位借 1 来算 10 − 1 = 1，所以这时 D=1、BO=1。',
+      '差 D 那一列按顺序是 0、1、1、0，和 HA 的本位 S 一模一样。而借位 BO 只在 A=0、B=1 那一行才是 1，可是这一关的零件栏里没有非门。',
+      'S 在 0 − 1 和 1 − 0 这两行都是 1，但 BO 只要 0 − 1 那一行。如果拿其中一个开关和 S 一起送进一个门，就能把它单独挑出来，只用 2 个零件就能拿三颗星。'
     ]
   }));
 

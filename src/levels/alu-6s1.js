@@ -13,7 +13,7 @@
   SPICE._levelDefs.push(level({
     id: 'alu-6s1', tier: 'alu', num: 6.1, side: 1, parent: 'alu-6',
     title: '四种算法',
-    goal: '把 ALU1 接上：F1F0 = 00 与，01 或，10 加，11 加非B。没接的 CIN 按 0 算。',
+    goal: '把 ALU1 接起来：F1F0 = 00 是与，01 是或，10 是加，11 是加非B。没有接线的 CIN 按 0 算。',
     mode: 'gate',
     inputs: ins, outputs: outs,
     groups: [{ name: 'F', bits: ['F1', 'F0'], labels: { 0: '与', 1: '或', 2: '加', 3: '加非B' } }],
@@ -32,12 +32,12 @@
     ],
     unlocks: null,
     hints: [
-      'ALU1 就是「一位运算单元」那一关的电路：F1、F0 选算法，A、B 是两个数，CIN 是低位送来的进位。',
-      '四个开关接 ALU1 的同名引脚，CIN 空着。Y、COUT 接同名的灯。',
-      '接好后拨 F1F0 = 11、A=0、B=0：0 加上非 0 是 1。1 个零件就能拿三颗星。'
+      'ALU1 就是「一位运算单元」那一关搭好的电路：F1 和 F0 负责选算法，A 和 B 是参与计算的两个数，CIN 是低位送来的进位。',
+      '把四个开关接到 ALU1 的同名引脚上，CIN 空着不接；再把输出 Y 和 COUT 接到同名的灯上。',
+      '接好后可以拨成 F1F0 = 11、A=0、B=0 试试：0 加上非 0 等于 1。只用 1 个零件就能拿三颗星。'
     ],
     tutorial: [
-      { text: '零件栏里多了一块 ALU1：「一位运算单元」那一关的电路。放一个 ALU1，再拨 F1、F0 试试四种算法。', target: 'palette:ALU1', until: 'placed:ALU1' }
+      { text: '零件栏里多了一块 ALU1，就是「一位运算单元」那一关的电路。放一个 ALU1，再拨动 F1 和 F0 试试四种算法。', target: 'palette:ALU1', until: 'placed:ALU1' }
     ]
   }));
 

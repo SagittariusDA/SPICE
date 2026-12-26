@@ -108,6 +108,51 @@
 .k-box.right.vw { background:linear-gradient(180deg,#573a18,#3d2a14); border-color:#a8763a; } .k-box.right.vw .k-pic, .k-box.right.vw small { color:#ffce8a; } .k-box.right.vr { background:linear-gradient(180deg,#1b4a73,#143655); border-color:#3f7fb4; } .k-box.right.vr .k-pic, .k-box.right.vr small { color:#8fd4ff; }
 .k-box.right.v0 { background:#0a152b; border-color:#2a3d5e; } .k-box.right.v0 b, .k-box.right.v0 .k-pic { color:#7f92b3; } .k-box.right.bad, .k-box.card.bad { border-color:var(--bad); }
 
+/* Translated labels share fixed slots with icons, indices and values. */
+.stage-kernel { container-type:inline-size; }
+.k-page :is(.k-box,.k-text) .k-w { max-width:100%; white-space:normal; }
+.k-page .k-w > :is(b,small) { max-width:100%; overflow-wrap:anywhere; text-wrap:balance; }
+.k-page .k-box.card:has(sup) { padding-inline:19px 2px; }
+.k-page .k-box.card:has(sup) sup { left:3px; top:3px; }
+.m-patch .k-box.card[data-how=col] { gap:2px; }
+.k-page .k-text.note { line-height:1.15; }
+.k-page .k-text.head, .k-page .k-text.title, .k-page .k-text.label { line-height:1.12; }
+.k-page .k-box:is(.card,.job,.cell,.btn,.lamp,.city,.lock) { line-height:1.13; }
+@container (max-width:719px) {
+  .k-page .k-text.value .k-knob { width:25px; height:25px; }
+  .k-page .k-text.value { gap:3px; }
+  .k-page.m-patch .k-box.card, .k-page.m-blit .k-box.card { align-items:center; }
+  .k-page.m-blit .k-box.card:has(sup) { padding:13px 0 0; }
+  .k-page.m-blit .k-box.card sup { font-size:12px; top:1px; }
+  .k-page .k-box:is(.lamp,.city,.link,.spare,.card,.lock,.btn) small { font-size:12px; }
+  .k-page .k-box:is(.lamp,.city,.job,.lock,.btn,.card) b { font-size:12px; }
+  .k-page .k-text.value, .k-page .k-box.link, .k-page .k-box.spare { line-height:1.05; }
+  .k-page .k-text.name { padding-left:2px; }
+  .m-score .k-text.name .k-pic { display:none; }
+  .m-score .k-text.name b { font-size:12px; }
+  .k-page.m-score .k-text.value small { font-size:12px; }
+  .k-page .k-text.note b { font-size:12px; }
+}
+@container (max-width:369px) {
+  .k-page .k-box.cell b, .k-page .k-box:is(.room,.cell) small,
+  .k-page .k-text:is(.head,.value,.label) small { font-size:12px; }
+}
+
+html:not(:lang(zh)) .m-score .k-text.head b { font-size:13px; }
+html:not(:lang(zh)) .m-score .k-text.value .k-knob { display:none; }
+html:not(:lang(zh)) .m-score .k-text.value small { font-size:12px; }
+@container (max-width:719px) {
+  html:not(:lang(zh)) .m-score .k-text.head b { font-size:12px; }
+  .m-gate .k-text.title b { font-size:12px; line-height:1.05; }
+}
+@container (max-width:340px) {
+  .m-pages .k-text.head .k-pic { display:none; }
+  .m-pages .k-text.head b { font-size:12px; letter-spacing:-.025em; }
+  .m-pages .k-box.room b { font-size:12px; }
+  .m-blit .k-box:is(.card,.btn) b { letter-spacing:-.025em; }
+  .m-score .k-text.value .k-knob { display:none; }
+}
+
 /* ---- the table of tests */
 .k-table { width:100%; border-collapse:collapse; font-size:13px; line-height:1.4; } .k-table th { padding:6px 4px; text-align:left; font-weight:600; font-size:12px; color:var(--muted); border-bottom:1px solid var(--line); }
 .k-table td { padding:6px 4px; border-bottom:1px solid #22305a80; vertical-align:top; } .k-table .mark { width:20px; text-align:right; font-weight:700; }

@@ -8,6 +8,9 @@
 /* a row of these texts ends at a comma where it can, never inside a clause that fits: 「实际 6 V」 stays whole. The last two
    are the places of the board's own message: the status line, and on an upright phone the goal above the board */
 .an-legend, .an-sheet .tt-tip span, .an-words, .lv.analog .live-chip, .an-goal .gc-m { word-break:keep-all; overflow-wrap:anywhere; }
+/* The longer Chinese wiring warnings need more than one line per clause.
+   Measurements still use protected spaces between a value and its unit. */
+html:lang(zh) .lv.analog .live-chip, html:lang(zh) .an-goal .gc-m { word-break:normal; text-wrap:balance; }
 .an-whole { white-space:nowrap; }
 /* the red card is called what the badge of the run says (「3 行没进带子」), and on a phone it lies on the badge: that one shows when
    the card is closed */

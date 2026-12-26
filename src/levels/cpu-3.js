@@ -24,7 +24,7 @@
   const swap = (l, a, b) => l.map((x) => x.replace(a, '§').replace(b, a).replace('§', b));
   SPICE._levelDefs.push(level({
     id: 'cpu-3', tier: 'cpu', num: 3, title: '数据搬家公司', mode: 'gate', bus: true, sequence: true, clocks: ['CLK'],
-    goal: '四个寄存器共用一条总线：S 指的那个说话，D 指的那个收下。NUM = 1 时寄存器都闭嘴，让 N 来说。',
+    goal: '四个寄存器共用一条总线：S 选中的那个把数送上总线，D 选中的那个把数存下来。NUM = 1 时，四个寄存器都不往总线上送数，改由 N 来送。',
     inputs: ['S1', 'S0', 'NUM', 'D1', 'D0'].concat(four('N'), ['CLK']), outputs: four('BUS'),
     groups: [{ name: 'S', bits: ['S1', 'S0'], split: true, labels: { 0: 'R0', 1: 'R1', 2: 'R2', 3: 'R3' } }, { name: 'D', bits: ['D1', 'D0'], split: true, labels: { 0: 'R0', 1: 'R1', 2: 'R2', 3: 'R3' } }, bus('N'), bus('BUS')],
     palette: ['BUF4', 'DEC24', 'NOT', 'NAND', 'AND', 'NOR'],
@@ -42,16 +42,16 @@
       { why: 'N 没有接上来：该 N 说话时总线上没有人', circuit: board(parts.slice(1), speak.concat(off, hear)) },
     ],
     hints: [
-      '总线上一次只许一个说话。“谁说”和“谁听”是两件事，各要一个二四译码器。',
-      'S1S0 是几，第几个寄存器的 EN 就要是 1；D1D0 是几，第几个的 LD 就要是 1。译码器工作时，四根 Y 里只有一根是 1，正好一根管一个。',
-      'N 上总线也要过一道三态门，它的 EN 接 NUM。可这时候寄存器还在说：管 S 的那个译码器上，还有一只脚空着。',
-      '把 NUM 拨成 1。BUF4 得开，四个寄存器的 EN 则必须全关。译码器上有个 OFF，正好能让四个输出一起归零。',
-      'NUM 只管谁说话。让另一个译码器一直听 D1、D0 的，四根 Y 按编号接到四个寄存器的 LD。',
-      'N 经 BUF4 接 BUS。两个 DEC24 分别接 S 和 D，四根 Y 按编号接 EN 和 LD。NUM 接 BUF4 的 EN 和管 S 的 OFF，管 D 的 OFF 留空。'
+      '同一时间总线上只允许一家送数。“谁来送数”和“谁来存数”是两件独立的事，各自需要一个二四译码器。',
+      'S1S0 是几，第几个寄存器的 EN 就必须是 1；D1D0 是几，第几个的 LD 就必须是 1。译码器工作时，四根输出 Y 里只有一根是 1，刚好一根管一个。',
+      '数 N 要送上总线，也得经过三态门，EN 接 NUM。不过 NUM = 1 时，寄存器还在送数，两边会撞在一起。看看管 S 的译码器，能不能用它空着的那个引脚让寄存器先停下来？',
+      '把 NUM 拨成 1 看看：此时 BUF4 必须打开，四个寄存器的 EN 必须全关。译码器上有个 OFF 引脚，正好能让它的四个输出一起归零。',
+      'D 选择谁来存数，和 NUM 没有关系。让另一个译码器一直听 D1、D0 的，把四根输出 Y 按编号接到四个寄存器的 LD。',
+      '数 N 经 BUF4 送上 BUS。两个 DEC24 分别接 S 和 D，四根 Y 按编号接 EN 和 LD。NUM 接 BUF4 的 EN 和管 S 的 OFF，管 D 的 OFF 留空。'
     ],
     tutorial: [
-      { text: '这四个是三态寄存器：LD = 1 就收，EN = 1 就说。它们的出口都接在同一条总线上。', target: 'comp:XR0', until: 'next' },
-      { text: '两家一起说，就撞车：总线变红，谁的数都听不清。自己排好谁先说。', target: 'output:BUS', until: 'next' },
+      { text: '这四个都是三态寄存器：LD = 1 时存下总线上的数，EN = 1 时把数送上总线。它们的出口全接在同一条总线上。', target: 'comp:XR0', until: 'next' },
+      { text: '要是两家同时往总线上送数，数据就会撞车，总线会变红，谁的数都听不清。得自己排好顺序，一次只让一家送。', target: 'output:BUS', until: 'next' },
       { text: '二四译码器：A1A0 是几，第几根 Y 就是 1。四个里只点一个名，正好用它。', target: 'palette:DEC24', until: 'next' },
       { text: 'N 会一直说。三态门管住它：EN = 1 才放它上总线。', target: 'palette:BUF4', until: 'next' },
     ],

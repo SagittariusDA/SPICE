@@ -522,6 +522,7 @@ test('warning: screen-position words in dialogue (not in briefs or facts)', () =
   for (const w of ['旁边', '右边', '左边', '上方', '下方']) {
     onlyWarn({ prologue: [line('delta', '看' + w + '的那个面板。')] }, 'prologue[0]', new RegExp(w));
   }
+  assert.deepEqual(warns(part({ prologue: [line('xiaofu', '我就在旁边看着你。')] })), []);
   assert.deepEqual(warns(part({ levels: { 'mos-1': { fact: '电池的上方是正极。' } } })), []);
   assert.deepEqual(warns(part({ tiers: { mos: { blurb: '左边是输入。' } } })), []);
 });
@@ -1456,11 +1457,9 @@ test('F1: summarize counts lines in levels and outside them apart; summaryText s
   fs.writeFileSync(f, ANSWER_3);
   const r = run([f]);
   assert.equal(r.status, 0, r.stdout + r.stderr);
-  // (the tool compares with today's built-in text, another rewrite than the one this answer started from: nearly
-  // every line differs, and only 3 are the same; v1.4: the old epilogue now closes the adder tier's outro and a new
-  // epilogue follows the 运算器 tier, so 1 is the same)
+  // The polished release shares no lines with this historical fixture.
   const now = TP.summarize(BASE, JSON.parse(ANSWER_3));
-  assert.equal(TP.summaryText(now) + '；' + TP.copyText(now), '改动了 3 关：22 句对话、3 条任务说明、3 条小知识；另有关卡之外的 43 句对话（层级 20 句、尾声 23 句）、1 处名称等其他文字；43 句对话里，照抄或只改了一两个字的有 1 句（第 3 段 1 句、第 11 段 0 句）');
+  assert.equal(TP.summaryText(now) + '；' + TP.copyText(now), '改动了 3 关：22 句对话、3 条任务说明、3 条小知识；另有关卡之外的 43 句对话（层级 20 句、尾声 23 句）、1 处名称等其他文字；43 句对话里，没有照抄的句子');
   // The old teaser is now compared with the full 23-line epilogue.
   assert.ok(r.stdout.includes('0 处错误，1 条提醒；' + TP.summaryText(now) + '；' + TP.copyText(now) + '\n'), r.stdout);
   assert.match(r.stdout, /提醒 {2}epilogue\[\d+\]：尾声的最后一句应保持为「全剧终 · SPICE（完）」/);
@@ -1566,14 +1565,14 @@ test('NEW-1: summarize counts the copied lines of a pack per part, the way the r
 test('NEW-1: what counts as a copied line', () => {
   const scene = BASE.levels['gate-2'].before;   // 4 lines
   const copied = (lines) => TP.summarize(BASE, { levels: { 'gate-2': { before: lines } } });
-  const orig = scene[3].text;                    // 少一把都不开。架上那批芯片，够替他撑这一晚。
-  assert.equal(orig, '少一把都不开。架上那批芯片，够替他撑这一晚。');
+  const orig = scene[3].text;
+  assert.equal(orig, '门锁必须两把钥匙都插上才准开，少一把都不行。你把架子上那批芯片拿去，应该够替老管理员撑过今晚。');
   const cases = [
     [orig, 1, 'identical'],
-    ['少一把都不开……架上那批芯片、 够替他撑这一晚！', 1, 'punctuation, spaces and …… only'],
-    ['少一把都不开。架上这批芯片，够替他撑这一晚。', 1, 'one character changed'],
-    ['少一把也不开。架上这批芯片，够替他撑这一晚。', 1, 'two characters changed'],
-    ['少一把也不开。架上这批芯片，够帮他撑这一晚。', 0, 'three characters changed'],
+    [orig.replace('才准开，', '才准开…… ').replace('不行。', '不行！'), 1, 'punctuation, spaces and …… only'],
+    [orig.replace('准开', '能开'), 1, 'one character changed'],
+    [orig.replace('准开', '能开').replace('那批', '这批'), 1, 'two characters changed'],
+    [orig.replace('准开', '能开').replace('那批', '这批').replace('今晚', '今夜'), 0, 'three characters changed'],
     ['两把钥匙，一起插。锁才认。', 0, 'rewritten'],
   ];
   for (const [text, n, what] of cases) {
@@ -1584,7 +1583,8 @@ test('NEW-1: what counts as a copied line', () => {
   assert.equal(copied([line('xiaofu', orig), line('delta', '新的一句话在这里。')]).copied, 1, 'another speaker, another place');
   assert.equal(copied([line('delta', BASE.levels['gate-3'].before[1].text)]).copied, 0, 'a line of another scene');
   // two characters make a new line when the line is short (the difference stays within a quarter of the line)
-  const short = TP.summarize(BASE, { levels: { 'gate-3': { after: [line('delta', '……全拿了？'), line('delta', '……全送了！')] } } });
+  const shortBase = TP.merge(BASE, { levels: { 'gate-3': { after: [line('delta', '……全送了！')] } } });
+  const short = TP.summarize(shortBase, { levels: { 'gate-3': { after: [line('delta', '……全拿了？'), line('delta', '……全送了！')] } } });
   assert.deepEqual([short.held, short.copied], [2, 1], '「全拿了」 is new, 「全送了！」 is the original');
   // lines the prompt tells the model to keep are not copies: tier title cards, the last line of the epilogue
   const cards = TP.summarize(BASE, { tiers: { gate: { intro: [BASE.tiers.gate.intro[0], line('delta', '新的开场白，一共两句。')] } },
@@ -1664,7 +1664,7 @@ test('NEW-1: tools/check-text.js prints the copy count and the over-the-cap warn
   const modelB = TP.summarize(BASE, TP.parseLoose(TEST3[1].parts.join('\n\n')).pack);
   assert.deepEqual([modelB.held, modelB.copiedParts.every((c, i) => c <= modelB.copyCaps[i])], [203, true]);
   assert.ok(r2.stdout.includes('；' + TP.copyText(modelB) + '\n'), r2.stdout);
-  assert.match(TP.copyText(modelB), /^203 句对话里，照抄或只改了一两个字的有 \d+ 句（第 1 段 \d+ 句、第 2 段 \d+ 句、第 3 段 \d+ 句、第 11 段 \d+ 句）$/);
+  assert.equal(TP.copyText(modelB), '203 句对话里，没有照抄的句子');
   assert.doesNotMatch(r2.stdout, /是照抄的/);
   // --merge: each part is reported with its own count; the merged result is written as before
   const three = [['prologue', 'mos'], ['gate'], ['adder', 'alu']].map((keys, i) => {
@@ -1765,7 +1765,7 @@ test('round 4, T-2: the report line in text/README.md is the real line of a real
   assert.equal(res.errors.length, 0);
   // v1.2: the report is the first line tools/check-text.js prints (the in-game overlay that printed 「检查通过。…」 is gone)
   const head = 'part2.json：' + res.errors.length + ' 处错误，' + warnings.length + ' 条提醒；' + TP.summaryText(sum) + '；' + TP.copyText(sum);
-  assert.equal(head, 'part2.json：0 处错误，0 条提醒；改动了 8 关：84 句对话、8 条任务说明、8 条小知识；另有关卡之外的 8 句对话（层级 8 句）、1 处名称等其他文字；91 句对话里，照抄或只改了一两个字的有 2 句（第 2 段 2 句）');
+  assert.equal(head, 'part2.json：0 处错误，1 条提醒；改动了 8 关：85 句对话、8 条任务说明、8 条小知识；另有关卡之外的 8 句对话（层级 8 句）、1 处名称等其他文字；91 句对话里，没有照抄的句子');
   assert.ok(readme.includes('「' + head + '」'), 'README step 3 quotes the line as the tool prints it');
   const dir = tmp(), f = path.join(dir, 'part2.json');
   fs.copyFileSync(answer, f);
@@ -1775,11 +1775,11 @@ test('round 4, T-2: the report line in text/README.md is the real line of a real
   fs.rmSync(dir, { recursive: true, force: true });
   // every such example in the README can happen: the lines that were not changed are copies, so
   // copies >= lines - changed lines
-  const examples = readme.match(/改动了 \d+ 关：(\d+) 句对话[^。；]*?(?:；另有关卡之外的 (\d+) 句对话[^。；]*)?；(\d+) 句对话里，照抄或只改了一两个字的有 (\d+) 句/g) || [];
+  const examples = readme.match(/改动了 \d+ 关：(\d+) 句对话[^。；]*?(?:；另有关卡之外的 (\d+) 句对话[^。；]*)?；(\d+) 句对话里，(?:没有照抄的句子|照抄或只改了一两个字的有 (\d+) 句)/g) || [];
   assert.ok(examples.length >= 1);
   for (const ex of examples) {
-    const m = /：(\d+) 句对话[^。；]*?(?:；另有关卡之外的 (\d+) 句对话[^。；]*)?；(\d+) 句对话里，照抄或只改了一两个字的有 (\d+) 句/.exec(ex);
-    assert.ok(+m[4] >= +m[3] - (+m[1] + (+m[2] || 0)), 'impossible example: ' + ex);
+    const m = /：(\d+) 句对话[^。；]*?(?:；另有关卡之外的 (\d+) 句对话[^。；]*)?；(\d+) 句对话里，(?:没有照抄的句子|照抄或只改了一两个字的有 (\d+) 句)/.exec(ex);
+    assert.ok(+(m[4] || 0) >= +m[3] - (+m[1] + (+m[2] || 0)), 'impossible example: ' + ex);
   }
   // the copy sentence quoted in 小技巧 is the real one of a rewrite that copies most of the text (lazyRewrite)
   const lazy = TP.summarize(BASE, lazyRewrite(21).pack);

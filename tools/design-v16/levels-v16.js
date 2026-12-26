@@ -47,7 +47,7 @@ module.exports = function build(SPICE) {
     const ref = ['IN:BAT.P-R1.1', 'R1.2-OUT:OUT.P', 'R1.2-R2.1', 'R2.2-GND.P'];
     MAIN.push(level({
       id: 'can-1', tier: 'can', num: 1, title: '分压器',
-      goal: '电池 BAT 从 0 升到 9 V，OUT 始终是它的三分之一：9 V 时正好 3 V。',
+      goal: '电池 BAT 从 0 升到 9 V 时，OUT 始终保持在它的三分之一，这样不接灯时，9 V 就能分出 3 V。',
       rails: 'gnd', inputs: ['BAT'], outputs: ['OUT'], palette: ['R'],
       sources: { BAT: { dc: 9 } }, analysis: an,
       layout: ioLayout(['BAT'], [300], ['OUT'], [300]),
@@ -70,22 +70,22 @@ module.exports = function build(SPICE) {
       leaves: 'the resistor to BAT is twice the one to GND (and both large: ★★★)',
       give: [/两倍|2\s*倍|2\s*[:：比]\s*1|20\s*k/],
       hints: [
-        '两个电阻从 BAT 串到 GND，流过它们的是同一股电流。电阻大的那个，两端的电压也大：电压按电阻分家。',
-        'OUT 接在两个电阻相连的地方，量到的是接 GND 那个电阻两端的电压。点一下电阻，换一档数值，看铅笔线怎么动。',
-        'OUT 只拿三分之一，剩下的电压都归接 BAT 的那个电阻。它该是另一个的几倍？比例对了，再看功率：电阻越大，电流越小。',
+        '两只电阻从 BAT 串联到 GND，流过它们的电流是一样的。阻值更大的那一只，两端的电压也更大，也就是说电压会按阻值大小分家。',
+        'OUT 接在两只电阻相连的地方，量到的是接 GND 那只电阻两端的电压。你可以点一下电阻换个阻值，观察铅笔线怎么移动。',
+        'OUT 只要三分之一，剩下的电压都归接 BAT 的那只电阻。那它应该是另一只的几倍呢？比例调对了再看功耗：电阻越大，白白流过的电流就越小。',
       ],
       tutorial: [
-        { text: '这一层级不再只有 0 和 1：线上是真实的电压，几伏都行。', target: 'input:BAT', until: 'next' },
-        { text: '打印纸上，一行是电池的一个电压。绿色的那一段是带子，OUT 要落在里面。', target: 'truth', until: 'next' },
-        { text: '放一个电阻，让电流从电池流过来。', target: 'palette:R', until: 'placed:R' },
-        { text: '电池 BAT 接到它圈出的引脚。', target: 'pin:R1.1', until: 'wire:IN:BAT.P-R1.1' },
-        { text: '另一头接 OUT。电流没有去处，所以 OUT 和电池一样高。', target: 'pin:R1.2', until: 'wire:R1.2-OUT:OUT.P' },
-        { text: '再放一个电阻，给电流一条回家的路。', target: 'palette:R', until: 'placed:R' },
-        { text: '一头接第一个电阻和 OUT 相连的地方。', target: 'pin:R2.1', until: 'wire:R1.2-R2.1' },
-        { text: '另一头接地 GND。', target: 'pin:R2.2', until: 'wire:R2.2-GND.P' },
-        { text: '点一下圈出的电阻，换一档数值，看铅笔线往哪边走。', target: 'comp:R1', until: 'value:R1' },
-        { text: '拖动扫描条，电池从 0 升到 9 V，板上的电压跟着变。', target: 'scan', until: 'scanned' },
-        { text: '铅笔线全进了带子，就点「运行测试」。', target: 'run', until: 'ran' },
+        { text: '到了这一层级，电路里不再只有 0 和 1：每根导线上的都是真实电压，几伏都可能出现。', target: 'input:BAT', until: 'next' },
+        { text: '打印纸上的每一行代表一个电池电压。绿色那一段是合格带子，OUT 算出来必须落在里面。', target: 'truth', until: 'next' },
+        { text: '先从零件栏放一个电阻到画布上，让电流从电池流过来。', target: 'palette:R', until: 'placed:R' },
+        { text: '把电池 BAT 接到这个电阻圈出来的引脚上。', target: 'pin:R1.1', until: 'wire:IN:BAT.P-R1.1' },
+        { text: '再把电阻的另一头接到 OUT 上。现在电流没有去处，所以 OUT 和电池电压一样高。', target: 'pin:R1.2', until: 'wire:R1.2-OUT:OUT.P' },
+        { text: '再放第二个电阻到画布上，给电流留一条流回地线的路。', target: 'palette:R', until: 'placed:R' },
+        { text: '把它的一头接到第一个电阻和 OUT 相连的那个节点上。', target: 'pin:R2.1', until: 'wire:R1.2-R2.1' },
+        { text: '再把它的另一头接到地 GND 上。', target: 'pin:R2.2', until: 'wire:R2.2-GND.P' },
+        { text: '点一下圈出来的电阻，换一档阻值看看，观察打印纸上的铅笔线往哪边移动。', target: 'comp:R1', until: 'value:R1' },
+        { text: '拖动扫描条让电池从 0 升到 9 V，画板上的电压数值就会跟着一起变化。', target: 'scan', until: 'scanned' },
+        { text: '只要铅笔线整条都落进了绿色带子里，就可以点「运行测试」了。', target: 'run', until: 'ran' },
       ],
       fact: '1827 年，德国教师欧姆在书里写下：电流等于电压除以电阻。今天电阻的单位就叫欧姆，用希腊字母 Ω 表示。',
     }));
@@ -98,7 +98,7 @@ module.exports = function build(SPICE) {
     const ref = ['IN:BAT.P-R1.1', 'R1.2-OUT:OUT.P', 'R1.2-R2.1', 'R2.2-GND.P'];
     MAIN.push(level({
       id: 'can-2', tier: 'can', num: 2, title: '带上负载',
-      goal: 'OUT 接着一排灯。灯一盏盏点亮，电流从 0 涨到 1.2 mA，OUT 要一直留在 2.6–3.4 V。',
+      goal: 'OUT 后面接着一排灯。灯一盏盏点亮、电流从 0 涨到 1.2 mA 时，OUT 要一直保持在 2.6–3.4 V 之间。',
       rails: 'gnd', inputs: ['BAT'], outputs: ['OUT'], palette: ['R'],
       sources: { BAT: { dc: 9 }, LOAD: { i: 'OUT', dc: 0 } }, analysis: an, sweepLabel: '负载电流', loadName: '灯',
       loads: [{ type: 'I', id: 'ILOAD', a: 'OUT', b: '0', src: 'LOAD' }, { type: 'D', id: 'DLOAD', a: '0', b: 'OUT' }],
@@ -121,9 +121,9 @@ module.exports = function build(SPICE) {
       leaves: 'the largest pair that still holds the band: 680 Ω and 330 Ω (470 and 220 also earn ★★★)',
       give: [/680/, /470/, /(330|220)\s*Ω/],
       hints: [
-        '灯要从 OUT 拿电流，这股电流也得流过接 BAT 的那个电阻。它两端的电压一变大，OUT 就往下掉。',
-        '电阻越小，灯的电流造成的下掉越少。比例照「分压器」那一关，两个电阻一起往小调，铅笔线就慢慢变平。',
-        '电阻越小，从电池白白流到 GND 的电流也越大。线不用完全放平：从最小的电阻往回调，调到哪一档还留在带子里？',
+        '灯要从 OUT 取走电流，这股电流也得先流过接 BAT 的那只电阻。流过的电流变大了，那只电阻两端分走的电压也跟着变大，OUT 就会往下掉。',
+        '两只电阻的阻值越小，灯电流造成的压降就越少。保持和「分压器」相同的比例，把两只电阻一起往小调，打印纸上的铅笔线就会慢慢变平。',
+        '不过电阻越小，从电池直接白白流向 GND 的电流也就越大。铅笔线不用完全放平，试着从最小的阻值往回调，调到哪一档还稳稳留在绿色带子里呢？',
       ],
       fact: '1952 年，国际标准给电阻定了档位：10、15、22、33、47、68，一档比一档大五成左右。抽屉里找不到 3 kΩ，只有 2.2 和 3.3。',
     }));
@@ -136,7 +136,7 @@ module.exports = function build(SPICE) {
     const ref = ['IN:GRID.P-D1.A', 'IN:BAT.P-D2.A', 'D1.K-OUT:OUT.P', 'D2.K-OUT:OUT.P'];
     MAIN.push(level({
       id: 'can-3', tier: 'can', num: 3, title: '谁高听谁的',
-      goal: '电网 GRID 从 0 升回 9 V，电池 BAT 一直是 6 V。谁高就由谁供电，OUT 只比它低约 0.7 V。',
+      goal: '电网 GRID 从 0 升回 9 V，电池 BAT 保持在 6 V。谁电压高就由谁供电，OUT 只比它低约 0.7 V。',
       rails: 'gnd', inputs: ['GRID', 'BAT'], outputs: ['OUT'], palette: ['R', 'D'],
       sources: { GRID: { dc: 9 }, BAT: { dc: 6 } }, analysis: an,
       loadName: '收音机', loads: [{ type: 'R', id: 'RLOAD', a: 'OUT', b: '0', value: 1000 }], plot: { min: 3, max: 9, also: ['GRID', 'BAT'] },
@@ -156,9 +156,9 @@ module.exports = function build(SPICE) {
       leaves: 'the battery needs its own diode to OUT',
       give: [/电池[^。？]{0,12}二极管/, /两只二极管|另一只二极管|再(放|来|加)一只/],
       hints: [
-        '二极管是单行道：A 比 K 高出约 0.7 V，电流才过得去；反过来就堵死。两个电源直接接在一起，会互相顶着短路。',
-        '先让 GRID 经过一只二极管通到 OUT：电网高的时候已经对了。电网掉到 0，这只二极管就堵住，OUT 也不会倒流回电网。',
-        '电网停了，OUT 跟着掉到 0，得由电池接班。可电池直接接上 OUT，电网再高，OUT 也被按在 6 V。电池和 OUT 之间缺什么？',
+        '二极管就像一条单行道：A 端比 K 端高出约 0.7 V 时电流才过得去，反过来就会堵死。如果把两个电源直接连到一起，它们会互相顶着造成短路。',
+        '先让 GRID 经过一只二极管连到 OUT，这样电网电压高的时候就对了。等电网掉到 0 时，这只二极管会自动堵住，OUT 的电也不会倒流回电网里。',
+        '电网停电时 OUT 跟着掉到 0，这时该由电池接班了。可要是把电池直接接在 OUT 上，就算电网再高，OUT 也会被电池按死在 6 V。电池和 OUT 之间缺了什么？',
       ],
       fact: '1874 年，德国的布劳恩发现，有些晶体只让电流往一个方向走。这种“单行道”比晶体管早了七十多年。',
     }));
@@ -171,7 +171,7 @@ module.exports = function build(SPICE) {
     const ref = ['IN:BAT.P-R1.1', 'R1.2-OUT:OUT.P', 'R1.2-D1.K', 'D1.A-GND.P'];
     MAIN.push(level({
       id: 'can-4', tier: 'can', num: 4, title: '稳压管',
-      goal: '电池 BAT 新的时候 9 V，用旧了只剩 6 V。调谐板接在 OUT 上，不管电池新旧，都要留在 4.95–5.25 V。',
+      goal: '电池 BAT 新时 9 V、旧时 6 V。调谐板接在 OUT 上，不管电池新旧，OUT 都要留在 4.95–5.25 V 之间。',
       rails: 'gnd', inputs: ['BAT'], outputs: ['OUT'], palette: ['R', 'D', 'DZ'],
       sources: { BAT: { dc: 9 } }, analysis: an,
       loadName: '调谐板', loads: [{ type: 'R', id: 'RLOAD', a: 'OUT', b: '0', value: 1000 }], plot: { min: 3, max: 7, also: ['BAT'] },
@@ -194,9 +194,9 @@ module.exports = function build(SPICE) {
       leaves: 'R ≤ 0.9 V ÷ 5 mA: the largest step below 176 Ω is 150 Ω',
       give: [/1[578]0\s*Ω/, /176/],
       hints: [
-        '稳压管反着用才稳压：K 接电压高的一头，A 接 GND。电压一超过 5.1 V，它就放电流过去，把多出来的压住。',
-        '稳压管不能直接跨在电池上，前面要有个电阻：电池多出来的电压都落在电阻两端。OUT 接在电阻和稳压管相连的地方。',
-        '最难的是电池只剩 6 V 时：电阻两端只有 0.9 V 可用，调谐板照样要吃 5 mA。电阻最大能是多少？再大，稳压管就没电可压了。',
+        '稳压管要反过来接才能稳压：K 端接电压高的一头，A 端接地 GND。只要电压超过 5.1 V，它就会放一部分电流流过去，把多出来的电压牢牢压住。',
+        '不能把稳压管直接跨接在电池两端，前面必须串一只电阻，让电池多出来的电压都落在电阻上。输出 OUT 就接在电阻和稳压管相连的那个节点上。',
+        '最吃紧的情况是电池只剩 6 V 的时候：这时电阻两端只有 0.9 V 可用，而调谐板照样要吃掉 5 mA 电流。算算这只电阻最大能取多少？再大的话稳压管就没电可压了。',
       ],
       fact: '1934 年，物理学家齐纳研究绝缘体怎样被强电场击穿。后来贝尔实验室用他的名字，给这种反着用的二极管起名叫齐纳二极管。',
     }));
@@ -209,7 +209,7 @@ module.exports = function build(SPICE) {
     const ref = ['IN:BAT.P-R1.1', 'R1.2-D1.K', 'D1.A-GND.P', 'R1.2-Q1.B', 'IN:BAT.P-Q1.C', 'Q1.E-OUT:OUT.P'];
     MAIN.push(level({
       id: 'can-5', tier: 'can', num: 5, title: '小电流管大电流',
-      goal: '收音机放大了音量，放大板的电流从 5 mA 涨到 50 mA。电池是 9 V，OUT 要始终留在 4.2–4.7 V。',
+      goal: '收音机调大音量后，放大板的电流从 5 mA 涨到 50 mA。电池是 9 V，OUT 要一直保持在 4.2–4.7 V 之间。',
       rails: 'gnd', inputs: ['BAT'], outputs: ['OUT'], palette: ['R', 'D', 'DZ', 'NPN'],
       sources: { BAT: { dc: 9 }, LOAD: { i: 'OUT', dc: 0 } }, analysis: an, sweepLabel: '负载电流', loadName: '放大板',
       loads: [{ type: 'I', id: 'ILOAD', a: 'OUT', b: '0', src: 'LOAD' }, { type: 'D', id: 'DLOAD', a: '0', b: 'OUT' }], plot: { min: 0, max: 6 },
@@ -232,9 +232,9 @@ module.exports = function build(SPICE) {
       leaves: 'the base goes to the 5.1 V point between resistor and zener (then a large resistor)',
       give: [/(B|基极)[^。？]{0,4}接[^。？]{0,10}(稳压管|5\.1|点)/, /(点|稳压管)[^。？]{0,8}接[^。？]{0,6}(B|基极)/],
       hints: [
-        '放大板要 50 mA，靠电阻硬喂太费电。三极管能放大电流：基极 B 进一份，集电极 C 就放过一百份，都从发射极 E 流出去。',
-        '先用电阻和稳压管定出 5.1 V 的一个点。这个点只出得起一点点电流，千万别拿它直接喂放大板。大电流走另一条路：C 接电池，E 接 OUT。',
-        '三极管导通时，E 总比 B 低 0.7 V 左右。OUT 要在 4.2–4.7 V，B 该待在几伏？接好以后把电阻往大调：基极只要那一小份。',
+        '放大板要吃 50 mA，全靠一只电阻硬喂太费电。三极管可以放大电流：从基极 B 进去一份小电流，集电极 C 就能放过一百份大电流，然后一起从发射极 E 流出去。',
+        '先用一只电阻和稳压管稳出一个 5.1 V 的参考点，但它只能出很少的电流，千万别直接接给放大板。大电流要走另一条路：集电极 C 接电池，发射极 E 接 OUT。',
+        '三极管导通时，发射极 E 的电压总比基极 B 低 0.7 V 左右。既然 OUT 要在 4.2–4.7 V，那基极 B 该待在几伏？接好后可以把电阻往大调，基极只需要那一小份电流。',
       ],
       fact: '1954 年，贝尔实验室的埃伯斯和莫尔用几条公式写出了三极管的脾气。直到今天，SPICE 里参数填得最少的三极管，用的还是它。',
     }));
@@ -247,7 +247,7 @@ module.exports = function build(SPICE) {
     const ref = ['M1.S-VDD.P', 'M1.G-IN:IN.P', 'M1.D-OUT:OUT.P', 'M2.D-OUT:OUT.P', 'M2.G-IN:IN.P', 'M2.S-GND.P'];
     MAIN.push(level({
       id: 'can-6', tier: 'can', num: 6, title: '翻转点',
-      goal: '造一只在正中间翻的反相器：IN 到 2.25 V 为止，OUT 都高于 4 V；从 2.75 V 起，OUT 都低于 1 V。',
+      goal: '做出一只翻转点居中的反相器：IN 不超过 2.25 V 时 OUT 高于 4 V；从 2.75 V 起 OUT 低于 1 V。',
       rails: true, inputs: ['IN'], outputs: ['OUT'], plot: { min: 0, max: 5, also: ['IN'] }, palette: ['NMOS', 'PMOS', 'R'],
       sources: { IN: { dc: 0 } }, analysis: an,
       layout: ioLayout(['IN'], [300], ['OUT'], [300]),
@@ -269,9 +269,9 @@ module.exports = function build(SPICE) {
       leaves: 'the PMOS 2.5 times as wide as the NMOS (and both narrow: ★★★)',
       give: [/2\.5\s*倍|两倍半|二点五倍/, /25[^。？]{0,6}10\s*µm/],
       hints: [
-        'IN 往上升，NMOS 越拉越狠，PMOS 越来越松。两边力气一样大的那一刻，OUT 就翻过去。一样宽的两只管子，翻得太早。',
-        '管子越宽，力气越大。同样宽度，PMOS 的力气只有 NMOS 的五分之二：它天生吃亏，得靠宽度补回来。',
-        '要让两只管子在 2.5 V 势均力敌，PMOS 该是 NMOS 的几倍宽？比例对的搭配有好几对；翻转的一瞬间两只都通，管子越窄，漏掉的电越少。',
+        'IN 往上升的时候，NMOS 拉低的力气越来越大，PMOS 拉高的力气越来越小，两边势均力敌的那一刻输出 OUT 就翻转了。如果两只管子一样宽，翻转点就会偏早。',
+        '晶体管越宽，电流力气就越大。在同样的宽度下，PMOS 的力气只有 NMOS 的五分之二：它天生吃点亏，需要靠做得更宽来补回来。',
+        '想让两只管子在 2.5 V 势均力敌，PMOS 该做到 NMOS 的几倍宽呢？比例对的组合有好几对；翻转瞬间两只管子会同时导通，管子越窄漏掉的电就越少。',
       ],
       fact: 'SPICE 起初只认得双极型三极管。霍奇斯教授从贝尔实验室来到伯克利，要开课讲 MOS 管电路，MOS 模型一个周末就加了进去。',
     }));
@@ -288,7 +288,7 @@ module.exports = function build(SPICE) {
     const half = (t, h) => 5 * (1 - Math.pow(2, -t / h));       // charging from 0 to 5 V, half-way after h
     MAIN.push(level({
       id: 'spi-1', tier: 'spi', num: 1, title: '充电要时间',
-      goal: '0 时刻 IN 从 0 跳到 5 V。OUT 要慢慢爬上去，大约 10 µs 时过一半（2.5 V）。',
+      goal: '在 0 时刻让 IN 从 0 跳到 5 V，OUT 要慢慢爬升上去，大约 10 µs 时达到一半（2.5 V）。',
       rails: 'gnd', inputs: ['IN'], outputs: ['OUT'], palette: ['R', 'C'], fresh: 'C', plot: { min: 0, max: 5, also: ['IN'] },
       sources: { IN: { pulse: [0, 5, 0, 10e-9] } }, analysis: an,
       layout: ioLayout(['IN'], [300], ['OUT'], [300]),
@@ -309,21 +309,21 @@ module.exports = function build(SPICE) {
       leaves: 'R × C ≈ 15 µs (10 µs ÷ 0.7), made with a small C',
       give: [/15\s*µs/, /1\.5\s*nF/, /330\s*pF/],
       hints: [
-        '电容像一只水桶：灌进电流，电压才慢慢升上来。电阻像水管，越大流得越慢。',
-        'IN 经过电阻通到 OUT，电容从 OUT 接到 GND。充到一半大约要 0.7 × R × C 这么久，电阻和电容谁大一倍，时间就长一倍。',
-        '10 kΩ 配 1 nF，0.7 × R × C 是 7 µs，还不够 10 µs。R × C 该是多少？凑得出来的搭配有好几对，电容越小，充一次电越省。',
+        '可以把电容想象成一只水桶：电流灌进去，电压才会慢慢升上来。电阻则像水管，阻值越大，流得就越慢。',
+        '让 IN 经过电阻通到 OUT，电容从 OUT 接到 GND。充到一半电压大约需要 0.7 × R × C 这么久，电阻和电容里随便哪一个大一倍，时间就长一倍。',
+        '10 kΩ 配 1 nF 时，0.7 × R × C 是 7 µs，还不到 10 µs。算算 R × C 该是多少？能凑出来的搭配有好几对，电容越小，充一次电越省。',
       ],
       tutorial: [
-        { text: '这一层级，打印纸上往后走的是时间：从通电那一刻起，一行比一行晚。', target: 'truth', until: 'next' },
-        { text: '放一个电阻，让电流慢慢流。', target: 'palette:R', until: 'placed:R' },
-        { text: 'IN 接到它圈出的引脚。', target: 'pin:R1.1', until: 'wire:IN:IN.P-R1.1' },
-        { text: '另一头接 OUT。现在 OUT 立刻跟着 IN 跳。', target: 'pin:R1.2', until: 'wire:R1.2-OUT:OUT.P' },
-        { text: '新零件：电容。灌进电流，它的电压才慢慢升。', target: 'palette:C', until: 'placed:C' },
-        { text: '一头接电阻和 OUT 相连的地方。', target: 'pin:C1.1', until: 'wire:R1.2-C1.1' },
-        { text: '另一头接地 GND。', target: 'pin:C1.2', until: 'wire:C1.2-GND.P' },
-        { text: '点一下电容，换几档容量，看铅笔线变陡还是变平。', target: 'comp:C1', until: 'value:C1' },
-        { text: '按播放：时间慢慢走，看电流怎么灌进电容。', target: 'scan', until: 'scanned' },
-        { text: '铅笔线全进了带子，就点「运行测试」。', target: 'run', until: 'ran' },
+        { text: '从这一层级开始，打印纸上往后推进的是时间：从通电那一刻起，一行比一行晚。', target: 'truth', until: 'next' },
+        { text: '先从零件栏放一个电阻到画布上，用来限制电流，让它慢慢流。', target: 'palette:R', until: 'placed:R' },
+        { text: '把输入 IN 接到这个电阻圈出来的引脚上。', target: 'pin:R1.1', until: 'wire:IN:IN.P-R1.1' },
+        { text: '把电阻的另一头接到输出 OUT 上。因为没有电容，现在 OUT 会立刻跟着 IN 跳变。', target: 'pin:R1.2', until: 'wire:R1.2-OUT:OUT.P' },
+        { text: '这一关的新零件是电容：把电流慢慢灌进去以后，它两端的电压才会逐渐升起来。', target: 'palette:C', until: 'placed:C' },
+        { text: '把电容的一头接到电阻和 OUT 相连的那个节点上。', target: 'pin:C1.1', until: 'wire:R1.2-C1.1' },
+        { text: '再把电容的另一头接到地 GND 上。', target: 'pin:C1.2', until: 'wire:C1.2-GND.P' },
+        { text: '点一下电容，换几档不同的容量试试，看看打印纸上的铅笔线是变陡还是变平。', target: 'comp:C1', until: 'value:C1' },
+        { text: '按一下播放键，时间就会慢慢往前走，你可以看清电流是怎么灌进电容的。', target: 'scan', until: 'scanned' },
+        { text: '等到铅笔线整条都落进绿色带子里了，就点「运行测试」。', target: 'run', until: 'ran' },
       ],
       fact: '1973 年 4 月，伯克利的内格尔和佩德森发表了 SPICE。它由 CANCER 改进而来，从第一天起就谁都可以免费拿去用。',
     }));
@@ -336,7 +336,7 @@ module.exports = function build(SPICE) {
     const ref = ['IN:AC.P-D1.A', 'D1.K-OUT:OUT.P', 'D1.K-C1.1', 'C1.2-GND.P'];
     MAIN.push(level({
       id: 'spi-2', tier: 'spi', num: 2, title: '滤掉嗡嗡声',
-      goal: '线圈 AC 每 10 µs 在正负 9 V 之间晃一个来回。从第 3 µs 起，OUT 要稳稳留在 7–8.5 V。',
+      goal: '线圈 AC 每 10 µs 在正负 9 V 之间来回一次。从第 3 µs 起，OUT 要稳稳留在 7–8.5 V 之间。',
       rails: 'gnd', inputs: ['AC'], outputs: ['OUT'], palette: ['R', 'D', 'C'],
       sources: { AC: { sin: [0, 9, 100e3] } }, analysis: an, plot: { min: -10, max: 10, also: ['AC'] },
       loadName: '备份板', loads: [{ type: 'R', id: 'RLOAD', a: 'OUT', b: '0', value: 1000 }],
@@ -359,9 +359,9 @@ module.exports = function build(SPICE) {
       leaves: 'C ≥ 8 mA × 10 µs ÷ 1.2 V = 67 nF: 68 nF',
       give: [/6[78]\s*n/, /\d\s*nF/],
       hints: [
-        '线圈一会儿正，一会儿负。先用一只二极管，只放正的那一半过来。可是两个波峰之间没人供电，OUT 又掉到 0。',
-        '波峰过去以后，得有人接着给备份板供电：电容在波峰存下电，低谷时放出来。它要接在二极管后面，跨在 OUT 和 GND 之间。',
-        '电容掉的电压 = 电流 × 时间 ÷ C。备份板吃 8 mA 左右，两个波峰隔 10 µs，OUT 最多只能掉 1.2 V：C 至少要多大？太大也费电。',
+        '线圈电压一会儿正、一会儿负。先用一只二极管，只放正的那一半过来。不过两个波峰之间没人供电，OUT 又会掉回 0。',
+        '波峰过去以后，得有人接着给备份板供电：电容在波峰时把电存下来，到低谷时再放出来。它应该接在二极管后面，跨接在 OUT 和 GND 之间。',
+        '电容掉下去的电压等于 电流 × 时间 ÷ C。备份板大概要吃 8 mA，两个波峰间隔 10 µs，OUT 最多只能掉 1.2 V，那么 C 至少要多大？太大了也会更费电。',
       ],
       fact: '1895 年底，波拉克为“整流桥”申请了英国专利：四只“单行道”围成一圈，正负两半都用得上。1896 年他又发明了电解电容。今天的充电器里，两样都还在。',
     }));
@@ -374,7 +374,7 @@ module.exports = function build(SPICE) {
     const ref = ['R1.1-VDD.P', 'R1.2-C1.1', 'C1.2-GND.P', 'R1.2-X1.A', 'X1.Y-OUT:RST.P'];
     MAIN.push(level({
       id: 'spi-4', tier: 'spi', num: 4, title: '上电复位',
-      goal: '一通电，RST 先高于 4.5 V，至少撑满 60 µs；最晚 250 µs 低于 0.5 V，以后不再变。',
+      goal: '刚通电时 RST 先高于 4.5 V，至少保持 60 µs；最晚在 250 µs 时低于 0.5 V，往后不再变化。',
       rails: true, inputs: [], outputs: ['RST'], palette: ['R', 'C', 'INV'],
       sources: {}, analysis: an, loads: probe('RST'),
       layout: ioLayout([], [], ['RST'], [300]),
@@ -398,9 +398,9 @@ module.exports = function build(SPICE) {
       leaves: "R to VDD and C to GND (so the inverter's input starts low)",
       give: [/(电阻|\bR)\s*接\s*VDD/, /(电容|\bC)\s*接\s*(GND|地)/],
       hints: [
-        '刚通电时电容是空的，两端 0 V，过一会儿才充满。「充电要时间」那一关的这段时间差，正好拿来计时。',
-        '电容的电压是慢慢爬的，RST 却要干脆。让它去推一只反相器：输入爬过 2.5 V 时，输出一下子翻到底。',
-        '通电时 RST 要高，反相器的输入就得先低后高：R 和 C 谁接 VDD，谁接 GND？再按 0.7 × R × C 算，让它在 60 和 250 µs 正中间翻最稳。',
+        '刚通电的时候电容是空的，两端电压为 0 V，得过一会儿才能充满。「充电要时间」那一关里的这段充电时间差，正好可以拿来计时。',
+        '电容上的电压是慢慢爬升的，可是 RST 需要切换得干脆利落。让电容去推一只反相器：输入爬过 2.5 V 的时候，输出就会一下子翻到底。',
+        '既然通电时 RST 要高，反相器的输入就得先低后高，想想 R 和 C 谁接 VDD、谁接 GND？再按 0.7 × R × C 算一下，让翻转落在 60 和 250 µs 正中间最稳妥。',
       ],
       fact: '1970 年代，8080 处理器常配一颗小芯片 8224：一半当时钟，一半管上电复位。没有它们，处理器醒来都不知道从哪儿开始。',
     }));
@@ -413,7 +413,7 @@ module.exports = function build(SPICE) {
     const ring = (n) => { const c = [], w = []; for (let i = 1; i <= n; i++) { c.push(comp('X' + i, 'INV', at[i - 1][0], at[i - 1][1])); if (i > 1) w.push('X' + (i - 1) + '.Y-X' + i + '.A'); } w.push('X' + n + '.Y-X1.A', 'X' + n + '.Y-OUT:OUT.P'); return circuit(c, w); };
     MAIN.push(level({
       id: 'spi-3', tier: 'spi', num: 3, title: '停不下来的圈',
-      goal: '没有任何输入，OUT 要自己一直翻下去：一个来回 0.45–0.55 µs，高到 4.5 V 以上，低到 0.5 V 以下。',
+      goal: '在没有任何输入的情况下，OUT 自己一直翻转：周期在 0.45–0.55 µs 之间，高过 4.5 V，低过 0.5 V。',
       rails: true, inputs: [], outputs: ['OUT'], palette: ['INV'],
       sources: {}, analysis: an, loads: probe('OUT'),
       layout: ioLayout([], [], ['OUT'], [300]),
@@ -432,9 +432,9 @@ module.exports = function build(SPICE) {
       leaves: 'five inverters: one trip round takes 250 ns, one period two trips',
       give: [/五只|5\s*只/],
       hints: [
-        '「记住一位」那一关，两只门围成圈会咬住自己的尾巴，停在 0 或 1。想让它停不下来，就得让信号绕一圈回来时，总和原来相反。',
-        '反相器取一次反。圈里有偶数只，绕一圈又变回原样，安定了；有奇数只，绕一圈正好相反，永远安定不了。',
-        '每只反相器大约耽误 50 ns。OUT 从高到低，信号要绕一圈；再从低到高，又要绕一圈。一个来回要 0.5 µs，圈里该有几只？',
+        '在「记住一位」那一关里，两只门围成圈会咬住自己的尾巴，稳定停在 0 或 1。想让回路停不下来，就得让信号绕一圈回来时，总是和原来相反。',
+        '一只反相器会取一次反。如果圈里有偶数只，绕一圈又变回原样，电路就安定了；如果有奇数只，绕一圈正好相反，电路就永远安定不下来。',
+        '每一只反相器大约耽误 50 ns。OUT 从高变低信号要绕一圈，从低变高又要绕一圈。整个来回周期要 0.5 µs，圈里应该放几只？',
       ],
       fact: '早期的 SPICE 没有屏幕可看，曲线由行式打印机一行行打出来，每行一个星号。1959 年的 IBM 1403 一分钟就能打 600 行。',
     }));
@@ -447,7 +447,7 @@ module.exports = function build(SPICE) {
     const ref = ['X1.Y-X2.A', 'X2.Y-OUT:CLK.P', 'R1.1-X1.A', 'R1.2-X1.Y', 'C1.1-X1.A', 'C1.2-X2.Y'];
     MAIN.push(level({
       id: 'spi-5', tier: 'spi', num: 5, title: '自己的时钟',
-      goal: '造一个时钟：CLK 自己翻，一拍 12 µs（11–13 µs），高到 4.5 V 以上，低到 0.5 V 以下。',
+      goal: '搭出一个时钟电路：CLK 自己往复翻转，周期 12 µs（11–13 µs），高过 4.5 V，低过 0.5 V。',
       rails: true, inputs: [], outputs: ['CLK'], palette: ['INV', 'R', 'C'],
       sources: {}, analysis: an, loads: probe('CLK'),
       layout: ioLayout([], [], ['CLK'], [220]),
@@ -472,9 +472,9 @@ module.exports = function build(SPICE) {
       leaves: "the resistor's other end goes to the first inverter's output (CLK is in phase with the input, that one is not)",
       give: [/电阻[^。？]{0,20}第一只[^。？]{0,8}输出/, /第一只[^。？]{0,8}输出[^。？]{0,12}电阻/],
       hints: [
-        '「停不下来的圈」加上电阻和接地的电容，要么太快，要么停住。电容刚过 2.5 V，圈一翻又把它放掉。试试把两只反相器排成一串：第二只的输出就是 CLK，总和第一只的输入同相。',
-        '电容从 CLK 接回第一只反相器的输入：CLK 一翻，就把输入狠狠推过去一把，于是翻得干脆，不会停在半路。',
-        '推过去以后，得有一个电阻把输入慢慢拉回来，等着翻下一次。它的另一头接哪里，才总是往反方向拉？一拍大约是 2.5 × R × C。',
+        '「停不下来的圈」太快了。只用电阻和接地的电容来拖慢它，电容刚过 2.5 V，圈一翻又把它放掉了。试试把两只反相器排成一串，第二只的输出 CLK 和第一只的输入同相。',
+        '把一只电容从 CLK 接回第一只反相器的输入。这样 CLK 每次翻转，都会顺带把输入狠狠推过去一把，让翻转变得干脆，不会卡在半路。',
+        '输进来的电平被推过去以后，还得有一只电阻把它慢慢拉回来，等着下一次翻转。电阻另一头该接哪里，才能总是往反方向拉？一拍大约是 2.5 × R × C。',
       ],
       fact: '1975 年，内格尔在博士论文里写出 SPICE2，从此设计芯片离不开它。2011 年，IEEE 把 SPICE 列为电气工程的里程碑。',
     }));

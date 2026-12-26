@@ -62,7 +62,7 @@ async function waitFor(page, fn, arg, timeout) {
 }
 // a page on the title screen. flags: the URL's query; touch: a phone (touch, no mouse)
 async function open(browser, w, h, touch, flags, label) {
-  const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1, hasTouch: !!touch, isMobile: !!touch });
+  const ctx = await browser.newContext({ locale: 'zh-CN', viewport: { width: w, height: h }, deviceScaleFactor: 1, hasTouch: !!touch, isMobile: !!touch });
   const page = await ctx.newPage();
   watch(page, label || (w + 'x' + h));
   await page.goto(BASE + (flags ? '?' + flags : ''));
@@ -139,7 +139,7 @@ async function g1(browser) {
           await page.tap(T('fail-toggle'));
           await sleep(80);
           let q = await boardProbe(page);
-          check(!q.compact && !q.cut && /接到了同一个节点 COUT/.test(q.text), tag + ' add-2: 展开 shows the whole message', q);
+          check(!q.compact && !q.cut && /都接到了节点 COUT/.test(q.text), tag + ' add-2: 展开 shows the whole message', q);
           const free = await page.evaluate(() => { const b = SPICE.UI.debug.editor().getScreenRect('board'), f = document.querySelector('[data-testid=fail-message]').getBoundingClientRect(); return [b.x + b.w / 2, f.top + f.height / 2]; });
           await page.touchscreen.tap(free[0], free[1]);   // a press on the open card's text
           await sleep(120);
@@ -180,7 +180,7 @@ async function g1(browser) {
       if (touch) await page.tap(T('run')); else await page.click(T('run'));
       await sleep(250);
       let p = await boardProbe(page);
-      check(!p.compact && !p.cut && /第 1 行没通过/.test(p.text) && /接到了同一个节点 COUT/.test(p.text), tag + ': the fail card shows its whole text (not the one-line strip)', p);
+      check(!p.compact && !p.cut && /第 1 行没通过/.test(p.text) && /都接到了节点 COUT/.test(p.text), tag + ': the fail card shows its whole text (not the one-line strip)', p);
       await shot(page, 'g1-' + tag + '-add-2');
       // The card folds without passing the press through to the board.
       const at = await page.evaluate(() => { const f = document.querySelector('[data-testid=fail-message] .t').getBoundingClientRect(); const e = document.elementFromPoint(f.left + 20, f.top + f.height / 2); return { x: f.left + 20, y: f.top + f.height / 2, card: !!(e && e.closest('[data-testid=fail-message]')) }; });

@@ -254,6 +254,9 @@ function checkPack(packObj, src, opts) {
     const lost = [], lostTech = [], lostNum = [];
     new Set(tokens(zh)).forEach((tk) => {
       if (trTok.has(tk)) return;
+      // P 管 and N 管 are names for the transistors. A separate pin named P or N still needs its own token.
+      if ((tk === 'P' || tk === 'N') && trTok.has(tk + 'MOS') &&
+          !tokens(zh.replace(/\b[PN]\s*管/g, '')).includes(tk)) return;
       if (/^[0-9]/.test(tk)) { if (!trLower.has(tk.toLowerCase())) lostNum.push(tk); return; }
       if (tech.has(tk)) { lostTech.push(tk); return; }
       if (!trLower.has(tk.toLowerCase())) lost.push(tk);

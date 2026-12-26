@@ -118,7 +118,7 @@ function look(touch) {
 (async () => {
   const browser = await chromium.launch();
   for (const [name, opt] of Object.entries(require('./fixtures/stage-sizes.js').views)) {
-    const ctx = await browser.newContext(opt), page = await ctx.newPage(), touch = !!opt.hasTouch;
+    const ctx = await browser.newContext({ locale: 'zh-CN', ...opt }), page = await ctx.newPage(), touch = !!opt.hasTouch;
     page.setDefaultTimeout(6000);
     const errs = []; page.on('pageerror', (e) => errs.push(String(e))); page.on('console', (m) => { if (/error|warning/.test(m.type())) errs.push(m.text()); });
     await page.goto(PAGE);

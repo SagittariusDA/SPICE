@@ -11,7 +11,7 @@ const check = (ok, what) => { n++; if (!ok) { bad++; console.log('  FAILS  ' + w
 (async () => {
   const browser = await chromium.launch();
   for (const [name, options] of Object.entries(VIEWS)) {
-    const page = await (await browser.newContext(options)).newPage(), finger = !!options.hasTouch;
+    const page = await (await browser.newContext({ locale: 'zh-CN', ...options })).newPage(), finger = !!options.hasTouch;
     page.on('pageerror', (e) => check(false, name + ' page error: ' + (e.stack || e)));
     page.on('console', (m) => { if (m.type() === 'error') check(false, name + ' console: ' + m.text()); });
     await page.goto(PAGE);

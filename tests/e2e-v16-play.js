@@ -57,7 +57,7 @@ let browser = null;
 /** A level on a screen: { page, P: the pointer, H: hands on the board, touch, problems, … }. opt: { flags, tutorial, dist, slow } */
 async function open(size, level, opt) {
   opt = opt || {};
-  const ctx = await browser.newContext(Object.assign({ viewport: { width: size.w, height: size.h }, deviceScaleFactor: SHOTS ? 2 : 1, reducedMotion: opt.reduced ? 'reduce' : 'no-preference' }, size.touch ? { hasTouch: true, isMobile: true } : {}));
+  const ctx = await browser.newContext(Object.assign({ locale: 'zh-CN', viewport: { width: size.w, height: size.h }, deviceScaleFactor: SHOTS ? 2 : 1, reducedMotion: opt.reduced ? 'reduce' : 'no-preference' }, size.touch ? { hasTouch: true, isMobile: true } : {}));
   const page = await ctx.newPage(), problems = [], label = level + ' ' + size.name;
   page.on('console', (m) => { const t = m.text(); if (m.type() === 'error') problems.push(label + ' console.error: ' + t); else if (m.type() === 'warning' && /\[SPICE/.test(t)) problems.push(label + ' warning: ' + t); });
   page.on('pageerror', (e) => problems.push(label + ' pageerror: ' + (e && e.message)));
@@ -843,7 +843,7 @@ async function typed() {
       check(s.ok && s.parts === 'R1 R 10k, R2 R 330', o.label + ': without a value: the one a new part has', s);
       // what cannot be read changes nothing, says which line and why, and marks it
       const was = [s.parts, s.wires, s.strip].join();
-      for (const [src, line, why] of [['R1 BAT OUT xyz\nR2 OUT 0 330', 1, /R1.*“xyz”/], ['R1 BAT OUT 680\nR2 OUT 0 0', 2, /R2.*大于 0/], ['R1 BAT OUT -5k\nR2 OUT 0 330', 1, /R1.*大于 0/], ['R1 BAT OUT 680\nR1 OUT 0 330', 2, /R1 重复/], ['R1 BAT OUT 680\nD1 OUT 0 D', 2, /不能使用 D/], ['R1 BAT\nR2 OUT 0 330', 1, /R1.*两个节点/], ['R1 BAT OUT 4k7\nR2 OUT 0 330', 1, /“4k7”.*4\.7k/]]) {
+      for (const [src, line, why] of [['R1 BAT OUT xyz\nR2 OUT 0 330', 1, /R1.*“xyz”/], ['R1 BAT OUT 680\nR2 OUT 0 0', 2, /R2.*大于 0/], ['R1 BAT OUT -5k\nR2 OUT 0 330', 1, /R1.*大于 0/], ['R1 BAT OUT 680\nR1 OUT 0 330', 2, /R1 重复/], ['R1 BAT OUT 680\nD1 OUT 0 D', 2, /这一关不能用 D/], ['R1 BAT\nR2 OUT 0 330', 1, /R1.*两个节点/], ['R1 BAT OUT 4k7\nR2 OUT 0 330', 1, /“4k7”.*4\.7k/]]) {
         const e = await type(o, src);
         check(e.err && e.marks === String(line) && e.status[0].startsWith(await words('ui.net.line', { n: line, msg: '' })) && why.test(e.status[0]) && [e.parts, e.wires, e.strip].join() === was, o.label + ': 「' + src.split('\n')[line - 1] + '」: 「' + e.status[0] + '」, and the board stays', e);
       }

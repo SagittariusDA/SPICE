@@ -55,49 +55,49 @@
   add('BUF4', '三态门', A4.concat(['EN']), Y4, {
     cost: 7, delay: 2, tri: { pins: Y4, en: 'EN' },
     eval: (v) => v.slice(0, 4),
-    desc: 'EN=1 时把 A 送上总线；EN=0 时松手，总线让给别人说。几个三态门的 Y 可以接在同一条总线上，但一次只许一个说话。',
+    desc: 'EN=1 时把 A 送上总线；EN=0 时断开输出，把总线让给别的部件。几个三态门的 Y 可以接在同一条总线上，但一次只许一个往总线上送数。',
   });
   add('DEC24', '二四译码器', ['A1', 'A0', 'OFF'], ['Y0', 'Y1', 'Y2', 'Y3'], {
     cost: 13, delay: 7,
     eval: (v) => [0, 1, 2, 3].map((k) => (!v[2] && v[0] * 2 + v[1] === k ? 1 : 0)),
-    desc: 'A1A0 是几，第几根 Y 就是 1，另外三根是 0。OFF=1 时四根全是 0。OFF 不接就当 0。', optional: ['OFF'],
+    desc: 'A1A0 是几，第几根 Y 就是 1，另外三根是 0。OFF=1 时四根全是 0；OFF 不接的话就按 0 算。', optional: ['OFF'],
   });
   add('TREG4', '三态寄存器', D4.concat(['LD', 'EN', 'CLK']), Q4, {
     cost: 52, delay: 6, clocked: true, clock: 'CLK', state: 4, comb: null, tri: { pins: Q4, en: 'EN' },
     next: (s, v) => (v.LD ? D4.map((n) => v[n]) : s.slice()), out: (s) => s.slice(),
-    desc: '四位寄存器，出口带三态门。LD=1 时在 CLK 上升沿收下 D；EN=1 时把存着的数送上总线，EN=0 时不出声。',
+    desc: '带三态门出口的四位寄存器。LD=1 时在 CLK 上升沿存下 D；EN=1 时把存着的数送上总线，EN=0 时断开不送数。',
   });
   add('SEL4', '四位选择器', A4.concat(B4, ['S']), Y4, {
     cost: 13, delay: 3,
     eval: (v) => (v[8] ? v.slice(4, 8) : v.slice(0, 4)),
-    desc: '四个 MUX 并排，共用一个 S：S 为 0 时 Y = A，为 1 时 Y = B。',
+    desc: '四个 MUX 并排共用一个选择端 S：S 为 0 时 Y = A，为 1 时 Y = B。',
   });
   add('DEC', '指令译码器', OP4, ['F1', 'F0', 'MV'], {
     cost: 5, delay: 3,
     eval: (v) => [v[1] ? 0 : 1, v[2], v[2] || v[3] ? 0 : 1],
-    desc: '「给操作码起外号」里搭的那个：看操作码后三位，告诉运算器算哪一种（F1F0），以及这一条是不是搬运（MV）。',
+    desc: '「给操作码起外号」里搭的译码器：看操作码后三位，决定运算器算哪一种（F1F0）以及这一条是不是搬运（MV）。',
   });
   add('PC', '程序计数器', D4.concat(['LD', 'R', 'CLK']), Q4, {
     cost: 69, delay: 6, clocked: true, clock: 'CLK', state: 4, comb: null, optional: ['LD', 'R'],
     next: (s, v) => (v.R ? [0, 0, 0, 0] : v.LD ? D4.map((n) => v[n]) : bits((num(s) + 1) & 15, 4)),
     out: (s) => s.slice(),
-    desc: '记着念到第几行。CLK 上升沿时：R=1 回到第 0 行；否则 LD=1 跳到第 D 行；否则到下一行（15 之后回到 0）。',
+    desc: '用来记着程序念到第几行。CLK 上升沿时：R=1 回到第 0 行；否则 LD=1 跳到第 D 行；否则加 1 到下一行（15 之后回到 0）。',
   });
   // The words of a ROM are no pin but data of the part.
   const table = (data) => (v) => bits(data[num(v)] || 0, 12);
   add('ROM', '程序存储器', A4, OP4.concat(R4, N4), {
     cost: 0, delay: 6, data: true, eval: table([]),
-    desc: '十六行，每行十二位：OP 是做什么，R 是哪两个寄存器，N 是一个数。A 是几，出口上就是第几行。机器只能读它，不能改。',
+    desc: '共有十六行，每行十二位：OP 表示做什么，R 表示哪两个寄存器，N 是一个数。A 是几，输出就是第几行。机器只能读它，不能改。',
   });
   add('REG1', '一位寄存器', ['D', 'LD', 'CLK'], ['Q'], {
     cost: 12, delay: 6, clocked: true, clock: 'CLK', state: 1, comb: null,
     next: (s, v) => (v.LD ? [v.D] : s.slice()), out: (s) => s.slice(),
-    desc: '一个 D 触发器，前面加一个 MUX：LD=1 才换成 D，LD=0 就保持。',
+    desc: '一个 D 触发器前面加一个 MUX：LD=1 才换成新输入 D，LD=0 就保持旧值。',
   });
   add('CTL', '控制器', OP4.concat(['ZF']), ['F1', 'F0', 'MV', 'WE', 'CAL', 'EN', 'RD', 'WR', 'JP'], {
     cost: 24, delay: 10,
     eval: ([p3, p2, p1, p0, z]) => { const mv = p1 || p0 ? 0 : 1, j = p1 & p0, rd = p3 && !p2 && mv ? 1 : 0; return [p2 ? 0 : 1, p1, mv, j ? 0 : 1, p1 ^ p0, p3 && !rd ? 1 : 0, rd, j && !p2 ? 1 : 0, j && p2 && (p3 || z) ? 1 : 0]; },
-    desc: '长大了的指令译码器。F1F0、MV 管运算，WE 让寄存器收数，CAL 表示这一条在算，EN 让 N 说话，RD 收一个数，WR 报一个数，JP 跳转。',
+    desc: '升级版指令译码器。F1F0 和 MV 管运算，WE 让寄存器存数，CAL 表示这一条在做运算，EN 让数 N 送上总线，RD 收数，WR 报数，JP 负责跳转。',
   });
   /* RF keeps 16 bits. The engine asks an ordinary part for every unknown bit by trying both values and gives up above 14 of
    * them: right after power-on that is all of them, and a register that was just written would stay unknown. So this part
@@ -117,7 +117,7 @@
       return t;
     },
     outX: (s, v) => regOf(s, v.slice(0, 2)).concat(regOf(s, v.slice(2, 4))),
-    desc: 'R0 到 R3。A 上总是第 D 个寄存器的数；OFF=0 时，第 S 个寄存器在 B 上说话。CLK 上升沿时，WE=1 就把 DI 收进第 D 个。',
+    desc: 'R0 到 R3。A 端输出第 D 个寄存器的数；OFF=0 时，第 S 个寄存器把数送到 B 端。CLK 上升沿，WE=1 就把 DI 存进第 D 个寄存器。',
   });
 
   /* The pins a part shows on a bus board, top to bottom; [name, bits] is a bus pin. A number travels on a bus, a control bit on
@@ -142,7 +142,7 @@
    * programs. pins: outer pin → the inner pins it is; wires in the notation of the level files, bus pins allowed. */
   const MACROS = {
     EX: {
-      name: '执行部件', desc: '指令译码器、寄存器堆、总线和运算器都装在里面，还有收数和报数的口。Z=1：这一拍算出来是 0。CAL=1：这一拍在算（加、减、与、或）。',
+      name: '执行部件', desc: '里面装着指令译码器、寄存器堆、总线和运算器，并留有收数和报数的接口。Z=1 表示这一拍算出来是 0；CAL=1 表示这一拍在做运算（加、减、与、或）。',
       comps: [['CTL', 'CTL'], ['RF', 'RF'], ['BN', 'BUF4'], ['BI', 'BUF4'], ['ALU', 'ALU4'], ['SEL', 'SEL4'], ['OUT', 'REG4']],
       pins: { OP3: ['CTL.OP3', 'RF.OFF'], OP2: ['CTL.OP2'], OP1: ['CTL.OP1'], OP0: ['CTL.OP0'], R: ['RF.R'], N: ['BN.A'], IN: ['BI.A'], CLK: ['RF.CLK', 'OUT.CLK'], Z: ['ALU.Z'], CAL: ['CTL.CAL'], OUT: ['OUT.Q'], WR: ['CTL.WR'], RD: ['CTL.RD'] },
       wires: ['CTL.F1-ALU.F1', 'CTL.F0-ALU.F0', 'CTL.MV-SEL.S', 'CTL.WE-RF.WE', 'CTL.EN-BN.EN', 'CTL.RD-BI.EN', 'CTL.WR-OUT.LD',

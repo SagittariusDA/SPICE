@@ -225,8 +225,9 @@ test('prompt: scene endings, narrator lines, 「……」 and the scene ranges m
     assert.deepEqual(row.slice(3).map(Number), [keys.length, sum, Math.floor(sum * 1.1), Math.floor(sum / 3)], 'part ' + n);
     assert.equal(TP.copyCaps(S)[n - 1], Number(row.at(-1)));
   }
-  assert.ok(linesOf(PARTS).every(l => Array.from(l.text).length <= 40));
-  assert.ok(Math.max(...lines.map(l => Array.from(l.text).length)) <= 40, 'no story line is longer than the prompt\'s 40-character advice');
+  assert.ok(linesOf(PARTS).every(l => Array.from(l.text).length <= TP.MAX_LINE_CHARS));
+  const limit = nums(/每句最多 (\d+) 字，这是硬上限/, 'dialogue limit')[0];
+  assert.ok(Math.max(...lines.map(l => Array.from(l.text).length)) <= limit, 'the opening act respects the writing guide');
 });
 
 // ---------------------------------------------------------------- CONTRACT §10
@@ -245,7 +246,7 @@ test('prompt: its format rules match CONTRACT §10 and SPICE.TextPack', () => {
     assert.ok(dont.includes(w), '不要写 lists ' + w);
     assert.ok(warns('写了' + w + '。') > 0, 'TextPack warns about ' + w);
   }
-  for (const w of ['旁边', '左边', '右边', '上方', '下方']) assert.ok(fmt.includes(w) && warns('在' + w + '。') > 0, w);
+  for (const w of ['旁边', '左边', '右边', '上方', '下方']) assert.ok(fmt.includes(w) && warns('在' + w + '的面板。') > 0, w);
   for (const [mark, text] of [['**', '加**粗**'], ['`', '反`引号'], ['#', '# 标题']]) assert.ok(fmt.includes(mark) && warns(text) > 0, mark);
   // the shape of part 2 (输出) is a valid partial pack once its placeholders are filled with the story's text
   const ex = JSON.parse(section('输出').match(/第 2 段的样子：(\{[^\n]+\})/)[1].replace(/\{…\}/g, '{}').replace(/, …,/g, ','));

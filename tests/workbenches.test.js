@@ -93,7 +93,7 @@ describe('VHDL · priority, patrol and diagnosis', () => {
   });
   it('reports both bad boards and the first beat at which each was caught', () => {
     const l = level('vhdl-3'), r = run(l, l.solution);
-    assert.match(r.message, /3 号第 19 拍.*5 号第 2392 拍/);
+    assert.match(r.message, /3 号板第 19 拍.*5 号板第 2392 拍/);
     assert.equal(r.metrics.speed, 2392);
   });
 });
@@ -101,7 +101,7 @@ describe('VHDL · priority, patrol and diagnosis', () => {
 describe('FPGA · cost and diagnosis', () => {
   it('points to the burnt address and reports both values', () => {
     const l = level('fpga-1');
-    assert.match(run(l, l.wrong[0].work).message, /应为 1，实际是 0.*格 12.*烧坏/);
+    assert.match(run(l, l.wrong[0].work).message, /应该是 1，实际是 0.*格 12.*烧坏/);
   });
   it('can retain every lookup-table bit overnight within the eight-change limit', () => {
     const l = level('fpga-2');

@@ -119,7 +119,7 @@ into OUT's symbol. Bands, sources, wrong circuits and hints are in `levels-v16.j
 stand in §11. In the netlists below a backtick ends a line of the body.
 
 ### 2.1 can-1 分压器 (guided)
-- **Goal** 「电池 BAT 从 0 升到 9 V，OUT 始终是它的三分之一：9 V 时正好 3 V。」 Test: BAT 0 → 9 V in steps of
+- **Goal** 「电池 BAT 从 0 升到 9 V 时，OUT 始终保持在它的三分之一，这样不接灯时，9 V 就能分出 3 V。」 Test: BAT 0 → 9 V in steps of
   0.5 V; the band is BAT ÷ 3, ± 50 mV at 0 V, ± 150 mV at 9 V.
 - **零件栏** **R** 1k · 2k · 5k · 10k · 20k · 50k · 100k Ω (starts at 10k). A 1-2-5 list, so that a third is exactly a
   third in the first level.
@@ -140,22 +140,22 @@ stand in §11. In the netlists below a backtick ends a line of the body.
 
 | bubble | text | points at | goes on when |
 |---|---|---|---|
-| 1 | 这一层级不再只有 0 和 1：线上是真实的电压，几伏都行。 | `input:BAT` | `next` |
-| 2 | 打印纸上，一行是电池的一个电压。绿色的那一段是带子，OUT 要落在里面。 | `truth` | `next` |
-| 3 | 放一个电阻，让电流从电池流过来。 | `palette:R` | `placed:R` |
-| 4 | 电池 BAT 接到它圈出的引脚。 | `pin:R1.1` | `wire:IN:BAT.P-R1.1` |
-| 5 | 另一头接 OUT。电流没有去处，所以 OUT 和电池一样高。 | `pin:R1.2` | `wire:R1.2-OUT:OUT.P` |
-| 6 | 再放一个电阻，给电流一条回家的路。 | `palette:R` | `placed:R` |
-| 7 | 一头接第一个电阻和 OUT 相连的地方。 | `pin:R2.1` | `wire:R1.2-R2.1` |
-| 8 | 另一头接地 GND。 | `pin:R2.2` | `wire:R2.2-GND.P` |
-| 9 | 点一下圈出的电阻，换一档数值，看铅笔线往哪边走。 | `comp:R1` | `value:R1` |
-| 10 | 拖动扫描条，电池从 0 升到 9 V，板上的电压跟着变。 | `scan` | `scanned` |
-| 11 | 铅笔线全进了带子，就点「运行测试」。 | `run` | `ran` |
+| 1 | 到了这一层级，电路里不再只有 0 和 1：每根导线上的都是真实电压，几伏都可能出现。 | `input:BAT` | `next` |
+| 2 | 打印纸上的每一行代表一个电池电压。绿色那一段是合格带子，OUT 算出来必须落在里面。 | `truth` | `next` |
+| 3 | 先从零件栏放一个电阻到画布上，让电流从电池流过来。 | `palette:R` | `placed:R` |
+| 4 | 把电池 BAT 接到这个电阻圈出来的引脚上。 | `pin:R1.1` | `wire:IN:BAT.P-R1.1` |
+| 5 | 再把电阻的另一头接到 OUT 上。现在电流没有去处，所以 OUT 和电池电压一样高。 | `pin:R1.2` | `wire:R1.2-OUT:OUT.P` |
+| 6 | 再放第二个电阻到画布上，给电流留一条流回地线的路。 | `palette:R` | `placed:R` |
+| 7 | 把它的一头接到第一个电阻和 OUT 相连的那个节点上。 | `pin:R2.1` | `wire:R1.2-R2.1` |
+| 8 | 再把它的另一头接到地 GND 上。 | `pin:R2.2` | `wire:R2.2-GND.P` |
+| 9 | 点一下圈出来的电阻，换一档阻值看看，观察打印纸上的铅笔线往哪边移动。 | `comp:R1` | `value:R1` |
+| 10 | 拖动扫描条让电池从 0 升到 9 V，画板上的电压数值就会跟着一起变化。 | `scan` | `scanned` |
+| 11 | 只要铅笔线整条都落进了绿色带子里，就可以点「运行测试」了。 | `run` | `ran` |
 
 After bubble 8 the pencil line runs beside the band (10 k over 10 k: a half); one tap on ＋ at R1 puts it inside.
 
 ### 2.2 can-2 带上负载 → D
-- **Goal** 「OUT 接着一排灯。灯一盏盏点亮，电流从 0 涨到 1.2 mA，OUT 要一直留在 2.6–3.4 V。」 BAT stays at 9 V; the test
+- **Goal** 「OUT 后面接着一排灯。灯一盏盏点亮、电流从 0 涨到 1.2 mA 时，OUT 要一直保持在 2.6–3.4 V 之间。」 BAT stays at 9 V; the test
   draws the current of a row of lamps from OUT, 0 → 1.2 mA in 0.1 mA.
 - **零件栏** **R** 100 · 150 · 220 · 330 · 470 · 680 · 1k · 1.5k · 2.2k · 3.3k · 4.7k · 6.8k · 10k Ω (starts at 10k).
   From here on the lists are the real E6 steps.
@@ -176,7 +176,7 @@ After bubble 8 the pencil line runs beside the band (10 k over 10 k: a half); on
 | 两个电阻放反了：OUT 太高 | 负载电流 = 0 mA 时 OUT 应在 2.6–3.4 V，实际 6.06 V |
 
 ### 2.3 can-3 谁高听谁的 → DZ
-- **Goal** 「电网 GRID 从 0 升回 9 V，电池 BAT 一直是 6 V。谁高就由谁供电，OUT 只比它低约 0.7 V。」 GRID 0 → 9 V in
+- **Goal** 「电网 GRID 从 0 升回 9 V，电池 BAT 保持在 6 V。谁电压高就由谁供电，OUT 只比它低约 0.7 V。」 GRID 0 → 9 V in
   0.5 V, a radio of 1 kΩ on OUT; the band is 0.5 to 0.9 V below the higher one.
 - **零件栏** **R** 330 · 1k · 3.3k · 10k Ω (starts at 1k); D. The resistor is a decoy.
 - **Reference** `D1 GRID OUT D` `D2 BAT OUT D` → 2 parts, 39.2 mW. **Par 2 / 40 mW.**
@@ -185,14 +185,14 @@ After bubble 8 the pencil line runs beside the band (10 k over 10 k: a half); on
 
 | wrong circuit | what the player reads |
 |---|---|
-| 两个电源直接接在一起：短路 | GRID 和 BAT 直接接在一起：两个电源顶着，短路 |
+| 两个电源直接接在一起：短路 | GRID 和 BAT 直接连在了一起，两个电源互相顶着，发生短路了 |
 | 用两个电阻合在一起：OUT 是两边的平均，谁高也不算数 | GRID = 0 V 时 OUT 应在 5.1–5.5 V，实际 2.58 V |
-| 电池直接接 OUT：电网再高，OUT 也被按在 6 V | D1 里的电流超过 10 A，等于短路：这条路上没有电阻挡着 |
+| 电池直接接 OUT：电网再高，OUT 也被按在 6 V | D1 里的电流超过了 10 A，相当于短路，因为这条路上没有电阻限制电流 |
 | 只有电网那一只二极管：电网一停，没人接班 | GRID = 0 V 时 OUT 应在 5.1–5.5 V，实际 0 V |
-| 电池那只二极管放反了 | D1 里的电流超过 10 A，等于短路：这条路上没有电阻挡着 |
+| 电池那只二极管放反了 | D1 里的电流超过了 10 A，相当于短路，因为这条路上没有电阻限制电流 |
 
 ### 2.4 can-4 稳压管 → NPN
-- **Goal** 「电池 BAT 新的时候 9 V，用旧了只剩 6 V。调谐板接在 OUT 上，不管电池新旧，都要留在 4.95–5.25 V。」 BAT 6 → 9
+- **Goal** 「电池 BAT 新时 9 V、旧时 6 V。调谐板接在 OUT 上，不管电池新旧，OUT 都要留在 4.95–5.25 V 之间。」 BAT 6 → 9
   V in 0.25 V, a radio of 1 kΩ on OUT.
 - **零件栏** **R** 10 · 15 · 22 · 33 · 47 · 68 · 100 · 150 · 220 · 330 · 470 · 680 · 1k Ω (starts at 470); D; DZ.
 - **Reference** `D1 0 OUT DZ` `R1 BAT OUT 150` → 2 parts, 125 mW. **Par 2 / 130 mW.** Also: a smaller resistor (100):
@@ -203,14 +203,14 @@ After bubble 8 the pencil line runs beside the band (10 k over 10 k: a half); on
 
 | wrong circuit | what the player reads |
 |---|---|
-| 稳压管直接跨在电池上：没有电阻挡着，等于短路 | D1 里的电流超过 10 A，等于短路：这条路上没有电阻挡着 |
+| 稳压管直接跨在电池上：没有电阻挡着，等于短路 | D1 里的电流超过了 10 A，相当于短路，因为这条路上没有电阻限制电流 |
 | 稳压管放反了：它像普通二极管一样把 OUT 压在 0.7 V | BAT = 6 V 时 OUT 应在 4.95–5.25 V，实际 0.75 V |
 | 电阻太大：电池新的时候还行，掉到 7 V 就喂不饱调谐板 | BAT = 6 V 时 OUT 应在 4.95–5.25 V，实际 4.08 V |
 | 用两个电阻分压：电池掉多少，OUT 就跟着掉多少 | BAT = 6 V 时 OUT 应在 4.95–5.25 V，实际 3.4 V |
 | 稳压管串在路上：OUT 总比电池低 5.1 V | BAT = 6 V 时 OUT 应在 4.95–5.25 V，实际 0.94 V |
 
 ### 2.5 can-5 小电流管大电流
-- **Goal** 「收音机放大了音量，放大板的电流从 5 mA 涨到 50 mA。电池是 9 V，OUT 要始终留在 4.2–4.7 V。」 BAT stays at 9 V; the
+- **Goal** 「收音机调大音量后，放大板的电流从 5 mA 涨到 50 mA。电池是 9 V，OUT 要一直保持在 4.2–4.7 V 之间。」 BAT stays at 9 V; the
   test draws 5 → 50 mA in 2.5 mA.
 - **零件栏** **R** 100 · 150 · 220 · 330 · 470 · 680 · 1k · 1.5k · 2.2k · 3.3k · 4.7k · 6.8k · 10k Ω (starts at 1k); D;
   DZ; NPN.
@@ -231,7 +231,7 @@ After bubble 8 the pencil line runs beside the band (10 k over 10 k: a half); on
 | OUT 接在稳压管上，三极管空着 E | 负载电流 = 42.5 mA 时 OUT 应在 4.2–4.7 V，实际 −0.73 V |
 
 ### 2.6 can-6 翻转点 (boss) → INV
-- **Goal** 「造一只在正中间翻的反相器：IN 到 2.25 V 为止，OUT 都高于 4 V；从 2.75 V 起，OUT 都低于 1 V。」 IN 0 → 5 V in
+- **Goal** 「做出一只翻转点居中的反相器：IN 不超过 2.25 V 时 OUT 高于 4 V；从 2.75 V 起 OUT 低于 1 V。」 IN 0 → 5 V in
   0.25 V; VDD on the board; the line at 2.5 V is not checked.
 - **零件栏** **NMOS** 10u · 16u · 25u · 40u · 63u · 100u m (starts at 25u); **PMOS** 10u · 16u · 25u · 40u · 63u · 100u
   m (starts at 25u); **R** 1k · 4.7k · 10k · 47k · 100k · 470k Ω (starts at 10k).
@@ -259,7 +259,7 @@ The sheet now runs down in time, from the moment the power comes on: every capac
 the board from spi-3 on, where OUT also carries the 2 pF of a probe (`CPROBE`, 关卡自带).
 
 ### 3.1 spi-1 充电要时间 (guided)
-- **Goal** 「0 时刻 IN 从 0 跳到 5 V。OUT 要慢慢爬上去，大约 10 µs 时过一半（2.5 V）。」 21 lines, 0 → 40 µs; the band
+- **Goal** 「在 0 时刻让 IN 从 0 跳到 5 V，OUT 要慢慢爬升上去，大约 10 µs 时达到一半（2.5 V）。」 21 lines, 0 → 40 µs; the band
   is the corridor between a charge that is half done after 8.5 µs and one after 12 µs.
 - **零件栏** **R** 1k · 1.5k · 2.2k · 3.3k · 4.7k · 6.8k · 10k · 15k · 22k · 33k · 47k · 68k · 100k Ω (starts at 10k);
   **C** 100p · 150p · 220p · 330p · 470p · 680p · 1n · 1.5n · 2.2n · 3.3n · 4.7n · 6.8n · 10n · 15n · 22n · 33n · 47n ·
@@ -279,21 +279,21 @@ the board from spi-3 on, where OUT also carries the 2 pF of a probe (`CPROBE`, �
 
 | bubble | text | points at | goes on when |
 |---|---|---|---|
-| 1 | 这一层级，打印纸上往后走的是时间：从通电那一刻起，一行比一行晚。 | `truth` | `next` |
-| 2 | 放一个电阻，让电流慢慢流。 | `palette:R` | `placed:R` |
-| 3 | IN 接到它圈出的引脚。 | `pin:R1.1` | `wire:IN:IN.P-R1.1` |
-| 4 | 另一头接 OUT。现在 OUT 立刻跟着 IN 跳。 | `pin:R1.2` | `wire:R1.2-OUT:OUT.P` |
-| 5 | 新零件：电容。灌进电流，它的电压才慢慢升。 | `palette:C` | `placed:C` |
-| 6 | 一头接电阻和 OUT 相连的地方。 | `pin:C1.1` | `wire:R1.2-C1.1` |
-| 7 | 另一头接地 GND。 | `pin:C1.2` | `wire:C1.2-GND.P` |
-| 8 | 点一下电容，换几档容量，看铅笔线变陡还是变平。 | `comp:C1` | `value:C1` |
-| 9 | 按播放：时间慢慢走，看电流怎么灌进电容。 | `scan` | `scanned` |
-| 10 | 铅笔线全进了带子，就点「运行测试」。 | `run` | `ran` |
+| 1 | 从这一层级开始，打印纸上往后推进的是时间：从通电那一刻起，一行比一行晚。 | `truth` | `next` |
+| 2 | 先从零件栏放一个电阻到画布上，用来限制电流，让它慢慢流。 | `palette:R` | `placed:R` |
+| 3 | 把输入 IN 接到这个电阻圈出来的引脚上。 | `pin:R1.1` | `wire:IN:IN.P-R1.1` |
+| 4 | 把电阻的另一头接到输出 OUT 上。因为没有电容，现在 OUT 会立刻跟着 IN 跳变。 | `pin:R1.2` | `wire:R1.2-OUT:OUT.P` |
+| 5 | 这一关的新零件是电容：把电流慢慢灌进去以后，它两端的电压才会逐渐升起来。 | `palette:C` | `placed:C` |
+| 6 | 把电容的一头接到电阻和 OUT 相连的那个节点上。 | `pin:C1.1` | `wire:R1.2-C1.1` |
+| 7 | 再把电容的另一头接到地 GND 上。 | `pin:C1.2` | `wire:C1.2-GND.P` |
+| 8 | 点一下电容，换几档不同的容量试试，看看打印纸上的铅笔线是变陡还是变平。 | `comp:C1` | `value:C1` |
+| 9 | 按一下播放键，时间就会慢慢往前走，你可以看清电流是怎么灌进电容的。 | `scan` | `scanned` |
+| 10 | 等到铅笔线整条都落进绿色带子里了，就点「运行测试」。 | `run` | `ran` |
 
 After bubble 7 (10 kΩ, 10 nF) the line is far too flat; C alone reaches the band in five taps on −.
 
 ### 3.2 spi-2 滤掉嗡嗡声
-- **Goal** 「线圈 AC 每 10 µs 在正负 9 V 之间晃一个来回。从第 3 µs 起，OUT 要稳稳留在 7–8.5 V。」 41 lines, 0 → 40 µs; a
+- **Goal** 「线圈 AC 每 10 µs 在正负 9 V 之间来回一次。从第 3 µs 起，OUT 要稳稳留在 7–8.5 V 之间。」 41 lines, 0 → 40 µs; a
   radio of 1 kΩ on OUT.
 - **零件栏** **R** 100 · 150 · 220 · 330 · 470 · 680 · 1k · 1.5k · 2.2k · 3.3k · 4.7k · 6.8k · 10k Ω (starts at 1k); D;
   **C** 1n · 1.5n · 2.2n · 3.3n · 4.7n · 6.8n · 10n · 15n · 22n · 33n · 47n · 68n · 100n · 150n · 220n · 330n · 470n ·
@@ -313,7 +313,7 @@ After bubble 7 (10 kΩ, 10 nF) the line is far too flat; C alone reaches the ban
 | 用电阻代替二极管：正的负的都过来，平均是 0 | 通电后 40 µs 时 OUT 应在 7–8.5 V，实际 −1.97 V |
 
 ### 3.3 spi-3 停不下来的圈
-- **Goal** 「没有任何输入，OUT 要自己一直翻下去：一个来回 0.45–0.55 µs，高到 4.5 V 以上，低到 0.5 V 以下。」 41 lines, 0
+- **Goal** 「在没有任何输入的情况下，OUT 自己一直翻转：周期在 0.45–0.55 µs 之间，高过 4.5 V，低过 0.5 V。」 41 lines, 0
   → 2 µs, without a band; below them three measured lines: 周期, 高电平, 低电平.
 - **零件栏** INV. **Reference** `X1 OUT N1 INV` `X2 N1 N2 INV` `X3 N2 N3 INV` `X4 N3 N4 INV` `X5 N4 OUT INV` → 5 parts,
   6.09 mW, period 494.1 ns. **Par 5 / 6.5 mW.**
@@ -323,14 +323,14 @@ After bubble 7 (10 kΩ, 10 nF) the line is far too flat; C alone reaches the ban
 
 | wrong circuit | what the player reads |
 |---|---|
-| 一只反相器接回自己：停在 2.5 V 不动 | OUT 停在 2.5 V 不动：没有一直翻下去 |
-| 两只围成圈：记住一位，停住了 | OUT 停在 0 V 不动：没有一直翻下去 |
-| 四只围成圈：偶数只总能安定下来 | OUT 停在 0 V 不动：没有一直翻下去 |
+| 一只反相器接回自己：停在 2.5 V 不动 | 输出 OUT 一直停在 2.5 V 不动，没有持续翻转下去 |
+| 两只围成圈：记住一位，停住了 | 输出 OUT 一直停在 0 V 不动，没有持续翻转下去 |
+| 四只围成圈：偶数只总能安定下来 | 输出 OUT 一直停在 0 V 不动，没有持续翻转下去 |
 | 三只围成圈：翻是翻了，太快 | OUT 的周期应在 0.45–0.55 µs，实际 0.29 µs |
 | 七只围成圈：太慢 | OUT 的周期应在 0.45–0.55 µs，实际 0.69 µs |
 
 ### 3.4 spi-4 上电复位 → POR
-- **Goal** 「一通电，RST 先高于 4.5 V，至少撑满 60 µs；最晚 250 µs 低于 0.5 V，以后不再变。」 41 lines, 0 → 400 µs;
+- **Goal** 「刚通电时 RST 先高于 4.5 V，至少保持 60 µs；最晚在 250 µs 时低于 0.5 V，往后不再变化。」 41 lines, 0 → 400 µs;
   nothing is checked between 60 and 250 µs.
 - **零件栏** **R** 1k · 1.5k · 2.2k · 3.3k · 4.7k · 6.8k · 10k · 15k · 22k · 33k · 47k · 68k · 100k Ω (starts at 10k);
   **C** 100p · 150p · 220p · 330p · 470p · 680p · 1n · 1.5n · 2.2n · 3.3n · 4.7n · 6.8n · 10n · 15n · 22n · 33n · 47n ·
@@ -352,7 +352,7 @@ After bubble 7 (10 kΩ, 10 nF) the line is far too flat; C alone reaches the ban
 | 接了两只反相器：RST 从低变高 | 通电后 10 µs 时 RST 应高于 4.5 V，实际 0 V |
 
 ### 3.5 spi-5 自己的时钟 (boss) → CLKGEN
-- **Goal** 「造一个时钟：CLK 自己翻，一拍 12 µs（11–13 µs），高到 4.5 V 以上，低到 0.5 V 以下。」 41 lines, 0 → 50 µs,
+- **Goal** 「搭出一个时钟电路：CLK 自己往复翻转，周期 12 µs（11–13 µs），高过 4.5 V，低过 0.5 V。」 41 lines, 0 → 50 µs,
   without a band; the same three measured lines.
 - **零件栏** INV; **R** 10k · 15k · 22k · 33k · 47k · 68k · 100k · 150k · 220k · 330k · 470k · 680k · 1meg Ω (starts at
   10k); **C** 22p · 33p · 47p · 68p · 100p · 150p · 220p · 330p · 470p · 680p · 1n · 1.5n · 2.2n · 3.3n · 4.7n · 6.8n ·
@@ -369,9 +369,9 @@ After bubble 7 (10 kΩ, 10 nF) the line is far too flat; C alone reaches the ban
 
 | wrong circuit | what the player reads |
 |---|---|
-| 只用一只反相器，电阻接回输入：停在 2.5 V | CLK 停在 2.5 V 不动：没有一直翻下去 |
-| 电阻和电容换了位置：锁住不动 | CLK 停在 0 V 不动：没有一直翻下去 |
-| 电容另一头接了 GND：没人推那一把，停在 2.5 V | CLK 停在 2.5 V 不动：没有一直翻下去 |
+| 只用一只反相器，电阻接回输入：停在 2.5 V | 输出 CLK 一直停在 2.5 V 不动，没有持续翻转下去 |
+| 电阻和电容换了位置：锁住不动 | 输出 CLK 一直停在 0 V 不动，没有持续翻转下去 |
+| 电容另一头接了 GND：没人推那一把，停在 2.5 V | 输出 CLK 一直停在 2.5 V 不动，没有持续翻转下去 |
 | R × C 小了一档：太快 | CLK 的周期应在 11–13 µs，实际 8.49 µs |
 | R × C 大了一档：太慢 | CLK 的周期应在 11–13 µs，实际 16.55 µs |
 
@@ -476,14 +476,14 @@ After bubble 7 (10 kΩ, 10 nF) the line is far too flat; C alone reaches the ban
 
 | part | 名字 | card | value | model | 描述 (零件栏, part card) |
 |---|---|---|---|---|---|
-| R | 电阻 | `R1 a b 4.7k` | Ω | – | 电流 = 两端的电压 ÷ 阻值。阻值越大，电流越小，费的电也越少。 |
-| C | 电容 | `C1 a b 68n` | F | – | 存电的小桶：灌进电流，两端的电压慢慢升；放出电流，慢慢降。容量越大越慢。不动的电压过不去。 |
-| D | 二极管 | `D1 A K D` | – | `.MODEL D D(IS=1e-14)` | 单行道：A 比 K 高出约 0.7 V 才导通，反过来就堵死。 |
-| DZ | 稳压管 | `D1 A K DZ` | – | `.MODEL DZ D(IS=1e-14 BV=5.1 IBV=5m)` | 正着用和普通二极管一样。反着用，K 比 A 高出 5.1 V 才导通，把多出来的电压压住。 |
-| NPN | 三极管 | `Q1 C B E NPN` | – | `.MODEL NPN NPN(IS=1e-14 BF=100 BR=1)` | 基极 B 进一份电流，集电极 C 就放过一百份，都从发射极 E 流出去。导通时 B 比 E 高约 0.7 V。 |
-| NMOS | N 型晶体管 | `M1 D G S 0 NMOS W=10u L=10u` | channel width | `.MODEL NMOS NMOS(VTO=0.7 KP=50u LAMBDA=0.02)` | 栅极 G 比源极 S 高出 0.7 V 才开始导通。高得越多、沟道越宽，拉得越狠。 |
-| PMOS | P 型晶体管 | `M1 D G S vdd PMOS W=25u L=10u` | channel width | `.MODEL PMOS PMOS(VTO=-0.7 KP=20u LAMBDA=0.02)` | 反过来：栅极 G 比源极 S 低 0.7 V 以上才导通。同样宽度，力气只有 NMOS 的五分之二。 |
-| INV | 反相器 | `X1 A Y INV` | – | `.SUBCKT INV`: P 100 µm, N 40 µm, 4 pF at A, 16 pF at Y | 「翻转点」那一关造出来的：输入过了 2.5 V，输出就翻过去。每经过一只，大约耽误 50 ns。 |
+| R | 电阻 | `R1 a b 4.7k` | Ω | – | 电流 = 两端的电压 ÷ 阻值。阻值越大，电流越小，耗费的电也越少。 |
+| C | 电容 | `C1 a b 68n` | F | – | 存电的小桶：灌进电流时两端电压慢慢上升，放出电流时慢慢下降，容量越大变化越慢。不动的直流电压过不去。 |
+| D | 二极管 | `D1 A K D` | – | `.MODEL D D(IS=1e-14)` | 单行道：A 端比 K 端高出约 0.7 V 才导通，反过来就会堵死。 |
+| DZ | 稳压管 | `D1 A K DZ` | – | `.MODEL DZ D(IS=1e-14 BV=5.1 IBV=5m)` | 正向接法和普通二极管一样。反向接时，K 端比 A 端高出 5.1 V 才导通，把多出来的电压压住。 |
+| NPN | 三极管 | `Q1 C B E NPN` | – | `.MODEL NPN NPN(IS=1e-14 BF=100 BR=1)` | 基极 B 进一份小电流，集电极 C 就放过一百份大电流，一起从发射极 E 流出去。导通时 B 比 E 高约 0.7 V。 |
+| NMOS | N 型晶体管 | `M1 D G S 0 NMOS W=10u L=10u` | channel width | `.MODEL NMOS NMOS(VTO=0.7 KP=50u LAMBDA=0.02)` | 栅极 G 比源极 S 高出 0.7 V 才开始导通。电压高得越多、沟道越宽，下拉得就越狠。 |
+| PMOS | P 型晶体管 | `M1 D G S vdd PMOS W=25u L=10u` | channel width | `.MODEL PMOS PMOS(VTO=-0.7 KP=20u LAMBDA=0.02)` | 和 NMOS 相反：栅极 G 比源极 S 低 0.7 V 以上才导通。在同样宽度下，驱动力只有 NMOS 的五分之二。 |
+| INV | 反相器 | `X1 A Y INV` | – | `.SUBCKT INV`: P 100 µm, N 40 µm, 4 pF at A, 16 pF at Y | 「翻转点」那一关造出的反相器：输入过了 2.5 V 输出就会翻转。每经过一只大约耽误 50 ns。 |
 
 - Channel length 10 µm for every MOS; bulk to 0 or vdd, not on the board; bulk junctions as SPICE's (they conduct only
   when a net leaves the rails). Temperature 27 °C. R, NMOS and PMOS exist already: in this mode they get the name and
@@ -508,14 +508,14 @@ After bubble 7 (10 kΩ, 10 nF) the line is far too flat; C alone reaches the ban
 
 | case | message |
 |---|---|
-| a supply on GND; two supplies on one net | 「BAT 直接接到了 GND：短路」; 「GRID 和 BAT 直接接在一起：两个电源顶着，短路」 |
-| more than 10 A | 「D1 里的电流超过 10 A，等于短路：这条路上没有电阻挡着」 |
+| a supply on GND; two supplies on one net | 「BAT 直接接到了 GND：短路」; 「GRID 和 BAT 直接连在了一起，两个电源互相顶着，发生短路了」 |
+| more than 10 A | 「D1 里的电流超过了 10 A，相当于短路，因为这条路上没有电阻限制电流」 |
 | nothing feeds the output | 「OUT 悬空：没有一条能走电流的路通到它」 |
 | a line outside the band | 「BAT = 9 V 时 OUT 应在 2.85–3.15 V，实际 6 V」; 「通电后 60 µs 时 RST 应高于 4.5 V，实际 2.74 V」 |
 | a measured line | 「CLK 的周期应在 11–13 µs，实际 8.49 µs」 |
-| it should run on and rests; it is far too slow | 「CLK 停在 2.5 V 不动：没有一直翻下去」; 「CLK 在 50 µs 里没翻满两个来回：太慢了，或者正在停下来」 |
-| it turns far too fast | 「电路翻得太快，打印纸画不下：检查没有电容拖住的圈」 |
-| Newton gives up (2 of 2500 absurd random circuits) | 「算不出稳定的电压：这个电路自己跟自己打架，检查绕回来的线」 |
+| it should run on and rests; it is far too slow | 「输出 CLK 一直停在 2.5 V 不动，没有持续翻转下去」; 「CLK 在 50 µs 里没翻满两个来回：太慢了，或者正在停下来」 |
+| it turns far too fast | 「电路翻转得太快，打印纸画不下，请检查有没有哪条回路缺了电容」 |
+| Newton gives up (2 of 2500 absurd random circuits) | 「算不出稳定的电压：回路里的信号互相冲突，请检查绕回来的导线」 |
 
 All strings stand in `tools/design-v16/strings.js` under their i18n keys (`sim.analog.*`, `run.analog.*`, `net.*`).
 
@@ -604,7 +604,7 @@ numbers. Tab 网表 as today.
 - **Scan line**: amber, at the row the board shows; press and drag on the sheet moves it (same as the scan bar).
 - **Measured lines** (spi-3, spi-5) under the strip: 「周期 0.49 µs 0.45–0.55 µs」; they print only at a run.
 - Under the sheet, where 40 px are free (all of tier 6, spi-1, always on the phone): the legend
-  「绿带是目标，铅笔线是现在的电路，* 是打印结果」 and the tip 「按住纸上下拖…」.
+  「绿带是目标范围，铅笔线是现在的电路，* 是打印出来的采样结果」 and the tip 「按住纸上下拖…」.
 - It is not a costume: given the same deck, ngspice prints the same sheet (can-6, six of its 21 lines; `+` is OUT,
   `*` IN):
 ```
@@ -625,7 +625,7 @@ numbers. Tab 网表 as today.
   step of the list. Buttons are exact, the slider is fast; both change the part at once, the netlist and the pencil line
   follow while the finger is still down.
 - The slider is a range input: ← → and Home/End work, `aria-valuetext` says 「4.7 kΩ，第 11 档，共 13 档」.
-- A part without a value (diode, NPN, INV) shows its numbers only; nothing selected: 「点一下带数值的零件，在这里换档」.
+- A part without a value (diode, NPN, INV) shows its numbers only; nothing selected: 「点一下带数值的零件，就可以在这里换档」.
   The strip never disappears, so the board does not jump.
 - Rejected: a popover at the part (covers the wires one is looking at, and half the phone's board); typing (players use
   mouse or finger; whoever wants to type has the netlist); a wheel or free values (hunting).
@@ -715,17 +715,17 @@ ones a player sees most:
 
 - `ui.paper.title` 打印纸
 - `ui.paper.rows` {n} 行
-- `ui.paper.legend` 绿带是目标，铅笔线是现在的电路，* 是打印结果
-- `ui.paper.tip` 按住纸上下拖：板子就停在那一行，每一处的电压都看得见
+- `ui.paper.legend` 绿带是目标范围，铅笔线是现在的电路，* 是打印出来的采样结果
+- `ui.paper.tip` 按住打印纸上下拖动，板子就会停在那一行，每一处的电压都看得见
 - `ui.paper.aria` 打印纸：{n} 行里有 {k} 行在带子里
-- `ui.paper.cut` 后面翻得太快，没有印
+- `ui.paper.cut` 后面翻转得太快，没有印出来
 - `ui.scan.aria` 扫描条：{name}
 - `ui.scan.at` {name} = {v}
 - `ui.scan.tip` 拖动它：看板上每一处的电压怎么变
 - `ui.scan.play` 播放
 - `ui.scan.pause` 暂停
 - `ui.scan.power` 总功率 {p}
-- `ui.value.empty` 点一下带数值的零件，在这里换档
+- `ui.value.empty` 点一下带数值的零件，就可以在这里换档
 - `ui.value.down` 小一档
 - `ui.value.up` 大一档
 - `ui.value.aria` {id} 的数值
@@ -739,8 +739,8 @@ ones a player sees most:
 - `editor.floating` 悬空
 - `ui.net.analog` 电路级
 - `ui.net.copyAll` 复制整份网表
-- `ui.net.copied` 已复制。存成 .cir 文件，真正的 SPICE 也能跑。
-- `ui.net.copyFailed` 没能复制。请选中网表里的文字，再手动复制。
+- `ui.net.copied` 已经复制好了。存成 .cir 文件，真正的 SPICE 也能运行。
+- `ui.net.copyFailed` 没能复制成功，请选中网表里的文字，再手动复制。
 - `ui.listing.title` 作业结束
 - `ui.listing.line` {title} {power}
 - `ui.listing.skip` 点一下跳过
@@ -758,17 +758,17 @@ The 说明 gets a short section 「电压关」 and three lines in its SPICE tab
 - `manual.stars.3` ★★★ 晶体管关：漏电的测试行也不比标准答案多（电阻一头接 1、一头接 0
   就算漏电）；电压关：平均功率也不比标准答案大；门电路和其他层级的关：延迟也不比标准答案长
 - `manual.spice.analog` 电压关
-- `manual.spice.analog.1` 数值后面的字母是倍数：k 是一千，meg 是一百万，m 是千分之一，u、n、p 再依次小一千倍。
+- `manual.spice.analog.1` 数值后面的字母代表倍数：k 是一千，meg 是一百万，m 是千分之一，u、n、p 再依次各小一千倍。
 - `manual.spice.analog.2` 开头和结尾也是真的 SPICE：.DC 是一条曲线，.TRAN 是一段时间，.MODEL 是零件的脾气。
 - `manual.spice.c.cap` 电容：两端节点 + 容量
-- `manual.spice.c.diode` 二极管：正极 负极 型号
+- `manual.spice.c.diode` 二极管写法：正极 负极 型号。
 - `manual.spice.c.bjt` 三极管：C B E 型号
 
 ### 5.10 The milestone: tier 7 is called SPICE because it is one
 1. **The deck is real.** 「复制整份网表」 on the netlist panel (v1.7): title, supplies, models, parts, analysis, `.END`.
    Saved as a `.cir` file it runs in a real SPICE without one change, prints the same sheet and measures the same period
    (ngspice: `period = 1.172916e-05` for spi-5, the game: 11.72 µs). Toast:
-   「已复制。存成 .cir 文件，真正的 SPICE 也能跑。」 (A page opened from a file has no clipboard API in some browsers:
+   「已经复制好了。存成 .cir 文件，真正的 SPICE 也能运行。」 (A page opened from a file has no clipboard API in some browsers:
    fall back to a selected text area and `execCommand('copy')`.)
 2. **The last page.** After spi-5's result card a listing in the printer's face rolls over the screen for two seconds
    (tap skips it): one line per solved level of both tiers with its power, then `JOB CONCLUDED` and `TOTAL JOB TIME`,
@@ -974,17 +974,17 @@ CPU throttling (4×, 6×) on a shared server; how the levels *feel* needs the ow
 
 | level | title | goal (characters) |
 |---|---|---|
-| can-1 | 分压器 | 电池 BAT 从 0 升到 9 V，OUT 始终是它的三分之一：9 V 时正好 3 V。 (44) |
-| can-2 | 带上负载 | OUT 接着一排灯。灯一盏盏点亮，电流从 0 涨到 1.2 mA，OUT 要一直留在 2.6–3.4 V。 (53) |
-| can-3 | 谁高听谁的 | 电网 GRID 从 0 升回 9 V，电池 BAT 一直是 6 V。谁高就由谁供电，OUT 只比它低约 0.7 V。 (58) |
-| can-4 | 稳压管 | 电池 BAT 新的时候 9 V，用旧了只剩 6 V。调谐板接在 OUT 上，不管电池新旧，都要留在 4.95–5.25 V。 (62) |
-| can-5 | 小电流管大电流 | 收音机放大了音量，放大板的电流从 5 mA 涨到 50 mA。电池是 9 V，OUT 要始终留在 4.2–4.7 V。 (59) |
-| can-6 | 翻转点 | 造一只在正中间翻的反相器：IN 到 2.25 V 为止，OUT 都高于 4 V；从 2.75 V 起，OUT 都低于 1 V。 (63) |
-| spi-1 | 充电要时间 | 0 时刻 IN 从 0 跳到 5 V。OUT 要慢慢爬上去，大约 10 µs 时过一半（2.5 V）。 (51) |
-| spi-2 | 滤掉嗡嗡声 | 线圈 AC 每 10 µs 在正负 9 V 之间晃一个来回。从第 3 µs 起，OUT 要稳稳留在 7–8.5 V。 (58) |
-| spi-3 | 停不下来的圈 | 没有任何输入，OUT 要自己一直翻下去：一个来回 0.45–0.55 µs，高到 4.5 V 以上，低到 0.5 V 以下。 (62) |
-| spi-4 | 上电复位 | 一通电，RST 先高于 4.5 V，至少撑满 60 µs；最晚 250 µs 低于 0.5 V，以后不再变。 (54) |
-| spi-5 | 自己的时钟 | 造一个时钟：CLK 自己翻，一拍 12 µs（11–13 µs），高到 4.5 V 以上，低到 0.5 V 以下。 (57) |
+| can-1 | 分压器 | 电池 BAT 从 0 升到 9 V 时，OUT 始终保持在它的三分之一，这样不接灯时，9 V 就能分出 3 V。 (44) |
+| can-2 | 带上负载 | OUT 后面接着一排灯。灯一盏盏点亮、电流从 0 涨到 1.2 mA 时，OUT 要一直保持在 2.6–3.4 V 之间。 (53) |
+| can-3 | 谁高听谁的 | 电网 GRID 从 0 升回 9 V，电池 BAT 保持在 6 V。谁电压高就由谁供电，OUT 只比它低约 0.7 V。 (58) |
+| can-4 | 稳压管 | 电池 BAT 新时 9 V、旧时 6 V。调谐板接在 OUT 上，不管电池新旧，OUT 都要留在 4.95–5.25 V 之间。 (62) |
+| can-5 | 小电流管大电流 | 收音机调大音量后，放大板的电流从 5 mA 涨到 50 mA。电池是 9 V，OUT 要一直保持在 4.2–4.7 V 之间。 (59) |
+| can-6 | 翻转点 | 做出一只翻转点居中的反相器：IN 不超过 2.25 V 时 OUT 高于 4 V；从 2.75 V 起 OUT 低于 1 V。 (63) |
+| spi-1 | 充电要时间 | 在 0 时刻让 IN 从 0 跳到 5 V，OUT 要慢慢爬升上去，大约 10 µs 时达到一半（2.5 V）。 (51) |
+| spi-2 | 滤掉嗡嗡声 | 线圈 AC 每 10 µs 在正负 9 V 之间来回一次。从第 3 µs 起，OUT 要稳稳留在 7–8.5 V 之间。 (58) |
+| spi-3 | 停不下来的圈 | 在没有任何输入的情况下，OUT 自己一直翻转：周期在 0.45–0.55 µs 之间，高过 4.5 V，低过 0.5 V。 (62) |
+| spi-4 | 上电复位 | 刚通电时 RST 先高于 4.5 V，至少保持 60 µs；最晚在 250 µs 时低于 0.5 V，往后不再变化。 (54) |
+| spi-5 | 自己的时钟 | 搭出一个时钟电路：CLK 自己往复翻转，周期 12 µs（11–13 µs），高过 4.5 V，低过 0.5 V。 (57) |
 
 No goal uses a screen position or a half-width `?` or `:`. Pin names: BAT, GRID, IN, AC, OUT, RST, CLK.
 
@@ -1000,17 +1000,17 @@ First three clues and the step that remains for the player. The last column is f
 
 | level | 1 | 2 | 3 | the step hint 3 leaves |
 |---|---|---|---|---|
-| can-1 | 两个电阻从 BAT 串到 GND，流过它们的是同一股电流。电阻大的那个，两端的电压也大：电压按电阻分家。 | OUT 接在两个电阻相连的地方，量到的是接 GND 那个电阻两端的电压。点一下电阻，换一档数值，看铅笔线怎么动。 | OUT 只拿三分之一，剩下的电压都归接 BAT 的那个电阻。它该是另一个的几倍？比例对了，再看功率：电阻越大，电流越小。 | the resistor to BAT is twice the one to GND (and both large: ★★★) |
-| can-2 | 灯要从 OUT 拿电流，这股电流也得流过接 BAT 的那个电阻。它两端的电压一变大，OUT 就往下掉。 | 电阻越小，灯的电流造成的下掉越少。比例照「分压器」那一关，两个电阻一起往小调，铅笔线就慢慢变平。 | 电阻越小，从电池白白流到 GND 的电流也越大。线不用完全放平：从最小的电阻往回调，调到哪一档还留在带子里？ | the largest pair that still holds the band: 680 Ω and 330 Ω (470 and 220 also earn ★★★) |
-| can-3 | 二极管是单行道：A 比 K 高出约 0.7 V，电流才过得去；反过来就堵死。两个电源直接接在一起，会互相顶着短路。 | 先让 GRID 经过一只二极管通到 OUT：电网高的时候已经对了。电网掉到 0，这只二极管就堵住，OUT 也不会倒流回电网。 | 电网停了，OUT 跟着掉到 0，得由电池接班。可电池直接接上 OUT，电网再高，OUT 也被按在 6 V。电池和 OUT 之间缺什么？ | the battery needs its own diode to OUT |
-| can-4 | 稳压管反着用才稳压：K 接电压高的一头，A 接 GND。电压一超过 5.1 V，它就放电流过去，把多出来的压住。 | 稳压管不能直接跨在电池上，前面要有个电阻：电池多出来的电压都落在电阻两端。OUT 接在电阻和稳压管相连的地方。 | 最难的是电池只剩 6 V 时：电阻两端只有 0.9 V 可用，调谐板照样要吃 5 mA。电阻最大能是多少？再大，稳压管就没电可压了。 | R ≤ 0.9 V ÷ 5 mA: the largest step below 176 Ω is 150 Ω |
-| can-5 | 放大板要 50 mA，靠电阻硬喂太费电。三极管能放大电流：基极 B 进一份，集电极 C 就放过一百份，都从发射极 E 流出去。 | 先用电阻和稳压管定出 5.1 V 的一个点。这个点只出得起一点点电流，千万别拿它直接喂放大板。大电流走另一条路：C 接电池，E 接 OUT。 | 三极管导通时，E 总比 B 低 0.7 V 左右。OUT 要在 4.2–4.7 V，B 该待在几伏？接好以后把电阻往大调：基极只要那一小份。 | the base goes to the 5.1 V point between resistor and zener (then a large resistor) |
-| can-6 | IN 往上升，NMOS 越拉越狠，PMOS 越来越松。两边力气一样大的那一刻，OUT 就翻过去。一样宽的两只管子，翻得太早。 | 管子越宽，力气越大。同样宽度，PMOS 的力气只有 NMOS 的五分之二：它天生吃亏，得靠宽度补回来。 | 要让两只管子在 2.5 V 势均力敌，PMOS 该是 NMOS 的几倍宽？比例对的搭配有好几对；翻转的一瞬间两只都通，管子越窄，漏掉的电越少。 | the PMOS 2.5 times as wide as the NMOS (and both narrow: ★★★) |
-| spi-1 | 电容像一只水桶：灌进电流，电压才慢慢升上来。电阻像水管，越大流得越慢。 | IN 经过电阻通到 OUT，电容从 OUT 接到 GND。充到一半大约要 0.7 × R × C 这么久，电阻和电容谁大一倍，时间就长一倍。 | 10 kΩ 配 1 nF，0.7 × R × C 是 7 µs，还不够 10 µs。R × C 该是多少？凑得出来的搭配有好几对，电容越小，充一次电越省。 | R × C ≈ 15 µs (10 µs ÷ 0.7), made with a small C |
-| spi-2 | 线圈一会儿正，一会儿负。先用一只二极管，只放正的那一半过来。可是两个波峰之间没人供电，OUT 又掉到 0。 | 波峰过去以后，得有人接着给备份板供电：电容在波峰存下电，低谷时放出来。它要接在二极管后面，跨在 OUT 和 GND 之间。 | 电容掉的电压 = 电流 × 时间 ÷ C。备份板吃 8 mA 左右，两个波峰隔 10 µs，OUT 最多只能掉 1.2 V：C 至少要多大？太大也费电。 | C ≥ 8 mA × 10 µs ÷ 1.2 V = 67 nF: 68 nF |
-| spi-3 | 「记住一位」那一关，两只门围成圈会咬住自己的尾巴，停在 0 或 1。想让它停不下来，就得让信号绕一圈回来时，总和原来相反。 | 反相器取一次反。圈里有偶数只，绕一圈又变回原样，安定了；有奇数只，绕一圈正好相反，永远安定不了。 | 每只反相器大约耽误 50 ns。OUT 从高到低，信号要绕一圈；再从低到高，又要绕一圈。一个来回要 0.5 µs，圈里该有几只？ | five inverters: one trip round takes 250 ns, one period two trips |
-| spi-4 | 刚通电时电容是空的，两端 0 V，过一会儿才充满。「充电要时间」那一关的这段时间差，正好拿来计时。 | 电容的电压是慢慢爬的，RST 却要干脆。让它去推一只反相器：输入爬过 2.5 V 时，输出一下子翻到底。 | 通电时 RST 要高，反相器的输入就得先低后高：R 和 C 谁接 VDD，谁接 GND？再按 0.7 × R × C 算，让它在 60 和 250 µs 正中间翻最稳。 | R to VDD and C to GND (so the inverter's input starts low) |
-| spi-5 | 「停不下来的圈」加上电阻和接地的电容，要么太快，要么停住。电容刚过 2.5 V，圈一翻又把它放掉。试试把两只反相器排成一串：第二只的输出就是 CLK，总和第一只的输入同相。 | 电容从 CLK 接回第一只反相器的输入：CLK 一翻，就把输入狠狠推过去一把，于是翻得干脆，不会停在半路。 | 推过去以后，得有一个电阻把输入慢慢拉回来，等着翻下一次。它的另一头接哪里，才总是往反方向拉？一拍大约是 2.5 × R × C。 | the resistor's other end goes to the first inverter's output (CLK is in phase with the input, that one is not) |
+| can-1 | 两只电阻从 BAT 串联到 GND，流过它们的电流是一样的。阻值更大的那一只，两端的电压也更大，也就是说电压会按阻值大小分家。 | OUT 接在两只电阻相连的地方，量到的是接 GND 那只电阻两端的电压。你可以点一下电阻换个阻值，观察铅笔线怎么移动。 | OUT 只要三分之一，剩下的电压都归接 BAT 的那只电阻。那它应该是另一只的几倍呢？比例调对了再看功耗：电阻越大，白白流过的电流就越小。 | the resistor to BAT is twice the one to GND (and both large: ★★★) |
+| can-2 | 灯要从 OUT 取走电流，这股电流也得先流过接 BAT 的那只电阻。流过的电流变大了，那只电阻两端分走的电压也跟着变大，OUT 就会往下掉。 | 两只电阻的阻值越小，灯电流造成的压降就越少。保持和「分压器」相同的比例，把两只电阻一起往小调，打印纸上的铅笔线就会慢慢变平。 | 不过电阻越小，从电池直接白白流向 GND 的电流也就越大。铅笔线不用完全放平，试着从最小的阻值往回调，调到哪一档还稳稳留在绿色带子里呢？ | the largest pair that still holds the band: 680 Ω and 330 Ω (470 and 220 also earn ★★★) |
+| can-3 | 二极管就像一条单行道：A 端比 K 端高出约 0.7 V 时电流才过得去，反过来就会堵死。如果把两个电源直接连到一起，它们会互相顶着造成短路。 | 先让 GRID 经过一只二极管连到 OUT，这样电网电压高的时候就对了。等电网掉到 0 时，这只二极管会自动堵住，OUT 的电也不会倒流回电网里。 | 电网停电时 OUT 跟着掉到 0，这时该由电池接班了。可要是把电池直接接在 OUT 上，就算电网再高，OUT 也会被电池按死在 6 V。电池和 OUT 之间缺了什么？ | the battery needs its own diode to OUT |
+| can-4 | 稳压管要反过来接才能稳压：K 端接电压高的一头，A 端接地 GND。只要电压超过 5.1 V，它就会放一部分电流流过去，把多出来的电压牢牢压住。 | 不能把稳压管直接跨接在电池两端，前面必须串一只电阻，让电池多出来的电压都落在电阻上。输出 OUT 就接在电阻和稳压管相连的那个节点上。 | 最吃紧的情况是电池只剩 6 V 的时候：这时电阻两端只有 0.9 V 可用，而调谐板照样要吃掉 5 mA 电流。算算这只电阻最大能取多少？再大的话稳压管就没电可压了。 | R ≤ 0.9 V ÷ 5 mA: the largest step below 176 Ω is 150 Ω |
+| can-5 | 放大板要吃 50 mA，全靠一只电阻硬喂太费电。三极管可以放大电流：从基极 B 进去一份小电流，集电极 C 就能放过一百份大电流，然后一起从发射极 E 流出去。 | 先用一只电阻和稳压管稳出一个 5.1 V 的参考点，但它只能出很少的电流，千万别直接接给放大板。大电流要走另一条路：集电极 C 接电池，发射极 E 接 OUT。 | 三极管导通时，发射极 E 的电压总比基极 B 低 0.7 V 左右。既然 OUT 要在 4.2–4.7 V，那基极 B 该待在几伏？接好后可以把电阻往大调，基极只需要那一小份电流。 | the base goes to the 5.1 V point between resistor and zener (then a large resistor) |
+| can-6 | IN 往上升的时候，NMOS 拉低的力气越来越大，PMOS 拉高的力气越来越小，两边势均力敌的那一刻输出 OUT 就翻转了。如果两只管子一样宽，翻转点就会偏早。 | 晶体管越宽，电流力气就越大。在同样的宽度下，PMOS 的力气只有 NMOS 的五分之二：它天生吃点亏，需要靠做得更宽来补回来。 | 想让两只管子在 2.5 V 势均力敌，PMOS 该做到 NMOS 的几倍宽呢？比例对的组合有好几对；翻转瞬间两只管子会同时导通，管子越窄漏掉的电就越少。 | the PMOS 2.5 times as wide as the NMOS (and both narrow: ★★★) |
+| spi-1 | 可以把电容想象成一只水桶：电流灌进去，电压才会慢慢升上来。电阻则像水管，阻值越大，流得就越慢。 | 让 IN 经过电阻通到 OUT，电容从 OUT 接到 GND。充到一半电压大约需要 0.7 × R × C 这么久，电阻和电容里随便哪一个大一倍，时间就长一倍。 | 10 kΩ 配 1 nF 时，0.7 × R × C 是 7 µs，还不到 10 µs。算算 R × C 该是多少？能凑出来的搭配有好几对，电容越小，充一次电越省。 | R × C ≈ 15 µs (10 µs ÷ 0.7), made with a small C |
+| spi-2 | 线圈电压一会儿正、一会儿负。先用一只二极管，只放正的那一半过来。不过两个波峰之间没人供电，OUT 又会掉回 0。 | 波峰过去以后，得有人接着给备份板供电：电容在波峰时把电存下来，到低谷时再放出来。它应该接在二极管后面，跨接在 OUT 和 GND 之间。 | 电容掉下去的电压等于 电流 × 时间 ÷ C。备份板大概要吃 8 mA，两个波峰间隔 10 µs，OUT 最多只能掉 1.2 V，那么 C 至少要多大？太大了也会更费电。 | C ≥ 8 mA × 10 µs ÷ 1.2 V = 67 nF: 68 nF |
+| spi-3 | 在「记住一位」那一关里，两只门围成圈会咬住自己的尾巴，稳定停在 0 或 1。想让回路停不下来，就得让信号绕一圈回来时，总是和原来相反。 | 一只反相器会取一次反。如果圈里有偶数只，绕一圈又变回原样，电路就安定了；如果有奇数只，绕一圈正好相反，电路就永远安定不下来。 | 每一只反相器大约耽误 50 ns。OUT 从高变低信号要绕一圈，从低变高又要绕一圈。整个来回周期要 0.5 µs，圈里应该放几只？ | five inverters: one trip round takes 250 ns, one period two trips |
+| spi-4 | 刚通电的时候电容是空的，两端电压为 0 V，得过一会儿才能充满。「充电要时间」那一关里的这段充电时间差，正好可以拿来计时。 | 电容上的电压是慢慢爬升的，可是 RST 需要切换得干脆利落。让电容去推一只反相器：输入爬过 2.5 V 的时候，输出就会一下子翻到底。 | 既然通电时 RST 要高，反相器的输入就得先低后高，想想 R 和 C 谁接 VDD、谁接 GND？再按 0.7 × R × C 算一下，让翻转落在 60 和 250 µs 正中间最稳妥。 | R to VDD and C to GND (so the inverter's input starts low) |
+| spi-5 | 「停不下来的圈」太快了。只用电阻和接地的电容来拖慢它，电容刚过 2.5 V，圈一翻又把它放掉了。试试把两只反相器排成一串，第二只的输出 CLK 和第一只的输入同相。 | 把一只电容从 CLK 接回第一只反相器的输入。这样 CLK 每次翻转，都会顺带把输入狠狠推过去一把，让翻转变得干脆，不会卡在半路。 | 输进来的电平被推过去以后，还得有一只电阻把它慢慢拉回来，等着下一次翻转。电阻另一头该接哪里，才能总是往反方向拉？一拍大约是 2.5 × R × C。 | the resistor's other end goes to the first inverter's output (CLK is in phase with the input, that one is not) |
 
 `levels-v16.js` records the phrasing that would give the step away. See `tests/steps/can.js`
 and `tests/steps/spi.js` for the checks against the shipped puzzles.
@@ -1019,57 +1019,57 @@ and `tests/steps/spi.js` for the checks against the shipped puzzles.
 
 #### can-1 分压器
 
-4. BAT 和 OUT 之间接 20 kΩ，OUT 和地之间接 10 kΩ。总共 30 kΩ，10 kΩ 那只分到三分之一的电压。电池到 9 V，灯上正好是 3 V。
+4. 在 BAT 和 OUT 之间接一只 20 kΩ 电阻，在 OUT 和地之间接一只 10 kΩ 电阻。总阻值是 30 kΩ，10 kΩ 那只正好分到三分之一电压，电池到 9 V 时灯上刚好是 3 V。
 
 #### can-2 带上负载
 
-4. BAT 和 OUT 之间接 680 Ω，OUT 和地之间接 330 Ω。把负载推到 1.2 mA，电压仍在要求的范围里。
+4. 在 BAT 和 OUT 之间接 680 Ω 的电阻，在 OUT 和地之间接 330 Ω 的电阻。这样把负载推到 1.2 mA 时，输出电压依然稳稳落在要求的范围里。
 
 #### can-3 谁高听谁的
 
-4. 两只二极管的 A 分别接 GRID 和 BAT，两个 K 都接到 OUT。哪边电压高，哪边就供电，另一只会挡住回流。
+4. 放两只二极管，把它们的 A 端分别接到 GRID 和 BAT 上，再把两个 K 端都接到 OUT 上。这样哪一路电压高，哪一路就负责供电，另一只二极管会自动挡住电流回流。
 
 #### can-4 稳压管
 
-4. BAT 先经过 150 Ω 的电阻接到 OUT。稳压管反着接，K 接 OUT，A 接地。把电池从 9 V 调到 6 V，看看输出还能不能稳在 5 V 左右。
+4. 让 BAT 先经过一只 150 Ω 电阻接到 OUT，再把稳压管反着接，K 端接 OUT，A 端接地。接好后把电池从 9 V 调到 6 V，看看输出是不是还能稳在 5 V 左右。
 
 #### can-5 小电流管大电流
 
-4. 先只看稳压管。带横杠的 K 脚接基极所在的点，A 脚接地。接反了，基极连 1 V 都到不了。
-5. 把负载调到 50 mA 再挑电阻。基极大约要 0.5 mA，电阻还得给稳压管留一点。试着算算 3.9 V 除以 4.7 kΩ。
-6. BAT 经 4.7 kΩ 电阻接基极和稳压管的 K，稳压管的 A 接地。NPN 的集电极接 BAT，发射极接 OUT。
+4. 先只检查稳压管有没有接反：带横杠标记的 K 脚要接基极所在的节点，A 脚接地 GND。要是接反了，基极电压连 1 V 都到不了。
+5. 把负载电流调到 50 mA 再挑选阻值。这时基极大约需要 0.5 mA，电阻还得给稳压管留出一点电流。不妨算一算 3.9 V 除以 4.7 kΩ 是多少？
+6. 让 BAT 经过一只 4.7 kΩ 电阻接到基极和稳压管的 K 端，稳压管的 A 端接地。再把 NPN 三极管的集电极 C 接到 BAT，发射极 E 接到 OUT，就能稳稳输出大电流。
 
 #### can-6 翻转点
 
-4. 把两只管子的栅极都接 IN，漏极都接 OUT。输入调到 2.5 V。如果 OUT 已经很低，拉高的那一边还不够强。
-5. 先选一只 10 µm 宽的 NMOS。PMOS 得选多宽，打个四折以后才抵得上这 10 µm？
-6. PMOS 接 VDD，宽 25 µm。NMOS 接地，宽 10 µm。两个漏极连到 OUT，两只栅极共用 IN。
+4. 把两只管子的栅极都接到 IN，两个漏极都接到 OUT。然后把输入调到 2.5 V 看看，如果这时候 OUT 已经很低了，就说明负责拉高的那一边力气还不够。
+5. 不妨先选一只 10 µm 宽的 NMOS。那么 PMOS 需要选多宽，打个四折之后力气才刚好抵得上这 10 µm 呢？
+6. 把 PMOS 接在 VDD 上，宽度选 25 µm；把 NMOS 接在地 GND 上，宽度选 10 µm。两个漏极一起连到 OUT，两只栅极都接到 IN，翻转点就能落在正中间。
 
 #### spi-1 充电要时间
 
-4. IN 经过 47 kΩ 的电阻接到 OUT，再从 OUT 接一只 330 pF 的电容到地。看波形爬到 2.5 V 的位置，约在 10.8 µs。
+4. 让 IN 经过一只 47 kΩ 电阻接到 OUT，再从 OUT 接一只 330 pF 电容到地。这样看波形爬到 2.5 V 的位置，大约是在 10.8 µs。
 
 #### spi-2 滤掉嗡嗡声
 
-4. 二极管的 A 接 AC，K 接 OUT。OUT 和地之间接一只 68 nF 的电容。波峰过去以后，电容会接着给负载供电。
+4. 把二极管的 A 端接 AC，K 端接 OUT；再在 OUT 和地之间接一只 68 nF 的电容。波峰过去之后，电容就会继续给负载供电，电压不会掉到 0。
 
 #### spi-3 停不下来的圈
 
-4. 一圈只翻转一次。一个完整周期要走两圈，所以每圈只能用掉 250 ns。先用这个数除以一只反相器的延迟。
-5. 最后一只的输出接回第一只的输入。要看波形，挑圈里现有的一根线分给 OUT，别再串一个反相器。
-6. 五只 INV 首尾相连，最后一只的输出同时接到第一只的输入和 OUT。五次翻转后极性相反，再走一圈回到原样。
+4. 绕一圈其实只翻转了一次，一个完整周期需要走完两圈，所以每一圈只能用掉 250 ns。先试着用这个时间除以一只反相器的延迟看看。
+5. 把最后一只的输出接回第一只的输入。想把波形引出来看，从圈里现有的一根线上分一根给 OUT 就行，不要再额外串一只反相器。
+6. 把五只 INV 首尾相连围成一个圈，再把最后一只的输出同时接到第一只的输入和 OUT。信号每走五次翻转极性就会相反，再走一圈才回到原样。
 
 #### spi-4 上电复位
 
-4. 电容刚通电时还没充上电。让它一端接地，另一端接反相器的输入，电阻再从电源给这个点充电。
-5. 先选 100 kΩ。想在 155 µs 左右翻转，电容大约要 155 µs 除以 70 kΩ。注意选的是 nF 档。
-6. VDD 经 100 kΩ 接到 INV 的输入，输入再经 2.2 nF 接地。INV 输出接 RST，翻转时间约 154 µs。
+4. 电容在刚通电的一瞬还没充上电，所以让它一端接地，另一端接反相器的输入；电阻则从电源 VDD 给这个节点充电。
+5. 可以先选一只 100 kΩ 的电阻。想在 155 µs 左右翻转的话，电容大约要用 155 µs 除以 70 kΩ。选数值时注意看清是不是 nF 档。
+6. VDD 经 100 kΩ 电阻接 INV 输入，输入再经 2.2 nF 电容接地，输出接 RST。刚通电时输入低，RST 高。约 154 µs 后，电容充到一半，INV 翻转，RST 降下来。
 
 #### spi-5 自己的时钟
 
-4. 沿着两只反相器看过去。第一只的输出和它自己的输入总想往相反方向走，适合隔着电阻把输入慢慢拉回来。
-5. 先选 100 pF 的电容。把 12 µs 除以 2.5，再除以这个电容值。看看哪一档电阻离 48 kΩ 最近。
-6. 两只 INV 串联，第二只输出接 CLK。第一只输入和输出之间接 47 kΩ，第一只输入和 CLK 之间接 100 pF。
+4. 沿着这两只反相器顺着看过去。第一只的输出和它自己的输入总是想往相反方向走，正适合隔着电阻把输入慢慢拉回来。
+5. 可以先选 100 pF 的电容。算一算 12 µs 除以 2.5，再除以这个电容值。看看零件档位里哪一档电阻离 48 kΩ 最近。
+6. 把两只 INV 串联起来，第二只的输出接到 CLK。在第一只的输入和输出之间接一只 47 kΩ 电阻，再在第一只的输入和 CLK 之间接一只 100 pF 电容。
 
 ## 12. Risks and open questions (with recommendations)
 

@@ -15,7 +15,7 @@
   SPICE._levelDefs.push(level({
     id: 'alu-1s1', tier: 'alu', num: 1.1, side: 1, parent: 'alu-1',
     title: '大材小用',
-    goal: '用 ADD4 算两位数相加：A1A0 + B1B0 = S2S1S0。没接线的输入都按 0 算。',
+    goal: '使用 ADD4 计算两位二进制数相加：A1A0 + B1B0 = S2S1S0。没有接线的输入引脚都按 0 算。',
     mode: 'gate',
     inputs: ins, outputs: outs,
     groups: [{ name: 'A', bits: ['A1', 'A0'] }, { name: 'B', bits: ['B1', 'B0'] }, { name: 'S', bits: outs }],
@@ -30,13 +30,13 @@
     ],
     unlocks: null,
     hints: [
-      'ADD4 一口气能加两个四位数。两位数也能交给它：只用它的低两位，高位空着就当 0。',
-      'A1、A0 接 ADD4 的 A1、A0，B1、B0 接 B1、B0。S1、S0 直接接同名的灯。',
-      '两位数相加，最大是 3 + 3 = 6，写成 110：第三位从 ADD4 的哪个引脚出来？1 个零件就能拿三颗星。'
+      'ADD4 一口气可以加两个四位数，不过拿它来加两位数也行：只接它的低两位，高位空着就会自动按 0 算。',
+      '把 A1、A0 接到 ADD4 的 A1、A0 引脚上，把 B1、B0 接到 B1、B0 上，再把 S1、S0 直接接到同名的灯。',
+      '两个两位数相加，最大是 3 + 3 = 6，写成二进制是 110。那第三位结果 S2 该从 ADD4 的哪一个引脚出来呢？1 个零件就能拿三颗星。'
     ],
     tutorial: [
-      { text: '零件栏里多了一块 ADD4：「四位加法器」那一关的电路，装进了一块芯片。放一个 ADD4。', target: 'palette:ADD4', until: 'placed:ADD4' },
-      { text: '用不上的引脚空着就行，按 0 算。接好后点「运行测试」。', target: 'run', until: 'ran' }
+      { text: '零件栏里多了一块 ADD4，就是「四位加法器」那一关的电路，现在装进了一块芯片。放一个 ADD4 到画布上。', target: 'palette:ADD4', until: 'placed:ADD4' },
+      { text: '用不上的输入引脚空着就行，会按 0 来算。接好线以后点「运行测试」。', target: 'run', until: 'ran' }
     ]
   }));
 

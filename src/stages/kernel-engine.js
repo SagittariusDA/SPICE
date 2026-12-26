@@ -17,6 +17,7 @@
   const SPICE = root.SPICE = root.SPICE || {};
   if (!SPICE.Stage && typeof module !== 'undefined' && module.exports && typeof require === 'function') { try { require('../stage.js'); } catch (e) { /* a tree without the frame: tools bring their own */ } }
   const T = (key, vars) => (SPICE.I18N ? SPICE.I18N.t(key, vars) : key);
+  const wideWords = () => !!(SPICE.I18N && SPICE.I18N.dense && !SPICE.I18N.dense());
   const clone = (v) => JSON.parse(JSON.stringify(v));
   const table = (name, rows) => ({ head: [T(name), T('mod.require'), T('mod.actual')], rows });
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -399,7 +400,10 @@
       const frame = (x, y, rw, rh, c, t) => P.items.push({ k: 'mark', x: x0 + x * p, y: y0 + y * p, w: rw * p, h: rh * p, c, t: t || '' });
       if (o && !(ui.bare && ui.result && ui.result.passed)) { if (o.op === 'copy') { frame(o.x, o.y, o.w, o.h, 'from' + (to ? '' : ' on'), T('mod.b.from')); frame(o.X, o.Y, o.w, o.h, 'to' + (to ? ' on' : ''), T('mod.b.to')); } else frame(o.x, o.y, o.w, o.h, o.op + ' on'); }
       // the list of commands, read down the first column and then down the next
-      const lx = x0 + sw + (tall ? 9 : nar ? gap : 24), lw = w - P.pad - lx, cs = P.cut(lx, lw, lc), rh = Math.min(68, ((tall ? h - 2 * P.pad - strip - gap : sh) - (lr - 1) * gap) / lr);
+      const lx = x0 + sw + (tall ? 9 : nar ? gap : 24), lw = w - P.pad - lx, cs = P.cut(lx, lw, lc);
+      // Phone cards stack their number, command and dimensions, even if the pixel grid is shorter.
+      const listH = tall ? h - 2 * P.pad - strip - gap : nar ? Math.max(sh, lr * 48 + (lr - 1) * gap) : sh;
+      const rh = Math.min(68, (listH - (lr - 1) * gap) / lr);
       for (let i = 0; i < MAXOPS; i++) {
         const q = ops[i], x = cs[Math.floor(i / lr)][0], y = y0 + (i % lr) * (rh + gap);
         if (q) P.box('op:' + i, x, y, cs[0][1], rh, T('mod.b.op.' + q.op), 'card ' + q.op + (i === sel ? ' on' : '') + (locked(level, q) ? ' bad' : '') + (i > sel ? ' later' : ''), { n: i + 1, s: q.w + '×' + q.h, f: nar ? 14 : 17 });
@@ -413,7 +417,17 @@
       const px = o ? (to ? o.X : o.x) : 0, py = o ? (to ? o.Y : o.y) : 0, total = T('mod.b.sum', { n: ops.length, b: sum(ops.map(beats)) });
       const side = (x, y, bw) => { if (o && o.op === 'copy') P.cut(x, bw, 2).forEach(([bx, b], i) => P.box('end:' + ['from', 'to'][i], bx, y, b, bh, T(i ? 'mod.b.to' : 'mod.b.from'), 'btn ' + (i ? 'to' : 'from') + (to === !!i ? ' on' : ''), { f: nar ? 15 : 18 })); else P.text(x, y, bw, bh, T('mod.b.corner'), 'label', { f: nar ? 12 : 15 }); };
       const steppers = [['x', T('mod.b.x'), px, 0, 16 - (o ? o.w : 1)], ['y', T('mod.b.y'), py, 0, H - (o ? o.h : 1)], ['w', T('mod.b.w'), o ? o.w : 0, 1, o ? 16 - Math.max(o.x, o.X || 0) : 0], ['h', T('mod.b.h'), o ? o.h : 0, 1, o ? H - Math.max(o.y, o.Y || 0) : 0]];
-      if (three) {
+      if (w < 340) {
+        // The two 44 px buttons must leave space for a two-digit coordinate.
+        // On the smallest phones give From/To and the total their own row.
+        const cols = P.cut(x0, w - 2 * P.pad, 2), row = bh + gap;
+        side(cols[0][0], y1 + row, cols[0][1]);
+        P.text(cols[1][0], y1 + row, cols[1][1], bh, total, 'sum label', { f: 12 });
+        steppers.forEach(([k, label, value, lo, hi], i) => {
+          const [x, width] = cols[i % 2];
+          P.step(k, x, y1 + (i < 2 ? 2 : 3) * row, width, bh, label, o ? value : '–', lo, o ? hi : -1, o ? value : 0);
+        });
+      } else if (three) {
         const sb = nar ? 96 : 128, tw = Math.min(nar ? 200 : 220, (w - 2 * P.pad - sb - 2 * gap) / 2);
         [0, 1].forEach((r) => { const y = y1 + (r + 1) * (bh + gap); if (r) P.text(x0, y, sb, bh, total, 'sum label', { f: nar ? 12 : 15, wrap: true }); else side(x0, y, sb); [0, 1].forEach((i) => { const s = steppers[r * 2 + i]; P.step(s[0], x0 + sb + gap + i * (tw + gap), y, tw, bh, s[1], o ? s[2] : '–', s[3], o ? s[4] : -1, o ? s[2] : 0); }); });
       } else {
@@ -422,7 +436,7 @@
         P.text(w - P.pad - tb, y, tb, bh, total, 'sum label', { f: 15, wrap: true });
       }
       if (ui.result && ui.result.passed && done) P.text(x0, y0 + sh - Math.max(p, 14), sw, Math.max(p, 14), T('mod.b.caption'), 'caption', { f: clamp(p - 3, 12, 16) });
-      return { items: P.items, h, note: o ? blit.say(o, sel) : T('mod.b.note') };
+      return { items: P.items, h: w < 340 ? h + bh + gap : h, note: o ? blit.say(o, sel) : T('mod.b.note') };
     },
     say: (o, i) => T('mod.b.say.' + o.op, { i: i + 1, x: o.x, y: o.y, w: o.w, h: o.h, X: o.X, Y: o.Y, n: beats(o) }),
     tap(level, work, ui, id) {
@@ -511,11 +525,11 @@
       const bh = tall ? 48 : 44, headH = tall ? 34 : nar ? 18 : 42, chainH = tall ? 56 : nar ? 44 : 70, stepH = tall ? 50 : nar ? 44 : 56, noteH = tall ? 36 : nar ? 40 : 40, stepsH = nar ? 2 * stepH + gap : stepH, shown = f ? f.step : 4;
       P.cut(x0, W, nar ? 5 : 6).slice(0, tabs.length).forEach(([x, bw], i) => { const q = switchOver(work.w, night(tabs[i])); P.box('case:' + i, x, P.pad, bw, bh, i > 3 ? T('mod.s.extra') : T('mod.s.night', { n: i + 1 }), 'tab' + (i === tab ? ' on' : '') + (!ui.result ? '' : q.fail ? ' bad' : ' good'), { f: nar ? 13 : 16 }); });
       const top = P.pad + bh + gap, bottom = h - P.pad - noteH - gap - stepsH - gap - chainH - gap, nameW = nar ? 80 : W * 0.24, cw = (W - nameW) / 6, rw = P.cut(top + headH, bottom - top - headH, 5, nar ? 2 : 4);
-      [T('mod.s.n.0'), T('mod.s.n.1'), T('mod.s.n.2'), T('mod.s.n.3'), T('mod.s.score'), T('mod.s.turn')].forEach((t, i) => P.text(x0 + nameW + i * cw, top, cw, headH, t, 'head' + (i < 4 ? ' w' : '') + (i < 4 && !work.w[i] ? ' dim' : ''), { f: nar ? 12 : 15, s: i < 4 && (!nar || tall) ? '×' + num(work.w[i]) : '' }));
+      [T('mod.s.n.0'), T('mod.s.n.1'), T('mod.s.n.2'), T('mod.s.n.3'), T('mod.s.score'), T('mod.s.turn')].forEach((t, i) => P.text(x0 + nameW + i * cw, top, cw, headH, nar && i < 4 ? T('mod.s.col.' + i) : t, 'head' + (i < 4 ? ' w' : '') + (i < 4 && !work.w[i] ? ' dim' : ''), { f: nar ? 12 : 15, tip: t, s: i < 4 && (!nar || tall) ? '×' + num(work.w[i]) : '' }));
       PLACES.forEach((p, i) => {
         const [y, rh] = rw[i], turn = r.order.indexOf(i), hit = f && turn === shown;
         P.box(null, x0, y, W, rh, '', 'row' + (hit ? (r.fail && r.fail.step === shown ? ' bad' : ' good') : '') + (i === 0 ? ' er' : ''));
-        P.text(x0 + 4, y, nameW - 4, rh, T('mod.s.' + p), 'name p-' + p + (i === 0 ? ' er' : ''), { f: nar ? 13 : 16, a: 'l' });
+        P.text(x0 + 4, y, nameW - 4, rh, T((nar && (w < 410 || wideWords()) ? 'mod.s.s.' : 'mod.s.') + p), 'name p-' + p + (i === 0 ? ' er' : ''), { f: nar ? 13 : 16, a: 'l', tip: T('mod.s.' + p) });
         n.p[i].forEach((v, j) => P.text(x0 + nameW + j * cw, y, cw, rh, v, 'num' + (work.w[j] ? '' : ' dim'), { f: nar ? 14 : 17 }));
         P.text(x0 + nameW + 4 * cw, y, cw, rh, num(r.score[i]), 'num score', { f: nar ? 15 : 18 }); P.text(x0 + nameW + 5 * cw, y, cw, rh, turn + 1, 'num turn', { f: nar ? 14 : 17 });
       });
@@ -601,8 +615,8 @@
       return [['er', is('hosp')], ['lights', is('clamp')], ['chairs', is('unlock')], ['robots', is('inv')], ['screens', is('sw')], ['boss', has('patch') ? (safe ? 'ok' : 'bad') : is('patch')]];
     },
     look(level, work, ui) {
-      const P = paper(ui), { nar, tall, w, h, gap } = P, J = level.jobs, x0 = P.pad, W = w - 2 * P.pad, f = ui.frame && ui.result ? ui.frame : null, t = f ? f.t : ui.result ? ui.result.frames[ui.result.frames.length - 1].t : 0, run = ui.result ? ui.result.run : null, old = !run && ui.old ? ui.old.run : null, last = !!run && (!f || t >= ui.result.frames.length - 1), hit = (last && ui.result.rows[ui.result.at]) || {};
-      const axis = tall ? 16 : nar ? 14 : 22, laneH = tall ? 32 : nar ? 25 : 44, cityH = tall ? 70 : nar ? 32 : clamp(h * 0.15, 56, 112), bw = W / BEATS, tabH = nar ? 44 : 0, noteH = tall ? 20 : nar ? 16 : 30, stripH = nar ? 44 : 48;
+      const P = paper(ui), { nar, tall, w, gap } = P, h = Math.max(P.h, nar ? (wideWords() ? 436 : 420) : 632), J = level.jobs, x0 = P.pad, W = w - 2 * P.pad, f = ui.frame && ui.result ? ui.frame : null, t = f ? f.t : ui.result ? ui.result.frames[ui.result.frames.length - 1].t : 0, run = ui.result ? ui.result.run : null, old = !run && ui.old ? ui.old.run : null, last = !!run && (!f || t >= ui.result.frames.length - 1), hit = (last && ui.result.rows[ui.result.at]) || {};
+      const axis = tall ? 16 : nar ? 14 : 22, laneH = tall ? 32 : nar ? 25 : 44, cityH = tall ? 70 : nar ? 32 : clamp(h * 0.15, 56, 112), bw = W / BEATS, tabH = nar ? 44 : 0, noteH = nar && wideWords() ? 32 : tall ? 20 : nar ? 16 : 30, stripH = nar ? 44 : 48;
       // two lanes, twelve beats, a red line every ten seconds. Before the run the lanes are empty: the list is tried, not computed for the player
       for (let i = 0; i <= BEATS; i += WIPE) { if (i && i < BEATS) P.line(x0 + i * bw, P.pad + axis, x0 + i * bw, P.pad + axis + 2 * laneH + 2, 'wipe' + (f && i <= t ? ' past' : '')); P.text(clamp(x0 + i * bw - 22, x0, x0 + W - 44), P.pad, 44, axis, nar && i < BEATS ? i * BEAT : T('mod.f.s', { n: i * BEAT }), 'tick' + (i === 0 ? ' a' : i === BEATS ? ' z' : ''), { f: nar ? 12 : 13 }); }
       for (let i = 0; i < LANES; i++) P.items.push({ k: 'box', id: null, x: Math.round(x0), y: Math.round(P.pad + axis + i * (laneH + 2)), w: Math.round(W), h: laneH, t: run || old ? '' : T('mod.f.lane.' + i), c: 'lane', f: nar ? 12 : 14 });
@@ -616,7 +630,7 @@
       if (list) {
         if (!nar) P.text(x0, y, 52, tH, T('mod.f.tab.0'), 'title', { f: 15, a: 'l' });
         const nc = nar ? 3 : 4, nr = 12 / nc, cs = P.cut(x0, listW, nc), rs = P.cut(y + tH, bottom - stripH - gap - y - tH, nr), sel = work.order.includes(ui.sel) ? ui.sel : work.order[0], si = work.order.indexOf(sel);
-        work.order.forEach((j, i) => { const c = cs[i % nc], r = rs[Math.floor(i / nc)]; P.box('job:' + j, c[0], r[0], c[1], r[1], T('mod.f.j.' + j), 'card' + (j === sel ? ' on' : '') + ((J[sel].need || []).includes(j) ? ' need' : '') + (hit.job === j ? ' bad' : ''), { n: i + 1, s: T(J[j].by ? 'mod.f.cardBy' : 'mod.f.card', { n: J[j].d * BEAT, by: (J[j].by || 0) * BEAT }), f: nar ? 13 : 16 }); });
+        work.order.forEach((j, i) => { const c = cs[i % nc], r = rs[Math.floor(i / nc)]; P.box('job:' + j, c[0], r[0], c[1], r[1], T((c[1] < 159 && wideWords() ? 'mod.f.b.' : 'mod.f.j.') + j), 'card' + (j === sel ? ' on' : '') + ((J[sel].need || []).includes(j) ? ' need' : '') + (hit.job === j ? ' bad' : ''), { n: i + 1, tip: T('mod.f.j.' + j), s: T(J[j].by ? 'mod.f.cardBy' : 'mod.f.card', { n: J[j].d * BEAT, by: (J[j].by || 0) * BEAT }), f: nar ? 13 : 16 }); });
         P.cut(x0, listW, 4).forEach(([x, cw], i) => { const k = ['first', 'up', 'down', 'last'][i]; P.box(k, x, bottom - stripH, cw, stripH, T('mod.f.go.' + k), 'btn' + ((i < 2 ? si === 0 : si === 11) ? ' off' : ''), { f: nar ? 13 : 16 }); });
         if (nar) P.text(x0, h - P.pad - noteH, W, noteH, patch.note(level, sel), 'note', { f: 12 });
       }

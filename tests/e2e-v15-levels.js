@@ -53,7 +53,7 @@ function watch(page, label) {
   return problems;
 }
 async function open(browser, size, flags) {
-  const ctx = await browser.newContext(Object.assign({ viewport: { width: size.w, height: size.h }, deviceScaleFactor: SHOTS ? 2 : 1 }, size.touch ? { hasTouch: true, isMobile: true } : {}));
+  const ctx = await browser.newContext(Object.assign({ locale: 'zh-CN', viewport: { width: size.w, height: size.h }, deviceScaleFactor: SHOTS ? 2 : 1 }, size.touch ? { hasTouch: true, isMobile: true } : {}));
   const page = await ctx.newPage();
   const problems = watch(page, size.tag);
   await page.goto(BASE + (flags || ''));

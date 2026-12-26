@@ -94,9 +94,9 @@ describe('the seven levels', () => {
     }
     const mul = level('cpu-6'), gcd = level('cpu-7');
     assert.match(mul.brief, /a × b/);
-    assert.match(mul.dialogueAfter.map(l => l.text).join(''), /十五，八.*零/);
+    assert.match(mul.dialogueAfter.map(l => l.text).join(''), /第一单十五，第二单八.*零/);
     assert.match(gcd.brief, /最大公约数/);
-    assert.match(gcd.dialogueBefore.map(l => l.text).join(''), /六米，四米.*两米一段/);
+    assert.match(gcd.dialogueBefore.map(l => l.text).join(''), /六米和四米.*两米一段/);
   });
 });
 
@@ -132,11 +132,11 @@ describe('the boards with bus wires', () => {
   });
   it('a wrong line of the netlist is told in a whole sentence, with its line and its own name', () => {
     const l = level('cpu-4'), at = (text) => SPICE.parseNetlist(l, text).errors.map((e) => [e.line, e.message]);
-    assert.deepEqual(at('X1 N[3:0] CAL Q DLATCH'), [[1, 'N[3:0] 和 X1 的这只脚粗细不一样：四根一组的节点要写 [3:0]，单根的不写']]);
-    assert.deepEqual(at('V1 N[3:0] LD DC 0'), [[1, 'V1 两头的节点粗细不一样：四根一组的节点要写 [3:0]，单根的不写']]);
-    assert.deepEqual(at('X1 Z CAL Q DLATCH\nX1 Q OP3 Y AND'), [[2, '零件名 X1 重复了：第 1 行已经用过这个名字']]);
+    assert.deepEqual(at('X1 N[3:0] CAL Q DLATCH'), [[1, 'N[3:0] 和 X1 这只引脚的粗细不一样：四根一组的节点要加 [3:0]，单根的不用加']]);
+    assert.deepEqual(at('V1 N[3:0] LD DC 0'), [[1, 'V1 两头的节点粗细不一样：四根一组的节点要加 [3:0]，单根的不用加']]);
+    assert.deepEqual(at('X1 Z CAL Q DLATCH\nX1 Q OP3 Y AND'), [[2, '零件名 X1 重复了：第 1 行已经用过这个名字，请换一个']]);
     assert.deepEqual(at('XPC Z CAL Q DLATCH'), [[1, '零件名 XPC 已被关卡自带的零件占用，请换一个名字']]);
-    assert.deepEqual(at('X7 Z AND'), [[1, 'X7 是 AND，需要 3 个节点（A B Y），这里写了 1 个']]);
+    assert.deepEqual(at('X7 Z AND'), [[1, 'X7 是 AND，需要 3 个节点（A B Y），可这里写了 1 个']]);
     for (const t of ['V1 Z', 'R1 Z 0 1k', 'X1', 'X1 Z CAL ZS CNT4', 'X1 A B Y AND2']) for (const [n, m] of at(t)) assert.ok(n === 1 && /[\u4e00-\u9fff]/.test(m) && !/\{|undefined/.test(m), m);
   });
   it('the order of the parts and wires changes nothing', () => {

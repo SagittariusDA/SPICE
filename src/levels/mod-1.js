@@ -11,7 +11,7 @@
   SPICE._levelDefs.push(level({
     id: 'mod-1', tier: 'mod', num: 1,
     title: '一人一间屋，谁也别串门',
-    goal: '给三家各发一张页表：本子一家一间，该共用的共用，没它事的门关上。哪家发疯都伤不着别人。',
+    goal: '给三家各发一张页表：本子一家一间屋，该共用的页继续共用，无关的门全部关上，这样哪家发疯都伤不到别人。',
     mode: 'stage', stage: 'kernel', machine: 'pages',
     inputs: [], outputs: [], palette: [], tests: [],
     start: { pt: { seat: hall.slice(), ad: hall.slice(), vent: hall.slice() } },
@@ -28,19 +28,19 @@
     ],
     unlocks: null,
     hints: [
-      '三家写的是同一个地址。给每家一张自己的页表，同一扇门就能通到不同的屋子。先看谁的本子被谁盖掉了。',
-      '0 号门各通一间空屋，读写。1 号门三家通同一间字库，只读。氧气阀只有呼吸机要碰。点中一格，就能看到它干什么用。',
-      '还剩 3 号门。呼吸机在这儿写「让路」，座椅从自己的 3 号门去读。两家要看见同一句话，屋号该怎么填？谁写谁看，权也不一样。',
-      '座椅、广告和呼吸机的本子分别放在 1、4、5 号屋，各家自己读写。2 号字库都能看，谁也不能改。7 号氧气阀只给呼吸机读写。3 号「让路灯」由呼吸机读写，座椅只读，广告不许进。'
+      '三家写的是同一个地址编号。只要给每家一张自己的页表，同一扇门就可以通向不同的屋子。先看一看谁的本子被谁盖掉了。',
+      '0 号门让三家各自通向一间空屋，权限设为读写；1 号门三家通向同一间字库，设为只读；氧气阀只有呼吸机要碰。点中任意一格，就能看到它是干什么用的。',
+      '现在只剩 3 号门了。呼吸机在这里写「让路」，座椅从自己的 3 号门去读。两家得看见同一句话，屋号该怎么填？谁写谁看，权限也不一样。',
+      '把座椅、广告和呼吸机的本子分别放在 1、4、5 号屋，各自读写。2 号屋字库三家都能只读，谁都不能改。7 号屋氧气阀只给呼吸机读写。3 号「让路灯」由呼吸机读写，座椅只读，广告不许进。'
     ],
     // guided (CONTRACT §6): the bubbles lead through rooms, font and valve; door 3 is left to the player (as hint 3 leaves it)
     tutorial: [
-      { text: '三家用同一张门牌，全挤在一个大厅里。先运行一次看看。', target: 'run', until: 'ran' },
-      { text: '座椅读回来的不是自己写的。点广告的 0 号门，再点屋 4。', target: 'cell:ad:0', until: 'work:ad0', keep: ['room:4'] },
-      { text: '呼吸机也要一间自己的。点它的 0 号门，再点一间空屋。', target: 'cell:vent:0', until: 'work:own', keep: ['room:5', 'room:6'] },
-      { text: '字库谁都要看，谁都不用改。三家的 1 号门都改成「只读」。', target: 'cell:seat:1', until: 'work:font', keep: ['right:r'] },
-      { text: '氧气阀只归呼吸机。座椅和广告的 2 号门设成「不许进」。', target: 'cell:seat:2', until: 'work:valve', keep: ['right:-'] },
-      { text: '还剩 3 号门：谁点亮让路灯，谁只看，谁别碰？设好就运行。', target: 'cell:ad:3', until: 'ran', keep: ['right:r', 'right:-'] }
+      { text: '现在三家共用同一张门牌，全挤在一个大厅里。先运行一次看看会出什么事。', target: 'run', until: 'ran' },
+      { text: '你看座椅读回来的数不是自己写的。点广告的 0 号门，再点屋 4，给广告换一间屋。', target: 'cell:ad:0', until: 'work:ad0', keep: ['room:4'] },
+      { text: '呼吸机也需要一间自己的屋子。点呼吸机的 0 号门，再点一间空着的屋子。', target: 'cell:vent:0', until: 'work:own', keep: ['room:5', 'room:6'] },
+      { text: '字库谁都要看，但谁也不用修改它。把三家的 1 号门都设成「只读」。', target: 'cell:seat:1', until: 'work:font', keep: ['right:r'] },
+      { text: '氧气阀只能由呼吸机操作，所以把座椅和广告的 2 号门都设成「不许进」。', target: 'cell:seat:2', until: 'work:valve', keep: ['right:-'] },
+      { text: '最后剩下 3 号门：谁点亮让路灯，谁只看，谁不许碰？设好以后就点运行。', target: 'cell:ad:3', until: 'ran', keep: ['right:r', 'right:-'] }
     ]
   }));
 })(typeof globalThis !== 'undefined' ? globalThis : this);

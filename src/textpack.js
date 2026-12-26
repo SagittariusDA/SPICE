@@ -69,7 +69,9 @@
     [/泡泡座(?!椅)/, '「泡泡座」应写作「泡泡座椅」'],
     [/网络/, '「网络」应写作「节点」（电路里的连接点）；“全知电网”等专有名词请写「电网」'],
   ];
+  // "站在旁边" can describe the scene. Only flag directions that refer to the interface.
   const POSITION_WORDS = /旁边|右边|左边|上方|下方/;
+  const SCREEN_WORDS = /按钮|面板|菜单|界面|屏幕|选项|零件栏|工具栏|画布|点选|点按|点击|拖到|拖动|滑动|下拉|弹窗|页签|列表|对话框/;
   const MARKDOWN = [
     [/\*\*/, '含有 Markdown 粗体记号 **，游戏里会原样显示出来'],
     [/`/, '含有 Markdown 反引号 `，游戏里会原样显示出来'],
@@ -298,7 +300,7 @@
       BANNED.forEach((b) => { if (b[0].test(s)) warn(path, '用词：' + b[1] + '。原文：「' + clip(s, 30) + '」'); });
       MARKDOWN.forEach((b) => { if (b[0].test(s)) warn(path, b[1] + '。原文：「' + clip(s, 30) + '」'); });
       if (HALF_WIDTH.test(s)) warn(path, '中文里夹着半角标点（, ; ? ! :），应使用全角标点（，；？！：）。原文：「' + clip(s, 30) + '」');
-      if (isDialogue && POSITION_WORDS.test(s)) {
+      if (isDialogue && POSITION_WORDS.test(s) && SCREEN_WORDS.test(s)) {
         warn(path, '对话里出现了屏幕方位词「' + POSITION_WORDS.exec(s)[0] + '」；手机和电脑上的布局不同，请不要用方位指代界面。原文：「' + clip(s, 30) + '」');
       }
     };

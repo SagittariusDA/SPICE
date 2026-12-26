@@ -127,7 +127,7 @@ async function failVisible(page) {
 
 // ---------------------------------------------------------------- desktop playthrough
 async function desktop(browser) {
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
+  const ctx = await browser.newContext({ locale: 'zh-CN', viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
   const page = await ctx.newPage();
   const problems = watch(page, 'desktop');
   const levels = [];
@@ -492,7 +492,7 @@ async function tutorialByTouch(page, L, name) {
 
 // ---------------------------------------------------------------- touch: mos-1 with taps
 async function touch(browser, vp, name) {
-  const ctx = await browser.newContext({ viewport: vp, deviceScaleFactor: 1, hasTouch: true, isMobile: vp.width < 600 });
+  const ctx = await browser.newContext({ locale: 'zh-CN', viewport: vp, deviceScaleFactor: 1, hasTouch: true, isMobile: vp.width < 600 });
   const page = await ctx.newPage();
   const problems = watch(page, name);
   try {
@@ -564,7 +564,7 @@ async function touch(browser, vp, name) {
 
 // ---------------------------------------------------------------- layout + review regressions
 async function openCtx(browser, w, h, touchy, label) {
-  const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1, hasTouch: !!touchy, isMobile: !!touchy && w < 900 });
+  const ctx = await browser.newContext({ locale: 'zh-CN', viewport: { width: w, height: h }, deviceScaleFactor: 1, hasTouch: !!touchy, isMobile: !!touchy && w < 900 });
   const page = await ctx.newPage();
   const problems = watch(page, label || (w + 'x' + h));
   await page.goto(PAGE_URL + '&unlockall=1');
@@ -756,7 +756,7 @@ async function round2(browser) {
   section('round 2, phone 390×844 at normal speed: the undo toast never sits over (or acts behind) the result card');
   {
     // no ?fast: the run takes its real time, which is when the 5 s toast used to outlive it
-    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, hasTouch: true, isMobile: true });
+    const ctx = await browser.newContext({ locale: 'zh-CN', viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, hasTouch: true, isMobile: true });
     const page = await ctx.newPage();
     const problems = watch(page, 'phone-slow');
     try {
@@ -998,7 +998,7 @@ async function round2(browser) {
       await dbg(page, () => {
         SPICE.LEVELS.find(l => l.id === 'mos-4').tutorial = [
           { text: '先放一只 PMOS。', target: 'palette:PMOS', until: 'placed:PMOS' },
-          { text: '再放一只 NMOS。', target: 'palette:NMOS', until: 'placed:NMOS' },
+          { text: '再放一只 NMOS 到画布上，和刚才那只 PMOS 搭配起来用。', target: 'palette:NMOS', until: 'placed:NMOS' },
           { text: '把下面这只 NMOS 的栅极 G 也接到输入 A。两只管子共用同一个输入。', target: 'comp:M2', until: 'next' }];
         SPICE.UI.debug.gotoLevel('mos-4', { tutorial: true });
       });
@@ -1060,7 +1060,7 @@ async function fixBoard(browser) {
 
   section('fix-board ROB-4: a damaged save cannot show more than 3 stars a level, or unlock by a non-record');
   {
-    const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
+    const ctx = await browser.newContext({ locale: 'zh-CN', viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
     const page = await ctx.newPage();
     const problems = watch(page, 'rob4');
     try {
@@ -1116,7 +1116,7 @@ async function fixBoard(browser) {
 
   section('fix-board ROB-3: no run starts while the level transition plays');
   {
-    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
+    const ctx = await browser.newContext({ locale: 'zh-CN', viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
     const page = await ctx.newPage();
     const problems = watch(page, 'rob3');
     try {
@@ -1325,7 +1325,7 @@ async function round4(browser) {
       check(!(await page.$('[data-testid=end-card]')) && st.screen === 'select' && !st.result, name + ': Esc closes it; the level list is underneath', { screen: st.screen, result: st.result });
       // R-6: the footer follows the stars (every level has ★★★ here)
       const note = await page.textContent('[data-testid=ending-note] span');
-      check(/十二个层级走完了/.test(note), name + ': the footer keeps 「十二个层级走完了」', note);
+      check(/十二个层级全部走完了/.test(note), name + ': the footer keeps 「十二个层级全部走完了」', note);
       check(!/拿满三星/.test(note) && new RegExp('全部 ' + total + ' 颗星').test(note), name + ': at ★ ' + total + '/' + total + ' the footer congratulates, and no longer asks for three stars everywhere', note);
       // the card opens again from the footer; a click beside it closes it; 剧情回顾 opens the log
       await press(page, touchy, '[data-testid=open-end-card]');
@@ -1375,7 +1375,7 @@ async function round4(browser) {
       await page.waitForSelector('[data-testid=title-screen]', { timeout: 10000 });
       await press(page, touchy, '[data-testid=open-levels]');
       const note2 = await page.textContent('[data-testid=ending-note] span');
-      check(/还差 3 颗星/.test(note2) && /拿满三星/.test(note2) && /十二个层级走完了/.test(note2), name + ': at ★ ' + (total - 3) + '/' + total + ' the footer says 3 stars are missing', note2);
+      check(/还差 3 颗星/.test(note2) && /拿满三星/.test(note2) && /十二个层级全部走完了/.test(note2), name + ': at ★ ' + (total - 3) + '/' + total + ' the footer says 3 stars are missing', note2);
       await press(page, touchy, '[data-testid=open-end-card]');
       const t2 = await dbg(page, () => ({ total: document.querySelector('[data-testid=end-total]').textContent.replace(/\s+/g, ''), text: document.querySelector('[data-testid=end-card] .res-card').textContent }));
       check(t2.total === (total - 3) + '/' + total && /还有 3 颗星没拿到/.test(t2.text), name + ': and the end card counts ★ ' + (total - 3) + ' / ' + total, t2);
@@ -1446,7 +1446,7 @@ async function round4(browser) {
       const up = await page.waitForSelector('[data-testid=end-card]', { timeout: 3000 }).then(() => true, () => false);
       const t = up ? await dbg(page, () => ({ total: document.querySelector('[data-testid=end-total]').textContent.replace(/\s+/g, ''), line: document.querySelector('[data-testid=end-card] .end-line').textContent, n: SPICE.MAIN_LEVELS.length })) : {};
       check(up && res.passed && t.total === res.stars + '/' + t.n * 3, 'unlockall, only ' + LAST_MAIN + ' passed: the end card shows ★ ' + res.stars + ' / ' + (t.n * 3), t);
-      check(up && !/全部通过/.test(t.line) && new RegExp('已通过 1 / ' + t.n + ' 关').test(t.line), 'and says 「已通过 1 / ' + t.n + ' 关」, not 「全部通过」', t.line);
+      check(up && !/全部通过/.test(t.line) && new RegExp('已经通过 1 / ' + t.n + ' 关').test(t.line), 'and says 「已经通过 1 / ' + t.n + ' 关」, not 「全部通过」', t.line);
       const fit = up ? await dbg(page, () => { const c = document.querySelector('[data-testid=end-card] .res-card'); return c.scrollHeight <= c.clientHeight + 1 && c.scrollWidth <= c.clientWidth + 1; }) : false;
       check(fit, 'the longer line still fits the card at 390×844 without scrolling');
     } catch (e) { check(false, 'r4 end unlockall threw', String(e && e.stack || e)); }

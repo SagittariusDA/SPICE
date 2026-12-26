@@ -101,22 +101,22 @@
     IN: {
       type: 'IN', name: '输入', short: 'IN', mode: 'io',
       pins: [pin('P', 'out')],
-      desc: '关卡给的输入开关：点一下就在 0 和 1 之间切换。晶体管关卡里它是强 0 / 强 1。',
+      desc: '关卡提供的输入开关：点一下就在 0 和 1 之间切换。在晶体管关卡里它提供强 0 和强 1。',
     },
     OUT: {
       type: 'OUT', name: '输出', short: 'OUT', mode: 'io',
       pins: [pin('P', 'in')],
-      desc: '输出指示灯：读到 1 就亮，读到 0 就灭；没接上信号是悬空（Z），信号打架是 X。',
+      desc: '输出指示灯：读到 1 就亮，读到 0 就灭；没接上信号时显示悬空（Z），信号冲突时显示 X。',
     },
     VDD: {
       type: 'VDD', name: '电源', short: 'VDD', mode: 'io',
       pins: [pin('P', 'out')],
-      desc: '电源轨：永远是强 1（5V）。',
+      desc: '电源轨：永远提供强 1（5V）。',
     },
     GND: {
       type: 'GND', name: '地', short: 'GND', mode: 'io',
       pins: [pin('P', 'out')],
-      desc: '接地：永远是强 0（0V）。',
+      desc: '接地：永远提供强 0（0V）。',
     },
     NMOS: {
       type: 'NMOS', name: 'N 型晶体管', short: 'NMOS', mode: 'switch', spice: 'M',
@@ -126,13 +126,13 @@
     PMOS: {
       type: 'PMOS', name: 'P 型晶体管', short: 'PMOS', mode: 'switch', spice: 'M',
       pins: [pin('D', 'io'), pin('G', 'in'), pin('S', 'io')],
-      desc: '栅极 G 为 0 时，D 和 S 之间导通；G 为 1 时断开（栅极上的小圆圈就是“取反”）。最擅长把输出拉到电源（1）。',
+      desc: '栅极 G 为 0 时，D 和 S 之间导通；G 为 1 时断开（栅极上的小圆圈代表“取反”）。最擅长把输出拉到电源（1）。',
     },
     R: {
       type: 'R', name: '电阻', short: 'R', mode: 'switch', spice: 'R',
       pins: [pin('1', 'io'), pin('2', 'io')],
       defaultValue: 10000,
-      desc: '弱连接：能把没人驱动的线轻轻拉到 1 或 0（上拉 / 下拉），但拗不过晶体管的强信号。默认 10kΩ。',
+      desc: '弱连接：能把没人驱动的线轻轻拉到 1 或 0（上拉或下拉），但拗不过晶体管的强信号。默认 10kΩ。',
     },
   };
 
@@ -147,15 +147,15 @@
   }
 
   defGate('NAND', '与非门', ['A', 'B'], ['Y'], (a, b) => [!(a && b)], 1, 1,
-    '两个输入都为 1 时输出 0，否则输出 1。万能的门：别的门都能用它拼出来。');
+    '两个输入都是 1 时输出 0，否则输出 1。它是万能门，其他逻辑门都能用它拼出来。');
   defGate('NOT', '非门', ['A'], ['Y'], (a) => [!a], 1, 1,
-    '把输入反过来：1 变 0，0 变 1。');
+    '把输入信号反过来：1 变成 0，0 变成 1。');
   defGate('AND', '与门', ['A', 'B'], ['Y'], (a, b) => [a && b], 2, 2,
-    '两个输入都为 1 时输出 1，否则输出 0。');
+    '两个输入都是 1 时输出 1，否则输出 0。');
   defGate('OR', '或门', ['A', 'B'], ['Y'], (a, b) => [a || b], 3, 2,
-    '只要有一个输入为 1，输出就是 1。');
+    '只要至少有一个输入是 1，输出就是 1。');
   defGate('NOR', '或非门', ['A', 'B'], ['Y'], (a, b) => [!(a || b)], 4, 3,
-    '两个输入都为 0 时输出 1，否则输出 0。');
+    '两个输入都是 0 时输出 1，否则输出 0。');
   defGate('XOR', '异或门', ['A', 'B'], ['Y'], (a, b) => [a !== b], 4, 3,
     '两个输入不一样时输出 1，一样时输出 0。');
   defGate('XNOR', '同或门', ['A', 'B'], ['Y'], (a, b) => [a === b], 5, 4,
@@ -163,12 +163,12 @@
   defGate('MUX', '二选一选择器', ['A', 'B', 'S'], ['Y'], (a, b, s) => [s ? b : a], 4, 3,
     '选择端 S 为 0 时输出 0 脚的信号，为 1 时输出 1 脚的信号。');
   defGate('MAJ', '三人表决器', ['A', 'B', 'C'], ['Y'], (a, b, c) => [a + b + c >= 2], 6, 4,
-    '三个输入里至少两个为 1 时输出 1（少数服从多数）。');
+    '三个输入里至少有两个为 1 时输出 1（也就是少数服从多数）。');
   defGate('HA', '半加器', ['A', 'B'], ['S', 'C'], (a, b) => [a !== b, a && b], 5, 3,
     '把两个一位二进制数相加：S 是本位和（A 异或 B），C 是进位（A 与 B）。');
   defGate('FA', '全加器', ['A', 'B', 'CIN'], ['S', 'COUT'],
     (a, b, c) => [(a + b + c) % 2 === 1, a + b + c >= 2], 9, 6,
-    '把两个一位二进制数和低位进位 CIN 相加：S 是本位和，COUT 是向高位的进位。');
+    '把两个一位二进制数以及低位进位 CIN 相加：S 是本位和，COUT 是向高位的进位。');
 
   // Tier 4 (运算器) chips. cost / delay = the cheapest flat NAND build we know (the HA / FA rule);
   // builds in tools/design-v14/nand.js. Pins in SPICE order, MSB first; inputs then outputs.
@@ -176,23 +176,23 @@
   const vBits = (x, n) => Array.from({ length: n }, (_, i) => (x >> (n - 1 - i)) & 1);
   defGate('ADD4', '四位加法器', ['A3', 'A2', 'A1', 'A0', 'B3', 'B2', 'B1', 'B0', 'CIN'], ['COUT', 'S3', 'S2', 'S1', 'S0'],
     (...v) => vBits(vNum(v.slice(0, 4)) + vNum(v.slice(4, 8)) + v[8], 5), 36, 12,
-    '把两个四位二进制数 A3A2A1A0、B3B2B1B0 和进位 CIN 相加：S3S2S1S0 是和，COUT 是第五位（进位）。');
+    '把两个四位二进制数 A3A2A1A0、B3B2B1B0 和进位 CIN 相加：S3S2S1S0 是和，COUT 是第五位进位。');
   defGate('SUB4', '四位减法器', ['A3', 'A2', 'A1', 'A0', 'B3', 'B2', 'B1', 'B0'], ['C', 'D3', 'D2', 'D1', 'D0'],
     (...v) => { const a = vNum(v.slice(0, 4)), b = vNum(v.slice(4, 8)); return [a >= b ? 1 : 0].concat(vBits((a - b + 16) & 15, 4)); }, 40, 13,
-    'D3D2D1D0 = A − B（四位）。够减时 C=1；不够减时 C=0，D 是借了 16 之后的差（补码）。');
+    '计算四位减法 D3D2D1D0 = A − B。够减时 C=1；不够减时 C=0，D 显示借了 16 之后的差（补码）。');
   defGate('CMP4', '四位比较器', ['A3', 'A2', 'A1', 'A0', 'B3', 'B2', 'B1', 'B0'], ['GT', 'EQ', 'LT'],
     (...v) => { const a = vNum(v.slice(0, 4)), b = vNum(v.slice(4, 8)); return [a > b ? 1 : 0, a === b ? 1 : 0, a < b ? 1 : 0]; }, 44, 14,
-    '比较两个四位数 A、B：A 大于 B 时 GT=1，相等时 EQ=1，小于时 LT=1。');
+    '比较两个四位数 A 和 B：A 大于 B 时 GT=1，相等时 EQ=1，小于时 LT=1。');
   defGate('MUL2', '两位乘法器', ['A1', 'A0', 'B1', 'B0'], ['P3', 'P2', 'P1', 'P0'],
     (...v) => vBits(vNum(v.slice(0, 2)) * vNum(v.slice(2, 4)), 4), 14, 4,
-    'P3P2P1P0 = A1A0 × B1B0（两个两位数相乘，积最多四位）。');
+    '计算 P3P2P1P0 = A1A0 × B1B0，也就是两个两位数相乘，积最多有四位。');
   defGate('ALU1', '一位运算单元', ['F1', 'F0', 'A', 'B', 'CIN'], ['Y', 'COUT'],
     (f1, f0, a, b, c) => {
       if (!f1) return [f0 ? (a || b) : (a && b), 0];
       const s = (a ? 1 : 0) + ((f0 ? !b : b) ? 1 : 0) + (c ? 1 : 0);
       return [s & 1, s >> 1];
     }, 25, 11,
-    '一位的运算单元：F1F0 = 00 时 Y = A 且 B，01 时 Y = A 或 B（这两种 COUT=0）；10 时加 A + B + CIN，11 时加 A + 非B + CIN。');
+    '一位运算单元：F1F0 = 00 时 Y = A 且 B，01 时 Y = A 或 B（这两种 COUT=0）；10 时算 A + B + CIN，11 时算 A + 非B + CIN。');
   defGate('ALU4', '四位运算器', ['F1', 'F0', 'A3', 'A2', 'A1', 'A0', 'B3', 'B2', 'B1', 'B0'], ['C', 'Y3', 'Y2', 'Y1', 'Y0', 'Z'],
     (...v) => {
       const f1 = v[0], f0 = v[1], a = vNum(v.slice(2, 6)), b = vNum(v.slice(6, 10));
@@ -232,31 +232,31 @@
     // S = R = 1 is not allowed: the state is not known (a NAND build shows Q = QN = 1, the two-NOR build 0 and 0)
     next: (s, v) => (v.S && v.R ? [null] : v.S ? [1] : v.R ? [0] : s.slice()),
     out: (s) => [s[0], s[0] == null ? null : 1 - s[0]],
-    desc: 'S=1 时 Q 变 1（置位），R=1 时 Q 变 0（复位），都是 0 时 Q 不变。QN 总是和 Q 相反。S、R 不能同时为 1，否则 Q 变成未知。',
+    desc: 'S=1 时 Q 变 1（置位），R=1 时 Q 变 0（复位），都是 0 时 Q 保持不变。QN 始终和 Q 相反。S 和 R 不能同时为 1，否则 Q 变成未知。',
   });
   defSeq('DLATCH', 'D 锁存器', 'level', ['D', 'E'], ['Q'], {
     state: 1, cost: 4, delay: 4,
     next: (s, v) => (v.E ? [v.D] : s.slice()),
     out: (s) => [s[0]],
-    desc: 'E=1 时 Q 跟着 D 走（透明）；E=0 时 Q 锁住，留着 E 变 0 那一刻的值。',
+    desc: 'E=1 时 Q 跟着 D 变化（透明状态）；E=0 时 Q 锁住，保留 E 变 0 那一刻的值。',
   });
   defSeq('DFF', 'D 触发器', 'clocked', ['D', 'CLK'], ['Q'], {
     state: 1, cost: 8, delay: 6,
     next: (s, v) => [v.D],
     out: (s) => [s[0]],
-    desc: '只在 CLK 从 0 变 1 的那一下（上升沿）把 D 存进来，其余时候 Q 不变。刚上电时 Q 未知。',
+    desc: '只在 CLK 从 0 变到 1 的那一瞬（上升沿）把 D 存进来，其余时候 Q 不变。刚上电时 Q 是未知的。',
   });
   defSeq('REG4', '四位寄存器', 'clocked', D4.concat(['LD', 'CLK']), Q4, {
     state: 4, cost: 45, delay: 6,
     next: (s, v) => (v.LD ? D4.map((n) => v[n]) : s.slice()),
     out: (s) => s.slice(),
-    desc: 'CLK 上升沿时：LD=1 就把 D3D2D1D0 存进来，LD=0 就保持原来的数。Q3Q2Q1Q0 是存着的数。刚上电时未知。',
+    desc: '在 CLK 上升沿时：LD=1 就把 D3D2D1D0 存进来，LD=0 就保持原来的数；Q3Q2Q1Q0 是当前存着的数。刚上电时未知。',
   });
   defSeq('CNT4', '四位计数器', 'clocked', D4.concat(['LD', 'CLK']), Q4, {
     state: 4, cost: 60, delay: 6,
     next: (s, v) => (v.LD ? D4.map((n) => v[n]) : vBits((vNum(s) + 1) & 15, 4)),
     out: (s) => s.slice(),
-    desc: 'CLK 上升沿时：LD=1 就装入 D3D2D1D0，LD=0 就加 1（15 再加 1 回到 0）。刚上电时未知，先装入一个数。',
+    desc: '在 CLK 上升沿时：LD=1 就装入 D3D2D1D0，LD=0 就加 1（15 再加 1 回到 0）。刚上电时未知，需先装入一个数。',
   });
   defSeq('RAM2', '两格存储器', 'clocked', ['A'].concat(DI4, ['WE', 'CLK']), ['DO3', 'DO2', 'DO1', 'DO0'], {
     state: 8, cost: 105, delay: 8, comb: { pins: ['A'], delay: 3 },
@@ -266,7 +266,7 @@
       return t;
     },
     out: (s, v) => (v.A ? s.slice(4, 8) : s.slice(0, 4)),
-    desc: '两格，每格存一个四位数。DO 总是显示第 A 格（A=0 或 1）。CLK 上升沿时，WE=1 就把 DI 写进第 A 格。刚上电时两格都未知。',
+    desc: '共两格，每格存一个四位数。DO 始终显示第 A 格（A=0 或 1）。在 CLK 上升沿时，WE=1 就把 DI 写进第 A 格。刚上电时两格都未知。',
   });
   defSeq('ACC', '累加器', 'clocked', ['F1', 'F0'].concat(B4, ['LD', 'EN', 'CLK']), Q4.concat(['Z']), {
     state: 4, cost: 159, delay: 11,
@@ -278,7 +278,7 @@
       return vBits(!v.F1 ? (v.F0 ? (a | b) : (a & b)) : v.F0 ? (a - b + 16) & 15 : (a + b) & 15, 4);
     },
     out: (s) => s.concat([vNum(s) === 0 ? 1 : 0]),
-    desc: 'CLK 上升沿时：LD=1 装入 B；否则 EN=1 时按 F1F0 算 ACC = ACC 与/或/加/减 B（00 与，01 或，10 加，11 减）；都为 0 时保持。Z=1 表示存着的数是 0。',
+    desc: '在 CLK 上升沿时：LD=1 就装入 B；否则 EN=1 时按 F1F0 算 ACC = ACC 与/或/加/减 B（00 与，01 或，10 加，11 减）；都为 0 时保持。Z=1 表示存着的数是 0。',
   });
 
   // Tier 6 and 7 (CANCER v1.6, SPICE v1.7): parts of the board mode 'analog', where a wire carries volts. They have no
@@ -288,24 +288,24 @@
     LIB[type] = { type, name, short: type, mode: 'analog', spice: letter, pins, desc };
   }
   defAnalog('C', '电容', 'C', [pin('1', 'io'), pin('2', 'io')],
-    '存电的小桶：灌进电流，两端的电压慢慢升；放出电流，慢慢降。容量越大越慢。不动的电压过不去。');
+    '存电的小桶：灌进电流时两端电压慢慢上升，放出电流时慢慢下降，容量越大变化越慢。不动的直流电压过不去。');
   defAnalog('D', '二极管', 'D', [pin('A', 'io'), pin('K', 'io')],
-    '单行道：A 比 K 高出约 0.7 V 才导通，反过来就堵死。');
+    '单行道：A 端比 K 端高出约 0.7 V 才导通，反过来就会堵死。');
   defAnalog('DZ', '稳压管', 'D', [pin('A', 'io'), pin('K', 'io')],
-    '正着用和普通二极管一样。反着用，K 比 A 高出 5.1 V 才导通，把多出来的电压压住。');
+    '正向接法和普通二极管一样。反向接时，K 端比 A 端高出 5.1 V 才导通，把多出来的电压压住。');
   defAnalog('NPN', '三极管', 'Q', [pin('C', 'io'), pin('B', 'io'), pin('E', 'io')],
-    '基极 B 进一份电流，集电极 C 就放过一百份，都从发射极 E 流出去。导通时 B 比 E 高约 0.7 V。');
+    '基极 B 进一份小电流，集电极 C 就放过一百份大电流，一起从发射极 E 流出去。导通时 B 比 E 高约 0.7 V。');
   defAnalog('INV', '反相器', 'X', [pin('A', 'in'), pin('Y', 'out')],
-    '「翻转点」那一关造出来的：输入过了 2.5 V，输出就翻过去。每经过一只，大约耽误 50 ns。');
+    '「翻转点」那一关造出的反相器：输入过了 2.5 V 输出就会翻转。每经过一只大约耽误 50 ns。');
   // What the SPICE tier hands over (v1.7): a reset and a clock for the boards of the processor tier. No 零件栏 offers them
   // yet and no engine runs them: the result card and 说明 → 零件 show them.
   LIB.POR = { type: 'POR', name: '上电复位', short: 'POR', mode: 'gate', pins: [pin('RST', 'out')],
-    desc: '「上电复位」那一关造出来的：一通电，RST 先是 1，过一小会儿变成 0，以后不再变。' };
+    desc: '「上电复位」那一关造出的电路：一通电 RST 先是 1，过一小会儿变成 0，以后不再变化。' };
   LIB.CLKGEN = { type: 'CLKGEN', name: '时钟', short: 'CLKGEN', mode: 'gate', pins: [pin('CLK', 'out')],
-    desc: '「自己的时钟」那一关造出来的：CLK 自己在 0 和 1 之间翻，一拍 12 µs，够信号走过 240 级门。' };
-  LIB.R.analog = { desc: '电流 = 两端的电压 ÷ 阻值。阻值越大，电流越小，费的电也越少。' };
-  LIB.NMOS.analog = { desc: '栅极 G 比源极 S 高出 0.7 V 才开始导通。高得越多、沟道越宽，拉得越狠。' };
-  LIB.PMOS.analog = { desc: '反过来：栅极 G 比源极 S 低 0.7 V 以上才导通。同样宽度，力气只有 NMOS 的五分之二。' };
+    desc: '「自己的时钟」那一关造出的振荡器：CLK 自己在 0 和 1 之间翻转，一拍 12 µs，够信号走过 240 级门。' };
+  LIB.R.analog = { desc: '电流 = 两端的电压 ÷ 阻值。阻值越大，电流越小，耗费的电也越少。' };
+  LIB.NMOS.analog = { desc: '栅极 G 比源极 S 高出 0.7 V 才开始导通。电压高得越多、沟道越宽，下拉得就越狠。' };
+  LIB.PMOS.analog = { desc: '和 NMOS 相反：栅极 G 比源极 S 低 0.7 V 以上才导通。在同样宽度下，驱动力只有 NMOS 的五分之二。' };
 
   SPICE.LIB = LIB;
 

@@ -201,7 +201,7 @@ const measure = (page, hints) => dbg(page, ([hints, sel]) => {
 
 async function playLevel(browser, id, w, h, touchy) {
   const tag = id + ' ' + w + 'x' + h;
-  const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1, hasTouch: !!touchy, isMobile: !!touchy && w < 900 });
+  const ctx = await browser.newContext({ locale: 'zh-CN', viewport: { width: w, height: h }, deviceScaleFactor: 1, hasTouch: !!touchy, isMobile: !!touchy && w < 900 });
   const page = await ctx.newPage();
   const problems = watch(page, tag);
   const press = sel => (touchy ? page.tap(sel) : page.click(sel));
@@ -283,7 +283,7 @@ async function playLevel(browser, id, w, h, touchy) {
 // DP-6: on a desktop the open hint card, with every hint shown, covers no part of any output lamp (nor of an
 // input switch), on every level, with and without the fail panel. The card stays inside the sidebar.
 async function lampsClear(browser, w, h) {
-  const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1 });
+  const ctx = await browser.newContext({ locale: 'zh-CN', viewport: { width: w, height: h }, deviceScaleFactor: 1 });
   const page = await ctx.newPage();
   const problems = watch(page, 'lamps ' + w + 'x' + h);
   try {
@@ -349,7 +349,7 @@ async function lampsClear(browser, w, h) {
 // r4-hints H-6: the canvas goal chip (目标) sits over the top of the board; with the reference circuit on the board it
 // must cover no input switch, output lamp or part, on every level, at the sizes where the chip shows.
 async function goalChipClear(browser, w, h, touchy) {
-  const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1, hasTouch: !!touchy, isMobile: !!touchy && w < 900 });
+  const ctx = await browser.newContext({ locale: 'zh-CN', viewport: { width: w, height: h }, deviceScaleFactor: 1, hasTouch: !!touchy, isMobile: !!touchy && w < 900 });
   const page = await ctx.newPage();
   const problems = watch(page, 'goal chip ' + w + 'x' + h);
   try {
@@ -437,7 +437,7 @@ async function goalChipClear(browser, w, h, touchy) {
 // 「例：11 +」 / 「01 = 100」 in the 390×844 chip.
 async function goalRows(browser, w, h, touchy) {
   const size = w + 'x' + h;
-  const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1, hasTouch: !!touchy, isMobile: !!touchy && w < 900 });
+  const ctx = await browser.newContext({ locale: 'zh-CN', viewport: { width: w, height: h }, deviceScaleFactor: 1, hasTouch: !!touchy, isMobile: !!touchy && w < 900 });
   const page = await ctx.newPage();
   const problems = watch(page, 'goal rows ' + size);
   const press = sel => (touchy ? page.tap(sel) : page.click(sel));
@@ -497,7 +497,7 @@ async function goalRows(browser, w, h, touchy) {
   const browser = await chromium.launch();
   try {
     {
-      const page = await browser.newPage();
+      const page = await browser.newPage({ locale: 'zh-CN' });
       await page.goto(PAGE_URL);
       await page.waitForSelector('[data-testid=title-screen]', { timeout: 10000 });
       const game = await page.evaluate(() => ({ all: SPICE.LEVELS.map(l => l.id), main: (SPICE.MAIN_LEVELS || SPICE.LEVELS).map(l => l.id) }));

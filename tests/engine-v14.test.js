@@ -277,7 +277,7 @@ describe('E6: one open-input warning per part', () => {
     const c = circuit([{ id: 'X1', type: 'ADD4' }],
       [['IN:A.P', 'X1.A1'], ['IN:A.P', 'X1.A0'], ['IN:B.P', 'X1.B1'], ['IN:B.P', 'X1.B0'], ['X1.S0', 'OUT:Y.P']]);
     const r = SPICE.simulate(LV, c, { A: 1, B: 0 });
-    assert.deepEqual(r.warnings, ['X1 有 5 个输入没接，按 0 处理']);
+    assert.deepEqual(r.warnings, ['X1 有 5 个输入引脚没接导线，先按 0 来算']);
     assert.equal(r.outputs.Y, 1);
     assert.equal(r.ok, true);
   });
@@ -287,9 +287,9 @@ describe('E6: one open-input warning per part', () => {
       [['IN:A.P', 'X1.A'], ['X1.Y', 'OUT:Y.P'], ['IN:A.P', 'X2.S'], ['IN:A.P', 'X3.A'], ['IN:B.P', 'X3.B'], ['X2.A', 'X4.A']]);
     const r = SPICE.simulate(LV, c, { A: 1 });
     assert.deepEqual(r.warnings, [
-      'X1 的输入 B 没有连接，按 0 处理',
-      'X2 有 2 个输入没接，按 0 处理',
-      'X4 的输入 A 没有接到信号源，按 0 处理',
+      'X1 的输入引脚 B 没接导线，先按 0 来算',
+      'X2 有 2 个输入引脚没接导线，先按 0 来算',
+      'X4 的输入引脚 A 没有接到任何信号源，先按 0 来算',
     ]);
   });
 
@@ -302,7 +302,7 @@ describe('E6: one open-input warning per part', () => {
   it('the side levels that leave inputs open by design warn once per part, on every row', () => {
     const lv = v14('alu-7s1');
     const r = SPICE.runLevel(lv, lv.solution);
-    for (const row of r.rows) assert.deepEqual(row.sim.warnings, ['X1 有 4 个输入没接，按 0 处理']);
+    for (const row of r.rows) assert.deepEqual(row.sim.warnings, ['X1 有 4 个输入引脚没接导线，先按 0 来算']);
   });
 });
 

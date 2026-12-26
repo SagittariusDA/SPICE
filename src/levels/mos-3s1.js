@@ -13,7 +13,7 @@
   SPICE._levelDefs.push(level({
     id: 'mos-3s1', tier: 'mos', num: 3.1, side: 1, parent: 'mos-3',
     title: '两盏警示灯',
-    goal: 'Y = 非 A，Z = 非 A：电量不足（A=0）时，两盏灯要一起亮。',
+    goal: 'Y = 非 A，Z = 非 A：电量不足（A=0）时，Y 和 Z 两盏灯要一起亮起来。',
     mode: 'switch', rails: true,
     inputs: ['A'], outputs: ['Y', 'Z'],
     palette: ['PMOS'],
@@ -35,15 +35,15 @@
     ],
     unlocks: null,
     hints: [
-      'PMOS 在栅极 G=0 时导通，把 D 所在的节点接上 VDD，电阻拗不过它。电量不足（A=0）时，两盏灯都要被推上 1。',
-      '每盏灯配一只 PMOS 也能过关，只是零件多了，能拿两颗星。一只 PMOS 就够三颗星。',
-      '一只 PMOS 导通时，能推上 1 的只有 D 所在的那一个节点。要让 Y、Z 两盏灯一起亮，导线该怎么连？'
+      'PMOS 在栅极 G=0 时导通，会把漏极 D 所在的节点接上 VDD，电阻拉不过它。电量不足（A=0）时，两盏灯都要被推到 1。',
+      '给每盏灯各配一只 PMOS 也能过关，但多用了一个零件，只能拿两颗星。其实只用一只 PMOS 就能拿三颗星。',
+      '一只 PMOS 导通的时候，只能把漏极 D 所在的那个节点推到 1。如果想让 Y 和 Z 两盏灯一起亮，导线应该怎么连？'
     ],
     tutorial: [
-      { text: '两盏灯 Y、Z 各挂着一只电阻，平时都被拉成 0。放一只 PMOS。', target: 'palette:PMOS', until: 'placed:PMOS' },
-      { text: '源极 S 连到电源 VDD。', target: 'pin:M1.S', until: 'wire:M1.S-VDD.P' },
-      { text: '栅极 G 连到开关 A：A=0 时管子导通。', target: 'pin:M1.G', until: 'wire:M1.G-IN:A.P' },
-      { text: '剩下漏极 D 交给你：A=0 时，两盏灯都得亮。接好后点「运行测试」。', target: 'run', until: 'ran' }
+      { text: '两盏灯 Y 和 Z 各挂着一只电阻，平时都被拉成 0。先从零件栏放一只 PMOS 到画布上。', target: 'palette:PMOS', until: 'placed:PMOS' },
+      { text: '把 PMOS 的源极 S 连到电源 VDD 上，这样管子导通以后才能把灯拉到 1。', target: 'pin:M1.S', until: 'wire:M1.S-VDD.P' },
+      { text: '把栅极 G 连到开关 A 上，这样在 A=0 时 PMOS 就会导通。', target: 'pin:M1.G', until: 'wire:M1.G-IN:A.P' },
+      { text: '剩下的漏极 D 交给你来接，目标是 A=0 时让两盏灯一起亮。接好以后点「运行测试」。', target: 'run', until: 'ran' }
     ]
   }));
 

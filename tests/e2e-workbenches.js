@@ -16,7 +16,7 @@ if (shots) fs.mkdirSync(shots, { recursive: true });
 
 async function checkWindow(browser, size) {
   const { tag, w, h, touch } = size;
-  const ctx = await browser.newContext({ viewport: { width:w, height:h }, isMobile:!!touch, hasTouch:!!touch });
+  const ctx = await browser.newContext({ locale: 'zh-CN', viewport: { width:w, height:h }, isMobile:!!touch, hasTouch:!!touch });
   const page = await ctx.newPage();
   const shot = name => shots && page.screenshot({ path:path.join(shots, name + '-' + tag + '.png'), animations:'disabled' });
   const press = async sel => {

@@ -117,26 +117,26 @@ for (const lv of L) for (const i of [1, 2]) {
 // the complaints no listed wrong answer brings out
 const wrong = (id, change, words, slot) => { const l = byId[id], w = clone(l.solution); change(w); const q = E.judge(l, w); ok(!q.passed && q.message.includes(words) && q.at && (!slot || q.at.slot === slot), id + ' says “' + words + '”: ' + q.message); pictures(l, w, q, id + ' ' + words); };
 const W = (y, x, a, c, b, z) => ({ f: 'when', y, x, a, c, b, z });
-wrong('vhdl-1', (w) => { w.port[0].m = 'out'; }, '两边都在说话', 'm');
+wrong('vhdl-1', (w) => { w.port[0].m = 'out'; }, '两边都在送信号', 'm');
 wrong('vhdl-1', (w) => { w.port[2].b2 = 'RX'; }, '接了两次', 'b2');
-wrong('vhdl-1', (w) => { w.body[0].y = 'rst'; w.body[1].z = 'rst'; }, 'RST 是 in', 'y');
+wrong('vhdl-1', (w) => { w.body[0].y = 'rst'; w.body[1].z = 'rst'; }, 'RST 的方向是 in', 'y');
 wrong('vhdl-1', (w) => { w.body.pop(); }, 'GO 还没有人写');
 wrong('vhdl-1', (w) => { w.body[0].b = "'0'"; }, '比不了', 'b');
-wrong('vhdl-1', (w) => { w.body[0].z = 'code'; }, '只放得下一根', 'z');
+wrong('vhdl-1', (w) => { w.body[0].z = 'code'; }, '只能放下一根', 'z');
 wrong('vhdl-1', (w) => { w.body[1].z = 'S2'; w.body.push(W('S2', "'1'", 'key', '=', '"0000"', 'S1')); }, '的时候：');
 wrong('vhdl-4', (w) => { w.body[2] = W('red', "'1'", 'alm', '=', "'1'", 'S4'); }, '灯却亮了');
-wrong('vhdl-4', (w) => { w.body[2] = W('red', "'0'", 'mine', '/=', 'other', "'0'"); }, '灯没亮。');
+wrong('vhdl-4', (w) => { w.body[2] = W('red', "'0'", 'mine', '/=', 'other', "'0'"); }, '灯没有亮。');
 // typed mistakes: the line and the words
 const typed = (id, from, to, line, words) => { const l = byId[id], t = E.text(l, l.solution).replace(from, to), p = E.parse(l, t); ok(p.errors.length === 1 && p.errors[0].line === t.split('\n').findIndex((x) => x.includes(line)) + 1 && p.errors[0].message.includes(words), id + ' typed: ' + JSON.stringify(p.errors)); };
 typed('vhdl-1', 'RST;', 'RSTT;', 'RSTT', '没有叫“RSTT”的信号');
 typed('vhdl-1', 'end INSIDE;', 'end OUTSIDE;', 'OUTSIDE', '写死的');
 typed('vhdl-2', 'when A2 => if', 'when A7 => if', 'A7', '应为 A2');
 typed('vhdl-3', 'OUTAGE(6)', 'OUTAGE(60)', 'OUTAGE(60)', '1 到 20');
-typed('vhdl-4', 'S1 <= ALM or WHO;', 'S1 <= ALM;', 'S1 <= ALM;', '不在这一关的卡片里');
+typed('vhdl-4', 'S1 <= ALM or WHO;', 'S1 <= ALM;', 'S1 <= ALM;', '不在这道关的卡片里');
 typed('vhdl-1', 'S1 <= \'1\'', 'S1 <= @', '@', '看不懂“@”');
 typed('vhdl-1', '  GO <= ', '  S1 <= S1 or S1;\n'.repeat(5) + '  GO <= ', 'GO <= ', '最多 6 张卡');
-typed('vhdl-4', 'end TWO_BOOKS;', 'end TWO_BOOKS; -- done\nentity MORE is', 'entity MORE', '多出来“entity”');
-{ const l = byId['vhdl-1'], p = E.parse(l, E.text(l, l.solution).slice(0, 300)); ok(p.errors.length === 1 && /断了/.test(p.errors[0].message), 'a text that stops: ' + JSON.stringify(p.errors)); }
+typed('vhdl-4', 'end TWO_BOOKS;', 'end TWO_BOOKS; -- done\nentity MORE is', 'entity MORE', '多出来了“entity”');
+{ const l = byId['vhdl-1'], p = E.parse(l, E.text(l, l.solution).slice(0, 300)); ok(p.errors.length === 1 && /断掉了/.test(p.errors[0].message), 'a text that stops: ' + JSON.stringify(p.errors)); }
 ok(!missing.size, 'strings: missing ' + [...missing].join(', '));
 const viewFile = src('stages/vhdl-view.js'), viewAsks = new Set([...(fs.existsSync(viewFile) ? fs.readFileSync(viewFile, 'utf8') : '').matchAll(/\bT\('([\w.]*\w)'/g)].map((m) => 'vhdl.' + m[1]));
 viewAsks.forEach((k) => ok(k in ZH, 'the view asks for a word that is not there: ' + k));

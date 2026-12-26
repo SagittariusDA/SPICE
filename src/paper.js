@@ -369,8 +369,9 @@
     function slip(text, y0, y1, color, ink, names) {
       font(12.5, true);
       const room = g.x1 - g.x0;
+      const fitsClauses = text.split(/(?<=[，：；。])/).every(c => width(c) <= room - 20);
       let best = Infinity, at = null;
-      for (const more of [0, 1, 2]) {
+      for (const more of [0, 1, 2, 3, 4]) {
         const lines = wrap(text, room - 20, width, more), n = lines.length;
         const torn = lines.filter((s, i) => i < n - 1 && !/[，。；：、]$/.test(s) && !text.includes(s + ' ')).length;   // rows that end inside a clause
         const w = Math.min(room, Math.ceil(Math.max(...lines.map(width))) + 20), h = n * 18 + 12, free = Math.max(0, room - w - 4);
@@ -379,8 +380,16 @@
         for (let y = y0; y === y0 || y <= y1 - h; y += Math.max(4, g.rowH / 2)) {
           for (const f of [0.5, 0, 0.25, 0.75, 1]) {
             const x = g.x0 + (room - w - free) / 2 + free * f;
-            let cost = 40 * more + 1e5 * torn + 0.4 * Math.abs(y + h / 2 - (g.y0 + bottom) / 2) + 0.2 * Math.abs(x + w / 2 - (g.x0 + g.x1) / 2);
-            lim.forEach((b, k) => { if (b) cost += over(x, y, b[0] - 2, b[1] + 2, top(k), top(k + 1)); });
+            let cost = 40 * more + (fitsClauses ? 1e5 : 100) * torn + 0.4 * Math.abs(y + h / 2 - (g.y0 + bottom) / 2) + 0.2 * Math.abs(x + w / 2 - (g.x0 + g.x1) / 2);
+            // The target is interpolated between row centres. Keep the note clear
+            // of the sloping edges too, even when the longer text needs another line.
+            lim.forEach((b, k) => {
+              if (!b) return;
+              const a = lim[k - 1] || b, c = lim[k + 1] || b;
+              const left = Math.min(b[0], (a[0] + b[0]) / 2, (b[0] + c[0]) / 2);
+              const right = Math.max(b[1], (a[1] + b[1]) / 2, (b[1] + c[1]) / 2);
+              cost += 12 * over(x, y, left - 2, right + 2, top(k), top(k + 1));
+            });
             names.forEach((s) => { cost += 4 * over(x, y, s.x, s.x + s.w, s.y - 5, s.y + 5); });
             marks.forEach((m) => { cost += 4 * over(x, y, m.x - r, m.x + r, m.y - r, m.y + r); });
             if (cost < best - 1e-6) { best = cost; at = { x: snap(x), y: snap(y), w, h, lines }; }

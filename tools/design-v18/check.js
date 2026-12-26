@@ -380,7 +380,7 @@ head('What a beat says');
   // the ten steps of cpu-3 on the reference, and the clash of its first wrong circuit
   const lv = level('cpu-3'), look = (c, k) => { const M = E.machine(lv, c), go = (v) => { st = st ? S.step(M, st, E.inputBits(lv, v)) : S.powerOn(M, E.inputBits(lv, v)); }; let st = null; for (const b of lv.beats.slice(0, k)) { go(b.in); go(Object.assign({}, b.in, { CLK: 1 })); go(b.in); } go(lv.beats[k].in); const bits = E.ioBits(lv, 'OUT:BUS').map((e) => E.at(M, st, e.comp, e.pin)), cl = E.clashes(M, st); return SAY.step(k, lv.beats[k].say, bits.every((b) => b === 'Z') ? 'Z' : bits.some((b) => b !== 0 && b !== 1) ? null : bits.reduce((s, b) => 2 * s + b, 0), 2 * lv.beats[k].in.D1 + lv.beats[k].in.D0, cl.length ? cl[0].by : []); };
   lv.beats.forEach((b, k) => ok(look(lv.solution, k) === '第 ' + (k + 1) + ' 步 ' + b.say + '：总线上是 ' + b.before.BUS + '，R' + (2 * b.in.D1 + b.in.D0) + ' 要收下它', look(lv.solution, k)));
-  const talk = lv.beats.map((b, k) => look(lv.wrong[0].circuit, k)); ok(talk.some((m) => /^撞车：R\d 和 X\d 一起在总线上说话$/.test(m)), js(talk));
+  const talk = lv.beats.map((b, k) => look(lv.wrong[0].circuit, k)); ok(talk.some((m) => /^信号撞车了：R\d 和 X\d 同时往总线上送数$/.test(m)), js(talk));
   ok(/没有人说话/.test(look({ comps: [], wires: [] }, 0)), 'an empty board is silent: ' + look({ comps: [], wires: [] }, 0));
   console.log('  ' + n + ' beats read back with a second arithmetic, ' + seen.size + ' kinds; the longest: ' + longest[0] + ' (' + longest[1] + ' of 295 px)');
 }

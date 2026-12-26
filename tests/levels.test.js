@@ -154,12 +154,12 @@ const ANALOG_PAR = {
   'spi-5': { parts: 4, power: 1.1e-3, watts: 913e-6 }
 };
 // what each mistake of a level in volts is told (docs/DESIGN-v16-analog.md §2), in the order of its level file
-const BURNT_D1 = 'D1 里的电流超过 10 A，等于短路：这条路上没有电阻挡着';
-const stalled = (pin, v) => pin + ' 停在 ' + v + ' V 不动：没有一直翻下去';
+const BURNT_D1 = 'D1 里的电流超过了 10 A，相当于短路，因为这条路上没有电阻限制电流';
+const stalled = (pin, v) => '输出 ' + pin + ' 一直停在 ' + v + ' V 不动，没有持续翻转下去';
 const ANALOG_WRONG = {
   'can-1': ['9', '6', '4.5', '2.57', '0'].map(v => 'BAT = 9 V 时 OUT 应在 2.85–3.15 V，实际 ' + v + ' V'),
   'can-2': [['1.2', '−0.6'], ['1.2', '2.49'], ['0', '9'], ['0', '6.06']].map(([i, v]) => '负载电流 = ' + i + ' mA 时 OUT 应在 2.6–3.4 V，实际 ' + v + ' V'),
-  'can-3': ['GRID 和 BAT 直接接在一起：两个电源顶着，短路', 'GRID = 0 V 时 OUT 应在 5.1–5.5 V，实际 2.58 V', BURNT_D1, 'GRID = 0 V 时 OUT 应在 5.1–5.5 V，实际 0 V', BURNT_D1],
+  'can-3': ['GRID 和 BAT 直接连在了一起，两个电源互相顶着，发生短路了', 'GRID = 0 V 时 OUT 应在 5.1–5.5 V，实际 2.58 V', BURNT_D1, 'GRID = 0 V 时 OUT 应在 5.1–5.5 V，实际 0 V', BURNT_D1],
   'can-4': [BURNT_D1].concat(['0.75', '4.08', '3.4', '0.94'].map(v => 'BAT = 6 V 时 OUT 应在 4.95–5.25 V，实际 ' + v + ' V')),
   'can-5': [['5', '5.15'], ['5', '8.3'], ['42.5', '−0.75'], ['50', '3.29'], ['42.5', '−0.73']].map(([i, v]) => '负载电流 = ' + i + ' mA 时 OUT 应在 4.2–4.7 V，实际 ' + v + ' V'),
   'can-6': ['IN = 2.25 V 时 OUT 应高于 4 V，实际 0.77 V', 'IN = 2.25 V 时 OUT 应高于 4 V，实际 0.26 V', 'IN = 2.75 V 时 OUT 应低于 1 V，实际 4.57 V', 'IN = 2.25 V 时 OUT 应高于 4 V，实际 2.06 V'],
@@ -966,7 +966,7 @@ test('dialogue and story lines: known speakers, short lines', () => {
   const alu = S.tierOutro.alu;
   assert.equal(alu.length, 9, 'the 运算器 closing scene: its four lines and the five of the v1.4 ending');
   assert.deepEqual(alu.slice(4).map(l => l.who), ['narrator', 'rewop', 'xiaofu', 'delta', 'latot']);
-  assert.ok(alu[5].text.includes('广播') && alu[7].text.includes('CANCER') && alu[8].text.includes('两扇门，交叉接'), 'Rewop\'s broadcast, CANCER\'s clock and Latot\'s note are there');
+  assert.ok(alu[5].text.includes('广播') && alu[7].text.includes('CANCER') && alu[8].text.includes('两扇门交叉着接'), 'Rewop\'s broadcast, CANCER\'s clock and Latot\'s note are there');
   assert.ok(!alu.some(l => /未完待续/.test(l.text)), 'without its 未完待续 line');
   // v1.4 (DESIGN Q2): the v1.3 ending, without its 未完待续 line, closes the 半加器 tier: Rewop's broadcast to his
   // 老朋友 and the CANCER find play after add-3 as before, and a v1.3 save that saw them does not play them again
@@ -1264,8 +1264,8 @@ test('switches on the board follow the 真值表 columns, or the level says how 
   // select wires from crossing), add-3's goal says the switches are grouped by bit (the FA takes A1, B1, the HA A0, B0;
   // the table's order would cross their wires).
   const EXPLAINED = {
-    'gate-7': lv => lv.tutorial.some(t => /^S 是选择开关，画布上排在 A 和 B 之间/.test(t.text)),
-    'add-3': lv => /开关按位分组。/.test(lv.goal)
+    'gate-7': lv => lv.tutorial.some(t => /^S 是选择开关，在画布上排在 A 和 B 之间/.test(t.text)),
+    'add-3': lv => /开关已按位分组，/.test(lv.goal)
   };
   const differ = [];
   for (const lv of L()) {
@@ -1286,12 +1286,12 @@ test('add-3: the goal keeps its example sum whole on every screen (r4-hints repa
   // example's spaces are no-break spaces (U+00A0), so no screen and no font can break inside 11 + 01 = 100 or 3 + 1 = 4;
   // the sum before it keeps plain spaces and may wrap between its terms. The = spacing check above counts U+00A0 as a space.
   const NB = '\u00A0', goal = byId('add-3').goal;
-  assert.ok(goal.includes(['11', '+', '01', '=', '100'].join(NB) + '（' + ['3', '+', '1', '=', '4'].join(NB) + '）'),
-    'add-3 goal: the example 11 + 01 = 100（3 + 1 = 4） is joined by no-break spaces: ' + JSON.stringify(goal));
-  assert.ok(goal.startsWith('A1 A0 + B1 B0 = S2 S1 S0。例：'), 'the example follows the sum: ' + goal);
+  assert.ok(goal.includes(['11', '+', '01', '=', '100'].join(NB) + '（即 ' + ['3', '+', '1', '=', '4'].join(NB) + '）'),
+    'add-3 goal: the example 11 + 01 = 100（即 3 + 1 = 4） is joined by no-break spaces: ' + JSON.stringify(goal));
+  assert.ok(goal.startsWith('计算 A1 A0 + B1 B0 = S2 S1 S0，例如 '), 'the example follows the sum: ' + goal);
   // no-break spaces stay inside that example: nowhere else in a goal, hint or tutorial bubble
   for (const lv of L()) {
-    const texts = [['goal', lv.id === 'add-3' ? lv.goal.replace(/例：[^（]*（[^）]*）/, '') : lv.goal]]
+    const texts = [['goal', lv.id === 'add-3' ? lv.goal.replace(/例如 [^（]*（[^）]*）/, '') : lv.goal]]
       .concat(lv.hints.map((h, i) => ['hint ' + (i + 1), h]), lv.tutorial.map((t, i) => ['tutorial ' + (i + 1), t.text]));
     for (const [where, s] of texts) assert.ok(!s.includes(NB), lv.id + ' ' + where + ' has a no-break space outside add-3\'s example: ' + JSON.stringify(s));
   }
@@ -1311,19 +1311,19 @@ test('f6: hints, tutorial bubbles and goals have no screen-position words', () =
   assert.ok(n > 16 * 4, 'every level was read');
   // the steps that named a place now name the pin or the part, and still point at the same pin
   const step = (id, target) => byId(id).tutorial.find(t => t.target === target).text;
-  assert.match(step('mos-1', 'pin:IN:A.P'), /^开关 A 上的小圆点叫「引脚」。/);
-  assert.match(step('mos-2', 'pin:M1.G'), /栅极 G 是开关把手/);
-  assert.match(step('mos-2', 'pin:M1.D'), /^把漏极 D 连到灯 Y。/);
-  assert.match(step('mos-2', 'pin:M1.S'), /^把源极 S 连到地 GND。/);
-  assert.match(step('mos-3', 'pin:M1.S'), /标着 S 的引脚，这是源极。把它连到电源 VDD。/);
-  assert.match(step('gate-1', 'pin:X1.A'), /^把开关 A 连到与非门上圈出的输入引脚 A。$/);
-  assert.match(step('gate-1', 'pin:X1.B'), /另一个输入引脚空着，按 0 算；.*把开关 A 也连到这个引脚（B）。$/);
-  assert.match(step('add-1', 'pin:X1.A'), /^把开关 A 连到 XOR 圈出的输入引脚。$/);
-  assert.match(step('add-1', 'pin:X1.B'), /^把开关 B 连到 XOR 另一个输入引脚。$/);
-  assert.match(step('add-1', 'pin:X2.A'), /接到 AND 圈出的输入引脚。$/);
-  assert.match(step('add-1', 'pin:X2.B'), /接到 AND 另一个输入引脚。$/);
+  assert.match(step('mos-1', 'pin:IN:A.P'), /^开关 A 上的小圆点叫「引脚」。从这里拖一根导线到灯 Y 的引脚上，也可以先点开关的圆点，再点灯的圆点。$/);
+  assert.match(step('mos-2', 'pin:M1.G'), /^NMOS 有三个引脚，分别是 G、D、S。栅极 G 就像开关的把手，G=1 时管子导通。先把 G 连到开关 A。$/);
+  assert.match(step('mos-2', 'pin:M1.D'), /^再把漏极 D 连到灯 Y。灯上已经接好了一只电阻，它平时一直把 Y 轻轻拉向 1。$/);
+  assert.match(step('mos-2', 'pin:M1.S'), /^最后把源极 S 连到地 GND。这样管子一旦导通，就能把 Y 接到地上，拽成 0。$/);
+  assert.match(step('mos-3', 'pin:M1.S'), /^找到 PMOS 上标着 S 的引脚，这是它的源极。把它连到电源 VDD 上。$/);
+  assert.match(step('gate-1', 'pin:X1.A'), /^把开关 A 连到与非门上圈出来的输入引脚 A 上。$/);
+  assert.match(step('gate-1', 'pin:X1.B'), /^灯一直亮着，因为另一个输入引脚空着时会按 0 来算，只要有一个 0，与非门就会输出 1。把开关 A 也连到引脚 B 上。$/);
+  assert.match(step('add-1', 'pin:X1.A'), /^把开关 A 连到 XOR 上圈出来的输入引脚上。$/);
+  assert.match(step('add-1', 'pin:X1.B'), /^把开关 B 连到 XOR 的另一个输入引脚上。$/);
+  assert.match(step('add-1', 'pin:X2.A'), /^从开关 A 再拉一根导线，接到 AND 上圈出来的输入引脚上。$/);
+  assert.match(step('add-1', 'pin:X2.B'), /^从开关 B 也照样再拉一根导线，接到 AND 的另一个输入引脚上。$/);
   // quotes (G14): the two “” that were not logic words are gone
-  assert.match(step('mos-1', 'output:Y'), /这叫「悬空」，记作 Z。$/);
-  assert.match(byId('mos-3').hints[0], /小圆圈，意思就是反过来。$/);
+  assert.match(step('mos-1', 'output:Y'), /^灯 Y 为什么没亮？因为它和开关 A 之间没有导线，收不到信号。这种状态叫「悬空」，记作 Z。$/);
+  assert.match(byId('mos-3').hints[0], /小圆圈，就是用来提醒你这一点是反过来的。$/);
   assert.ok(!/[“”]/.test(byId('mos-3').hints[0]) && !byId('mos-1').tutorial.some(t => /[“”]/.test(t.text)));
 });

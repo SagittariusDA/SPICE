@@ -329,8 +329,8 @@ async function pendingText(p) {
   const errors = [];
   async function run(fn, options = {}) {
     const p = await browser.newPage(options.mobile
-      ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }
-      : { viewport: { width: 1440, height: 900 } });
+      ? { locale: 'zh-CN', viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }
+      : { locale: 'zh-CN', viewport: { width: 1440, height: 900 } });
     p.on('pageerror', error => errors.push(error.message));
     p.setDefaultTimeout(4000);
     try {

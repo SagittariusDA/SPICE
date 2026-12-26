@@ -74,7 +74,7 @@ async function skipDialogue(page, timeout) {
   return true;
 }
 async function open(browser, query, ctxOpts) {
-  const ctx = await browser.newContext(Object.assign({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 }, ctxOpts || {}));
+  const ctx = await browser.newContext(Object.assign({ locale: 'zh-CN', viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 }, ctxOpts || {}));
   const page = await ctx.newPage();
   const problems = watch(page, query || 'page');
   await page.goto(BASE + (query || ''));
@@ -450,7 +450,7 @@ async function open(browser, query, ctxOpts) {
 
   section('cost: backing store of about 2 MP at most, no shadowBlur while the scene plays');
   for (const [name, ctxOpts] of [['phone 390×844 @3', { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true }], ['desktop 1440×900 @2', { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 }]]) {
-    const ctx = await browser.newContext(ctxOpts);
+    const ctx = await browser.newContext({ locale: 'zh-CN', ...ctxOpts });
     const page = await ctx.newPage();
     const problems = watch(page, name);
     // count every shadowBlur > 0 that is set on a canvas context: on the overlay's canvas, and on canvases that are

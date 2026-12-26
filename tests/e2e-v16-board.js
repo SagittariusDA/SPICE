@@ -138,7 +138,7 @@ function inPage() {
   };
 }
 async function open(browser, size, dpr, opt) {
-  const ctx = await browser.newContext(Object.assign({ viewport: { width: Math.max(size.w + 40, 400), height: size.h + 60 }, deviceScaleFactor: dpr || 2 }, size.touch ? { hasTouch: true, isMobile: true } : {}, opt));
+  const ctx = await browser.newContext(Object.assign({ locale: 'zh-CN', viewport: { width: Math.max(size.w + 40, 400), height: size.h + 60 }, deviceScaleFactor: dpr || 2 }, size.touch ? { hasTouch: true, isMobile: true } : {}, opt));
   const page = await ctx.newPage();
   const problems = watch(page, size.tag);
   await page.goto(pathToFileURL(FILE).href);

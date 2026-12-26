@@ -122,7 +122,7 @@ async function follow(o, lv) {
   const browser = await chromium.launch();
   for (const size of SIZES) for (const lv of LEVELS) {
     const name = lv.id + ' ' + size.tag, t0 = Date.now(); console.log('# ' + name + ' 「' + lv.title + '」');
-    const ctx = await browser.newContext(Object.assign({ viewport: { width: size.w, height: size.h }, deviceScaleFactor: size.touch && SHOTS ? 2 : 1 }, size.touch ? { hasTouch: true, isMobile: true } : {}));
+    const ctx = await browser.newContext(Object.assign({ locale: 'zh-CN', viewport: { width: size.w, height: size.h }, deviceScaleFactor: size.touch && SHOTS ? 2 : 1 }, size.touch ? { hasTouch: true, isMobile: true } : {}));
     const page = await ctx.newPage(), bad = [], o = { page, size, small: new Set() };
     page.on('pageerror', (e) => bad.push(String(e && e.stack || e).slice(0, 300)));
     page.on('console', (m) => { if (/error|warning/.test(m.type())) bad.push(m.text().slice(0, 300)); });

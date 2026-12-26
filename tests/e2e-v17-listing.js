@@ -44,7 +44,7 @@ function makeSave(last) {
 }
 async function open(browser, size, opts) {
   opts = opts || {};
-  const ctx = await browser.newContext({ viewport: { width: size.w, height: size.h }, deviceScaleFactor: SHOTS ? 2 : 1, hasTouch: !!size.touch, isMobile: !!size.touch, reducedMotion: opts.still ? 'reduce' : 'no-preference', permissions: opts.noClipboard ? [] : ['clipboard-read', 'clipboard-write'] });
+  const ctx = await browser.newContext({ locale: 'zh-CN', viewport: { width: size.w, height: size.h }, deviceScaleFactor: SHOTS ? 2 : 1, hasTouch: !!size.touch, isMobile: !!size.touch, reducedMotion: opts.still ? 'reduce' : 'no-preference', permissions: opts.noClipboard ? [] : ['clipboard-read', 'clipboard-write'] });
   const page = await ctx.newPage(), label = size.w + 'x' + size.h;
   page.on('console', (m) => { if (m.type() === 'error' || (m.type() === 'warning' && /\[SPICE\.UI\]/.test(m.text()))) problems.push(label + ': ' + m.text()); });
   page.on('pageerror', (e) => problems.push(label + ' pageerror: ' + (e && e.message)));
@@ -191,7 +191,7 @@ async function copying(browser) {
     if (size.touch) await page.click('.tab-net');
     await page.click(T('copy-deck'));
     await page.waitForSelector(T('netlist-status') + '.ok', { timeout: 2000 });
-    check((await page.innerText(T('netlist-status'))).trim() === '已复制。存成 .cir 文件，真正的 SPICE 也能跑。', name + ': the status line says so', await page.innerText(T('netlist-status')));
+    check((await page.innerText(T('netlist-status'))).trim() === '已经复制好了。存成 .cir 文件，真正的 SPICE 也能运行。', name + ': the status line says so', await page.innerText(T('netlist-status')));
     await shot(page, 'copy-' + size.w + (noClipboard ? '-old' : ''));
     const text = noClipboard ? await page.evaluate(() => window.copied) : await page.evaluate(() => navigator.clipboard.readText());
     const want = await page.evaluate(() => { const l = SPICE.LEVELS.find((x) => x.id === 'spi-5'), n = SPICE.toNetlist(l, l.solution); return [n.header, n.body, n.footer].join('\n') + '\n'; });

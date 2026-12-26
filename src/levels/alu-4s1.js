@@ -13,7 +13,7 @@
   SPICE._levelDefs.push(level({
     id: 'alu-4s1', tier: 'alu', num: 4.1, side: 1, parent: 'alu-4',
     title: '平方',
-    goal: 'P = A × A：A1A0 是两位数，平方 P3P2P1P0 有四位。例：3 × 3 = 9，写成 1001。',
+    goal: '计算 P = A × A，其中 A1A0 是两位数，平方结果 P3P2P1P0 有四位。例如 3 × 3 = 9，写成 1001。',
     mode: 'gate',
     inputs: ins, outputs: outs,
     groups: [{ name: 'A', bits: ins }, { name: 'P', bits: outs }],
@@ -27,12 +27,12 @@
     ],
     unlocks: null,
     hints: [
-      'MUL2 把两个两位数相乘。平方就是自己乘自己：两组输入接的是同一个数。',
-      '一个开关可以拉好几根导线：A1 既接 MUL2 的 A1，也接 B1。A0 也一样。',
-      '四个输出接同名的灯。1 个零件就能拿三颗星：拨到 A=3，看灯是不是 1001。'
+      'MUL2 的功能是把两个两位数相乘。平方其实就是自己乘以自己，所以它的两组输入接的是同一个数。',
+      '同一个开关可以拉出好几根导线：把 A1 同时接到 MUL2 的 A1 和 B1 上，A0 也用同样的办法处理。',
+      '把四个输出接到同名的灯上，只用 1 个零件就能拿三颗星。接好以后把 A 拨到 3，看看灯是不是显示 1001。'
     ],
     tutorial: [
-      { text: '零件栏里多了一块 MUL2：「两位乘法器」那一关的电路，装进了一块芯片。放一个 MUL2。', target: 'palette:MUL2', until: 'placed:MUL2' }
+      { text: '零件栏里多了一块 MUL2，就是「两位乘法器」那一关的电路，现在装进了一块芯片。放一个 MUL2 到画布上。', target: 'palette:MUL2', until: 'placed:MUL2' }
     ]
   }));
 

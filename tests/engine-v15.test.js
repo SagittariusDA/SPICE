@@ -50,7 +50,7 @@ describe('E1: behaviour fixed by the spec (§3.2)', () => {
     assert.deepEqual(outs(r).map((a) => a.Q), [1, 'X', 1]);
     assert.deepEqual(r.rows.map((x) => x.state.oscillated), [false, true, false]);
     assert.deepEqual(kinds(r.rows[1]), ['osc']);
-    assert.deepEqual(r.rows[1].state.warnings, ['电路在振荡：Q 一直在变，按未知处理。']);
+    assert.deepEqual(r.rows[1].state.warnings, ['电路在振荡：Q 的值一直在变，停不下来，先按未知处理。']);
     assert.deepEqual(r.rows[1].sim.warnings, r.rows[1].state.warnings);
     assert.equal(r.rows[1].sim.oscillated, true);
     assert.equal(r.rows[1].sim.ok, true, 'an oscillating step is judged by its lamps, like any other');
@@ -77,7 +77,7 @@ describe('E1: behaviour fixed by the spec (§3.2)', () => {
     const r1 = SPICE.runLevel(lv, pulse(1)), r7 = SPICE.runLevel(lv, pulse(7));
     assert.equal(r1.rows[1].actual.Q, 'X');
     assert.deepEqual(r1.rows[1].state.notes, [{ kind: 'narrow', id: 'X1' }]);
-    assert.deepEqual(r1.rows[1].state.warnings, ['X1 的时钟脉冲太窄，来不及存，结果未知。']);
+    assert.deepEqual(r1.rows[1].state.warnings, ['X1 的时钟脉冲太短，数据来不及存进去，所以结果未知。']);
     assert.equal(r1.rows[1].message, '第 1 步：Q 应为 1，实际是 ?（未知）');
     assert.equal(r7.rows[1].actual.Q, 1);
     assert.deepEqual(r7.rows[1].state.warnings, []);
@@ -99,7 +99,7 @@ describe('E1: behaviour fixed by the spec (§3.2)', () => {
       ['IN:D.P-X5.A', 'IN:E.P-X6.A', 'X5.Y-X6.B', 'IN:E.P-X2.A', 'IN:E.P-X3.A', 'X3.Y-X2.B', 'X6.Y-X4.A', 'X2.Y-X4.B', 'X4.Y-X1.E', 'IN:D.P-X1.D', 'X1.Q-OUT:Q.P']);
     const r2 = SPICE.runLevel(lv2, direct);
     assert.deepEqual(outs(r2).map((a) => a.Q), ['X', 0, 0, 0, 'X']);
-    assert.deepEqual(r2.rows[4].state.warnings, ['X1 的输入没稳住就又变了，结果未知。']);
+    assert.deepEqual(r2.rows[4].state.warnings, ['X1 的输入还没稳定就又变了，电路来不及看清，所以结果未知。']);
   });
 
   it('SR with S = R = 1 is X; a D latch whose D falls with E is X, two later it holds the old D', () => {
@@ -126,7 +126,7 @@ describe('E1: behaviour fixed by the spec (§3.2)', () => {
       ['IN:D.P-X1.D', 'IN:S.P-X2.S', 'IN:R.P-X2.R', 'IN:CLK.P-X3.A', 'X2.Q-X3.B', 'X3.Y-X1.CLK', 'X1.Q-OUT:Q.P']);
     const r = SPICE.runLevel(lv, c);
     assert.deepEqual(outs(r).map((x) => x.Q), ['X', 0, 0, 'X', 'X']);
-    assert.deepEqual(r.rows[3].state.warnings, ['X1 的时钟不确定（?），存的数按未知处理。']);
+    assert.deepEqual(r.rows[3].state.warnings, ['X1 的时钟信号现在不确定（?），存进去的数先按未知处理。']);
   });
 
   it('two outputs on one net: every step fails with the conflict message, and the board still gets a view', () => {
@@ -134,7 +134,7 @@ describe('E1: behaviour fixed by the spec (§3.2)', () => {
     const c = circuit([comp('X1', 'NOT', 400, 200), comp('X2', 'NOT', 400, 400)], ['IN:D.P-X1.A', 'IN:E.P-X2.A', 'X1.Y-OUT:Q.P', 'X2.Y-OUT:Q.P']);
     const r = SPICE.runLevel(lv, c);
     assert.equal(r.passed, false);
-    assert.match(r.rows[0].message, /两个输出.*接在同一个节点|同一个节点/);
+    assert.match(r.rows[0].message, /两个输出接在了一起.*都接到了节点/);
     assert.equal(r.rows[0].sim.ok, false);
     assert.equal(r.rows[0].sim.status, 'conflict');
     assert.equal(r.rows[0].actual.Q, 'X');
@@ -400,7 +400,7 @@ describe('SPICE.seq: the live board API', () => {
     const l = lvOf('seq-3');
     const c = circuit([comp('X1', 'DFF', 500, 300)], ['IN:D.P-X1.D', 'X1.Q-OUT:Q.P']);
     const M = Q.compile(l, c);
-    assert.deepEqual(Q.view(M, Q.powerOn(M, { D: 1, CLK: 0 })).warnings, ['X1 的输入 CLK 没有连接，按 0 处理']);
+    assert.deepEqual(Q.view(M, Q.powerOn(M, { D: 1, CLK: 0 })).warnings, ['X1 的输入引脚 CLK 没接导线，先按 0 来算']);
   });
 
   it('SPICE.simulate on a sequence level = the board just after power-on with those switches', () => {
@@ -685,10 +685,10 @@ describe('guards', () => {
     for (const k of ['run.step', 'run.stepPin', 'run.stepOpen', 'run.step.x', 'run.step.z', 'run.step.none', 'sim.warn.seqOsc', 'sim.warn.seqNarrow', 'sim.warn.seqUnstable', 'sim.warn.seqUncertain', 'netlist.chipClocked', 'netlist.clock']) {
       assert.equal(typeof SPICE.I18N_ZH[k], 'string', k);
     }
-    assert.equal(SPICE.I18N_ZH['sim.warn.seqOsc'], '电路在振荡：{list} 一直在变，按未知处理。');
-    assert.equal(SPICE.I18N_ZH['sim.warn.seqNarrow'], '{id} 的时钟脉冲太窄，来不及存，结果未知。');
-    assert.equal(SPICE.I18N_ZH['sim.warn.seqUnstable'], '{id} 的输入没稳住就又变了，结果未知。');
-    assert.equal(SPICE.I18N_ZH['sim.warn.seqUncertain'], '{id} 的时钟不确定（?），存的数按未知处理。');
+    assert.equal(SPICE.I18N_ZH['sim.warn.seqOsc'], '电路在振荡：{list} 的值一直在变，停不下来，先按未知处理。');
+    assert.equal(SPICE.I18N_ZH['sim.warn.seqNarrow'], '{id} 的时钟脉冲太短，数据来不及存进去，所以结果未知。');
+    assert.equal(SPICE.I18N_ZH['sim.warn.seqUnstable'], '{id} 的输入还没稳定就又变了，电路来不及看清，所以结果未知。');
+    assert.equal(SPICE.I18N_ZH['sim.warn.seqUncertain'], '{id} 的时钟信号现在不确定（?），存进去的数先按未知处理。');
     assert.equal(SPICE.I18N_ZH['run.step'].replace('{list}', SPICE.I18N_ZH['run.stepPin']), '第 {k} 步：{pin} 应为 {exp}，实际是 {act}');
   });
 });

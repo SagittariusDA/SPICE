@@ -22,13 +22,3 @@
   .lv.stage .canvas-wrap > .fail-msg.compact { bottom:auto; top:6px; width:calc(100% - 12px); height:var(--stage-goal-h,36px); padding-block:0; }
   .lv.stage .fail-msg.compact .btns button { height:min(44px, var(--stage-goal-h,36px)); }
 }
-
-/* Even on a tall phone, the diagram may fill the space between the goal and the toolbar. */
-@media (orientation:portrait) and (max-width:700px) {
-  .stage-tut .tut-bubble:not(.dock) { width:min(var(--guide-width, 520px), calc(100vw - 24px)); padding:5px 10px 3px; font-size:14px; line-height:1.4; }
-  .stage-tut .tut-bubble:not(.dock) .step { position:absolute; bottom:16px; left:10px; }
-  .stage-tut .tut-bubble:not(.dock) .txt { margin-top:0; }
-  .stage-tut .tut-bubble:not(.dock) .wait { display:none; }
-  .stage-tut .tut-bubble:not(.dock) .acts { margin:1px 0 0 90px; gap:4px; }
-  .stage-tut .tut-bubble:not(.dock) .btn-sm { min-height:44px; }
-}

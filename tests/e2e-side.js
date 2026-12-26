@@ -69,7 +69,7 @@ async function waitFor(page, fn, arg, timeout) {
 }
 // a page on the title screen. save: a spice.save.v1 object put in place before the game loads (first load only)
 async function open(browser, w, h, touch, flags, label, save) {
-  const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1, hasTouch: !!touch, isMobile: !!touch });
+  const ctx = await browser.newContext({ locale: 'zh-CN', viewport: { width: w, height: h }, deviceScaleFactor: 1, hasTouch: !!touch, isMobile: !!touch });
   const page = await ctx.newPage();
   watch(page, label || (w + 'x' + h));
   if (save) {
@@ -115,7 +115,7 @@ async function main() {
   let dist = process.env.SPICE_DIST || NORMAL;
   const browser = await chromium.launch();
   const readGame = async file => {
-    const page = await browser.newPage();
+    const page = await browser.newPage({ locale: 'zh-CN' });
     await page.goto(pathToFileURL(file).href + '?fast=1&nostory=1');
     await page.waitForFunction(() => window.SPICE && SPICE.UI && SPICE.UI.debug && SPICE.LEVELS);
     const g = await page.evaluate(() => {
@@ -309,7 +309,7 @@ async function main() {
       const s3 = await state(o2.page);
       check(s3.screen === 'select', 'every main level passed and no side level: 「继续游戏」 opens the level list (side levels are never "the next level")', s3.screen + ' ' + s3.level);
       const note = await o2.page.evaluate(() => (document.querySelector('[data-testid=ending-note]') || {}).textContent || '');
-      check(note.indexOf('全部 ' + game.main.length * 3 + ' 颗星都到手了') >= 0, 'the list\'s closing note counts the main path only (全部 ' + game.main.length * 3 + ' 颗星)', note);
+      check(note.indexOf('全部 ' + game.main.length * 3 + ' 颗星都拿到了') >= 0, 'the list\'s closing note counts the main path only (全部 ' + game.main.length * 3 + ' 颗星)', note);
       await o2.ctx.close();
     }
 
@@ -540,7 +540,7 @@ async function main() {
         await page.waitForSelector(T('end-card'));
         const e = await page.evaluate(() => { const c = document.querySelector('[data-testid=end-card] .res-card'); return { side: (c.querySelector('[data-testid=end-side]') || {}).textContent || '', line: c.querySelector('.end-line').textContent,
           total: c.querySelector('[data-testid=end-total]').textContent.replace(/\s+/g, ' '), sx: c.scrollWidth - c.clientWidth, fits: c.getBoundingClientRect().bottom <= window.innerHeight + 0.5 && c.scrollHeight <= c.clientHeight + 1 }; });
-        check(e.side.indexOf('支线 ' + some.length + ' / ' + sides.length) === 0, w + '×' + h + ': the end card says 「支线 ' + some.length + ' / ' + sides.length + '」', e.side);
+        check(e.side.indexOf('支线通过 ' + some.length + ' / ' + sides.length) === 0, w + '×' + h + ': the end card says 「支线 ' + some.length + ' / ' + sides.length + '」', e.side);
         check(e.line.indexOf(game.main.length + ' 关全部通过') === 0 && e.total.indexOf('/ ' + game.main.length * 3) >= 0, w + '×' + h + ': its main line and star total count the ' + game.main.length + ' main levels only', e);
         check(e.sx <= 0 && e.fits && !POSITION.test(e.side), w + '×' + h + ': the card fits the screen with the new line', e);
         await shot(page, 'end-' + w + 'x' + h);
@@ -551,7 +551,7 @@ async function main() {
       await o.page.click(T('open-levels'));
       await o.page.click(T('open-end-card'));
       const sideAll = await o.page.evaluate(() => document.querySelector('[data-testid=end-side]').textContent);
-      check(sideAll.indexOf('支线 ' + sides.length + ' / ' + sides.length) === 0 && /全部通过|全做完了/.test(sideAll), 'every side level passed: 「支线 ' + sides.length + ' / ' + sides.length + '」 and a word of praise', sideAll);
+      check(sideAll.indexOf('支线通过 ' + sides.length + ' / ' + sides.length) === 0 && /练习也全都做完了。/.test(sideAll), 'every side level passed: 「支线 ' + sides.length + ' / ' + sides.length + '」 and a word of praise', sideAll);
       await o.page.keyboard.press('Escape');
       // 说明
       await o.page.click(T('open-manual'));
@@ -566,7 +566,7 @@ async function main() {
       await u.page.click(T('open-levels'));
       check(await u.page.evaluate(() => [].every.call(document.querySelectorAll('.side-btn'), b => !b.disabled)), '?unlockall=1: every side node on the list is open');
       await u.ctx.close();
-      const lockedCtx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+      const lockedCtx = await browser.newContext({ locale: 'zh-CN', viewport: { width: 1280, height: 800 } });
       const lp = await lockedCtx.newPage(); watch(lp, 'G-level-locked');
       await lp.goto(BASE + '?fast=1&nostory=1&level=' + sides[0].id);
       await lp.waitForFunction(() => window.SPICE && SPICE.UI && SPICE.UI.debug && SPICE.UI.debug.state().screen);

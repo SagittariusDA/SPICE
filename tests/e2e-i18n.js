@@ -1,5 +1,5 @@
 // Browser checks for the game's languages (docs/CONTRACT.md §14, src/i18n.js).
-//  1. the normal build (text/i18n/ has no language yet): Chinese, 设置 → 语言 says so, nothing is stored;
+//  1. the shipped language packs on mobile, and a separate build with only Chinese;
 //  2. a build with the sample of tests/fixtures/i18n/ (29 English strings): the list of 设置 by native names, a
 //     switch without a reload on every kind of screen, Chinese for what the sample lacks, the choice after a
 //     reload, the browser's language at the first start, <html lang>, ?lang=;
@@ -15,6 +15,7 @@ const { chromium } = require('playwright');
 
 const ROOT = path.resolve(__dirname, '..');
 const DIST = process.env.SPICE_DIST || path.join(ROOT, 'dist', 'SPICE-MVP.html');
+const DIST_ZH = path.join(ROOT, 'dist', 'SPICE-i18n-zh-test.html');
 const DIST_EN = path.join(ROOT, 'dist', 'SPICE-i18n-test.html');
 const FIX_DIR = path.join(__dirname, 'fixtures', 'i18n');
 const SHOTS = process.env.SPICE_SHOTS || path.join(ROOT, 'shots');
@@ -74,18 +75,114 @@ function fullSave(levels) {
   return save;
 }
 
-// ---------------------------------------------------------------------------------------------- 1. Chinese only
+async function bundled(browser) {
+  section('the shipped languages in the offline file');
+  const game = require('../build.js').assemble();
+  const { packs } = require('../tools/i18n.js').loadPacks(game);
+  const ids = ['zh-CN', ...Object.keys(packs)];
+  const translated = (id, k) => packs[id]?.strings[k] || game.I18N.zh(k);
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 664 }, locale: 'es-MX', offline: true });
+  const page = await ctx.newPage();
+  const problems = watch(page, 'bundled');
+  try {
+    await open(page, DIST, 'fast=1&nostory=1&unlockall=1');
+    check(await htmlLang(page) === 'es' && await stored(page) === null, 'es-MX selects Spanish without storing a choice');
+    check(await text(page, T('start')) === translated('es', 'ui.title.start'), 'the Spanish title screen uses the shipped translation');
+    await page.click(T('open-settings'));
+    const select = page.locator(T('settings-lang'));
+    const opts = await select.evaluate(s => Array.from(s.options, o => [o.value, o.lang, o.text]));
+    check(opts.length === ids.length && opts[0][0] === 'zh-CN' && ids.every(id =>
+      opts.some(([v, lang, label]) => id === v && lang === v && label === (packs[v]?.name || '简体中文'))),
+      'the picker offers all and only the shipped languages under their own names', opts);
+    await page.click(T('settings-close'));
+
+    await page.evaluate(async () => {
+      const d = SPICE.UI.debug;
+      await d.gotoLevel('gate-3');
+      d.setCircuit(SPICE.LEVELS.find(l => l.id === 'gate-3').wrong[0].circuit);
+    });
+    await page.waitForSelector(T('level-screen'));
+    const board = () => page.evaluate(() => JSON.stringify(SPICE.UI.debug.getCircuit()));
+    const before = await board();
+    await page.click(T('open-settings'));
+    for (const id of ids) {
+      await select.selectOption(id);
+      const st = await state(page);
+      check(st.settings && st.lang === id && await htmlLang(page) === id && await select.inputValue() === id,
+        id + ' is applied with settings still open');
+      check(await text(page, T('settings') + ' h2') === translated(id, 'ui.settings.title') &&
+        await text(page, T('settings-lang-sec') + ' p') === translated(id, 'ui.settings.langDesc'), id + ' settings use the right translations');
+      check(st.level === 'gate-3' && (await text(page, T('level-screen') + ' h1')).includes(translated(id, 'level.gate-3.title')) &&
+        await page.getAttribute(T('run'), 'aria-label') === translated(id, 'ui.tool.run'), id + ' updates both level and controls');
+      check(await board() === before && await stored(page) === id, id + ' is remembered and preserves the circuit');
+      const width = await select.evaluate(el => {
+        const cs = getComputedStyle(el), ctx = document.createElement('canvas').getContext('2d');
+        ctx.font = cs.font;
+        return { need: ctx.measureText(el.selectedOptions[0].text).width,
+          have: el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) };
+      });
+      check(width.need <= width.have + 1, id + ' fits the mobile language picker', width);
+    }
+    await select.selectOption('pt-BR');
+    await page.reload();
+    await ready(page);
+    check(await htmlLang(page) === 'pt-BR' && await stored(page) === 'pt-BR', 'a saved regional language wins over the browser locale after reload');
+    // The French ROM editor and the cache timeline leave only a few lines for
+    // their instructions. Check the actual targets after the bubble settles.
+    await page.setViewportSize({ width: 375, height: 553 });
+    await page.evaluate(() => SPICE.UI.debug.setLanguage('fr'));
+    for (const [level, step] of [['cpu-2', 5], ['mc-2', 4]]) {
+      await page.evaluate(id => SPICE.UI.debug.gotoLevel(id, { tutorial: true }), level);
+      for (let n = 1; n < step; n++) await page.click(T('tutorial-next'));
+      await sleep(400);
+      const guide = await page.evaluate(async () => {
+        const bubble = document.querySelector('[data-testid=tutorial]');
+        const b = bubble.getBoundingClientRect(), txt = bubble.querySelector('.txt');
+        const covered = ['[data-testid=goal-chip]', '.tut-ring', '.toolbar'].filter(s => {
+          const r = document.querySelector(s)?.getBoundingClientRect();
+          return r?.width && r.height && b.left < r.right - 1 && b.right > r.left + 1 && b.top < r.bottom - 1 && b.bottom > r.top + 1;
+        });
+        txt.scrollTop = txt.scrollHeight;
+        await new Promise(resolve => setTimeout(resolve, 300));
+        return { step: SPICE.UI.debug.state().tutorial.index + 1, covered,
+          visible: !!txt.clientHeight && txt.scrollHeight - txt.clientHeight - txt.scrollTop <= 1 };
+      });
+      check(guide.step === step && guide.visible && !guide.covered.length,
+        level + ' keeps the target clear and the last line of the instruction reachable', guide);
+      await page.click(T('tutorial-skip'));
+    }
+    // A long brief and a five-line instruction used to make the guide
+    // cover the goal when the last truth-table row was near the scroll limit.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.evaluate(() => {
+      SPICE.UI.debug.setLanguage('ru');
+      SPICE.UI.debug.gotoLevel('gate-7', { tutorial: true });
+    });
+    await sleep(450);
+    const truth = await page.evaluate(() => {
+      const rect = s => document.querySelector(s).getBoundingClientRect();
+      const b = rect('.tut-bubble'), info = rect('.p-info .scroll');
+      const rows = Array.from(document.querySelectorAll('.truth .tt tbody tr'), e => e.getBoundingClientRect());
+      return { clear: ['.brief', '.goal'].every(s => rect(s).bottom <= b.top + 1),
+        visible: rows.filter(r => r.top >= info.top - 1 && r.bottom <= Math.min(info.bottom, b.top) + 1).length };
+    });
+    check(truth.clear && truth.visible === 8, 'Russian instructions leave the goal and all eight truth rows clear', truth);
+    check(problems.length === 0, 'no errors, language warnings or network requests with the shipped packs', problems);
+  } finally { await ctx.close(); }
+}
+
+// A build with no extra languages.
 async function chineseOnly(browser) {
-  section('the normal build: Chinese, no other language yet');
+  section('Chinese-only build');
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: 'en-US' });
   const page = await ctx.newPage();
   const problems = watch(page, 'zh');
   try {
-    await open(page, DIST, 'fast=1', { clear: true });
+    await open(page, DIST_ZH, 'fast=1', { clear: true });
     const langs = await page.evaluate(() => SPICE.I18N.languages());
     const only = langs.length === 1;
     check(langs[0].id === 'zh-CN' && langs[0].name === '简体中文', 'Chinese is the first language of the build', langs);
-    if (!only) console.log('  (text/i18n/ has ' + (langs.length - 1) + ' language(s): the checks for a Chinese-only build are skipped)');
+    check(only, 'the standalone Chinese fixture has no extra packs');
     if (only) {
       check((await state(page)).lang === 'zh-CN', 'an English browser gets Chinese when the build has nothing else');
       check(await htmlLang(page) === 'zh-CN', '<html lang> is zh-CN', await htmlLang(page));
@@ -109,10 +206,10 @@ async function chineseOnly(browser) {
       check(await page.$(T('manual-lang')) === null, '游戏说明 does not mention languages while there is one');
       await page.click(T('manual-close'));
       // ?lang= of a language the build lacks is Chinese
-      await open(page, DIST, 'fast=1&lang=en');
+      await open(page, DIST_ZH, 'fast=1&lang=en');
       check((await state(page)).lang === 'zh-CN', '?lang=en without an English file is Chinese');
       // a stored choice of a language the build no longer has is Chinese too (and stays stored for a later build)
-      await open(page, DIST, 'fast=1', { lang: 'en' });
+      await open(page, DIST_ZH, 'fast=1', { lang: 'en' });
       check((await state(page)).lang === 'zh-CN' && await text(page, T('start')) === '开始游戏', 'a stored language the build lacks is Chinese');
     }
     check(problems.length === 0, 'no console errors, no I18N warnings, no network requests', problems);
@@ -490,12 +587,18 @@ async function pseudo(browser) {
 (async () => {
   if (!fs.existsSync(DIST)) { console.error('missing ' + DIST + ' — run node build.js first'); process.exit(2); }
   fs.mkdirSync(SHOTS, { recursive: true });
-  // the build with the sample language (never the game's own build)
-  { const log = console.log; console.log = () => {}; try { require(path.join(ROOT, 'build.js')).build({ i18nDir: FIX_DIR, out: DIST_EN }); } finally { console.log = log; } }
+  // Keep both fixtures separate from the game's own build.
+  const log = console.log;
+  try {
+    console.log = () => {};
+    const { build } = require('../build.js');
+    build({ i18nDir: path.join(FIX_DIR, 'empty'), out: DIST_ZH });
+    build({ i18nDir: FIX_DIR, out: DIST_EN });
+  } finally { console.log = log; }
   const t0 = Date.now();
   const browser = await chromium.launch();
   try {
-    for (const part of [chineseOnly, firstStart, sample, pseudo]) {
+    for (const part of [bundled, chineseOnly, firstStart, sample, pseudo]) {
       try { await part(browser); } catch (e) { check(false, part.name + ' threw', String(e && e.stack || e).slice(0, 700)); }
     }
   } finally {

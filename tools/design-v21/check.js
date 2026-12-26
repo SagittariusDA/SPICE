@@ -79,8 +79,8 @@ ok(CREW.crew.limit === 40 && CREW.solution && judge(CREW, CREW.solution).metrics
 
 part('every kind of failure has its own words');
 { const says = (lv, w, re) => { const r = E.judge(lv, w); ok(!r.passed && re.test(r.message), lv.id + ' says: ' + r.message); };
-  says(SHARE, table({ 'I.read': 'get S', 'I.write': 'S', 'S.read': 'get S', 'S.get': 'wb S' }), /自己改成了 0，回头再念却是 3/); says(SHARE, table({ 'I.read': 'get S', 'I.write': 'inv M', 'I.get': 'wb I' }), /总账被一张空白的小抄本盖掉了/);
-  says(CACHE, cached('itttto', 1, 'i-ttoo', 1), /柜台的 A4 还没派活：第 4 页和第 20 页|第 \d+ 次要.*柜台却递来了/); says(CREW, crew('AAABB ACCEB CCDEE DDDEF'), /它等.*喊数|光自己算/); }
+  says(SHARE, table({ 'I.read': 'get S', 'I.write': 'S', 'S.read': 'get S', 'S.get': 'wb S' }), /自己刚改成了 0，回头再念却变成了 3/); says(SHARE, table({ 'I.read': 'get S', 'I.write': 'inv M', 'I.get': 'wb I' }), /总账被一张空白的小抄本给盖掉了/);
+  says(CACHE, cached('itttto', 1, 'i-ttoo', 1), /柜台的 A4 还没派活：第 4 页和第 20 页|第 \d+ 次要.*柜台却递来了/); says(CREW, crew('AAABB ACCEB CCDEE DDDEF'), /因为等.*喊数|光自己算/); }
 
 // ================================================================== text ↔ work
 part('the live text');
@@ -93,9 +93,9 @@ const typed = (lv, text, line, re) => { const p = E.parse(lv, text), e = p.error
 { const t = LEVELS.map((lv) => E.text(lv, lv.solution));
   typed(PIPE, t[0].replace('WB->ID', 'WB->IF'), 2, /WB->IF.*WB->EX WB->ID/); typed(PIPE, t[0].replace('IN R2', 'IN R0'), 5, /写了两遍/); typed(PIPE, t[0].replace('OUT R3\n', ''), null, /少了一条指令：OUT R3/); typed(PIPE, t[0] + 'NOP\nNOP\nNOP\nNOP\nNOP\n', 16, /最多只能等 4 拍/); typed(PIPE, t[0].replace('OUT R1', 'OUT R9'), 10, /看不懂/);
   ok(!E.parse(PIPE, t[0].toLowerCase().replace(/,/g, ' , ')).errors.length, 'mc-1 small letters and blanks are fine');
-  typed(CACHE, t[1].replace('LINE <= A5', 'LINE <= A7'), 3, /A7/); typed(CACHE, t[1].replace('CELL <= A0', 'CELL <= A0 & A5'), 4, /已经有活/); typed(CACHE, t[1].replace('CELL <= A0;', 'CELL <= none;').replace('(A1 xnor T1)', '(A1 xnor T1) and (A0 xnor T1)'), 5, /看不懂/); typed(CACHE, t[1].replace('CELL <= A1 & A0', 'CELL <= A1').replace('(A3 xnor T3) and (A2 xnor T2);\nend', '(A3 xnor T3) and (A2 xnor T2) and (A0 xnor T0);\nend').replace(/x$/, ''), null, /CELL 只能从 A0 起/);
+  typed(CACHE, t[1].replace('LINE <= A5', 'LINE <= A7'), 3, /A7/); typed(CACHE, t[1].replace('CELL <= A0', 'CELL <= A0 & A5'), 4, /已经分配好工作了/); typed(CACHE, t[1].replace('CELL <= A0;', 'CELL <= none;').replace('(A1 xnor T1)', '(A1 xnor T1) and (A0 xnor T1)'), 5, /看不懂/); typed(CACHE, t[1].replace('CELL <= A1 & A0', 'CELL <= A1').replace('(A3 xnor T3) and (A2 xnor T2);\nend', '(A3 xnor T3) and (A2 xnor T2) and (A0 xnor T0);\nend').replace(/x$/, ''), null, /CELL 只能从 A0 开始/);
   typed(SHARE, t[2].replace('{ writeback; }', '{ shout; }'), 12, /shout.*writeback/); typed(SHARE, t[2] + t[2].split('\n')[1], 14, /写了两遍/);
-  typed(CREW, t[3].replace('row 2: shop', 'row 2: shops'), 2, /shops/); typed(CREW, t[3].replace('row 1: shop    shop', 'row 1: depot   shop'), 1, /shop 自己的街区/); typed(CREW, t[3].replace('> club', '> shop'), 6, /每处只写一次/); typed(CREW, t[3].replace('row 4: repair', 'row 4:'), 4, /每行 5 个名字/); }
+  typed(CREW, t[3].replace('row 2: shop', 'row 2: shops'), 2, /shops/); typed(CREW, t[3].replace('row 1: shop    shop', 'row 1: depot   shop'), 1, /shop 自己的街区/); typed(CREW, t[3].replace('> club', '> shop'), 6, /每处只能写一次/); typed(CREW, t[3].replace('row 4: repair', 'row 4:'), 4, /每行 5 个名字/); }
 
 // ================================================================== the picture: every state is well-formed
 part('the picture and random taps');

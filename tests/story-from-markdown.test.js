@@ -117,7 +117,7 @@ test('the built-in release reaches the real finale without a teaser or duplicate
   // Dates and expanded headings are manuscript metadata. The game sees exactly the same text.
   assert.deepEqual(TP.merge(base, full), base);
   assert.deepEqual(TP.validate(full, null, { levelIds: TP.levelFileIds() }).errors, []);
-  assert.equal(full.tiers.alu.outro.filter(l => l.text.startsWith('（广播）各位听见了吗')).length, 1);
+  assert.equal(full.tiers.alu.outro.filter(l => l.text.startsWith('（广播）各位市民听见了吗')).length, 1);
   for (const id of LATE_LEVELS) {
     const l = g.LEVEL_STORY[id];
     assert.ok(l.client && l.brief && l.dialogueBefore.length && l.dialogueAfter.length && l.fact, id);

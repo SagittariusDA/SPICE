@@ -1253,7 +1253,7 @@
         rebuildTruth(); renderLiveChip();
         // the fail message of the last run follows the table's view
         const f = R.fail, d = f && !f.hidden && S.failRow && S.failRow.lvl === S.level ? f.querySelector('.body .d') : null;
-        if (d) { d.textContent = failDetail(S.failRow.lvl, S.failRow.row); placeFail(); }
+        if (d) { d.replaceChildren(...keepTail(failDetail(S.failRow.lvl, S.failRow.row))); placeFail(); }
       });
       return b;
     };
@@ -1406,20 +1406,36 @@
     });
     return list.length ? tx('run.step', { k: row.step != null ? row.step : 0, list: list.join(tx('list.semi')) }) : base;
   }
+  // Each step output shares a narrow column. Keep the pair aligned to the
+  // two values, with the full words in the legend and accessible names.
+  function stepHeaders() {
+    const step = tx('ui.steps.col'), want = tx('ui.truth.want'), got = tx('ui.truth.got');
+    const short = want.length > 2 || got.length > 2;
+    const same = want[0] === got[0];
+    const label = (full, text) => full === text ? { text } : { text, title: full, 'aria-label': full };
+    return {
+      step: label(step, step.length > 1 ? '#' : step),
+      want: label(want, short ? (same ? '①' : want[0]) : want),
+      got: label(got, short ? (same ? '②' : got[0]) : got)
+    };
+  }
   // the heading note, the legend and the tip of the 步骤表 (buildInfoPanel)
   function stepsHead(level) {
+    const labels = stepHeaders();
     const item = (sym, key) => h('span', { class: 'st-key' }, h('b', { text: sym }), ' ' + tx(key));
     return {
       title: tx('ui.steps.title'),
       note: tx('ui.steps.count', { n: (level.tests || []).length }),
       tip: tx('ui.steps.tip'),
-      legend: h('p', { class: 'st-legend', testid: 'steps-legend' }, item(STEP_X, 'ui.steps.legend.x'), item(STEP_NONE, 'ui.steps.legend.none'),
+      legend: h('p', { class: 'st-legend', testid: 'steps-legend' }, labels.want.title ? item(labels.want.text, 'ui.truth.want') : null,
+        labels.got.title ? item(labels.got.text, 'ui.truth.got') : null,
+        item(STEP_X, 'ui.steps.legend.x'), item(STEP_NONE, 'ui.steps.legend.none'),
         (level.clocks || []).length ? item(STEP_RISE, 'ui.steps.legend.rise') : null),
     };
   }
   // the table (buildTruthTable on a sequence level). R.rows / R.rowAt as there; a row has cells = [{ col, e, a }]
   function stepsBuildTable(level) {
-    const R = S.ref;
+    const R = S.ref, labels = stepHeaders();
     // v1.8: on a bus board a step is a whole beat (no column for the clock) and has a name (「MOV R0,#6」)
     const C = truthCols(level), ins = isBus(level) ? C.ins.filter(c => !(level.clocks || []).includes(c.name)) : C.ins, outs = C.outs;
     const tests = level.tests || [], said = tests.some(t => t.say);
@@ -1429,7 +1445,7 @@
     const head = (c, cls) => h('th', Object.assign({ class: cls, text: name(c) }, c.group ? { title: c.bits.join(' ') } : null));
     const thead = h('thead');
     thead.appendChild(h('tr', null,
-      h('th', { class: 'st-n', rowspan: 2, text: tx('ui.steps.col') }),
+      h('th', Object.assign({ class: 'st-n', rowspan: 2 }, labels.step)),
       said ? h('th', { class: 'st-say', rowspan: 2, text: tx('ui.codes.does') }) : null,
       h('th', { class: 'grp', colspan: ins.length, text: tx('ui.truth.in') }),
       outs.map((c, j) => head(c, 'grp out ' + (j === 0 ? 'sep' : 'pair'))),
@@ -1438,7 +1454,7 @@
     // and QN the actual value (v1.5 play test)
     thead.appendChild(h('tr', null,
       ins.map(c => head(c, 'in' + ((level.clocks || []).includes(c.name) ? ' clk' : ''))),
-      outs.map((c, j) => h('th', { class: 'st-ea ' + (j === 0 ? 'sep' : 'pair') }, h('span', { class: 'e', text: tx('ui.truth.want') }), h('span', { class: 'a', text: tx('ui.truth.got') })))));
+      outs.map((c, j) => h('th', { class: 'st-ea ' + (j === 0 ? 'sep' : 'pair') }, h('span', Object.assign({ class: 'e' }, labels.want)), h('span', Object.assign({ class: 'a' }, labels.got))))));
     tbl.appendChild(thead);
     const tb = h('tbody');
     R.rows = []; R.rowAt = {}; R.rest = null;
@@ -1539,6 +1555,18 @@
     if (!tr || !tr.offsetParent || !tr.scrollIntoView) return;
     try { if (open || rowOutOfView(tr)) tr.scrollIntoView({ block: open ? 'center' : 'nearest' }); } catch (e) { /* ignore */ }
   }
+  // Browsers stop balancing long paragraphs after a few lines. Keep the last
+  // three characters of CJK prose together without changing the underlying text.
+  function keepTail(text) {
+    const chars = Array.from(text), end = chars.length;
+    let start = end, count = 0;
+    while (start > 0 && count < 3) {
+      if (!ROW_SKIP.test(chars[--start])) count++;
+    }
+    const tail = chars.slice(start).join('');
+    if (!start || end - start > 10 || !/[\u3040-\u30ff\u3400-\u9fff]/.test(tail)) return [text];
+    return [chars.slice(0, start).join(''), h('span', { class: 'prose-tail', text: tail })];
+  }
   function buildInfoPanel(level) {
     const R = S.ref;
     const who = charByClient(level);
@@ -1549,7 +1577,7 @@
       h('div', { class: 'face', html: clientFace(level) }),
       h('div', null,
         level.client ? h('div', { class: 'who' }, h('b', { text: level.client }), who && who.c.title ? who.c.title : '') : null,
-        h('p', { text: level.brief || level.goal || '' })));
+        h('p', null, keepTail(level.brief || level.goal || ''))));
     const goal = h('div', { class: 'goal' }, h('div', { class: 'lbl', text: tx('ui.info.goal') }), h('div', { class: 'txt', text: isAnalog(level) ? UA.nb(level.goal) : level.goal || '' }));
     // v1.6: an analog level: the goal, two short star lines, the 打印纸 (the client and the brief once they are written)
     const infoPanel = (cls, ...kids) => (R.info = h('section', { class: 'panel p-info', 'aria-label': tx('ui.tab.info') },
@@ -1591,7 +1619,7 @@
   }
   // What the chips cover at the top and the bottom of the canvas → the editor fits the board between them
   // (Editor.setInsets). The bottom figure does not follow the status line as it wraps and unwraps (the
-  // board would jump with every warning): it is one line on a wide canvas and two on a narrow one. A phone
+  // board would jump with every warning): reserve two or three lines on narrow canvases. A phone
   // on its side has no room to give: the board keeps the whole height there, as before.
   function syncInsets() {
     const R = S.ref, wrap = R.canvasWrap;
@@ -1611,7 +1639,7 @@
         const box = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0) + (parseFloat(cs.borderTopWidth) || 0) + (parseFloat(cs.borderBottomWidth) || 0);
         // Bus values and the unconnected-pin warning each take a row (e.g. the clock in cpu-3).
         // Reserve both rows even after the warning clears, so that editing never moves a pin.
-        const rows = wrap.clientWidth < 520 && (!tight || (isBus(S.level) && c.offsetParent)) ? 2 : 1;
+        const rows = wrap.clientWidth < 520 && (!tight || (isBus(S.level) && c.offsetParent)) ? (I18N.dense() || tight ? 2 : 3) : 1;
         bottom = (wrap.clientHeight - R.chipRow.offsetTop - R.chipRow.offsetHeight) + rows * line + box + gap;
       }
       // v1.5: at 360 × 640 the goal of seq-7 (three rows) lay on its first switches. Where the switches and lamps do not fit
@@ -3030,7 +3058,7 @@
     const tg = h('button', { class: 'tg', testid: 'fail-toggle', html: icon('chev'), onclick: () => { Sound.play('click'); setFailCompact(!f._compact); } });
     f.replaceChildren(
       h('span', { class: 'ico', html: icon('alert') }),
-      h('div', { class: 'body' }, h('div', { class: 't', text: title }), detail ? h('div', { class: 'd', text: detail }) : null,
+      h('div', { class: 'body' }, h('div', { class: 't', text: title }), detail ? h('div', { class: 'd' }, keepTail(detail)) : null,
         action ? h('button', { class: 'btn btn-sm btn-danger act', text: action.label, onclick: () => { Sound.play('click'); action.fn(); } }) : null),
       h('div', { class: 'btns' }, h('button', { class: 'x', testid: 'fail-close', 'aria-label': tx('ui.close'), html: icon('close'), onclick: hideFail }), tg));
     f._tg = tg; f._more = !!action;
@@ -3338,7 +3366,7 @@
     R.fail.classList.add('an-words'); R.fail.classList.toggle('an-high', f.low);
     showFail(f.title, f.text);
     const d = R.fail.querySelector('.d');   // 「2.85–3.15 V」 never parts at its dash
-    if (d) d.replaceChildren(...f.text.split(/([−\d.]+–[−\d.]+)/).map((s, i) => (i % 2 ? h('span', { class: 'an-whole', text: s }) : s)));
+    if (d && /[−\d.]+–[−\d.]+/.test(f.text)) d.replaceChildren(...f.text.split(/([−\d.]+–[−\d.]+)/).map((s, i) => (i % 2 ? h('span', { class: 'an-whole', text: s }) : s)));
     runFailed();
     return res;
   }
@@ -3558,7 +3586,7 @@
           sdone >= sides.length ? tx('ui.result.practiceDone') : tx('ui.result.practiceOffer', { n: sides.length }),
           h('button', { class: 'res-link', testid: 'practice', text: tx(sdone >= sides.length ? 'ui.result.practiceAgain' : sdone ? 'ui.result.practiceOn' : 'ui.result.practiceGo'), onclick: () => { Sound.play('click'); proceedAfterPass(lvl, goSide); } }))));
     }
-    if (lvl.fact) blocks.push(h('div', { class: 'res-block res-fact' }, h('div', { class: 'h' }, h('span', { class: 'pad' }), tx('ui.result.fact')), h('p', { text: lvl.fact })));
+    if (lvl.fact) blocks.push(h('div', { class: 'res-block res-fact' }, h('div', { class: 'h' }, h('span', { class: 'pad' }), tx('ui.result.fact')), h('p', null, keepTail(lvl.fact))));
     const nextBtn = h('button', { class: 'btn btn-primary btn-lg', testid: 'next', text: tx(next ? 'ui.result.next' : 'ui.result.finish'), onclick: () => { Sound.play('click'); proceedAfterPass(lvl); } });
     const retryBtn = h('button', { class: 'btn btn-lg', testid: 'retry', text: tx('ui.result.retry'), onclick: () => { Sound.play('click'); closeResult(); } });
     // the cue of a card that does not fit its screen (a phone on its side): it names what is further down and
@@ -4695,14 +4723,19 @@
     }
     const nextBtn = h('button', { class: 'btn btn-sm ' + (u === 'next' && !go ? 'btn-primary' : 'btn-ghost'), testid: 'tutorial-next', text: tx(u === 'next' ? (last ? 'ui.tut.gotIt' : 'ui.tut.next') : 'ui.tut.skipStep') });
     nextBtn.addEventListener('click', () => { Sound.play('click'); tutAdvance(true); });
-    const skipBtn = h('button', { class: 'btn btn-ghost btn-sm', testid: 'tutorial-skip', text: tx('ui.tut.close') });
+    const skipBtn = h('button', { class: 'btn btn-ghost btn-sm', testid: 'tutorial-skip', 'aria-label': tx('ui.tut.close'), title: tx('ui.tut.close'), text: tx('ui.tut.close') });
     skipBtn.addEventListener('click', () => { Sound.play('click'); endTutorial(true); });
+    const count = (T.i + 1) + '/' + T.steps.length;
+    T.instruction = h('div', { class: 'txt', 'data-count': count, text: step.text || '' });
+    T.guideSize = null;
+    T.instruction.addEventListener('scroll', () => markGuideScroll(T), { passive: true });
     T.bubble.replaceChildren();
     append(T.bubble, [
-      h('div', { class: 'step' }, h('span', { class: 'pad amber' }), tx('ui.tut.step', { i: T.i + 1, n: T.steps.length })),
-      h('div', { class: 'txt', text: step.text || '' }),
+      h('div', { class: 'step', 'data-count': count }, h('span', { class: 'pad amber' }), tx('ui.tut.step', { i: T.i + 1, n: T.steps.length })),
+      T.instruction,
       note,
       h('div', { class: 'acts' }, u !== 'next' && !go ? h('span', { class: 'wait', text: tx('ui.tut.auto') }) : null, skipBtn, nextBtn, go)]);
+    T.bubble.setAttribute('data-target', step.target || '');
     T.bubble.setAttribute('data-until', u);
     T.bubble.setAttribute('data-view', T.view);
   }
@@ -4851,11 +4884,21 @@
         aim('top');
         const a = seen(topY), ca = cost(topY);
         let where = 'top', got = a, c = ca;
-        if (alt != null || a < Math.min(full(), lo - topY - bh - GAP) - 1) {
+        // A translated brief can be taller than the table's spare space.
+        // Compare both edges even if there was no undocked position.
+        const compare = alt != null || (target === 'truth' && vw < 600);
+        if (compare || a < Math.min(full(), lo - topY - bh - GAP) - 1) {
+          // Measure the bottom position with the same scroll space it will
+          // have after placement. A long translation can need that last row.
+          const pad = target === 'truth' && vw < 600;
+          if (pad) tutPadInfo(T, left, botY, bw, bh);
           aim('bottom');
           const b = seen(botY), cbm = cost(botY);
-          if (b > a + 1 || (alt != null && b >= a - 1 && cbm < ca - 1)) { where = 'bottom'; got = b; c = cbm; }
-          else aim('top');
+          if (b > a + 1 || (compare && b >= a - 1 && cbm < ca - 1)) { where = 'bottom'; got = b; c = cbm; }
+          else {
+            if (pad) tutPadInfo(null);
+            aim('top');
+          }
         }
         return { where, got, c };
       };
@@ -4978,6 +5021,69 @@
     });
     return out;
   }
+  // On touch screens the native scroll bar is hidden until you start scrolling.
+  function markGuideScroll(T) {
+    const p = T.instruction;
+    if (!p || !T.bubble.classList.contains('beside')) return;
+    T.bubble.classList.toggle('more-up', p.scrollTop > 1);
+    T.bubble.classList.toggle('more-down', p.scrollHeight - p.clientHeight - p.scrollTop > 1);
+  }
+  // A portrait screen can put the whole board between a goal chip and a tool
+  // bar. Find the largest vertical gap still clear of the step's controls.
+  function fitPhoneGuide(T, step, r, view, portrait, vw, vh) {
+    const stage = isStage(S.level), goal = S.ref.goalChip;
+    // A skipped placement can leave the value strip on screen before its part exists.
+    const active = portrait && !T.dock && view === 'ok' && (stage ? !!r : goal && goal.offsetParent);
+    const side = active && stage && r.h > vh / 3 ? Math.max(r.x, vw - r.x - r.w) - 26 : 0;
+    if (side >= 244) T.bubble.style.setProperty('--guide-width', Math.floor(side) + 'px');
+    else T.bubble.style.removeProperty('--guide-width');
+    if (!active || side >= 244) {
+      T.bubble.classList.remove('beside');
+      T.layer.classList.remove('board-tut');
+      T.guideSize = null;
+      return null;
+    }
+    const bar = S.ref.main && S.ref.main.querySelector('.toolbar');
+    const start = goal && goal.offsetParent ? goal.getBoundingClientRect().bottom + 6 : navBottom() + 6;
+    const end = bar && bar.offsetParent ? bar.getBoundingClientRect().top - 2 : vh - 10;
+    const blocks = [];
+    const avoid = (b, pad) => { if (b) blocks.push([b.y - pad, b.y + b.h + pad]); };
+    avoid(r, canvasTarget(step.target) ? 16 : 6);
+    const pair = tutWire(step, T.steps);
+    if (pair) pair.forEach(k => avoid(tutTarget('pin:' + k).rect, 6));
+    const room = isAnalog(S.level) ? UA.guideRoom(step) : step.keep && stageRoom(step);
+    if (room) room.ban.forEach(e => {
+      if (typeof e === 'string') avoid(tutTarget(e).rect, 2);
+      else if (e && e.offsetParent) {
+        const b = e.getBoundingClientRect();
+        blocks.push([b.top - 1, b.bottom + 1]);
+      }
+    });
+    let cursor = start, y = start, space = 0;
+    blocks.push([end, end]);
+    blocks.sort((a, b) => a[0] - b[0]).forEach(([top, bottom]) => {
+      if (top <= end && top - cursor > space) { y = cursor; space = top - cursor; }
+      cursor = Math.max(cursor, bottom);
+    });
+    // Keep the normal buttons when they fit. Cache both heights so that the
+    // position timer never disturbs a player scrolling a long instruction.
+    if (!T.guideSize || T.guideSize.vw !== vw || T.guideSize.vh !== vh) {
+      T.bubble.classList.remove('beside');
+      T.layer.classList.remove('board-tut');
+      const normal = T.bubble.offsetHeight;
+      T.layer.classList.toggle('board-tut', !stage);
+      T.guideSize = { vw, vh, normal, small: T.bubble.offsetHeight };
+    }
+    const small = T.guideSize.normal > space;
+    T.layer.classList.toggle('board-tut', !stage && small);
+    const beside = small && T.guideSize.small > space;
+    T.bubble.classList.toggle('beside', beside);
+    if (beside) {
+      T.bubble.style.setProperty('--guide-space', Math.max(52, Math.floor(space)) + 'px');
+      markGuideScroll(T);
+    }
+    return { top: y, bottom: y + space };
+  }
   function placeTutorial() {
     let T = S.tut; if (!T || T.layer.hidden) return;
     tutRunSync();
@@ -5007,13 +5113,8 @@
     let r = tg.rect;
     // f6 G7b: a part's pins and labels stick out of its box, and the bubble used to lie on them (mos-4 step 3)
     if (r && typeof target === 'string' && target.indexOf('comp:') === 0) r = { x: r.x - 14, y: r.y - 14, w: r.w + 28, h: r.h + 28 };
-    // Leave tall, narrow targets such as the buffer column in view beside the instruction.
-    const phoneStage = isStage(S.level) && vw <= 700 && vh >= vw;
-    if (isStage(S.level)) {
-      const beside = phoneStage && r && r.h > vh / 3 ? Math.max(r.x, vw - r.x - r.w) - M - G : 0;
-      if (beside >= 244) T.bubble.style.setProperty('--guide-width', Math.floor(beside) + 'px');
-      else T.bubble.style.removeProperty('--guide-width');
-    }
+    const phoneBoard = vw <= 700 && vh >= vw;
+    const gap = fitPhoneGuide(T, step, r, view, phoneBoard, vw, vh);
     let bw = T.bubble.offsetWidth, bh = T.bubble.offsetHeight;
     // never over the header / tab bar, so the player can always switch tabs or leave
     const minTop = clamp(navBottom() + 6, M, Math.max(M, vh - bh - M));
@@ -5144,7 +5245,7 @@
       // U3: right under the 目标 chip (a phone: the chip lies between the 零件栏 and the board)
       goalChips.forEach(g => [clamp(cx - bw / 2, M, vw - bw - M), M, vw - bw - M].forEach(x => cands.push([x, g.y + g.h + 6])));
       // A guide can fit just above the tools even when a 32 px grid misses the gap.
-      if (phoneStage) tools.forEach(t => cands.push([(vw - bw) / 2, Math.floor(t.y - bh - 2)]));
+      if (gap) cands.push([(vw - bw) / 2, gap.top], [(vw - bw) / 2, gap.bottom - bh]);
       const pick = (pad, tooled, carded, clearGoal = false) => {
         const hardP = avoid.map(a => ({ x: a.x - pad, y: a.y - pad, w: a.w + 2 * pad, h: a.h + 2 * pad }));
         let best = null, bestScore = Infinity;
@@ -5177,7 +5278,7 @@
       const tight = hard.length && tools.length;
       // U1: first every try with the open hint card out of bounds; where no place is clear of the card (a phone on
       // its side), the place the bubble would have without the card, and the bubble gives way (tutYield below)
-      const tries = (carded) => (phoneStage && (pick(12, false, carded, true) || pick(5, false, carded, true))) ||
+      const tries = (carded) => (phoneBoard && goalChips.length && (pick(12, false, carded, true) || pick(3, false, carded, true))) ||
         pick(12, false, carded) || (tight ? pick(3, false, carded) : null) || (tight ? pick(3, true, carded) : null) || pick(12, true, carded);
       const best = (hintCards.length ? tries(false) : null) || tries(true);
       // the target fills its scrolling box (no free place), or every free place lies on the brief or the goal

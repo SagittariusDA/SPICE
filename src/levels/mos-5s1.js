@@ -12,7 +12,7 @@
   SPICE._levelDefs.push(level({
     id: 'mos-5s1', tier: 'mos', num: 5.1, side: 1, parent: 'mos-5',
     title: '验货',
-    goal: 'Y = 非(A 且 B)：只有 A=1 且 B=1 时 Y=0。',
+    goal: 'Y = 非(A 且 B)：只有在 A=1 且 B=1 时 Y=0。',
     mode: 'gate',
     inputs: ['A', 'B'], outputs: ['Y'],
     palette: ['NAND'],
@@ -27,17 +27,17 @@
     ],
     unlocks: null,
     hints: [
-      '「CMOS 与非门」里的 4 只管子都封进了芯片，电源和地已经接好了。还有哪几个引脚要连？',
-      '芯片的两个输入脚可以互换。开关送出信号，灯接收信号，谁要用到芯片的输出脚？',
-      '三根导线接好后，挨个拨开关，看真值表的「实际」一列是不是和「期望」一样，再点「运行测试」。'
+      '这块芯片里面装着的就是「CMOS 与非门」里的那 4 只管子，只是已经封好了壳：对外只留两个输入和一个输出，电源和地都不用你再自己接了。',
+      '这块芯片的两个输入引脚完全一样，换一下顺序也没关系。想想看，开关和灯，哪一个负责送出信号，哪一个等着接收芯片算出来的结果？',
+      '三根导线接好以后，先挨个拨动开关，看看真值表里「实际」这一列和「期望」是不是一致，最后再点「运行测试」。'
     ],
     tutorial: [
-      { text: '与非门封进了芯片：零件栏里多了 NAND。点它，放一块到画布上。', target: 'palette:NAND', until: 'placed:NAND' },
-      { text: '把开关 A 连到芯片圈出的输入引脚。', target: 'pin:X1.A', until: 'wire:IN:A.P-X1.A' },
-      { text: '把开关 B 连到另一个输入引脚。', target: 'pin:X1.B', until: 'wire:IN:B.P-X1.B' },
-      { text: '芯片的输出 Y 连到灯 Y。', target: 'pin:X1.Y', until: 'wire:X1.Y-OUT:Y.P' },
-      { text: '拨一拨 A 和 B。只有两个都是 1 时灯才灭，和「CMOS 与非门」一样。', target: 'input:A', until: 'toggled' },
-      { text: '点「运行测试」，把四行都验一遍。', target: 'run', until: 'ran' }
+      { text: '刚才做好的与非门已经封进了芯片里，所以零件栏里多了 NAND。点一下它，放一块到画布上。', target: 'palette:NAND', until: 'placed:NAND' },
+      { text: '把开关 A 连到芯片上圈出来的那个输入引脚上。', target: 'pin:X1.A', until: 'wire:IN:A.P-X1.A' },
+      { text: '再把开关 B 连到芯片的另一个输入引脚上。', target: 'pin:X1.B', until: 'wire:IN:B.P-X1.B' },
+      { text: '把芯片的输出引脚 Y 连到灯 Y 上。', target: 'pin:X1.Y', until: 'wire:X1.Y-OUT:Y.P' },
+      { text: '挨个拨一拨 A 和 B 试试看：只有两个输入都是 1 时灯才灭，和「CMOS 与非门」里那 4 只管子的效果一模一样。', target: 'input:A', until: 'toggled' },
+      { text: '最后点「运行测试」，把真值表的四行都检验一遍。', target: 'run', until: 'ran' }
     ]
   }));
 

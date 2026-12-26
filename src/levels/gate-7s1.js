@@ -12,7 +12,7 @@
   SPICE._levelDefs.push(level({
     id: 'gate-7s1', tier: 'gate', num: 7.1, side: 1, parent: 'gate-7',
     title: '换道',
-    goal: 'S=0 时 Y=A、Z=B；S=1 时两路对调：Y=B、Z=A。',
+    goal: 'S=0 时 Y=A、Z=B；S=1 时两路对调，变成 Y=B、Z=A。',
     mode: 'gate',
     inputs: ['A', 'B', 'S'], outputs: ['Y', 'Z'],
     palette: ['MUX', 'NOT'],
@@ -37,12 +37,12 @@
     ],
     unlocks: null,
     hints: [
-      '先只管 Y：S=0 时 Y=A，S=1 时 Y=B，正是选择器干的事。Z 和 Y 正好反过来。',
-      'Y 用一个 MUX：A 接标着 0 的输入，B 接标着 1 的输入，S 接选择端。Z 也用一个 MUX。',
-      'Z 那个 MUX 加一个非门把 S 反过来，也能过关，可只有一颗星。2 个零件就能拿三颗星：S 照旧接选择端，Z 的 MUX 还能在别处动什么手脚？'
+      '先只管灯 Y 就行：S=0 时 Y=A，S=1 时 Y=B，这正好就是选择器干的事。至于灯 Z，正好和 Y 反过来。',
+      '给灯 Y 配一个 MUX：A 接标着 0 的输入，B 接标着 1 的输入，S 接选择端。灯 Z 也同样用一个 MUX。',
+      '给 Z 的那个 MUX 再加一个非门把 S 反过来也能过关，但只有一颗星。2 个零件就能拿三颗星：如果 S 照旧接选择端，Z 的 MUX 还能在别处怎么调整呢？'
     ],
     tutorial: [
-      { text: '新零件选择器 MUX：两个输入分别标着 0 和 1，选择端 S=0 时送出 0 号输入，S=1 时送出 1 号输入。', target: 'palette:MUX', until: 'placed:MUX' }
+      { text: '这一关新添了零件选择器 MUX：它的两个输入分别标着 0 和 1，选择端 S=0 时送出 0 号输入，S=1 时送出 1 号输入。', target: 'palette:MUX', until: 'placed:MUX' }
     ]
   }));
 

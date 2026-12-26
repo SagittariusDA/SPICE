@@ -53,7 +53,7 @@ function hook() {
   if (AC && make) BaseAudioContext.prototype.createOscillator = function () { const o = make.apply(this, arguments), set = o.frequency.setValueAtTime; o.frequency.setValueAtTime = function (f) { if (f === 1320) window.__ticks.push(performance.now()); return set.apply(o.frequency, arguments); }; return o; };
 }
 async function open(browser, w, h, touch, more, flags) {
-  const ctx = await browser.newContext(Object.assign({ viewport: { width: w, height: h }, deviceScaleFactor: touch ? 2 : 1, hasTouch: !!touch, isMobile: !!touch }, more));
+  const ctx = await browser.newContext(Object.assign({ locale: 'zh-CN', viewport: { width: w, height: h }, deviceScaleFactor: touch ? 2 : 1, hasTouch: !!touch, isMobile: !!touch }, more));
   const page = await ctx.newPage(), problems = [], label = w + 'x' + h;
   page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') problems.push(label + ' console: ' + m.text()); });
   page.on('pageerror', (e) => problems.push(label + ' pageerror: ' + (e && e.message)));
@@ -466,7 +466,7 @@ const PARTS = {
         return { stars: c.querySelectorAll('.res-stars svg.lit').length, rows: [...c.querySelectorAll('.res-tbl tbody tr')].map((r) => [...r.children].map(say)), note: say(c.querySelector('.res-note')), part: say(c.querySelector('.res-unlock')), next: say(c.querySelector('[data-testid=next]')), over: c.scrollWidth - c.clientWidth };
       });
       const pass = async (id, c) => { await go(P, id, c); await run(P); return card(); };
-      const RULE = '通过测试得一星。零件数和平均功率各算一星，哪项达标就加哪颗。';
+      const RULE = '通过测试得一星。零件数和平均功率各算一星，哪一项达标就加上哪一颗。';
       const lowPower = await pass('can-1', of(3));
       check(lowPower.stars === 2 && JSON.stringify(lowPower.rows.map(r => r.slice(0, 3))) === '[["零件数★","3","2"],["平均功率★","925 µW","1 mW"]]' && lowPower.rows[0][3] === '还能更好' && lowPower.rows[1][3] === '✓', name + 'power alone earns a bonus', lowPower);
       check(lowPower.note === RULE && lowPower.over <= 0, name + 'independent targets', lowPower.note);
@@ -477,7 +477,7 @@ const PARTS = {
       check(two.stars === 2 && two.rows[0][3] === '✓' && two.rows[1][3] === '还能更好' && two.rows[1][1] === '9.25 mW' && two.note === RULE + ' 你的最佳成绩是 3 星。', name + '2 stars after 3: the best result stands beside the rule', two);
       await lastRow(P, name + 'rule and best', '.res-note');
       const part = await pass('can-2', 'ref');
-      check(part.part && /^新零件入库：二极管（D）单行道：A 比 K 高出约 0\.7 V 才导通/.test(part.part.replace(/\s+单/, '单')) && part.over <= 0, name + 'a new part, in the words of the volts', part.part);
+      check(part.part && /^新零件入库：二极管（D）单行道：A 端比 K 端高出约 0\.7 V 才导通/.test(part.part.replace(/\s+单/, '单')) && part.over <= 0, name + 'a new part, in the words of the volts', part.part);
       await lastRow(P, name + 'new part', '.res-unlock p');
       if (!touch) {
         await P.page.waitForTimeout(700);                       // the save is written with a delay
@@ -488,7 +488,7 @@ const PARTS = {
         check(await ev(P, () => document.querySelector('[data-testid=level-can-1]').querySelectorAll('.stars .on, .stars svg.on').length || /3 星|3/.test(document.querySelector('[data-testid=level-can-1]').getAttribute('aria-label'))), name + 'and in the level list');
         const again = await pass('can-1', of(2)); check(again.note.endsWith('你的最佳成绩是 3 星。'), name + 'and on the next card', again.note);
         // the cards of the earlier tiers: not a character has changed
-        for (const [id, rule] of [['mos-2', '通过测试得一星。零件数和漏电行数各算一星，哪项达标就加哪颗。（这一关自带的电阻免不了漏电，标准答案也一样。）'], ['gate-2', '通过测试得一星。成本和延迟各算一星，哪项达标就加哪颗。']]) {
+        for (const [id, rule] of [['mos-2', '通过测试得一星。零件数和漏电行数各算一星，哪一项达标就加上哪一颗。（这一关自带的电阻免不了漏电，标准答案也是一样。）'], ['gate-2', '通过测试得一星。成本和延迟各算一星，哪一项达标就加上哪一颗。']]) {
           await ev(P, (id) => { SPICE.UI.debug.closeOverlays(); SPICE.UI.debug.gotoLevel(id, { tutorial: false }); SPICE.UI.debug.setCircuit(SPICE.LEVELS.find((l) => l.id === id).solution); }, id); await sleep(200);
           await P.page.click(T('run')); await P.page.waitForSelector(T('result-pass'), { timeout: 4000 });
           const old = await ev(P, () => { const n = document.querySelector('.res-note'); return [n.className, n.textContent]; });

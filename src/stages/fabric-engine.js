@@ -89,8 +89,10 @@
           else { seen[name] = 1; work.lines[l] = name; }
           return;
         }
-        m = /^INIT\s+(\S+)\s*=\s*([01\s]*)$/i.exec(s);
-        const pic = m && c.pics.find((p) => p === m[1].toLowerCase() || T('pic.' + p) === m[1]);
+        // Printed table names may contain spaces, e.g. "Vote majoritaire".
+        m = /^INIT\s+([^=]+)=\s*([01\s]*)$/i.exec(s);
+        const label = m && m[1].trim();
+        const pic = label && c.pics.find((p) => p === label.toLowerCase() || T('pic.' + p) === label);
         if (!pic) { errors.push({ line: no, message: T('parse.table') }); return; }
         const bits = m[2].replace(/\s/g, '');
         if (bits.length !== work[pic].length) errors.push({ line: no, message: T('parse.bits', { n: work[pic].length, got: bits.length }) }); else work[pic] = bits;

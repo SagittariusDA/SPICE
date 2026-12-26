@@ -37,7 +37,7 @@ const PARTS = {
     next: (s, v) => (v.S && v.R ? [null] : v.S ? [1] : v.R ? [0] : s.slice()),
     out: (s) => [s[0], s[0] == null ? null : 1 - s[0]],
     cost: 4, delay: 3, // NAND build: Q = NAND(非S, QN), QN = NAND(非R, Q)
-    desc: 'S=1 时 Q 变 1（置位），R=1 时 Q 变 0（复位），都是 0 时 Q 不变。QN 总是和 Q 相反。S、R 不能同时为 1，否则 Q 变成未知。',
+    desc: 'S=1 时 Q 变 1（置位），R=1 时 Q 变 0（复位），都是 0 时 Q 保持不变。QN 始终和 Q 相反。S 和 R 不能同时为 1，否则 Q 变成未知。',
   },
   // seq-2: gated D latch (transparent while E = 1)
   DLATCH: {
@@ -46,7 +46,7 @@ const PARTS = {
     next: (s, v) => (v.E ? [v.D] : s.slice()),
     out: (s) => [s[0]],
     cost: 4, delay: 4, // the four-NAND gated latch: s = NAND(D, E), r = NAND(s, E), Q = NAND(s, QN), QN = NAND(r, Q)
-    desc: 'E=1 时 Q 跟着 D 走（透明）；E=0 时 Q 锁住，留着 E 变 0 那一刻的值。',
+    desc: 'E=1 时 Q 跟着 D 变化（透明状态）；E=0 时 Q 锁住，保留 E 变 0 那一刻的值。',
   },
   // seq-3: positive-edge-triggered D flip-flop. Cost and delay: the six-NAND build of the TTL 7474 (nand.js)
   DFF: {
@@ -55,7 +55,7 @@ const PARTS = {
     next: (s, v) => [v.D],
     out: (s) => [s[0]],
     cost: 8, delay: 6,
-    desc: '只在 CLK 从 0 变 1 的那一下（上升沿）把 D 存进来，其余时候 Q 不变。刚上电时 Q 未知。',
+    desc: '只在 CLK 从 0 变到 1 的那一瞬（上升沿）把 D 存进来，其余时候 Q 不变。刚上电时 Q 是未知的。',
   },
   // seq-4: 4-bit register with load enable (74173-style enable, no clear)
   REG4: {
@@ -64,7 +64,7 @@ const PARTS = {
     next: (s, v) => (v.LD ? D4.map((n) => v[n]) : s.slice()),
     out: (s) => s.slice(),
     cost: 45, delay: 6,
-    desc: 'CLK 上升沿时：LD=1 就把 D3D2D1D0 存进来，LD=0 就保持原来的数。Q3Q2Q1Q0 是存着的数。刚上电时未知。',
+    desc: '在 CLK 上升沿时：LD=1 就把 D3D2D1D0 存进来，LD=0 就保持原来的数；Q3Q2Q1Q0 是当前存着的数。刚上电时未知。',
   },
   // seq-5: 4-bit counter with load: the program counter of tier 8
   CNT4: {
@@ -73,7 +73,7 @@ const PARTS = {
     next: (s, v) => (v.LD ? D4.map((n) => v[n]) : bits((num(s) + 1) & 15, 4)),
     out: (s) => s.slice(),
     cost: 60, delay: 6,
-    desc: 'CLK 上升沿时：LD=1 就装入 D3D2D1D0，LD=0 就加 1（15 再加 1 回到 0）。刚上电时未知，先装入一个数。',
+    desc: '在 CLK 上升沿时：LD=1 就装入 D3D2D1D0，LD=0 就加 1（15 再加 1 回到 0）。刚上电时未知，需先装入一个数。',
   },
   // seq-6: 2 words x 4 bits memory: write on the rising edge when WE = 1, read at once (DO shows word A)
   RAM2: {
@@ -87,7 +87,7 @@ const PARTS = {
     out: (s, v) => (v.A ? s.slice(4, 8) : s.slice(0, 4)),
     comb: { pins: ['A'], delay: 3 },
     cost: 105, delay: 8,
-    desc: '两格，每格存一个四位数。DO 总是显示第 A 格（A=0 或 1）。CLK 上升沿时，WE=1 就把 DI 写进第 A 格。刚上电时两格都未知。',
+    desc: '共两格，每格存一个四位数。DO 始终显示第 A 格（A=0 或 1）。在 CLK 上升沿时，WE=1 就把 DI 写进第 A 格。刚上电时两格都未知。',
   },
   // seq-7: accumulator: REG4 + ALU4. LD=1 loads B; else EN=1 does ACC = ACC op B; both 0 hold. Z = (ACC = 0).
   ACC: {
@@ -101,7 +101,7 @@ const PARTS = {
     },
     out: (s) => s.concat([num(s) === 0 ? 1 : 0]),
     cost: 159, delay: 11,
-    desc: 'CLK 上升沿时：LD=1 装入 B；否则 EN=1 时按 F1F0 算 ACC = ACC 与/或/加/减 B（00 与，01 或，10 加，11 减）；都为 0 时保持。Z=1 表示存着的数是 0。',
+    desc: '在 CLK 上升沿时：LD=1 就装入 B；否则 EN=1 时按 F1F0 算 ACC = ACC 与/或/加/减 B（00 与，01 或，10 加，11 减）；都为 0 时保持。Z=1 表示存着的数是 0。',
   },
 };
 

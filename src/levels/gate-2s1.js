@@ -11,7 +11,7 @@
   SPICE._levelDefs.push(level({
     id: 'gate-2s1', tier: 'gate', num: 2.1, side: 1, parent: 'gate-2',
     title: '放行',
-    goal: 'Y = A 且 E，Z = B 且 E。E=0 时 Y、Z 都是 0；E=1 时 Y=A，Z=B。',
+    goal: 'Y = A 且 E，Z = B 且 E。E=0 时 Y 和 Z 都是 0；E=1 时 Y=A，Z=B。',
     mode: 'gate',
     inputs: ['A', 'B', 'E'], outputs: ['Y', 'Z'],
     palette: ['AND', 'NOT'],
@@ -33,12 +33,12 @@
     ],
     unlocks: null,
     hints: [
-      '与门 AND：两个输入都是 1 才输出 1。所以一个输入是 0 时它输出 0；是 1 时，它的输出和另一个输入一样。',
-      '灯 Y 用一个与门：一个输入接开关 A，输出接灯 Y。灯 Z 也照样用一个与门，接开关 B。',
-      '两个与门还各空着一个输入引脚，可放行开关 E 只有一个。两个与门都要听 E 的：怎么接？'
+      '与门 AND 在两个输入都是 1 时才输出 1。所以只要有一个输入是 0，它就输出 0；如果是 1，它的输出就和另一个输入一样。',
+      '可以给灯 Y 配一个与门：一个输入接开关 A，输出接灯 Y。灯 Z 也照样配一个与门，其中一个输入接开关 B。',
+      '现在两个与门还各空着一个输入引脚，可是放行开关 E 只有一个。两个与门都得听 E 的指挥，这个引脚该怎么接？'
     ],
     tutorial: [
-      { text: '与门 AND：两个输入都是 1，才输出 1。E 是放行开关。先从零件栏放一个与门。', target: 'palette:AND', until: 'placed:AND' }
+      { text: '与门 AND 的规则是两个输入都是 1 才输出 1，这里的 E 就是放行开关。先从零件栏放一个与门到画布上。', target: 'palette:AND', until: 'placed:AND' }
     ]
   }));
 

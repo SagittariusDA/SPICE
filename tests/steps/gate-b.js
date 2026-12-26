@@ -10,7 +10,7 @@ const STEPS = {
     step: 'the two XOR outputs merge through an OR, not a third XOR: where both pairs differ the two XORs give 1 and 1, '
       + 'and Y must still be 1 (an XOR gives 0 there)',
     give: [/((?<![异同])或门|\bOR\b)[^。？]{0,12}(合|汇总|收拢|接到\s*Y|两块异或)/, /(两块|两个)(异或门?|\bXOR\b)[^。？]{0,12}((?<![异同])或门|\bOR\b)/,
-      /或\s*\(\s*异或/, /(异或门?|\bXOR\b)[^。？]{0,6}(合不了|不能合|不行)/, /(两个|两块)\s*1[^。？]{0,8}(异或门?|\bXOR\b)[^。？]{0,6}(给|出|是)\s*0/,
+      /或\s*\(\s*异或/, /(异或门?|\bXOR\b)[^。？]{0,6}(合不了|不能合|(?<!行)不行)/, /(两个|两块)\s*1[^。？]{0,8}(异或门?|\bXOR\b)[^。？]{0,6}(给|出|是)\s*0/,
       /“或”起来|(?<![异同])或起来/],
     hintsOnly: [/(?<![异同])或门|\bOR\b|“或”/]
   },

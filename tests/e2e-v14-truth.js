@@ -43,7 +43,7 @@ function watch(page, label) {
 }
 let BASE = '';
 async function open(browser, w, h, touch, flags, label) {
-  const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1, hasTouch: !!touch, isMobile: !!touch });
+  const ctx = await browser.newContext({ locale: 'zh-CN', viewport: { width: w, height: h }, deviceScaleFactor: 1, hasTouch: !!touch, isMobile: !!touch });
   const page = await ctx.newPage();
   watch(page, label || (w + 'x' + h));
   // every <tr> the page ever makes is counted (E3: the table of a 1024-row level is never built in full)
@@ -596,7 +596,7 @@ async function main() {
             const want = { cls: 'tt',
               head: [[['输入', ins.length, 'grp'], ['期望', outs.length, 'grp sep'], ['实际', outs.length, 'grp sep'], ['', 1, 'grp']],
                 ins.map(n => [n, 1, 'in']).concat(outs.map((n, j) => [n, 1, 'exp' + (j === 0 ? ' sep' : '')]), outs.map((n, j) => [n, 1, 'act' + (j === 0 ? ' sep' : '')]), [['', 1, '']])],
-              rows: lv.tests.map((t, i) => ['truth-row-' + i, '0', '点一下：把输入设成这一行'].concat(
+              rows: lv.tests.map((t, i) => ['truth-row-' + i, '0', '点一下这一行，就把输入开关设成这一行的组合'].concat(
                 ins.map(n => { const v = (t.inputs || {})[n] || 0; return fv(v) + '|' + vc(v); }),
                 outs.map((n, j) => { const v = (t.expected || {})[n]; return fv(v) + '|' + vc(v) + (j === 0 ? ' sep' : ''); }),
                 outs.map((n, j) => 'act' + (j === 0 ? ' sep' : '')), ['mark'])) };
@@ -662,7 +662,7 @@ async function main() {
         if (typeof c === 'string') { if (act[c] !== exp[c]) { if (act[c] !== 0 && act[c] !== 1) plain = false; out.push('输出 ' + c + ' 应为 ' + exp[c] + '，实际为 ' + act[c]); } return; }
         if (c.bits.every(b => act[b] === exp[b])) return;
         groupsWrong++;
-        if (c.bits.every(b => act[b] === 'Z')) { out.push('输出 ' + c.name + ' 悬空：没有接到任何信号'); return; }
+        if (c.bits.every(b => act[b] === 'Z')) { out.push('输出 ' + c.name + ' 悬空了，没有接到任何信号，检查有没有漏接'); return; }
         if (c.bits.some(b => act[b] !== 0 && act[b] !== 1)) { plain = false; return; }
         out.push('输出 ' + c.name + ' 应为 ' + word(c, exp) + '，实际为 ' + word(c, act));
       });
