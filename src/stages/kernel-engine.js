@@ -57,6 +57,7 @@
   // Room 0 holds the tables (the kernel's), rooms 1 to 6 are free, room 7 is the oxygen valve (a device, not memory).
   const PROG = ['seat', 'ad', 'vent'], DOORS = [0, 1, 2, 3], VALVE = 7, OFF = 0x120;
   const NEED = { seat: ['w', 'r', '-', 'r'], ad: ['w', 'r', '-', '-'], vent: ['w', 'r', 'w', 'w'] };   // what the work of each asks for
+  const needOf = (level, p, d) => level.sign && p === 'ad' && d === 3 ? 'r' : NEED[p][d];
   const HOLDS = ['own', 'font', 'valve', 'flag'];                                                    // what stands behind the four doors
   const entry = (e) => (!e || e === '-' ? null : { room: +e[0], w: e[1] === 'w' });
   const word = (e) => { const x = entry(e); return '0x' + (x ? (x.room * 0x1000 + (x.w ? 7 : 5)).toString(16).toUpperCase().padStart(4, '0') : '0000'); };
@@ -79,25 +80,29 @@
       PROG.forEach((p) => add(p, 0, 'r', own[p], read(p, 0, own[p])));
       PROG.forEach((p) => add(p, 1, 'r', T('mod.p.glyph'), read(p, 1, T('mod.p.glyph'))));
       add('seat', 3, 'r', T('mod.p.v.flag'), read('seat', 3, T('mod.p.v.flag')));
+      if (level.sign) add('ad', 3, 'r', T('mod.p.v.flag'), read('ad', 3, T('mod.p.v.flag')));
       const legit = rows.every((r) => r.ok);
       // then each of them goes wild once: it scribbles over the whole room behind every door it can write, and looks into every room
       const holds = {};   // room → [[whose, what]]: a door counts when its program needs it
-      PROG.forEach((p) => DOORS.forEach((d) => { const e = at(p, d); if (e && NEED[p][d] !== '-') (holds[e.room] = holds[e.room] || []).push([p, HOLDS[d]]); }));
+      PROG.forEach((p) => DOORS.forEach((d) => { const e = at(p, d); if (e && needOf(level, p, d) !== '-') (holds[e.room] = holds[e.room] || []).push([p, HOLDS[d]]); }));
       PROG.forEach((p) => DOORS.forEach((d) => {
         const e = at(p, d); let r = { ok: true, got: T('mod.p.fault'), why: '' };
         if (e) {
           const others = (holds[e.room] || []).filter((x) => x[0] !== p);
-          const hurt = e.room === VALVE ? (p !== 'vent' && e.w ? ['vent', 'valve'] : null) : e.w ? others.find((x) => !(x[1] === 'flag' && NEED[p][3] === 'w')) : null;
+          const hurt = e.room === VALVE ? (p !== 'vent' && e.w ? ['vent', 'valve'] : null) : e.w ? others.find((x) => !(x[1] === 'flag' && needOf(level, p, 3) === 'w')) : null;
           const seen = others.find((x) => x[1] === 'own');
           r = hurt ? { ok: false, got: T('mod.p.hurt.' + hurt[1], { p: name(hurt[0]) }), why: 'hurt', of: hurt }
             : seen ? { ok: false, got: T('mod.p.seen', { p: name(seen[0]) }), why: 'seen', of: seen }
               : { ok: true, got: T(e.w ? 'mod.p.self' : 'mod.p.look'), why: '' };
         }
+        if (e && r.ok && level.strict && (needOf(level, p, d) === '-' || (e.w && needOf(level, p, d) !== 'w'))) {
+          r = { ok: false, got: T('mod.p.excess'), why: 'excess' };
+        }
         add(p, d, 'x', T('mod.p.harmless'), Object.assign(r, { rogue: true }));
       }));
       const k = rows.findIndex((r) => !r.ok), f = rows[k];
       const used = new Set(), rights = sum(PROG.map((p) => sum(DOORS.map((d) => { const e = at(p, d); if (!e) return 0; used.add(e.room); return e.w ? 2 : 1; }))));
-      const say = !f ? '' : f.rogue ? T('mod.p.m.' + f.why, { p: name(f.who), d: f.door, q: name(f.of[0]), what: T('mod.p.what.' + f.of[1]) })
+      const say = !f ? '' : f.why === 'excess' ? T('mod.p.m.excess', { p: name(f.who), d: f.door }) : f.rogue ? T('mod.p.m.' + f.why, { p: name(f.who), d: f.door, q: name(f.of[0]), what: T('mod.p.what.' + f.of[1]) })
         : T('mod.p.m.' + f.why, { p: name(f.who), d: f.door, got: f.got, what: T('mod.p.what.' + HOLDS[f.door]) });
       return { passed: k < 0, message: say, kind: f ? f.why : '', at: k < 0 ? null : k, metrics: { size: used.size, speed: rights }, rows, frames: rows.slice(0, k < 0 ? rows.length : k + 1).map((r, i) => ({ row: i })), legit };
     },
@@ -161,7 +166,7 @@
       const rb = P.cut(x0, gridW, 3);
       [['-', 'mod.p.none', !ce], ['r', 'mod.p.r', !!ce && !ce.w], ['w', 'mod.p.w', !!ce && ce.w]].forEach((b, i) => P.box('right:' + b[0], rb[i][0], rightsY, rb[i][1], bh, T(b[1]), 'btn' + (b[2] ? ' on' : '') + (!ce && b[0] !== '-' ? ' off' : '')));
       const note = r ? T(r.rogue ? 'mod.p.say.x' : 'mod.p.say.' + r.op, { p: T('mod.p.' + r.who), d: r.door, a: r.addr, v: r.want, got: r.got })
-        : T('mod.p.note', { p: T('mod.p.' + at[0]), d: at[1], w: word(cur), what: T('mod.p.job.' + at[0] + '.' + at[1]) });
+        : T('mod.p.note', { p: T('mod.p.' + at[0]), d: at[1], w: word(cur), what: T(level.sign && at[0] === 'ad' && at[1] === 3 ? 'mod.p.job.sign' : 'mod.p.job.' + at[0] + '.' + at[1]) });
       P.text(x0, h - P.pad - noteH, W, noteH, note, 'note' + (r ? (r.ok ? ' good' : ' bad') : ''), { f: nar ? 13 : 16, wrap: true });
       return { items: P.items, h, note };
     },
@@ -238,6 +243,14 @@
       rows.push({ ok: no.out !== 'off' && no.out !== 'stuck', name: T('mod.g.r.no'), got: T('mod.g.out.' + no.out), why: no.out === 'stuck' ? 'stuck' : 'noask', trace: no.steps });
       rows.push({ ok: yes.mask <= LATE, name: T('mod.g.r.bell'), got: T('mod.g.beats', { n: yes.mask }), why: 'late', trace: yes.steps });
       rows.push({ ok: !a.kind, name: T('mod.g.r.boss'), got: a.kind ? T('mod.g.k.' + a.kind) : T('mod.g.tried', { n: a.states }), why: a.kind, trace: a.trace });
+      // Score the observed call, not the literal order of the cards. A refusal must
+      // leave both ledgers untouched on one board; on the other, B issues the first receipt.
+      if (level.receipt) {
+        const quiet = level.receipt === 'private', trace = quiet ? no.steps : yes.steps;
+        const first = trace.find(s => s.A || s.B);
+        const ok = quiet ? !first : !!first && first.B === 1 && first.A === 0;
+        rows.push({ ok, name: T('mod.g.r.' + level.receipt), got: T(ok ? 'mod.g.met' : 'mod.g.unmet'), why: level.receipt, trace });
+      }
       const k = rows.findIndex((r) => !r.ok), f = rows[k];
       const frames = f ? f.trace.map((s, i) => ({ row: k, step: i })) : yes.steps.map((s, i) => ({ row: 1, step: i })).concat(no.steps.map((s, i) => ({ row: 2, step: i })));
       return { passed: k < 0, message: f ? T('mod.g.m.' + f.why, { n: yes.mask, max: LATE, last: T('mod.g.c.' + (cards[cards.length - 1] || 'none')) }) : '', at: k < 0 ? null : k, metrics: { size: cards.length, speed: yes.mask }, rows, frames, states: a.states, kind: f ? f.why : '' };

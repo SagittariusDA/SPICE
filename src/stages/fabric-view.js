@@ -158,7 +158,7 @@
     // ---------------------------------------------------------------- … and how it stands now
     function paint() {
       const pic = sh.pic, p = E.probe(level, work, pic, sh.probe), val = [];
-      tabs.show(pic); job.textContent = t('view.job.' + pic).replace(/ = /g, '\u00a0=\u00a0'); code.textContent = RULE[pic] || '';
+      tabs.show(pic); job.textContent = t('view.job.' + (chip.job ? chip.job + '.' : '') + pic).replace(/ = /g, '\u00a0=\u00a0'); code.textContent = (chip.rules || RULE)[pic] || '';
       state.replaceChildren(...(picked != null ? [h('span', { class: 'on', text: t('view.swapPick', { name: work.lines[picked] }) })]
         : [h('span', { text: t('view.moved', { n: L.moved }) + ' · ' + t('view.slowest', { n: L.delay }) }), L.bad ? h('span', { class: 'bad', text: '× ' + t('view.crosses', { n: L.bad }) }) : null]).filter(Boolean));
       L.cells.forEach((c, i) => {
@@ -330,7 +330,7 @@
     }
     function paint() {
       const P = L[pic], night = pic === 'night', loop = P.loops;
-      tabs.show(pic); mark(box, { night }); job.textContent = t('view.job.' + pic).replace(/ = /g, '\u00a0=\u00a0');
+      tabs.show(pic); mark(box, { night }); job.textContent = t('view.job.' + (chip.job ? chip.job + '.' : '') + pic).replace(/ = /g, '\u00a0=\u00a0');
       state.replaceChildren(h('span', { class: marks.wipe ? 'on' : L.tooLong ? 'bad' : L.slices ? 'on' : '', text: marks.wipe ? t('view.reloading', { name: marks.wipe }) : t(L.tooLong ? 'view.rewriteLate' : 'view.rewrite', { n: L.slices, time: L.time ? L.time.toFixed(1) : 0 }) }),
         h('span', { text: t('view.patch', { n: L.patch }) + ' · ' + t('view.bits', { n: L.bits }) }));
       cols.forEach((c, i) => {

@@ -1,10 +1,18 @@
-// Last-hint steps of the side levels under add-1 and add-2 (CONTRACT §13, §6), in the format of
+// Last-hint steps of the side levels under add-1 through add-3 (CONTRACT §13, §6), in the format of
 // tests/hints-steps.test.js: each STEPS entry names the step hint 3 leaves and phrasings that would hand it over
 // (`give` is checked against every text the player reads, `hintsOnly` against the three hints). The two "meet the
 // part" levels are exceptions: one part, nothing left to choose. tests/side-add.test.js proves the hint claims.
 'use strict';
 
 const STEPS = {
+  'add-3s1': {
+    step: '决定传到高位的是哪个信号，再选出够用的两列加法器',
+    give: [/(两|2 ?)(只|个|块|片)?\s*(HA|半加器)/, /(第一个|低位|个位).{0,5}(的 C|进位).{0,6}(接到|接进|送到).{0,4}(HA|半加器)/, /A1\s*(和|与|、)\s*(C|进位)/]
+  },
+  'add-3s2': {
+    step: '识别等权的进位，并单独合计它们',
+    give: [/(两个|两次|两路|两份)进位.{0,5}(相加|加起来|接到|送进)/, /COUT\s*(和|与|、)\s*C\b/, /一(块|只|个) FA.{0,6}两(块|只|个) HA/]
+  },
   'add-1s2': {
     step: 'BO is S 且 B: of the two rows where the HA’s S is 1 (0 − 1 and 1 − 0), only 0 − 1 has B=1, so S and '
       + 'switch B go into the AND (S and A pick 1 − 0; an OR lights 1 − 1 too)',

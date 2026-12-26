@@ -29,7 +29,7 @@
   const ICON = { reset: svg('M6 5v14M19 6l-9 6 9 6z'), step: svg('M6 6l9 6-9 6zM19 5v14'), play: svg('M4 6l8 6-8 6zM12 6l8 6-8 6z'), pause: svg('M8 5v14M16 5v14'), up: svg('M12 19V5M6 11l6-6 6 6'), down: svg('M12 5v14M6 13l6 6 6-6'), bin: svg('M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13'), aim: svg('M12 3v4M12 17v4M3 12h4M17 12h4M12 8a4 4 0 100 8 4 4 0 000-8') };
   const num = (v) => (typeof v === 'number' ? String(v) : '?');
   // the colour family of an instruction (styles/cpu.css): what it does with the numbers
-  const KIND = { MOV: 'mv', ADD: 'op', SUB: 'op', AND: 'op', OR: 'op', IN: 'io', OUT: 'io', JZ: 'go', JMP: 'go' };
+  const KIND = { NOP: 'no', MOV: 'mv', ADD: 'op', SUB: 'op', AND: 'op', OR: 'op', IN: 'io', OUT: 'io', JZ: 'go', JMP: 'go' };
   const kindOf = (w) => (w ? KIND[I.split(w).name] : 'no');
 
   /* ======================================================================

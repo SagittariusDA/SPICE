@@ -1,5 +1,5 @@
-// Side levels (支线练习关, CONTRACT §13) of the adder tier: add-1s1, add-1s2 (the HA, under add-1) and add-2s1, add-2s2
-// (the FA, under add-2). Checks the level data, the 3-star references and the wrong circuits in SPICE.runLevel, the
+// Side levels (支线练习关, CONTRACT §13) of the adder tier: half adders (add-1), full adders (add-2)
+// and carrying between columns (add-3). Checks the level data, the 3-star references and the wrong circuits in SPICE.runLevel, the
 // palettes (only parts owned by then), the text fragment text/side-add.json, the last-hint steps of tests/steps/add.js,
 // every claim the hints make (in the simulator), and that nothing hands over a later main level (add-2, add-3).
 // Run: node --test tests/side-add.test.js   (node --test tests/ loads it through tests/index.js)
@@ -24,9 +24,12 @@ const circ = (parts, wires) => circuit(parts.map(([id, type], i) => comp(id, typ
 const says = (id, n, ...res) => { for (const re of res) assert.match(L(id).hints[n - 1], re, id + ' hint ' + n + ' no longer says ' + re + ': prove its claims again'); };
 const chars = s => Array.from(s).length;
 
-const SIDE = ['add-1s1', 'add-1s2', 'add-2s1', 'add-2s2'];
+const SIDE = ['add-1s1', 'add-1s2', 'add-2s1', 'add-2s2', 'add-3s1', 'add-3s2'];
 // Independent specification of each side level (not read from the level files) and the par it is designed to set.
+const count = n => ({ N2: n >> 2, N1: (n >> 1) & 1, N0: n & 1 });
 const SPEC = {
+  'add-3s1': [['A1', 'A0', 'B'], ['N2', 'N1', 'N0'], v => count(2 * v.A1 + v.A0 + v.B)],
+  'add-3s2': [['A', 'B', 'C', 'D'], ['N2', 'N1', 'N0'], v => count(Object.values(v).filter(x => x === 1).length)],
   'add-1s1': [['A', 'B'], ['N1', 'N0'], v => { const n = v.A + v.B; return { N1: n >> 1, N0: n & 1 }; }],
   'add-1s2': [['A', 'B'], ['D', 'BO'], v => ({ D: v.A ^ v.B, BO: v.A === 0 && v.B === 1 ? 1 : 0 })],
   'add-2s1': [['A', 'B', 'C'], ['N1', 'N0'], v => { const n = v.A + v.B + v.C; return { N1: n >> 1, N0: n & 1 }; }],
@@ -36,7 +39,9 @@ const PAR = {
   'add-1s1': { parts: 1, cost: 5, delay: 3 },
   'add-1s2': { parts: 2, cost: 7, delay: 5 },
   'add-2s1': { parts: 1, cost: 9, delay: 6 },
-  'add-2s2': { parts: 2, cost: 11, delay: 8 }
+  'add-2s2': { parts: 2, cost: 11, delay: 8 },
+  'add-3s1': { parts: 2, cost: 10, delay: 6 },
+  'add-3s2': { parts: 3, cost: 19, delay: 12 }
 };
 
 // ---------------------------------------------------------------- level data
@@ -57,19 +62,20 @@ test('side add: ids, side, parent, num, tier, mode and unlocks are consistent (C
   }
   // the sort puts each side level right after its home, before the next main level
   const ids = SPICE.LEVELS.map(l => l.id);
-  assert.deepEqual(ids.slice(ids.indexOf('add-1'), ids.indexOf('add-3') + 1),
-    ['add-1', 'add-1s1', 'add-1s2', 'add-2', 'add-2s1', 'add-2s2', 'add-3']);
+  assert.deepEqual(ids.slice(ids.indexOf('add-1'), ids.indexOf('alu-1')),
+    ['add-1', 'add-1s1', 'add-1s2', 'add-2', 'add-2s1', 'add-2s2', 'add-3', 'add-3s1', 'add-3s2']);
 });
 
 test('side add: palettes hold only parts owned by then, what the practice needs plus at most one distractor', () => {
   for (const id of SIDE) {
     const lv = L(id), home = L(lv.parent);
-    const owned = home.palette.concat([home.unlocks]);
+    const owned = home.unlocks ? home.palette.concat(home.unlocks) : home.palette;
     for (const t of lv.palette) assert.ok(owned.includes(t), id + ': ' + t + ' is not owned after ' + home.id);
     assert.equal(new Set(lv.palette).size, lv.palette.length, id + ' palette has no duplicates');
-    assert.ok(lv.palette.includes(home.unlocks), id + ' practises the new part ' + home.unlocks);
+    const practice = home.id === 'add-3' ? (lv.side === 1 ? 'HA' : 'FA') : home.unlocks;
+    assert.ok(lv.palette.includes(practice), id + ' practises ' + practice);
     const used = new Set(lv.solution.comps.map(c => c.type));
-    assert.ok(used.has(home.unlocks), id + ': the reference uses ' + home.unlocks);
+    assert.ok(used.has(practice), id + ': the reference uses ' + practice);
     for (const t of used) assert.ok(lv.palette.includes(t), id + ': ' + t + ' of the reference is in the palette');
     assert.ok(lv.palette.length <= used.size + 1, id + ': at most one distractor');
   }
@@ -136,6 +142,8 @@ function bestCircuits(id, maxCost, maxParts) {
       const P = lib(t), ins = P.pins.filter(p => p.dir === 'in').length, outsN = P.pins.length - ins;
       if (cost + P.cost > maxCost || types.length >= maxParts) continue;
       const pool = sigs.concat([zero]);
+      // Swapping these input pins preserves every output and its delay. Visit each multiset once.
+      const symmetric = ['HA', 'FA', 'AND', 'OR'].includes(t);
       const idx = new Array(ins).fill(0);
       for (;;) {
         const args = idx.map(i => pool[i]);
@@ -146,6 +154,7 @@ function bestCircuits(id, maxCost, maxParts) {
         let j = 0;
         while (j < ins && ++idx[j] === pool.length) idx[j++] = 0;
         if (j === ins) break;
+        if (symmetric && j > 0) idx.fill(idx[j], 0, j);
       }
     }
   }
@@ -156,7 +165,8 @@ function bestCircuits(id, maxCost, maxParts) {
 
 // Up to 3 parts. More parts cannot be cheaper: in add-1s2 (cost < 7) four parts are ANDs and ORs only (an HA and three
 // more cost at least 11); in add-2s2 (cost < 11) four parts are ANDs only (an HA and three ANDs cost 11, an FA and three
-// more at least 15). AND/OR circuits are monotone: they cannot make add-1s2's D (0、1、1、0) or add-2s2's T (a majority
+// more at least 15). The add-3 palettes start at cost 5 per chip, so four parts exceed both budgets.
+// AND/OR circuits are monotone: they cannot make add-1s2's D (0、1、1、0) or add-2s2's T (a majority
 // needs an OR). The one-part levels need no such argument. "Fastest at that cost" is checked over circuits of up to 3 parts.
 test('side add: the references are the cheapest circuits, and the fastest at that cost (brute force)', () => {
   for (const id of SIDE) {
@@ -245,10 +255,12 @@ function shownText(id) {
   const lv = L(id), t = TEXT.levels[id], home = L(lv.parent), hs = SPICE.LEVEL_STORY[home.id] || {};
   const prevSide = lv.side > 1 ? TEXT.levels[lv.parent + 's' + (lv.side - 1)] : null;
   return [lv.goal, t.client, t.brief].concat(lv.tutorial.map(s => s.text), lv.palette.map(p => SPICE.LIB[p].desc),
-    prevSide ? [prevSide.fact] : [hs.fact || '', SPICE.LIB[home.unlocks].desc].concat((hs.dialogueAfter || []).map(d => d.text)));
+    prevSide ? [prevSide.fact] : [hs.fact || '', home.unlocks ? SPICE.LIB[home.unlocks].desc : ''].concat((hs.dialogueAfter || []).map(d => d.text)));
 }
 // Texts that would hand over each step, to prove the patterns catch them.
 const GIVEAWAY = {
+  'add-3s1': ['用两个 HA。', 'A1 和进位一起加。'],
+  'add-3s2': ['两个进位相加。', 'COUT 与 C 都接进 HA。'],
   'add-1s2': ['S 和开关 B 一起送进与门，就能把 0 − 1 那一行挑出来。', 'BO = S 且 B。', '用开关 B 把这两行分开：B 接到与门。',
     '与门的一个输入接 S，另一个接开关 B。', '两行里只有 0 − 1 那一行 B=1：拿 B 去挑。'],
   'add-2s2': ['3 票是 11：S 和 COUT 都是 1。', '把 FA 的两个输出送进与门。', 'Q = S 且 COUT。', '11 这个数，两位都是 1。',
@@ -290,10 +302,12 @@ const LATER_STEPS = {
     /\bHA\b[^。？]{0,10}(\bC\b|进位)[^。？]{0,8}CIN/, /(两个数|2 个数)[^。？]{0,10}(\bHA\b|半加器)/]
 };
 
+const laterAdders = lv => ['add-2', 'add-3'].filter(id => L(id).num > L(lv.parent).num);
+
 test('side add: no side text prints the step of a later main level (add-2, add-3)', () => {
   for (const id of SIDE) {
     const lv = L(id), t = TEXT.levels[id];
-    const later = lv.parent === 'add-1' ? ['add-2', 'add-3'] : ['add-3'];
+    const later = laterAdders(lv);
     const texts = [lv.title, lv.goal, t.client, t.brief, t.fact].concat(lv.hints, lv.tutorial.map(s => s.text));
     for (const m of later) for (const re of LATER_STEPS[m]) for (const s of texts) {
       // the OR pattern of add-2 is a hint-only pattern there; here it covers every add-1 side text except the
@@ -322,7 +336,7 @@ test('side add: no side level computes a later main level, and no reference hold
   };
   for (const id of SIDE) {
     const lv = L(id);
-    const later = lv.parent === 'add-1' ? ['add-2', 'add-3'] : ['add-3'];
+    const later = laterAdders(lv);
     for (const m of later) assert.ok(!sameUpToNames(lv, L(m)), id + ' computes ' + m);
     void fnOf;
     const types = lv.solution.comps.map(c => c.type);
@@ -333,20 +347,43 @@ test('side add: no side level computes a later main level, and no reference hold
       assert.ok(types.filter(t => t === 'HA').length <= 1, id + ': no two HAs chained');
       assert.ok(!types.includes('OR'), id + ': no OR in the reference');
     }
-    // add-3's reference: an HA's carry into an FA's CIN; nor any carry passed on to another adder
+    // A carry into another adder is the skill to practise only AFTER add-3.
+    // Before add-3 the same connection would give away the next lesson.
     const adders = new Set([...ofType('HA'), ...ofType('FA')]);
+    let carries = 0;
     for (const w of lv.solution.wires) {
       const [a, b] = ends(w);
       const carry = /^(X\d+)\.(C|COUT)$/, into = /^(X\d+)\.(A|B|CIN)$/;
       for (const [x, y] of [[a, b], [b, a]]) {
         const mc = carry.exec(x), mi = into.exec(y);
-        assert.ok(!(mc && mi && adders.has(mc[1]) && adders.has(mi[1])), id + ': a carry feeds another adder (' + x + ' → ' + y + ')');
+        if (mc && mi && adders.has(mc[1]) && adders.has(mi[1])) carries++;
       }
     }
+    assert.equal(carries, lv.parent === 'add-3' ? lv.side : 0, id + ' carries between adders');
   }
 });
 
 // ---------------------------------------------------------------- the hints' claims, in the simulator
+test('side add: boarding at three and changing seats exercise distinct carry paths', () => {
+  const bus = L('add-3s1'), stools = L('add-3s2');
+  says(bus.id, 2, /一人和两人/);
+  says(bus.id, 3, /三人再上一人/);
+  const board = n => sim(bus.id, bus.solution, { A1: n >> 1, A0: n & 1, B: 1 });
+  assert.deepEqual([1, 2, 3].map(n => board(n).pinValues['X1.C']), [1, 0, 1]);
+  assert.deepEqual(board(3).outputs, { N2: 1, N1: 0, N0: 0 });
+  const overflow = run(bus.id, bus.wrong[2].circuit).rows.filter(r => !r.passed);
+  assert.equal(overflow.length, 1);
+  assert.deepEqual(overflow[0].inputs, { A1: 1, A0: 1, B: 1 });
+  assert.deepEqual(overflow[0].actual, { N2: 0, N1: 0, N0: 0 });
+  says(stools.id, 3, /坐 A、B 和坐 A、D/);
+  const sit = B => sim(stools.id, stools.solution, { A: 1, B, C: 0, D: 1 - B });
+  assert.deepEqual(sit(1).outputs, sit(0).outputs);
+  for (const B of [0, 1]) {
+    const pins = sit(B).pinValues;
+    assert.deepEqual([pins['X1.COUT'], pins['X2.C']], [B, 1 - B], 'same count, different carry');
+  }
+});
+
 test('side add: add-1s1 hint claims hold and the hinted circuit gets ★★★; sloppy circuits get fewer stars', () => {
   says('add-1s1', 1, /两个开关最多 2 个是 1，2 写成二进制是 10，所以要两盏灯：N1 是高位，N0 是低位/);
   says('add-1s1', 2, /一块 HA 就能把 A、B 相加：开关 A、B 接它的两个输入，S 是本位，C 是进位/);

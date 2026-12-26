@@ -3,7 +3,7 @@
  * Nothing is put into the page: every card is added, every word is chosen through the buttons a player has; vhdl-1 goes along its bubbles. */
 'use strict';
 const path = require('path'), { chromium } = require('playwright');
-const PAGE = 'file://' + path.join(__dirname, '..', 'dist', 'SPICE-MVP.html') + '?unlock=all', PICTURES = process.argv[2];
+const PAGE = require('node:url').pathToFileURL(process.env.SPICE_DIST || path.join(__dirname, '..', 'dist', 'SPICE-MVP.html')).href + '?unlockall=1&nostory=1', PICTURES = process.argv[2];
 const VIEWS = {
   desk: { viewport: { width: 1440, height: 900 } },
   phone: { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true },
@@ -45,7 +45,8 @@ const check = (ok, what) => { n++; if (!ok) { bad++; console.log('  FAILS  ' + w
       return Object.assign(r, { ms: Date.now() - t0 });
     };
 
-    for (const id of ['vhdl-1', 'vhdl-2', 'vhdl-3', 'vhdl-4']) {
+    const ids = await page.evaluate(() => SPICE.LEVELS.filter(l => l.stage === 'vhdl').map(l => l.id));
+    for (const id of ids) {
       await page.evaluate((i) => SPICE.UI.debug.gotoLevel(i, { tutorial: i === 'vhdl-1' }), id);
       await page.waitForTimeout(500);
       const level = await page.evaluate((i) => { const l = SPICE.LEVELS.find((x) => x.id === i); return { start: l.start, solution: l.solution, steps: (l.tutorial || []).length }; }, id);
@@ -74,7 +75,7 @@ const check = (ok, what) => { n++; if (!ok) { bad++; console.log('  FAILS  ' + w
       }
       // … and their words
       for (const b of Object.keys(level.solution)) for (let r = 0; r < level.solution[b].length; r++) for (const s of await slots(id, b, r)) await set(id, b, r, s);
-      check(JSON.stringify(await work()) === JSON.stringify(level.solution), `${name} ${id}: the work is the reference`);
+      check(require('node:util').isDeepStrictEqual(await work(), level.solution), `${name} ${id}: the work is the reference`);
       const small = await page.evaluate((touch) => {
         const v = document.querySelector('.vh'), seen = [...v.querySelectorAll('*')].filter((e) => e.getClientRects().length), out = [];
         seen.forEach((e) => { if ([...e.childNodes].some((x) => x.nodeType === 3 && x.data.trim()) && parseFloat(getComputedStyle(e).fontSize) < 12) out.push('type ' + e.textContent.slice(0, 12)); });

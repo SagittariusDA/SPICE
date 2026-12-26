@@ -1,14 +1,14 @@
 # text：剧情文本
 
-《SPICE》的四幕剧情都已接入。`story.zh-CN.json` 收录 12 层 65 关主线，从序章到尾声共 155 场、738 句。五个 `side-*.json` 文件收录 42 关支线练习关的委托人、题面和历史档案。`node build.js` 会把这些文字打包进游戏。
+《SPICE》的四幕剧情都已接入。`story.zh-CN.json` 收录 12 层 65 关主线，从序章到尾声共 155 场、738 句。13 个 `side-*.json` 文件收录 132 道支线练习的委托人、题面和历史档案。`node build.js` 会把这些文字打包进游戏。
 
 ## 这里有什么
 
 | 文件 | 用途 |
 | --- | --- |
 | `story.zh-CN.json` | 四幕剧情和 65 关主线的题面，游戏里显示的就是它。格式的正式说明在 `docs/CONTRACT.md` §10。 |
-| `story.t5-t12.zh-CN.json`、`story.t8-t12.zh-CN.json`、`story.full.zh-CN.json` | 依次为第二至四幕原稿（42 关）、第三至四幕原稿（24 关）、四幕合并版（含支线共 107 关）。 |
-| `side-mos.json` `side-gate-a.json` `side-gate-b.json` `side-add.json` `side-alu.json` | 支线练习关的文本：晶体管 9 关、门电路 8 + 9 关、半加器 4 关、运算器 12 关。每关只有 `client`、`brief`、`fact`（可以没有）和 `keep`；支线不演剧情，没有对话。打包时它们会合并进 `story.zh-CN.json` 的 `levels` 里。见下面「支线练习关的文本」。 |
+| `story.t5-t12.zh-CN.json`、`story.t8-t12.zh-CN.json`、`story.full.zh-CN.json` | 依次为第二至四幕原稿（42 关）、第三至四幕原稿（24 关）、四幕合并版（含支线共 197 关）。 |
+| `side-*.json` | 12 层支线按下表分组，每关有 `client`、`brief` 和 `fact`，可选 `keep`。支线不演剧情，打包时合并到 `levels`。 |
 | `PROMPT-rewrite-story.md` | 改写提示。和 JSON 一起交给模型，它会重写台词，交回一份能直接放回这里的 JSON。 |
 | `polish/` | 润色：给 Gemini 的 Prompt 和按层分好的 18 份文字，对白、题面、目标、教程、提示、报错都在里面。只想把现有的文字改得更自然、更清楚，就用它，不要用上面的改写提示。说明在 `polish/README.md`。 |
 | `i18n/` | 游戏的其他语言：导出的全部中文、翻译提示、每门语言的翻译文件。说明在 `i18n/README.md`。 |
@@ -117,11 +117,21 @@ node build.js
 
 | 文件 | 关卡 |
 | --- | --- |
-| `side-mos.json` | `mos-2s1` 到 `mos-5s2`（9 关） |
+| `side-mos.json` | `mos-1s1` 到 `mos-5s2`（11 关） |
 | `side-gate-a.json` | `gate-1s1` 到 `gate-4s2`（8 关） |
 | `side-gate-b.json` | `gate-5s1` 到 `gate-8s2`（9 关） |
-| `side-add.json` | `add-1s1` 到 `add-2s2`（4 关） |
-| `side-alu.json` | `alu-1s1` 到 `alu-7s2`（12 关） |
+| `side-add.json` | `add-1s1` 到 `add-3s2`（6 关） |
+| `side-alu.json` | `alu-1s1` 到 `alu-7s2`（14 关） |
+| `side-seq.json` | 时序与存储器，`seq-1s1` 到 `seq-7s2`（14 关） |
+| `side-can.json` | CANCER，`can-1s1` 到 `can-6s2`（12 关） |
+| `side-spi.json` | SPICE，`spi-1s1` 到 `spi-5s2`（10 关） |
+| `side-cpu.json` | 微处理器与汇编，`cpu-1s1` 到 `cpu-7s2`（14 关） |
+| `side-vhdl.json` | VHDL，`vhdl-1s1` 到 `vhdl-4s2`（8 关） |
+| `side-fpga.json` | FPGA，`fpga-1s1` 到 `fpga-4s2`（8 关） |
+| `side-mc.json` | 多核与存储层次，`mc-1s1` 到 `mc-4s2`（8 关） |
+| `side-mod.json` | 现代计算机，`mod-1s1` 到 `mod-5s2`（10 关） |
+
+第 5 到第 12 层每道主线题后有两个练习。支线只给三条提示，不提供参考答案。题面和提示在 `src/levels/<id>.js`，通关小注可以解释这道题实际用到的技术。
 
 - **自己改**：打开对应的文件，改 `brief` 或 `fact` 的文字（`client`、`keep` 和关卡编号不动），然后 `node tools/check-text.js`、`node build.js`。
 - **交给模型**：把 `PROMPT-rewrite-story.md`（最后一节「支线练习关」是写给它的）和要改的那个 `side-*.json` 一起交给模型，一个文件一次。回答存成文件，和主线文本一样检查、合并：`node tools/check-text.js 回答.json`，再 `node tools/check-text.js --merge 回答.json`。`--merge` 会把每一关写回它原来所在的 `side-*.json`，主线的部分写回 `story.zh-CN.json`。

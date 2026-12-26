@@ -280,7 +280,7 @@ test('prompt: the 支线练习关 section counts the side levels and names their
   const sideIds = Object.keys(all.levels).filter(TP.isSideId);
   assert.ok(sideIds.length > 0, 'the game has side levels');
   assert.match(section('任务'), new RegExp(TP.MAIN_LEVEL_IDS.length + ' 关主线 levels'));
-  assert.match(side, new RegExp(TP.MAIN_LEVEL_IDS.length + ' 关主线之外，游戏还有 ' + sideIds.length + ' 关支线练习关'));
+  assert.match(side, new RegExp(TP.MAIN_LEVEL_IDS.length + ' 关主线之外，游戏还有 ' + sideIds.length + ' 道支线练习'));
   // each side file, with the number of levels it holds
   const files = TP.sideFiles().map(f => [path.basename(f), Object.keys(JSON.parse(fs.readFileSync(f, 'utf8')).levels).length]);
   assert.equal(files.reduce((a, f) => a + f[1], 0), sideIds.length);
@@ -298,7 +298,7 @@ test('prompt: the 支线练习关 section counts the side levels and names their
   // text/README.md tells the owner where the side text lives
   const readme = fs.readFileSync(path.join(__dirname, '..', 'text', 'README.md'), 'utf8');
   for (const [name, n] of files) assert.ok(readme.includes('`' + name + '`'), 'text/README.md names ' + name);
-  assert.match(readme, new RegExp(sideIds.length + ' 关支线练习关'));
+  assert.match(readme, new RegExp(sideIds.length + ' 道支线练习'));
 });
 
 // ---------------------------------------------------------------- the game's copy count (src/textpack.js)

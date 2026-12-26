@@ -83,7 +83,7 @@ const press = (page, touch, sel) => (touch ? page.tap(sel) : page.click(sel));
 const goto = async (page, id, opts) => { await page.evaluate(([id, o]) => { SPICE.UI.debug.gotoLevel(id, o || undefined); }, [id, opts || null]); await sleep(300); };
 // pass the level on screen with its reference circuit, through the 「运行测试」 button; → the result card is up
 async function passHere(page, touch) {
-  await page.evaluate(() => { const st = SPICE.UI.debug.state(); SPICE.UI.debug.setCircuit(JSON.parse(JSON.stringify(SPICE.LEVELS.find(l => l.id === st.level).solution))); });
+  await page.evaluate(() => { const st = SPICE.UI.debug.state(), l = SPICE.LEVELS.find(x => x.id === st.level); SPICE.UI.debug.setCircuit(l.mode === 'stage' ? SPICE.Stage.circuitOf(l.solution) : structuredClone(l.solution)); });
   await sleep(60);
   await press(page, touch, T('run'));
   return waitFor(page, () => !!document.querySelector('[data-testid=result-pass]'), null, 6000);
@@ -287,8 +287,10 @@ async function main() {
       old.hints[game.main[1].id] = 2;
       const { ctx, page } = await open(browser, 1280, 800, false, 'fast=1', 'C-old', old);
       const st = await state(page);
-      const migrated = { ...old, settings: { ...old.settings, master: 85, music: 55, effects: 85, resolution: 'auto' } };
-      check(JSON.stringify(st.save) === JSON.stringify(migrated), 'v1 progress and preferences survive with only the new settings defaulted', { got: st.save, want: migrated });
+      const hintStats = { total: { hints: 2, answers: 0 }, tiers: {} };
+      for (const tier of game.tiers) hintStats.tiers[tier] = { hints: tier === game.main[1].tier ? 2 : 0, answers: 0 };
+      const migrated = { ...old, settings: { ...old.settings, master: 85, music: 55, effects: 85, resolution: 'auto' }, hintStats };
+      check(require('node:util').isDeepStrictEqual(st.save, migrated), 'v1 progress and preferences survive, new settings default and old hint counts carry over', { got: st.save, want: migrated });
       check(await page.evaluate(() => /继续游戏/.test(document.querySelector('[data-testid=start]').textContent)), 'the title offers 「继续游戏」');
       const wantOpen = game.all.filter(l => (l.side == null ? mainIdx(l.id) <= mainIdx(through) + 1 : mainIdx(l.parent) <= mainIdx(through))).map(l => l.id);
       check(st.unlocked.join() === wantOpen.join(), 'open levels: the main path as before, plus the side levels of the homes already passed', { got: st.unlocked, want: wantOpen });
@@ -584,11 +586,11 @@ async function main() {
         await goto(page, l.id, { tutorial: false });
         const r = await page.evaluate(async id => {
           const L = SPICE.LEVELS.find(x => x.id === id), D = SPICE.UI.debug, out = { id, wrong: [] };
-          for (const w of (L.wrong || [])) { D.setCircuit(JSON.parse(JSON.stringify(w.circuit))); const res = await D.run(); out.wrong.push(!!(res && res.passed)); D.closeOverlays(); }
-          D.setCircuit(JSON.parse(JSON.stringify(L.solution)));
+          for (const w of (L.wrong || [])) { D.setCircuit(L.mode === 'stage' ? SPICE.Stage.circuitOf(w.work) : structuredClone(w.circuit)); const res = await D.run(); out.wrong.push(!!(res && res.passed)); D.closeOverlays(); }
+          D.setCircuit(L.mode === 'stage' ? SPICE.Stage.circuitOf(L.solution) : structuredClone(L.solution));
           const res = await D.run();
           out.passed = !!(res && res.passed); out.stars = res && res.stars; out.card = !!document.querySelector('[data-testid=result-pass]');
-          out.goal = document.querySelector('.goal-chip').textContent.indexOf(L.goal) >= 0;
+          out.goal = document.querySelector('.goal-chip').textContent.replace(/\u00a0/g, ' ').includes(L.goal);
           D.closeOverlays();
           return out;
         }, l.id);

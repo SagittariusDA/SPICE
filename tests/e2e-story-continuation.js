@@ -7,6 +7,7 @@ const { chromium } = require('playwright');
 const file = process.env.SPICE_DIST || path.resolve(__dirname, '../dist/SPICE-MVP.html');
 const url = pathToFileURL(file).href + '?fast=1&unlockall=1';
 const game = require('../text/story.zh-CN.json');
+const boards = require('../text/story.full.zh-CN.json').levels;
 async function replay(browser, width, height, part) {
   const touch = width < 500;
   const page = await browser.newPage({ viewport: { width, height }, isMobile: touch, hasTouch: touch, reducedMotion: 'reduce' });
@@ -35,7 +36,10 @@ async function replay(browser, width, height, part) {
     await page.locator('[data-testid="open-story-log"]').click({ timeout: 5000 });
     const result = await page.evaluate(async lineCount => {
       const keys = [], lines = [], overflow = [];
-      const items = document.querySelectorAll('.slog-item');
+      // Film entries have their own replay controls. They must keep their act boundaries
+      // and must not be counted as level dialogues when all the exercises are installed.
+      const films = [...document.querySelectorAll('.slog-film')].map(e => [e.dataset.key, e.nextElementSibling?.dataset.key]);
+      const items = document.querySelectorAll('.slog-item:not(.slog-film)');
       for (const scene of items) {
         keys.push(scene.dataset.key);
         const head = scene.querySelector('.slog-head');
@@ -59,9 +63,14 @@ async function replay(browser, width, height, part) {
         await Promise.resolve();
         head.click();
       }
-      return { keys, lines, overflow };
+      return { keys, lines, overflow, films };
     }, Object.values(scenes).flat().length);
     assert.deepEqual(errors, []);
+    assert.deepEqual(result.films, [
+      ['film:01-second-clock', 'tier:seq:intro'],
+      ['film:02-tape-04', 'tier:cpu:intro'],
+      ['film:03-one-machine', 'tier:mc:intro']
+    ]);
     assert.deepEqual(result.keys, Object.keys(scenes));
     assert.deepEqual(result.lines, Object.values(scenes).flat());
     assert.deepEqual(result.overflow, []);
@@ -89,9 +98,9 @@ async function replay(browser, width, height, part) {
         shown[id] = note.textContent;
       }
       return shown;
-    }, Object.keys(part.levels));
+    }, Object.keys(boards));
     assert.deepEqual(errors, []);
-    assert.deepEqual(notes, Object.fromEntries(Object.entries(part.levels).map(([id, l]) => [id, l.fact])));
+    assert.deepEqual(notes, Object.fromEntries(Object.entries(boards).map(([id, l]) => [id, l.fact])));
     console.log(width + 'x' + height, result.keys.length, 'scenes', result.lines.length, 'lines,',
       Object.keys(notes).length, 'history notes, no overflow');
   } finally { await page.close(); }
@@ -100,6 +109,7 @@ async function replay(browser, width, height, part) {
   const browser = await chromium.launch();
   try {
     assert.equal(Object.keys(game.levels).length, 65);
+    assert.equal(Object.keys(boards).length, 197);
     for (const [width, height] of [[390, 844], [320, 568], [1440, 900]]) {
       await replay(browser, width, height, game);
     }

@@ -72,7 +72,8 @@ async function program(o, words) {
 // ---------------------------------------------------------------- the guide: what each bubble asks for
 const WIRES = { 'cpu-1': [['IN:OP2.P', 'X1.A'], ['X1.Y', 'XALU.F1']], 'cpu-2': [['X1.Q', 'OUT:LINE.P'], ['IN:CLK.P', 'X1.CLK']] };
 async function bits(o, id, line) {   // the twelve switches of the program store
-  const lv = LEVELS.find((l) => l.id === id), want = lv.solution.data.XROM[line], now = await dbg(o.page, (k) => (SPICE.UI.debug.getCircuit().data || { XROM: SPICE.LEVELS.find((l) => l.id === 'cpu-2').data.XROM }).XROM[k], line);
+  const lv = LEVELS.find((l) => l.id === id), want = lv.solution.data.XROM[line];
+  const now = await dbg(o.page, (k) => SPICE.UI.debug.getCircuit().data?.XROM?.[k], line) ?? lv.data.XROM[line];
   for (let b = 0; b < 12; b++) if (((want ^ now) >> (11 - b)) & 1) await press(o, T('rom-bit-' + b));
 }
 async function follow(o, lv) {
