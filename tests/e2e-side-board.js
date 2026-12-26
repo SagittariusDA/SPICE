@@ -1,4 +1,4 @@
-// SPICE — build tiers 5–7 practice circuits on the canvas, with no programmatic board edits.
+// SPICE — build the wiring, carry, shift and tiers 5–7 exercises using only the canvas controls.
 // node build.js && node tests/e2e-side-board.js [--phone|--desktop] [seq-1s1 ...]
 'use strict';
 const assert = require('node:assert/strict');
@@ -56,8 +56,9 @@ async function build(page, input, id) {
       page.on('pageerror', e => { console.error(name, e.message); process.exitCode = 1; });
       await page.goto(url + '?unlockall=1&nostory=1&fast=1');
       const input = await pointer(page, touch);
-      const ids = await page.evaluate(() => SPICE.LEVELS.filter(l => l.parent && ['seq', 'can', 'spi'].includes(l.tier)).map(l => l.id));
-      if (!only.length) assert.equal(ids.length, 36);
+      const ids = await page.evaluate(() => SPICE.LEVELS.filter(l => l.parent &&
+        (['mos-1', 'add-3', 'alu-5'].includes(l.parent) || ['seq', 'can', 'spi'].includes(l.tier))).map(l => l.id));
+      if (!only.length) assert.equal(ids.length, 42);
       for (const id of only.length ? only : ids) {
         assert.ok(ids.includes(id), id);
         try {

@@ -1,5 +1,5 @@
 // Side levels (支线练习关, CONTRACT §13) of the 运算器 tier (v1.4, docs/DESIGN-v14-alu.md §5): two under each of alu-1
-// (ADD4), alu-2 (SUB4), alu-3 (CMP4), alu-4 (MUL2), alu-6 (ALU1) and alu-7 (ALU4); alu-5 unlocks nothing and has none.
+// (ADD4), alu-2 (SUB4), alu-3 (CMP4), alu-4 (MUL2), alu-5 (shift and add), alu-6 (ALU1) and alu-7 (ALU4).
 // Checks the level data, the 3-star references and the wrong circuits in SPICE.runLevel, the palettes (only parts
 // owned by then), the text fragment text/side-alu.json, the last-hint steps of tests/steps/alu.js, the claims the
 // hints make (in the simulator), and that nothing hands over a later main level.
@@ -25,7 +25,7 @@ const chars = s => Array.from(s).length;
 const num = (v, names) => names.reduce((s, n) => s * 2 + v[n], 0);
 const bits = (names, x) => { const r = {}; names.forEach((n, i) => { r[n] = (x >> (names.length - 1 - i)) & 1; }); return r; };
 
-const SIDE = ['alu-1s1', 'alu-1s2', 'alu-2s1', 'alu-2s2', 'alu-3s1', 'alu-3s2', 'alu-4s1', 'alu-4s2', 'alu-6s1', 'alu-6s2', 'alu-7s1', 'alu-7s2'];
+const SIDE = ['alu-1s1', 'alu-1s2', 'alu-2s1', 'alu-2s2', 'alu-3s1', 'alu-3s2', 'alu-4s1', 'alu-4s2', 'alu-5s1', 'alu-5s2', 'alu-6s1', 'alu-6s2', 'alu-7s1', 'alu-7s2'];
 const MAIN = ['alu-1', 'alu-2', 'alu-3', 'alu-4', 'alu-5', 'alu-6', 'alu-7'];
 const A2 = ['A1', 'A0'], B2 = ['B1', 'B0'], A4 = ['A3', 'A2', 'A1', 'A0'];
 // Independent specification of each side level (not read from the level files) and the par it is designed to set.
@@ -38,6 +38,14 @@ const SPEC = {
   'alu-3s2': [A4, ['OK'], v => ({ OK: +(num(v, A4) >= 6) })],
   'alu-4s1': [A2, ['P3', 'P2', 'P1', 'P0'], v => bits(['P3', 'P2', 'P1', 'P0'], num(v, A2) * num(v, A2))],
   'alu-4s2': [A2.concat(B2), ['BIG', 'ODD'], v => { const p = num(v, A2) * num(v, B2); return { BIG: +(p >= 4), ODD: p % 2 }; }],
+  'alu-5s1': [A2.concat('E'), ['P3', 'P2', 'P1', 'P0'], v => {
+    const a = num(v, A2);
+    return bits(['P3', 'P2', 'P1', 'P0'], (a << 2) + (v.E ? a : 0));
+  }],
+  'alu-5s2': [A2.concat(B2), ['P3', 'P2', 'P1', 'P0'], v => {
+    const a = num(v, A2);
+    return bits(['P3', 'P2', 'P1', 'P0'], a * num(v, B2) + (a << 1));
+  }],
   'alu-6s1': [['F1', 'F0', 'A', 'B'], ['Y', 'COUT'], v => {
     const op = num(v, ['F1', 'F0']), a = v.A, b = v.B;
     if (op === 0) return { Y: a & b, COUT: 0 };
@@ -54,6 +62,7 @@ const PAR = {
   'alu-2s1': { parts: 1, cost: 40, delay: 13 }, 'alu-2s2': { parts: 3, cost: 44, delay: 15 },
   'alu-3s1': { parts: 1, cost: 44, delay: 14 }, 'alu-3s2': { parts: 2, cost: 45, delay: 15 },
   'alu-4s1': { parts: 1, cost: 14, delay: 4 }, 'alu-4s2': { parts: 2, cost: 17, delay: 6 },
+  'alu-5s1': { parts: 2, cost: 4, delay: 2 }, 'alu-5s2': { parts: 4, cost: 33, delay: 16 },
   'alu-6s1': { parts: 1, cost: 25, delay: 11 }, 'alu-6s2': { parts: 2, cost: 50, delay: 22 },
   'alu-7s1': { parts: 1, cost: 104, delay: 22 }, 'alu-7s2': { parts: 1, cost: 104, delay: 22 }
 };
@@ -78,8 +87,8 @@ test('side alu: ids, side, parent, num, tier, mode and unlocks are consistent (C
   }
   const ids = SPICE.LEVELS.map(l => l.id);
   assert.deepEqual(ids.filter(id => /^alu-/.test(id)), ['alu-1', 'alu-1s1', 'alu-1s2', 'alu-2', 'alu-2s1', 'alu-2s2', 'alu-3', 'alu-3s1', 'alu-3s2',
-    'alu-4', 'alu-4s1', 'alu-4s2', 'alu-5', 'alu-6', 'alu-6s1', 'alu-6s2', 'alu-7', 'alu-7s1', 'alu-7s2'], 'each side level right after its home');
-  assert.deepEqual(SPICE.sideLevelsOf('alu-5'), [], 'alu-5 unlocks nothing and has no side level');
+    'alu-4', 'alu-4s1', 'alu-4s2', 'alu-5', 'alu-5s1', 'alu-5s2', 'alu-6', 'alu-6s1', 'alu-6s2', 'alu-7', 'alu-7s1', 'alu-7s2'], 'each side level right after its home');
+  assert.deepEqual(SPICE.sideLevelsOf('alu-5').map(l => l.id), ['alu-5s1', 'alu-5s2']);
   // only the levels that need a constant 1 have rails; the others take 0 from open inputs
   for (const id of RAILS) assert.ok(L(id).solution.wires.some(w => w.a.comp === 'VDD' || w.b.comp === 'VDD'), id + ': the reference uses VDD');
 });
@@ -93,9 +102,10 @@ test('side alu: palettes hold only parts owned by then, what the practice needs 
     const owned = upTo.flatMap(l => l.palette.concat(l.unlocks ? [l.unlocks] : []));
     for (const t of lv.palette) assert.ok(owned.includes(t), id + ': ' + t + ' is not owned after ' + home.id);
     assert.equal(new Set(lv.palette).size, lv.palette.length, id + ' palette has no duplicates');
-    assert.ok(lv.palette.includes(home.unlocks), id + ' practises the new part ' + home.unlocks);
+    const practice = home.id === 'alu-5' ? (lv.side === 1 ? 'AND' : 'MUL2') : home.unlocks;
+    assert.ok(lv.palette.includes(practice), id + ' practises ' + practice);
     const used = new Set(lv.solution.comps.map(c => c.type));
-    assert.ok(used.has(home.unlocks), id + ': the reference uses ' + home.unlocks);
+    assert.ok(used.has(practice), id + ': the reference uses ' + practice);
     for (const t of used) assert.ok(lv.palette.includes(t), id + ': ' + t + ' of the reference is in the palette');
     assert.ok(lv.palette.length <= used.size + 1, id + ': at most one distractor');
   }
@@ -218,10 +228,12 @@ function shownText(id) {
   const lv = L(id), t = TEXT.levels[id], home = L(lv.parent), hs = SPICE.LEVEL_STORY[home.id] || {};
   const before = SIDE.filter(s => L(s).parent === lv.parent && L(s).side < lv.side).map(s => TEXT.levels[s].fact);
   return [lv.goal, t.client, t.brief].concat(lv.tutorial.map(s => s.text), lv.palette.map(p => SPICE.LIB[p].desc),
-    [hs.fact || '', SPICE.LIB[home.unlocks].desc], (hs.dialogueAfter || []).map(d => d.text), before);
+    [hs.fact || '', home.unlocks ? SPICE.LIB[home.unlocks].desc : ''], (hs.dialogueAfter || []).map(d => d.text), before);
 }
 // Texts that would hand over each step, to prove the patterns catch them.
 const GIVEAWAY = {
+  'alu-5s1': ['A1 直接接到 P3。', 'P0 = A0 与 E。'],
+  'alu-5s2': ['A0 和 P1 相加。', '依次放 HA、FA、HA。'],
   'alu-1s2': ['S0 接灯 P1，S1 接 P2。', 'COUT 就是 P5。', '开关 A1 连到 ADD4 的 B0。', '全都往低位挪一位。'],
   'alu-2s2': ['每一位差都和 C 一起送进与门。', 'Y1 = D1 且 C。', 'C 和差一起进 AND。'],
   'alu-3s2': ['把 LT 取反就是 OK。', 'LT 接一个非门，再接 OK。', 'OK = 非 LT。', 'LT 灭了就是及格。'],
@@ -352,6 +364,29 @@ test('side alu: alu-2s2, alu-3s2 and alu-4s2 hint claims hold and the hinted cir
   const mul = ['IN:A1.P-X1.A1', 'IN:A0.P-X1.A0', 'IN:B1.P-X1.B1', 'IN:B0.P-X1.B0', 'X1.P0-OUT:ODD.P'];
   const or = run('alu-4s2', circ([['X1', 'MUL2'], ['X2', 'OR']], mul.concat(['X1.P3-X2.A', 'X1.P2-X2.B', 'X2.Y-OUT:BIG.P'])));
   assert.ok(or.stars === 3 && or.metrics.parts === 2, 'BIG = P3 或 P2: ★★★');
+});
+
+test('side alu: the gift switch leaves the high bits alone, two loaded crates carry into the top bit', () => {
+  const packs = L('alu-5s1'), boxes = L('alu-5s2');
+  says(packs.id, 1, /关掉 E/);
+  says(packs.id, 3, /固定包数/);
+  says(boxes.id, 1, /B 为 0/);
+  says(boxes.id, 3, /两只箱子，每只装 2 千克/);
+  for (const n of [1, 2, 3]) {
+    const count = { A1: n >> 1, A0: n & 1 };
+    const read = E => SPICE.simulate(packs, packs.solution, { ...count, E }).outputs;
+    const off = read(0), on = read(1);
+    assert.deepEqual([off.P3, off.P2], [on.P3, on.P2]);
+    assert.deepEqual([off.P1, off.P0], [0, 0]);
+    assert.equal(on.P1 * 2 + on.P0, n);
+    const empty = SPICE.simulate(boxes, boxes.solution, { ...count, B1: 0, B0: 0 }).outputs;
+    assert.deepEqual(empty, { P3: 0, P2: count.A1, P1: count.A0, P0: 0 });
+  }
+  const till = SPICE.simulate(packs, packs.wrong[0].circuit, { A1: 1, A0: 1, E: 1 });
+  assert.deepEqual(till.outputs, { P3: 1, P2: 1, P1: 0, P0: 1 }, 'broken till dispenses 13 instead of 15');
+  const load = SPICE.simulate(boxes, boxes.solution, { A1: 1, A0: 0, B1: 1, B0: 0 });
+  assert.equal(load.pinValues['X3.COUT'], 1);
+  assert.deepEqual(load.outputs, { P3: 1, P2: 0, P1: 0, P0: 0 });
 });
 
 test('side alu: alu-6s2, alu-7s1 and alu-7s2 hint claims hold and the hinted circuits get ★★★', () => {

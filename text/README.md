@@ -1,13 +1,13 @@
 # text：剧情文本
 
-《SPICE》的四幕剧情都已接入。`story.zh-CN.json` 收录 12 层 65 关主线，从序章到尾声共 155 场、738 句。13 个 `side-*.json` 文件收录 126 关支线练习关的委托人、题面和历史档案。`node build.js` 会把这些文字打包进游戏。
+《SPICE》的四幕剧情都已接入。`story.zh-CN.json` 收录 12 层 65 关主线，从序章到尾声共 155 场、738 句。13 个 `side-*.json` 文件收录 132 道支线练习的委托人、题面和历史档案。`node build.js` 会把这些文字打包进游戏。
 
 ## 这里有什么
 
 | 文件 | 用途 |
 | --- | --- |
 | `story.zh-CN.json` | 四幕剧情和 65 关主线的题面，游戏里显示的就是它。格式的正式说明在 `docs/CONTRACT.md` §10。 |
-| `story.t5-t12.zh-CN.json`、`story.t8-t12.zh-CN.json`、`story.full.zh-CN.json` | 依次为第二至四幕原稿（42 关）、第三至四幕原稿（24 关）、四幕合并版（含支线共 191 关）。 |
+| `story.t5-t12.zh-CN.json`、`story.t8-t12.zh-CN.json`、`story.full.zh-CN.json` | 依次为第二至四幕原稿（42 关）、第三至四幕原稿（24 关）、四幕合并版（含支线共 197 关）。 |
 | `side-*.json` | 12 层支线按下表分组，每关有 `client`、`brief` 和 `fact`，可选 `keep`。支线不演剧情，打包时合并到 `levels`。 |
 | `PROMPT-rewrite-story.md` | 改写提示。和 JSON 一起交给模型，它会重写台词，交回一份能直接放回这里的 JSON。 |
 | `i18n/` | 游戏的其他语言：导出的全部中文、翻译提示、每门语言的翻译文件。说明在 `i18n/README.md`。 |
@@ -116,11 +116,11 @@ node build.js
 
 | 文件 | 关卡 |
 | --- | --- |
-| `side-mos.json` | `mos-2s1` 到 `mos-5s2`（9 关） |
+| `side-mos.json` | `mos-1s1` 到 `mos-5s2`（11 关） |
 | `side-gate-a.json` | `gate-1s1` 到 `gate-4s2`（8 关） |
 | `side-gate-b.json` | `gate-5s1` 到 `gate-8s2`（9 关） |
-| `side-add.json` | `add-1s1` 到 `add-2s2`（4 关） |
-| `side-alu.json` | `alu-1s1` 到 `alu-7s2`（12 关） |
+| `side-add.json` | `add-1s1` 到 `add-3s2`（6 关） |
+| `side-alu.json` | `alu-1s1` 到 `alu-7s2`（14 关） |
 | `side-seq.json` | 时序与存储器，`seq-1s1` 到 `seq-7s2`（14 关） |
 | `side-can.json` | CANCER，`can-1s1` 到 `can-6s2`（12 关） |
 | `side-spi.json` | SPICE，`spi-1s1` 到 `spi-5s2`（10 关） |

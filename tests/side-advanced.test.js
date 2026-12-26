@@ -1,4 +1,4 @@
-// SPICE — practice attached to the 42 main levels in tiers 5–12.
+// SPICE — practice coverage for every main level and engine checks for tiers 5–12.
 'use strict';
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
@@ -6,7 +6,7 @@ const game = require('../src/logic.js');
 require('../src/levels.js');
 require('../src/i18n/zh-CN.js');
 
-const counts = { seq: 14, can: 12, spi: 10, cpu: 14, vhdl: 8, fpga: 8, mc: 8, mod: 10 };
+const counts = { mos: 11, gate: 17, adder: 6, alu: 14, seq: 14, can: 12, spi: 10, cpu: 14, vhdl: 8, fpga: 8, mc: 8, mod: 10 };
 const level = id => game.LEVELS.find(l => l.id === id);
 const parts = l => game.Stage.engineOf(l).parts;
 const circuit = (l, work) => l.mode === 'stage' ? game.Stage.circuitOf(work) : work;
@@ -16,15 +16,15 @@ for (const [tier, n] of Object.entries(counts)) {
   const mains = game.MAIN_LEVELS.filter(l => l.tier === tier);
   const sides = game.LEVELS.filter(l => l.tier === tier && l.parent);
 
-  test(tier + ': two optional commissions per main level, three hints and no answer card', () => {
+  test(tier + ': two or three optional commissions per main level, three hints and no answer card', () => {
     assert.equal(sides.length, n);
-    assert.equal(mains.length * 2, n);
     for (const home of mains) {
-      const pair = game.sideLevelsOf(home.id);
-      assert.deepEqual(pair.map(l => l.id), [home.id + 's1', home.id + 's2']);
-      assert.deepEqual(pair.map(l => l.side), [1, 2]);
-      assert.notEqual(pair[0].goal, pair[1].goal);
-      for (const l of pair) {
+      const practice = game.sideLevelsOf(home.id);
+      const numbers = ['mos-3', 'gate-5'].includes(home.id) ? [1, 2, 3] : [1, 2];
+      assert.deepEqual(practice.map(l => l.id), numbers.map(i => home.id + 's' + i), home.id);
+      assert.deepEqual(practice.map(l => l.side), numbers, home.id);
+      assert.equal(new Set(practice.map(l => l.goal)).size, numbers.length, home.id);
+      for (const l of practice) {
         assert.equal(l.parent, home.id);
         assert.equal(l.tier, tier);
         assert.equal(l.unlocks, null);

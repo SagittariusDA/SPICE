@@ -408,6 +408,21 @@
     "vhdl.sheet.code#9c2d7e": { "zh": "喊话", "where": "VHDL 关的接口、逻辑卡和测试波形" },
     "vhdl.sheet.key#6084be": { "zh": "自家", "where": "VHDL 关的接口、逻辑卡和测试波形" },
     "vhdl.sheet.want#f0449f": { "zh": "该是", "where": "VHDL 关的接口、逻辑卡和测试波形" },
-    "vhdl.sheet.got#1b8536": { "zh": "实际", "where": "VHDL 关的接口、逻辑卡和测试波形" }
+    "vhdl.sheet.got#1b8536": { "zh": "实际", "where": "VHDL 关的接口、逻辑卡和测试波形" },
+    "vhdl.wave.RST#7eb86a": { "zh": "掉电", "where": "VHDL 关的接口、逻辑卡和测试波形" },
+    "vhdl.wave.LINK#faf452": { "zh": "联网", "where": "VHDL 关的接口、逻辑卡和测试波形" },
+    "vhdl.wave.CODE#23f013": { "zh": "暗号", "where": "VHDL 关的接口、逻辑卡和测试波形" },
+    "vhdl.wave.JIT#a60f92": { "zh": "抖动", "where": "VHDL 关的接口、逻辑卡和测试波形" },
+    "vhdl.wave.CNT#2a9292": { "zh": "CNT", "where": "VHDL 关的接口、逻辑卡和测试波形" },
+    "vhdl.wave.DOOR#20e89d": { "zh": "DOOR", "where": "VHDL 关的接口、逻辑卡和测试波形" },
+    "char.delta.name#851e59": { "zh": "Δ", "where": "角色的名字（对话框、剧情回顾、任务面板）", "who": "Δ", "max": 20, "note": "拉丁字母的名字原样保留（Rewop、Latot la Noitcif 是倒着拼的 Power、Fiction al Total，是故意的）；Δ 保留" },
+    "char.delta.title#502c2c": { "zh": "前将军", "where": "角色的头衔（对话框里名字后面的小字）", "who": "Δ", "max": 30 },
+    "char.xiaofu.name#995192": { "zh": "小伏", "where": "角色的名字（对话框、剧情回顾、任务面板）", "who": "小伏", "max": 20, "note": "小伏：名字来自电压单位“伏特”（Volt），“小”是昵称。可音译（Xiao Fu）或取一个带 Volt 意思的小名，全篇统一" },
+    "char.xiaofu.title#11f8eb": { "zh": "追电少女", "where": "角色的头衔（对话框里名字后面的小字）", "who": "小伏", "max": 30 },
+    "char.rewop.name#dacb19": { "zh": "Rewop", "where": "角色的名字（对话框、剧情回顾、任务面板）", "who": "Rewop", "max": 20, "note": "拉丁字母的名字原样保留（Rewop、Latot la Noitcif 是倒着拼的 Power、Fiction al Total，是故意的）；Δ 保留" },
+    "char.rewop.title#649e39": { "zh": "全知电网总管", "where": "角色的头衔（对话框里名字后面的小字）", "who": "Rewop", "max": 30 },
+    "char.latot.name#08f3a2": { "zh": "Latot la Noitcif", "where": "角色的名字（对话框、剧情回顾、任务面板）", "who": "Latot", "max": 20, "note": "拉丁字母的名字原样保留（Rewop、Latot la Noitcif 是倒着拼的 Power、Fiction al Total，是故意的）；Δ 保留" },
+    "char.latot.title#f0f86a": { "zh": "量子无线充电之父", "where": "角色的头衔（对话框里名字后面的小字）", "who": "Latot", "max": 30 },
+    "char.narrator.title#ed1d85": { "zh": "旁白", "where": "角色的头衔（对话框里名字后面的小字）", "who": "旁白", "max": 30 }
   }
 }

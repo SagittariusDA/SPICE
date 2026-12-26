@@ -49,8 +49,9 @@ test('levels.js: MAIN_LEVELS, sideLevelsOf and the order of LEVELS (fixtures)', 
   assert.deepEqual(between('gate-1', 'gate-2').slice(-2), ['gate-1s8', 'gate-1s9']);
   assert.ok(between('gate-1', 'gate-2').every(id => /^gate-1s\d$/.test(id)));
   assert.deepEqual(plain(S.sideLevelsOf('gate-1').map(l => l.id)), between('gate-1', 'gate-2'));
-  assert.deepEqual(plain(S.sideLevelsOf('add-3')), []);
-  assert.deepEqual(plain(S.sideLevelsOf('alu-5')), []);
+  for (const id of ['mos-1', 'add-3', 'alu-5']) {
+    assert.deepEqual(plain(S.sideLevelsOf(id).map(l => l.id)), [id + 's1', id + 's2']);
+  }
   assert.deepEqual(plain(S.sideLevelsOf('gate-1s8')), []);
   assert.deepEqual(plain(S.sideLevelsOf('nope')), []);
   const s9 = S.LEVELS.find(l => l.id === 'gate-1s9'), s8 = S.LEVELS.find(l => l.id === 'gate-1s8'), m9 = S.LEVELS.find(l => l.id === 'mos-5s9');

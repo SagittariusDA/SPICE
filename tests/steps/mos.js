@@ -6,6 +6,14 @@
 'use strict';
 
 const STEPS = {
+  'mos-1s1': {
+    step: '找出怎样复用一个信号，让第二盏灯也有输入',
+    give: [/A\s*(分别|同时)?(连|接|拉线到)(到|上)?\s*L[12]/, /L[12]\s*(连|接)(到|上)?\s*(A|L[12])/, /从\s*A\s*(拉|引|接)出?两(根|条)线/]
+  },
+  'mos-1s2': {
+    step: '让两路信号各自成网，把后门的两盏灯归入同一个节点',
+    give: [/[AB]\s*(直接|分别)?[接连](到|上)?\s*L[123]/, /L[123]\s*[接连](到|上)?\s*([AB]|L[123])/, /L[13]\s*(和|与|、)\s*L[13]\s*(短接|并在一起|接在一起)/]
+  },
   'mos-2s1': {
     step: 'one NMOS does it: its D goes on the node of both lamps (wired to Y and to Z, or Y joined to Z)',
     give: [/D[^。？]{0,8}(连|接)(到|上|在)?\s*(Y\s*(和|与|、|跟)\s*Z|Z\s*(和|与|、|跟)\s*Y|两盏灯)/,

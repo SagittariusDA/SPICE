@@ -1,4 +1,4 @@
-// Side levels of the mos group (支线练习关, CONTRACT §13, v1.2): mos-2s1, mos-2s2 (NMOS), mos-3s1 (PMOS), mos-3s2 (R),
+// Side levels of the mos group (支线练习关, CONTRACT §13, v1.2): mos-1s1, mos-1s2 (wiring), mos-2s1, mos-2s2 (NMOS), mos-3s1 (PMOS), mos-3s2 (R),
 // mos-3s3 (PMOS), mos-4s1 (a CMOS pair on a new job), mos-4s2 (two NMOS side by side, v1.3), mos-5s1, mos-5s2 (the NAND
 // chip). See docs/NOTES-v12-side-mos.md and docs/NOTES-v13-fix-content.md (v1.3: mos-3s2 and mos-3s3 swapped, mos-4s2 new).
 // Checks: ids and fields, the palette holds only parts owned by then, the references pass with ★★★ and the designed
@@ -21,7 +21,7 @@ const { comp, circuit } = SPICE._lv;
 const { STEPS, EXCEPTIONS } = require(path.join(__dirname, 'steps', 'mos.js'));
 const TEXT = JSON.parse(fs.readFileSync(path.join(ROOT, 'text', 'side-mos.json'), 'utf8'));
 
-const MINE = ['mos-2s1', 'mos-2s2', 'mos-3s1', 'mos-3s2', 'mos-3s3', 'mos-4s1', 'mos-4s2', 'mos-5s1', 'mos-5s2'];
+const MINE = ['mos-1s1', 'mos-1s2', 'mos-2s1', 'mos-2s2', 'mos-3s1', 'mos-3s2', 'mos-3s3', 'mos-4s1', 'mos-4s2', 'mos-5s1', 'mos-5s2'];
 const L = id => SPICE.LEVELS.find(l => l.id === id);
 // a hint may name an earlier main level by its title (「照「N 管下拉」那一关」, v1.3 fix-content; tests/levels.test.js)
 const EARLIER_TITLE = (lv, q) => SPICE.LEVELS.some(x => !x.side && x.title === q && SPICE.LEVELS.indexOf(x) < SPICE.LEVELS.indexOf(lv));
@@ -32,6 +32,8 @@ const textOf = id => TEXT.levels[id] || {};
 
 // Independent specification of each side level (not read from the level files).
 const SPEC = {
+  'mos-1s1': [['A'], ['L1', 'L2'], v => ({ L1: v.A, L2: v.A })],
+  'mos-1s2': [['A', 'B'], ['L1', 'L2', 'L3'], v => ({ L1: v.B, L2: v.A, L3: v.B })],
   'mos-2s1': [['A'], ['Y', 'Z'], v => ({ Y: 1 - v.A, Z: 1 - v.A })],
   'mos-2s2': [['A', 'B'], ['Y'], v => ({ Y: v.A ? v.B : 1 })],
   'mos-3s1': [['A'], ['Y', 'Z'], v => ({ Y: 1 - v.A, Z: 1 - v.A })],
@@ -45,6 +47,8 @@ const SPEC = {
 const MODE = { 'mos-5s1': 'gate', 'mos-5s2': 'gate' };
 // The 3-star reference metrics (docs/NOTES-v12-side-mos.md)
 const PAR = {
+  'mos-1s1': { parts: 0, transistors: 0, staticRows: 0 },
+  'mos-1s2': { parts: 0, transistors: 0, staticRows: 0 },
   'mos-2s1': { parts: 1, transistors: 1, staticRows: 1 },
   'mos-2s2': { parts: 1, transistors: 1, staticRows: 1 },
   'mos-3s1': { parts: 1, transistors: 1, staticRows: 1 },
@@ -57,7 +61,7 @@ const PAR = {
 };
 
 // ---------------------------------------------------------------- ids, fields, order, palette
-test('side mos: the nine levels exist, with side, parent, num, tier and mode as CONTRACT §13 says', () => {
+test('side mos: the eleven levels exist, with side, parent, num, tier and mode as CONTRACT §13 says', () => {
   const sides = SPICE.LEVELS.filter(l => l.side && /^mos-/.test(l.parent)).map(l => l.id);
   assert.deepEqual(sides, MINE, 'the mos side levels, in play order');
   for (const id of MINE) {
@@ -69,7 +73,8 @@ test('side mos: the nine levels exist, with side, parent, num, tier and mode as 
     assert.equal(lv.tier, home.tier, id + ' tier');
     assert.equal(lv.unlocks, null, id + ' unlocks nothing');
     assert.equal(lv.mode, MODE[id] || 'switch', id + ' mode');
-    assert.equal(lv.rails, lv.mode === 'switch', id + ' rails in switch mode only');
+    assert.equal(lv.rails, lv.mode === 'switch' && home.id !== 'mos-1', id + ' rails for transistor practice only');
+    if (home.id === 'mos-1') assert.deepEqual(lv.palette, [], id + ' wires only');
     assert.deepEqual(lv.dialogueBefore, [], id + ' plays no dialogue before');
     assert.deepEqual(lv.dialogueAfter, [], id + ' plays no dialogue after');
     for (const f of ['title', 'goal']) assert.ok(typeof lv[f] === 'string' && lv[f].trim(), id + ' ' + f);
@@ -335,6 +340,8 @@ for (const [id, s] of Object.entries(STEPS)) {
 
 test('side mos: the step patterns catch texts that would give the step away', () => {
   const gives = {
+    'mos-1s1': ['从 A 拉出两根线。', 'L2 接到 L1。'],
+    'mos-1s2': ['B 接 L3。', 'L1 和 L3 接在一起。'],
     'mos-2s1': ['把漏极 D 连到 Y 和 Z。', '让 Y、Z 都接到 D。', '把 Y 和 Z 连在一起。'],
     'mos-2s2': ['S 接 B 就行。', '把源极 S 连到开关 B。', '开关 B 也能当地用。'],
     'mos-3s1': ['把漏极 D 连到两盏灯。', '灯 Y 连到灯 Z。'],
@@ -351,6 +358,28 @@ test('side mos: the step patterns catch texts that would give the step away', ()
 
 // ---------------------------------------------------------------- the hints' claims, in the simulator
 const row = (r, ins) => r.rows.find(x => Object.entries(ins).every(([k, v]) => x.inputs[k] === v));
+
+test('side mos: fan-out keeps the first lamp live, crossed wires still respond independently', () => {
+  const first = L('mos-1s1'), doors = L('mos-1s2');
+  says(first.id, 2, /显示 Z/);
+  says(first.id, 3, /一个引脚用过一次/);
+  for (const A of [0, 1]) {
+    const one = SPICE.simulate(first, circ([], ['IN:A.P-OUT:L1.P']), { A });
+    assert.deepEqual(one.outputs, { L1: A, L2: 'Z' });
+  }
+  assert.equal(run(first.id, circ([], ['IN:A.P-OUT:L1.P', 'OUT:L1.P-OUT:L2.P'])).stars, 3);
+  says(doors.id, 1, /只开前门/);
+  says(doors.id, 2, /小弯/);
+  says(doors.id, 3, /相反的值/);
+  const [swapped, shorted] = doors.wrong;
+  const read = (work, A, B) => SPICE.simulate(doors, work, { A, B });
+  assert.deepEqual(read(swapped.circuit, 1, 1).outputs, read(doors.solution, 1, 1).outputs);
+  for (const A of [0, 1]) {
+    const expected = read(doors.solution, A, 1 - A).outputs;
+    assert.notDeepEqual(read(swapped.circuit, A, 1 - A).outputs, expected);
+    assert.equal(read(shorted.circuit, A, 1 - A).ok, false);
+  }
+});
 
 test('side mos: mos-2s1 hint claims hold', () => {
   says('mos-2s1', 1, /NMOS 导通时，把 D 所在的节点狠狠拽到 0，电阻拗不过它/);

@@ -41,7 +41,7 @@ test('all story packs are reproducible, validated and have the same playable tex
   assert.deepEqual(Object.keys(part.tiers), ['cpu', 'vhdl', 'fpga', 'mc', 'mod']);
   assert.deepEqual(TP.NEXT_TIERS, []);
   assert.equal(LATE_LEVELS.length, 24);
-  assert.equal(Object.keys(full.levels).filter(TP.isSideId).length, 126);
+  assert.equal(Object.keys(full.levels).filter(TP.isSideId).length, 132);
   assert.equal(mains(full).length, 65, 'all 65 main levels are playable');
   assert.equal(TP.summarize(base, part).total, 0, 'the game already holds all 24 levels of Acts III and IV');
   assert.deepEqual(full.game, { title: 'SPICE' });
@@ -106,7 +106,7 @@ test('all manuscript beats, headings and task fields survive in order and withou
 
 test('the built-in release reaches the real finale without a teaser or duplicate outro', () => {
   const g = assemble();
-  assert.deepEqual([g.TIERS.length, g.MAIN_LEVELS.length, g.LEVELS.length], [12, 65, 191]);
+  assert.deepEqual([g.TIERS.length, g.MAIN_LEVELS.length, g.LEVELS.length], [12, 65, 197]);
   assert.equal(g.STORY.nextTier, null);
   assert.equal(assemble({ text: full }).STORY.nextTier, null);
   assert.deepEqual(copy(g.STORY.epilogue), whole.epilogue);

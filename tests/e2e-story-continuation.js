@@ -109,7 +109,7 @@ async function replay(browser, width, height, part) {
   const browser = await chromium.launch();
   try {
     assert.equal(Object.keys(game.levels).length, 65);
-    assert.equal(Object.keys(boards).length, 191);
+    assert.equal(Object.keys(boards).length, 197);
     for (const [width, height] of [[390, 844], [320, 568], [1440, 900]]) {
       await replay(browser, width, height, game);
     }

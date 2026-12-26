@@ -7,6 +7,14 @@
 'use strict';
 
 const STEPS = {
+  'alu-5s1': {
+    step: '把整包和赠品对应到不同的列，找出需要受活动开关控制的列',
+    give: [/A[01]\s*(直接)?(接|连)(到|上)?\s*P[23]/, /A[01]\s*(和|与|、)\s*E\s*(接|进|送)/, /P[01]\s*=\s*A[01]\s*(与|且|AND)/]
+  },
+  'alu-5s2': {
+    step: '把空箱重量对准乘积相应的列，含重叠部分和进位',
+    give: [/A0\s*(和|与|、)\s*P1.{0,6}(相加|HA|半加器)/, /A1\s*(和|与|、)\s*P2.{0,6}(相加|FA|全加器)/, /HA\s*[、,]\s*FA\s*[、,]\s*HA/]
+  },
   // ------------------------------------------------------------------ main levels
   'alu-1': {
     // guided: its tutorial dictates the chain (CONTRACT §6); the hints serve a player who skipped the bubbles
