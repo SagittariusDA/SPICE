@@ -453,7 +453,13 @@ async function tutorialByTouch(page, L, name) {
   for (const c of L.solution.comps.filter(x => x.value != null && L.mode === 'analog')) { // v1.6: the reference's values, step by step with − and ＋
     const now = () => dbg(page, id => SPICE.UI.debug.getCircuit().comps.find(x => x.id === id).value, c.id);
     let v = await now();
-    if (v !== c.value) await select(c.id);
+    if (v !== c.value) {
+      // On spi-1 the last bubble used to cover R1. Tapping it left C1 selected
+      // and the test would keep increasing the capacitance until ＋ was disabled.
+      await select(c.id);
+      const selected = await page.locator('[data-testid=value-strip] .vs-t b').innerText();
+      if (!check(selected === c.id, name + ' ' + L.id + ': tapping ' + c.id + ' selects it under the last guide step', selected)) return;
+    }
     for (let k = 0; k < 14 && v !== c.value; k++) { await page.tap('[data-testid=value-' + (v < c.value ? 'up' : 'down') + ']'); await sleep(60); v = await now(); }
     check(v === c.value, name + ' ' + L.id + ': − and ＋ lead ' + c.id + ' to the value of the reference', { want: c.value, got: v });
   }

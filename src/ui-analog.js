@@ -623,13 +623,11 @@
       // the selected resistor and its controls over the inactive meters.
       const sideways = /^side/.test(U.mode);
       if (kind === 'value') return { ban: ['comp:' + step.until.slice(6), E.strip, ...sheets, ...(sideways ? [] : meters())], soft: [[E.bar, 2]], goal: 0.4, side: 0.1, own: 12, palette: false };
-      if (kind === 'scanned') {
-        // On a short portrait phone, size the translated bubble for the gap
-        // above the circuit instead of placing it over the second resistor.
-        const parts = /^column/.test(U.mode) ? circuit().comps.map(c => 'comp:' + c.id) : [];
-        return { ban: [E.bar, ...meters(), ...parts], soft: [[board, 3], [E.strip, 0.3], [small, 0.3]], goal: 0.4, side: 0.01, own: 4, palette: false };
-      }
-      if (kind === 'ran') return { ban: [E.strip, ...sheets], soft: [[board, 0.3], [E.bar, 2]], goal: 0.4, side: 0.01, own: 12, palette: false };
+      // On portrait phones, leave the parts tappable through the last step.
+      // Before running, the player may still need to switch from C1 to R1.
+      const parts = () => /^column/.test(U.mode) ? circuit().comps.map(c => 'comp:' + c.id) : [];
+      if (kind === 'scanned') return { ban: [E.bar, ...meters(), ...parts()], soft: [[board, 3], [E.strip, 0.3], [small, 0.3]], goal: 0.4, side: 0.01, own: 4, palette: false };
+      if (kind === 'ran') return { ban: [E.strip, ...sheets, ...parts()], soft: [[board, 0.3], [E.bar, 2]], goal: 0.4, side: 0.01, own: 12, palette: false };
       return { ban: [], soft: [[E.strip, 0.03], [E.bar, 0.03]], goal: 2, side: 0.3, own: 12, palette: true };
     }
     /** Where the sheet lies over the board because a finger is on the value strip or a run prints, or null. */
