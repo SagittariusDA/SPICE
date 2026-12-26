@@ -123,6 +123,20 @@ async function bundled(browser) {
       });
       check(width.need <= width.have + 1, id + ' fits the mobile language picker', width);
     }
+    // Check both paths in the partial packs. Gate-3 falls back to Chinese,
+    // while add-1 must change to the selected language on the same open board.
+    await page.click(T('settings-close'));
+    await page.evaluate(() => SPICE.UI.debug.gotoLevel('add-1'));
+    await page.click(T('open-settings'));
+    const adder = await board();
+    for (const id of ['id', 'th', 'tr', 'vi', 'it']) {
+      await select.selectOption(id);
+      const title = packs[id].strings['level.add-1.title'];
+      check(title && (await text(page, T('level-screen') + ' h1')).includes(title) &&
+        await page.evaluate(() => SPICE.LEVELS.find(l => l.id === 'add-1').goal) === packs[id].strings['level.add-1.goal'],
+        id + ' displays the translated adder title and goal');
+      check(await board() === adder, id + ' keeps the adder on screen');
+    }
     await select.selectOption('pt-BR');
     await page.reload();
     await ready(page);

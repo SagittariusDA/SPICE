@@ -3064,7 +3064,9 @@
     f._tg = tg; f._more = !!action;
     f.hidden = false;
     UST.closeGoal(S.ref.goalChip);
-    f._compact = window.innerHeight < FAIL_SHORT_PX || (isStage(S.level) && isPhone() && !!S.tut);
+    // The workbench needs its controls immediately after a failed run. A
+    // long translated verdict opens from the strip. Draft actions stay visible.
+    f._compact = window.innerHeight < FAIL_SHORT_PX || (isStage(S.level) && !action);
     f.style.animation = f._compact ? 'none' : '';
     placeFail();
     f.scrollTop = 0;
@@ -3116,6 +3118,15 @@
     if (isStage(S.level)) {
       f.style.removeProperty('--fail-in');
       if (g && g.offsetParent) wrap.style.setProperty('--stage-goal-h', g.offsetHeight + 'px');
+      // A portrait phone has a reserved goal row. On wider layouts the
+      // title can host the strip without swallowing a press on a control.
+      if (c && (!g || !g.offsetParent) && S.ref.root) {
+        const title = S.ref.root.querySelector('.lv-title');
+        if (title && title.clientWidth >= 100) {
+          title.appendChild(f);
+          if (tg) tg.hidden = false;
+        }
+      }
       return;
     }
     if (wrap && g) wrap.style.setProperty('--fail-top', (g.parentNode === wrap && g.offsetParent ? g.offsetTop + g.offsetHeight + 6 : 6) + 'px');

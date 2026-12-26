@@ -238,11 +238,17 @@
       const c = chipOf(level), src = Slices.sources(level), work = Slices.empty(level), errors = []; let pic = null;
       const source = (s, no) => { const n = s.trim().toUpperCase(); if (n === '0' || n === '') return ''; if (!src.includes(n)) { errors.push({ line: no, message: T('parse.source', { name: s.trim(), names: src.join(' ') }) }); return ''; } return n; };
       lines(text).forEach(({ no, s }) => {
-        let m = /^\[\s*(\S+?)\s*\]$/.exec(s);
-        if (m) { pic = ['day', 'night'].find((p) => p === m[1].toLowerCase() || T('pic.' + p) === m[1]) || null; if (!pic) errors.push({ line: no, message: T('parse.pic') }); return; }
+        // A translated section name may contain spaces, e.g. [Ban đêm].
+        let m = /^\[([^\[\]]+)\]$/.exec(s);
+        if (m) {
+          const label = m[1].trim().toLowerCase();
+          pic = ['day', 'night'].find((p) => p === label || T('pic.' + p).toLowerCase() === label) || null;
+          if (!pic) errors.push({ line: no, message: T('parse.pic') });
+          return;
+        }
         if (!pic) { errors.push({ line: no, message: T('parse.pic') }); return; }
-        const same = new RegExp('^(\\w+)\\s*=\\s*(?:' + T('text.same') + '|same)$', 'i').exec(s);
-        if (same) {
+        const same = /^(\w+)\s*=\s*(.+)$/.exec(s);
+        if (same && ['same', T('text.same').toLowerCase()].includes(same[2].toLowerCase())) {
           const k = c.cells.indexOf(same[1].toUpperCase());
           if (pic !== 'night' || (k < 0 && same[1].toUpperCase() !== 'IO')) errors.push({ line: no, message: T('parse.same') });
           else if (k < 0) work.night.pins = null; else work.night.cells[k] = null;

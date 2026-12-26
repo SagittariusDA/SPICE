@@ -6,7 +6,8 @@ const B = require('../build.js');
 const I = require('../tools/i18n.js');
 const { packs, reports } = I.loadPacks(B.assemble());
 const game = B.assemble({ i18n: packs });
-const locales = ['en', 'es', 'fr', 'ja', 'ko', 'zh-TW', 'de', 'pt-BR', 'ru'];
+const partial = ['tr', 'th'];
+const locales = ['en', 'es', 'fr', 'ja', 'ko', 'zh-TW', 'de', 'pt-BR', 'ru', 'it', 'vi', 'id', ...partial];
 const entries = game.I18N.entries();
 
 test('the shipped packs load and cover complete scenes and task instructions', () => {
@@ -16,17 +17,28 @@ test('the shipped packs load and cover complete scenes and task instructions', (
     assert.deepEqual(report.errors, [], id);
     assert.equal(report.unmarked, 0, id);
     const strings = packs[id].strings;
+    const chapters = partial.includes(id) ? [] : [
+      'story.prologue.1', 'level.mos-1.title', 'level.mos-1.goal', 'level.mos-1.tutorial.1',
+      'level.cpu-7.title', 'level.fpga-2.hints.6', 'level.mc-2.tutorial.4', 'level.mod-5.goal', 'story.epilogue.1'
+    ];
     for (const key of ['ui.title.start', 'ui.title.footSide', 'ui.settings.lang', 'ui.dlg.skip', 'ui.end.kicker',
-      'story.prologue.1', 'level.mos-1.title', 'level.mos-1.goal', 'level.mos-1.tutorial.1']) {
+      'ui.title.resumeSide', 'ui.reset.detail', 'ui.result.comparison', 'ui.settings.langDesc',
+      'level.gate-6s1.title', 'level.gate-6s1.tutorial.1', 'story.tier.adder.intro.1', 'level.add-1.goal', ...chapters]) {
       assert.ok(strings[key], id + ' missing ' + key);
     }
     const first = key => key.replace(/\.\d+$/, '.1');
+    const translated = game.LEVELS.filter(l => strings['level.' + l.id + '.goal']);
+    const required = game.LEVELS.filter(l => partial.includes(id)
+      ? (l.tier === 'adder' && (l.side == null || l.parent !== 'add-3')) || (l.tier === 'gate' && l.side != null)
+      : l.side == null);
+    for (const l of required) assert.ok(translated.includes(l), id + ' missing ' + l.id);
+    assert.ok(translated.length >= (partial.includes(id) ? 24 : 107), id);
     for (const e of entries) {
       if (e.kind === 'story' && (strings[first(e.key)] || strings[e.key])) {
         assert.ok(strings[e.key] && strings[first(e.key)], id + ' partial scene ' + e.scene);
       }
       if (e.kind === 'level' && strings['level.' + e.level + '.goal'] &&
-          ['title', 'client', 'brief', 'tutorial', 'hints'].includes(e.field)) {
+          ['title', 'client', 'brief', 'tutorial', 'hints', 'fact'].includes(e.field)) {
         assert.ok(strings[e.key], id + ' missing ' + e.key);
       }
     }
@@ -40,12 +52,30 @@ test('switching between full, partial, and Chinese packs never leaks the previou
     const translated = packs[id]?.strings || {};
     const want = key => translated[key] || game.I18N.zh(key);
     assert.equal(game.STORY.prologue[0].text, want('story.prologue.1'));
-    for (const level of ['mos-1', 'mos-1s1', 'alu-1', 'cpu-5', 'fpga-2', 'mod-5']) {
+    for (const level of ['mos-1', 'mos-1s1', 'gate-6s1', 'add-1', 'add-3s1', 'alu-1', 'cpu-5', 'fpga-2', 'mod-5']) {
       for (const field of ['title', 'brief', 'goal']) {
         assert.equal(get(level)[field], want('level.' + level + '.' + field), [id, level, field].join(' '));
       }
     }
   }
+});
+
+test('the two FPGA sections accept translated names with spaces, but reject unknown headers', () => {
+  game.I18N.setLang('vi');
+  const level = game.LEVELS.find(l => l.id === 'fpga-2');
+  const board = game.Stage.circuitOf(level.solution);
+  const body = game.toNetlist(level, board).body;
+  const header = '[' + game.I18N.t('fpga.pic.night') + ']';
+  assert.ok(body.includes(header));
+  for (const name of ['[ ' + game.I18N.t('fpga.pic.night') + ' ]', '[NIGHT]']) {
+    const r = game.parseNetlist(level, body.replace(header, name), board);
+    assert.equal(r.errors.length, 0, JSON.stringify(r.errors));
+    assert.equal(game.runLevel(level, r.circuit).stars, 3);
+  }
+  for (const name of ['[Ban đêm extra]', '[day][night]', '[ ]']) {
+    assert.ok(game.parseNetlist(level, body.replace(header, name), board).errors.length, name);
+  }
+  game.I18N.setLang('zh-CN');
 });
 
 test('in every language each printed reference circuit or program can be read back and still earns three stars', () => {

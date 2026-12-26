@@ -136,6 +136,14 @@ const WAY = {
       if (n === 2 || n === 5) {
         await guide(id, 1);
         if (n === 2) {
+          const clear = await page.evaluate(() => {
+            const f = document.querySelector('[data-testid=fail-message]').getBoundingClientRect();
+            return ['prev', 'next', 'edit'].every(name => {
+              const r = document.querySelector('.stage-kernel [data-id="' + name + '"]').getBoundingClientRect();
+              return r.bottom <= f.top || r.top >= f.bottom || r.right <= f.left || r.left >= f.right;
+            });
+          });
+          check(clear, view + ' ' + id + ': verdict leaves the whole replay toolbar free');
           await item('prev', id); await item('next', id); await item('edit', id);
         }
         await advance(); await guide(id, 2);

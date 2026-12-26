@@ -1532,9 +1532,9 @@
       for (const t of this._ioTags || []) {
         if (t.type !== 'IN') continue;
         const px = touch ? 10 : 0, half = touch ? Math.max(16, t.h / 2) : t.h / 2, my = t.y + t.h / 2;
-        if (sx < t.x - 10 || sx > t.x + t.w + px || Math.abs(sy - my) > half) continue;
+        if (sx < t.x - px || sx > t.x + t.w + px || Math.abs(sy - my) > half) continue;
         const d = Math.abs(sy - my);
-        if (d < bd) { bd = d; best = { id: t.id, off: Math.max(0, d - t.h / 2, sx - t.x - t.w) }; }
+        if (d < bd) { bd = d; best = { id: t.id, off: Math.max(0, d - t.h / 2, t.x - sx, sx - t.x - t.w) }; }
       }
       return best;
     }

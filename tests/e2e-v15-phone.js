@@ -225,6 +225,14 @@ async function clock(browser) {
   await level(o, 'seq-7'); await solution(o, 'seq-7'); await level(o, 'seq-7'); await sleep(250);
   const tags = await dbg(o, () => { const e = SPICE.UI.debug.editor(), b = e.canvas.getBoundingClientRect(); return (e._ioTags || []).map(t => ({ id: t.id, x: b.left + t.x + t.w / 2, y: b.top + t.y + t.h / 2, w: t.w })); });
   const tag = id => tags.find(t => t.id === id);
+  const edges = await dbg(o, () => {
+    const ed = SPICE.UI.debug.editor(), t = ed._ioTags.find(t => t.id === 'IN:CLK');
+    if (!t) return false;
+    const y = t.y + t.h / 2;
+    return [t.x - 6, t.x + t.w + 6].every(x =>
+      !ed._ioTagAt(x, y, false) && Math.abs(ed._ioTagAt(x, y, true)?.off - 6) < 0.01);
+  });
+  check(edges, 'a translated switch tag keeps the same touch margin on both edges and no extra mouse target');
   check(!!tag('IN:CLK') && !!tag('IN:EN'), 'seq-7 as it opens: CLK and EN have a tag at the edge', tags.map(t => t.id));
   if (tag('IN:EN')) {
     const a = await io(o); await o.P.tap(tag('IN:EN')); await sleep(120); const b = await io(o);

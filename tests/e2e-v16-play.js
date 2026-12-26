@@ -855,10 +855,12 @@ async function typed() {
       await dbg(o.page, (t) => { const b = Array.from(document.querySelectorAll('.fail-msg button')).find((b) => b.textContent.includes(t)); b.setAttribute('data-testid', 'net-drop'); }, await words('ui.fail.netDrop'));
       await press(o, T('net-drop')); await sleep(80); s = await said(o);
       check(!s.err && !s.marks && (await strip1(o)).net === 'R1 BAT OUT 10k\nR2 OUT 0 330', o.label + ': its button brings back what is on the board', s);
-      // a step at the strip writes the 网表 anew, even over a line that cannot be read
+      // Changing the board must keep an unreadable draft and its line marker.
       await type(o, 'R1 BAT OUT xyz\nR2 OUT 0 330'); await tab(o, 'main');
       await press(o, T('value-down')); await sleep(80); s = await said(o);
-      check(!s.err && s.k === list.length - 2 && (await strip1(o)).net === 'R1 BAT OUT ' + list[list.length - 2].card + '\nR2 OUT 0 330', o.label + ': − at the strip: the 网表 is written anew', s);
+      check(s.err && s.marks === '1' && (await strip1(o)).net === 'R1 BAT OUT xyz\nR2 OUT 0 330' &&
+        s.k === list.length - 2 && s.parts === 'R1 R ' + list[s.k].card + ', R2 R 330',
+        o.label + ': − changes R1 on the board and keeps the pending 网表 error', s);
       // who types and presses at once loses nothing: what is written is read first
       if (size === DESK) {
         await o.page.locator(T('netlist-input')).fill('R1 BAT OUT 1.5k\nR2 OUT 0 330'); await press(o, T('value-down')); await sleep(60); s = await said(o);
