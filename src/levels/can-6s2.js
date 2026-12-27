@@ -9,7 +9,7 @@
   SPICE._levelDefs.push(level({
     id: 'can-6s2', tier: 'can', num: 6.2, parent: 'can-6', side: 2,
     title: '弱光先报警',
-    goal: 'IN 不超过 1 V 时 OUT 高于 4.5 V。到 2 V 时就得低于 0.5 V，并保持到 5 V。',
+    goal: 'IN 不超过 1 V 时 OUT 要高于 4.5 V；升到 2 V 时就得低于 0.5 V，并且一直保持到 5 V。',
     mode: 'analog', rails: true,
     inputs: ['IN'], outputs: ['OUT'], palette: ['NMOS', 'R'],
     sources: { IN: { dc: 0 } }, analysis: an,
@@ -24,9 +24,9 @@
       { why: '没有下拉管', circuit: circuit([comp('R1', 'R', 510, 160, 47000)], ['R1.2-OUT:OUT.P', 'R1.1-VDD.P']) }
     ],
     hints: [
-      '这次的翻转点比主线低。先找一条能把输出往地拉的路。',
-      '一只电阻也能让输出回到高电平。它和管子的力气可不能一样大。',
-      '看 2 V 那一格。要是电压还高，想想该加强下拉，还是让上拉更费劲。'
+      '这一关的翻转点比主线「翻转点」低。先找一条能把输出电压往地拉下去的路。',
+      '用一只电阻也能把输出拉回高电平。不过想让它早点翻转，电阻和晶体管的力气可不能一样大。',
+      '盯着 2 V 那一格看。要是这时候输出电压还太高，想想该让下拉变得更强，还是让上拉变得更费劲。'
     ]
   }));
 })(typeof globalThis !== 'undefined' ? globalThis : this);

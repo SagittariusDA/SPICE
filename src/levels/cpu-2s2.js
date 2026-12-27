@@ -14,7 +14,7 @@
   SPICE._levelDefs.push(level({
     id: 'cpu-2s2', tier: 'cpu', num: 2.2, parent: 'cpu-2', side: 2,
     title: '等一等再翻页',
-    goal: '补好 PC。RST 优先回第 0 行，踩下踏板使 RUN 变为 0 时每拍仍在原行。松开后每拍前进一行，CLK 不能停。',
+    goal: '补好 PC：RST 优先回第 0 行；踩下踏板让 RUN 变为 0 时停在原行；松开后每拍加一，CLK 不能停。',
     mode: 'gate', bus: true, sequence: true, clocks: ['CLK'],
     inputs: ['RST', 'RUN', 'CLK'], outputs: [...four('LINE')],
     groups: [bus('LINE')],
@@ -29,9 +29,9 @@
       { why: '没有复位', circuit: board(parts, ['IN:RUN.P-X1.A', 'X1.Y-XPC.LD', 'XPC.Q-XPC.D']) }
     ],
     hints: [
-      'PC 不装新地址时会自动加一。试想怎么让它下一拍还报出原来的数。',
-      '装载口可以装别处来的地址，也可以装机器刚刚报过的地址。',
-      '在行号不为 0 时同时踩下踏板并按住 RST。要是回不去，检查复位用的脚。'
+      '程序计数器 PC 在不装入新地址的时候会自动加一。想想看，怎么让它下一拍还是报出原来的行号？',
+      'PC 的装载口既能装进别处送来的新地址，其实也能装进机器刚刚自己报出去的那个地址。',
+      '在行号不是 0 的时候，同时踩下踏板并按住 RST 试试。要是回不到第 0 行，检查一下复位用的引脚。'
     ]
   }));
 })(typeof globalThis !== 'undefined' ? globalThis : this);

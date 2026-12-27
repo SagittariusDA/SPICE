@@ -9,7 +9,7 @@
   SPICE._levelDefs.push(level({
     id: 'can-2s1', tier: 'can', num: 2.1, parent: 'can-2', side: 1,
     title: '插头里的电阻',
-    goal: 'BAT 从 0 到 9 V，耳机两端的 OUT 要跟着变到三分之一，误差不超过 0.12 V。',
+    goal: 'BAT 从 0 扫到 9 V 时，「耳机」两端的 OUT 要跟着变成 BAT 的三分之一，误差不能超过 0.12 V。',
     mode: 'analog', rails: 'gnd',
     inputs: ['BAT'], outputs: ['OUT'], palette: ['R'],
     sources: { BAT: { dc: 9 } }, analysis: an,
@@ -25,9 +25,9 @@
       { why: '差了一个档位', circuit: circuit([comp('R1', 'R', 500, 300, 2200)], wires) }
     ],
     hints: [
-      '先把插头里那只看不见的电阻画在纸上。',
-      '带着耳机测时，分压的回路已经有一部分了。想想还差哪一段。',
-      '到 9 V 时，耳机分走 3 V。流过它的电流也流过你补的那一段，那一段还要分去几伏？'
+      '先把「耳机」插头里那只画面上看不见的电阻，自己在纸上画出来看看。',
+      '带着「耳机」测试的时候，整个分压回路其实已经接好了一部分。想想还差哪一段没补上？',
+      '当 BAT 升到 9 V 时，「耳机」会分走 3 V。流过它的电流同时也会流过你补上的那一段，那一段还需要分掉几伏？'
     ]
   }));
 })(typeof globalThis !== 'undefined' ? globalThis : this);

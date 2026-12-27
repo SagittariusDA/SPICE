@@ -362,17 +362,18 @@ const row = (r, ins) => r.rows.find(x => Object.entries(ins).every(([k, v]) => x
 test('side mos: fan-out keeps the first lamp live, crossed wires still respond independently', () => {
   const first = L('mos-1s1'), doors = L('mos-1s2');
   says(first.id, 2, /显示 Z/);
-  says(first.id, 3, /一个引脚用过一次/);
+  says(first.id, 3, /一个引脚接过一根导线之后，还能不能再多接一根/);
   for (const A of [0, 1]) {
     const one = SPICE.simulate(first, circ([], ['IN:A.P-OUT:L1.P']), { A });
     assert.deepEqual(one.outputs, { L1: A, L2: 'Z' });
   }
   assert.equal(run(first.id, circ([], ['IN:A.P-OUT:L1.P', 'OUT:L1.P-OUT:L2.P'])).stars, 3);
-  says(doors.id, 1, /只开前门/);
+  says(doors.id, 1, /只把前门开关 A 拨到 1/);
   says(doors.id, 2, /小弯/);
   says(doors.id, 3, /相反的值/);
   const [swapped, shorted] = doors.wrong;
   const read = (work, A, B) => SPICE.simulate(doors, work, { A, B });
+  assert.deepEqual(read(doors.solution, 1, 0).outputs, { L1: 0, L2: 1, L3: 0 });
   assert.deepEqual(read(swapped.circuit, 1, 1).outputs, read(doors.solution, 1, 1).outputs);
   for (const A of [0, 1]) {
     const expected = read(doors.solution, A, 1 - A).outputs;

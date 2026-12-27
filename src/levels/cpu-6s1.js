@@ -7,7 +7,7 @@
   SPICE._levelDefs.push(level({
     id: 'cpu-6s1', tier: 'cpu', num: 6.1, parent: 'cpu-6', side: 1,
     title: '双程票',
-    goal: '每次读入单程车费 a 和押金 b，报出 2 × a + b 的低四位，接着算下一张。两项都在 0 到 15 内。',
+    goal: '每次读入单程车费 a 和押金 b（都在 0 到 15 内），报出 2 × a + b 的低四位，然后接着算下一张。',
     mode: 'stage', stage: 'asm',
     palette: ['MOV', 'ADD', 'SUB', 'IN', 'OUT', 'JZ', 'JMP'],
     pair: { say: '2 × {a} + {b}' },
@@ -20,9 +20,9 @@
       { why: '押金翻倍', work: asm("start: IN R0\nIN R1\nADD R1,R1\nADD R0,R1\nOUT R0\nJMP start") }
     ],
     hints: [
-      '要是押金为 0，票价就剩下哪几部分？',
-      '一个寄存器可以同时给加法的两端提供同一个数。',
-      '拿车费 3、押金 5 连算两次，第二张票上不能还记着第一张的车费。'
+      '可以先假装押金是 0。这时候这张往返票的票价里，就只剩下哪几部分了？',
+      '同一个寄存器，其实可以同时给加法指令的两端提供一样的数。',
+      '拿车费 3、押金 5 连续算两张试试看。算第二张票的时候，寄存器里不能还留着第一张票的车费。'
     ]
   }));
 })(typeof globalThis !== 'undefined' ? globalThis : this);

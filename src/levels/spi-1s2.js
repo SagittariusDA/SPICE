@@ -9,7 +9,7 @@
   SPICE._levelDefs.push(level({
     id: 'spi-1s2', tier: 'spi', num: 1.2, parent: 'spi-1', side: 2,
     title: '敲一下就够了',
-    goal: 'IN 在 5 µs 从 0 跳到 5 V 并一直按住。OUT 在 6 µs 要有 3.8 V 以上，10 µs 时降到 1.4 到 2.1 V，20 µs 时不超过 0.3 V。',
+    goal: 'IN 在 5 µs 从 0 跳到 5 V 并保持。OUT 6 µs 高于 3.8 V，10 µs 在 1.4–2.1 V，20 µs 不超 0.3 V。',
     mode: 'analog', rails: 'gnd',
     inputs: ['IN'], outputs: ['OUT'], palette: ['C', 'R'],
     sources: { IN: { pulse: [0, 5, 0.000005, 1e-8] } }, analysis: an,
@@ -24,9 +24,9 @@
       { why: '铃响太久', circuit: circuit([comp('C1', 'C', 340, 240, 1e-8), comp('R1', 'R', 620, 420, 4700)], wires) }
     ],
     hints: [
-      '这回要保留下来的是按下的那一刻。按住不放时，直流要能被挡住。',
-      '电容两端的压差不能突变。如果一端突然抬高，另一端会跟着怎样动？',
-      '门铃响过还得回到零。给输出找一条慢慢回到地的路，看看它用了多久。'
+      '这一回要留住的只是按钮刚按下去的那一刻。等到一直按住不放时，直流信号要能被挡住。',
+      '电容两端的压差没办法突然改变。要是它的其中一端突然被抬高，另一端会跟着怎么动？',
+      '门铃响完这一声，输出还得回到零伏才行。给输出找一条慢慢放回地电位的路，算算它用了多久。'
     ]
   }));
 })(typeof globalThis !== 'undefined' ? globalThis : this);

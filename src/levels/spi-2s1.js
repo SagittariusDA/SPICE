@@ -9,7 +9,7 @@
   SPICE._levelDefs.push(level({
     id: 'spi-2s1', tier: 'spi', num: 2.1, parent: 'spi-2', side: 1,
     title: '背面那一针',
-    goal: 'AC 每 10 µs 在 ±9 V 之间摆动。OUT 只保留负半周，导通时少约 0.7 V 的幅度。负载为 1 kΩ。',
+    goal: 'AC 每 10 µs 在 ±9 V 之间摆动，负载为 1 kΩ「验钞笔」。OUT 只保留负半周，导通时少约 0.7 V。',
     mode: 'analog', rails: 'gnd',
     inputs: ['AC'], outputs: ['OUT'], palette: ['D'],
     sources: { AC: { sin: [0, 9, 100000] } }, analysis: an,
@@ -25,9 +25,9 @@
       { why: '两半全留', circuit: circuit([], ['IN:AC.P-OUT:OUT.P']) }
     ],
     hints: [
-      '先沿着零伏线看。哪些时刻你希望表针留在那里？',
-      '线圈为负时，电流可以从地经过负载流向线圈。',
-      '如果表针总往正方向动，看看二极管允许电流流过的方向。'
+      '先顺着零伏那条基准线看一遍。在哪些时刻，你希望「验钞笔」的表针安安静静停在零伏？',
+      '当线圈输出变成负电压时，电流可以从地出发，经过负载流回到线圈里去。',
+      '要是「验钞笔」的表针一直往正方向动，检查一下二极管允许电流流过的方向是不是接反了。'
     ]
   }));
 })(typeof globalThis !== 'undefined' ? globalThis : this);

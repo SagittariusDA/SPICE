@@ -9,7 +9,7 @@
   SPICE._levelDefs.push(level({
     id: 'can-6s1', tier: 'can', num: 6.1, parent: 'can-6', side: 1,
     title: '回到原样',
-    goal: 'IN 在 0 到 2 V 之间时，OUT 不高于 0.3 V。IN 在 3 到 5 V 之间时，OUT 至少有 4.7 V。',
+    goal: 'IN 在 0 到 2 V 之间时，OUT 不高于 0.3 V；IN 在 3 到 5 V 之间时，OUT 至少达到 4.7 V。',
     mode: 'analog', rails: true,
     inputs: ['IN'], outputs: ['OUT'], palette: ['INV'],
     sources: { IN: { dc: 0 } }, analysis: an,
@@ -24,9 +24,9 @@
       { why: '一根线直通', circuit: circuit([], ['IN:IN.P-OUT:OUT.P']) }
     ],
     hints: [
-      '直接接过去的话，输入 2 V 时会落进合格区吗？',
-      'INV 替你把中间电压推向两端，但它也顺便换了高低。',
-      '先别接成环。逐级数一数，信号的意思什么时候才变回原样？'
+      '如果直接用导线把 IN 接到 OUT，输入停在 2 V 时，输出会落在合格的范围内吗？',
+      '反相器 INV 能替你把中间电压推向高低两端，不过它也顺便把高和低对调了。',
+      '先别把它接成一个圈。一级一级数过去，信号原本的意思要经过几级才变回原样？'
     ]
   }));
 })(typeof globalThis !== 'undefined' ? globalThis : this);

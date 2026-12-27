@@ -9,7 +9,7 @@
   SPICE._levelDefs.push(level({
     id: 'can-3s2', tier: 'can', num: 3.2, parent: 'can-3', side: 2,
     title: '别敲穿表针',
-    goal: 'IN 从 0 升到 7 V。OUT 先跟随 IN，再停在 3.7 V 左右，全程误差不超过 0.2 V。REF 为 3 V。',
+    goal: 'IN 从 0 升到 7 V，REF 为 3 V。OUT 先跟着 IN 升，再停在 3.7 V 左右，全程误差不超过 0.2 V。',
     mode: 'analog', rails: 'gnd',
     inputs: ['IN', 'REF'], outputs: ['OUT'], palette: ['R', 'D'],
     sources: { IN: { dc: 7 }, REF: { dc: 3 } }, analysis: an,
@@ -24,9 +24,9 @@
       { why: '二极管反了', circuit: circuit(parts, ['IN:IN.P-R1.1', 'R1.2-OUT:OUT.P', 'R1.2-D1.K', 'D1.A-IN:REF.P']) }
     ],
     hints: [
-      '先算什么时候 OUT 比 REF 高出一个二极管压降。',
-      '低电压时，去往 REF 的路该是断的。高电压时，才需要它把电流分走。',
-      '导通以后，两只电源之间还要有个能分担压差的零件。'
+      '先算清楚一件事：什么时候 OUT 会比 REF 高出正好一个二极管的正向压降？',
+      '输入电压比较低的时候，通向 REF 的那条路应该断开；等到电压太高的时候，才需要它出来把电流分走。',
+      '二极管导通以后，两个电压源之间还需要放进一个能替它们分担压差的零件。'
     ]
   }));
 })(typeof globalThis !== 'undefined' ? globalThis : this);

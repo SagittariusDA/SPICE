@@ -9,7 +9,7 @@
   SPICE._levelDefs.push(level({
     id: 'spi-2s2', tier: 'spi', num: 2.2, parent: 'spi-2', side: 2,
     title: '秤砣在抖',
-    goal: 'IN 围绕 2.5 V 上下摆动 2 V，每 2 µs 一圈。从 20 µs 起，OUT 应保持在 2.3 到 2.7 V。',
+    goal: 'IN 围绕 2.5 V 上下摆动 2 V，每 2 µs 一圈。从 20 µs 起，OUT 应稳在 2.3 到 2.7 V 之间。',
     mode: 'analog', rails: 'gnd',
     inputs: ['IN'], outputs: ['OUT'], palette: ['R', 'C'],
     sources: { IN: { sin: [2.5, 2, 500000] } }, analysis: an,
@@ -24,9 +24,9 @@
       { why: '还没读到秤的中心值', circuit: circuit([comp('R1', 'R', 360, 250, 47000), comp('C1', 'C', 600, 410, 1e-9)], wires) }
     ],
     hints: [
-      '抖动的中心才是秤的读数。整流会削去一边，读数也会跟着偏。',
-      '让电容来不及追上每一次抖动，但要赶得上队伍过秤。',
-      '末尾还在抖就把 R × C 调大。如果整条线都还没爬进带里，就朝另一个方向试。'
+      '抖动的中心点才是真正的秤读数。如果只用整流把一边削掉，读数也会跟着偏离中心。',
+      '挑好参数，让电容慢到来不及追上每一次快速抖动，但又要快到赶得上队伍过秤。',
+      '如果曲线末尾还在来回抖动，就把 R × C 调大一点。要是整条线都还没爬进目标带里，就朝相反的方向试试。'
     ]
   }));
 })(typeof globalThis !== 'undefined' ? globalThis : this);

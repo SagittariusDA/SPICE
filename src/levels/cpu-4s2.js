@@ -17,7 +17,7 @@
   SPICE._levelDefs.push(level({
     id: 'cpu-4s2', tier: 'cpu', num: 4.2, parent: 'cpu-4', side: 2,
     title: '记得上次没装满',
-    goal: 'CAL 为 1 时记下 Z。JNZ 为 1 且上次记下的是 0，就跳到 N。GO 为 1 无条件跳。其余前进一行，RST 回到 0。',
+    goal: 'CAL 为 1 时记下 Z；JNZ 为 1 且上次记下 0 时跳到 N；GO 为 1 无条件跳。其余前进一行，RST 回 0。',
     mode: 'gate', bus: true, sequence: true, clocks: ['CLK'],
     inputs: ['RST', 'CAL', 'Z', 'JNZ', 'GO', ...four('N'), 'CLK'], outputs: [...four('LINE')],
     groups: [bus('N'), bus('LINE')],
@@ -32,9 +32,9 @@
       { why: '漏掉强制跳转', circuit: board(parts, ['IN:Z.P-X1.D', 'IN:CAL.P-X1.E', 'X1.Q-X2.A', 'X2.Y-X3.A', 'IN:JNZ.P-X3.B', 'X3.Y-X4.A', 'X4.Y-XPC.LD']) }
     ],
     hints: [
-      '在纸上给每拍多画一格，填入最近一次 CAL 有效时的 Z。贴标那拍别改它。',
-      '跟随数据的窗口要在计算完就关上。试着换掉后面几拍的 Z，看判断还会不会跟着变。',
-      'JNZ 用的是记下来的零标志的反面。再核对一次，GO 亮时两种标志都得能走。'
+      '在纸上给每一拍多画一个格子，填上最近一次 CAL 有效时的 Z 值。贴标那一拍可别去改动它。',
+      '跟随数据的锁存窗口得在算完之后立刻关上。试着改掉后面几拍的 Z，看看跳转判断还会不会跟着变？',
+      'JNZ 用的是存下来的零标志的反面。另外别忘了核对一遍，GO 为 1 时不管标志是什么都必须能跳。'
     ]
   }));
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -9,7 +9,7 @@
   SPICE._levelDefs.push(level({
     id: 'spi-3s1', tier: 'spi', num: 3.1, parent: 'spi-3', side: 1,
     title: '蓝灯数齿',
-    goal: 'IN 围绕 2.5 V 摆动，周期 10 µs。1 µs 后，IN 低于 1.5 V 时 OUT 至少 4.5 V，高于 3.5 V 时 OUT 至多 0.5 V。',
+    goal: 'IN 围绕 2.5 V 摆动，周期 10 µs。1 µs 后，IN 低于 1.5 V 时 OUT 至少 4.5 V，高于 3.5 V 时最多 0.5 V。',
     mode: 'analog', rails: true,
     inputs: ['IN'], outputs: ['OUT'], palette: ['INV'],
     sources: { IN: { sin: [2.5, 2.4, 100000] } }, analysis: an,
@@ -25,9 +25,9 @@
       { why: '反相器只听自己的回声', circuit: circuit(parts, ['X1.Y-X1.A', 'X1.Y-OUT:OUT.P']) }
     ],
     hints: [
-      '先把波形的一圈分成两段，找出蓝灯该亮的半圈。',
-      '反相器在门限附近很敏感。输入只挪了一点，输出可能已经去了另一头。',
-      '外面已经有人送来节拍了。用不用把末端的信号再送回去？'
+      '先把输入波形的一圈分成高低两段，找清楚蓝灯应该亮起来的那半圈。',
+      '反相器在翻转门限附近非常敏感。哪怕输入电压只挪动了一点点，输出可能就已经跳到另一头去了。',
+      '这一关外面已经有人在送节拍信号了。想一想，还用不用把末端的输出再绕回去接给开头？'
     ]
   }));
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -14,7 +14,7 @@
   SPICE._levelDefs.push(level({
     id: 'seq-2s2', tier: 'seq', num: 2.2, parent: 'seq-2', side: 2,
     title: '谁动了封条',
-    goal: 'LEARN 为 1 时记住门磁 D，变为 0 后保留。当前读数和记录不同，DIFF 亮，恢复相同就熄。',
+    goal: 'LEARN 为 1 时记住门磁 D，变为 0 后保留。当前读数和记录不同，DIFF 就亮；恢复相同时熄灭。',
     mode: 'gate', sequence: true, clocks: [], rails: false,
     inputs: ins, outputs: outs, palette: ['DLATCH', 'XOR'],
     layout: ioLayout(ins, [230, 370], outs, [300]),
@@ -25,9 +25,9 @@
       { why: '两个比较输入都取实时值', circuit: circuit(parts, ['IN:D.P-X1.D', 'IN:LEARN.P-X1.E', 'IN:D.P-X2.A', 'X2.Y-OUT:DIFF.P', 'IN:D.P-X2.B']) }
     ],
     hints: [
-      '只有一根门磁线，却有“现在”和“当时”两个读数。',
-      '记录放在锁存器里。无论是否正在学习，比较器都要看见最新读数。',
-      '试两次，一次先记 0，一次先记 1。总共四种组合，哪两种该亮？'
+      '虽然画布上只有一根门磁线 D，但你要拿来做比较的却有两个数：一个是“现在”，一个是“当时”。',
+      '当时的记录要存进锁存器里。不过不管现在是不是正在学习记录，比较用的那个门都必须随时看见最新的读数。',
+      '试着走两遍：一次先记下 0，一次先记下 1。总共四种组合里，哪两种情况应该让灯 DIFF 亮起来？'
     ]
   }));
 })(typeof globalThis !== 'undefined' ? globalThis : this);

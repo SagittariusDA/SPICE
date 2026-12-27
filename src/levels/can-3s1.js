@@ -9,7 +9,7 @@
   SPICE._levelDefs.push(level({
     id: 'can-3s1', tier: 'can', num: 3.1, parent: 'can-3', side: 1,
     title: '只许进',
-    goal: 'IN 从 −4 V 扫到 5 V。负半段 OUT 接近 0 V，正半段导通后比 IN 低约 0.7 V。负载为 1 kΩ。',
+    goal: 'IN 从 −4 V 扫到 5 V，负载为 1 kΩ「指示表」。负半段 OUT 接近 0 V，正半段导通后比 IN 低约 0.7 V。',
     mode: 'analog', rails: 'gnd',
     inputs: ['IN'], outputs: ['OUT'], palette: ['D'],
     sources: { IN: { dc: 5 } }, analysis: an,
@@ -25,9 +25,9 @@
       { why: '旁路短接', circuit: circuit(parts, ['IN:IN.P-D1.A', 'IN:IN.P-OUT:OUT.P']) }
     ],
     hints: [
-      '先在负电压那一段找漏过去的电流。',
-      '二极管上两只脚的方向不同。想象电流要从维修端走到指示表。',
-      '把件调个头再看一次曲线。你要保留的是哪半边？'
+      '先盯着负电压那一段曲线看，找找是不是有电流从不该通的方向漏过去了。',
+      '二极管两只引脚的方向不一样。试着想象一下，电流要怎么从维修端流到「指示表」那边。',
+      '试着把二极管调个头，再看一遍打印纸上的曲线。这一关里你要保留的是哪半边波形？'
     ]
   }));
 })(typeof globalThis !== 'undefined' ? globalThis : this);

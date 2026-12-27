@@ -9,7 +9,7 @@
   SPICE._levelDefs.push(level({
     id: 'can-1s1', tier: 'can', num: 1.1, parent: 'can-1', side: 1,
     title: '半格亮',
-    goal: 'BAT 从 0 升到 8 V。OUT 始终取一半，误差不超过 0.1 V。',
+    goal: '电池 BAT 从 0 V 升到 8 V 时，输出 OUT 要始终取它的一半，误差不能超过 0.1 V。',
     mode: 'analog', rails: 'gnd',
     inputs: ['BAT'], outputs: ['OUT'], palette: ['R'],
     sources: { BAT: { dc: 8 } }, analysis: an,
@@ -24,9 +24,9 @@
       { why: '比例偏了', circuit: circuit([comp('R1', 'R', 480, 170, 10000), comp('R2', 'R', 480, 410, 4700)], wires) }
     ],
     hints: [
-      '把扫描线停在 8 V，先看输出该是多少。',
-      '电流得有路回到地。只在电池和灯之间串一个电阻，开路时能分走多少电压？',
-      '两段路流过同样的电流。要让两段分走同样的电压，它们的阻值该是什么关系？'
+      '先把扫描线拖到并停在 8 V 的位置，想一想这时候输出 OUT 应该是多少伏。',
+      '电流得有路流回地才行。如果只在电池和灯之间串一只电阻，在没有接负载的开路情况下，它能分走多少电压？',
+      '如果两段路上流过的是同样大小的电流，想要让这两段各自正好分走一半的电压，它们的阻值该是什么关系？'
     ]
   }));
 })(typeof globalThis !== 'undefined' ? globalThis : this);

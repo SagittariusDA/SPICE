@@ -12,7 +12,7 @@
   SPICE._levelDefs.push(level({
     id: 'alu-5s1', tier: 'alu', num: 5.1, parent: 'alu-5', side: 1,
     title: '每包多送一节',
-    goal: '电池每包 4 节，E 为 1 时每包多送 1 节。A1A0 是包数，用 P3P2P1P0 显示总节数。',
+    goal: '电池每包 4 节，E 为 1 表示搞活动，每包多送 1 节。A1A0 是包数，用 P3P2P1P0 显示一共拿多少节。',
     mode: 'gate', palette: ['AND', 'HA'],
     inputs: ins, outputs: outs,
     groups: [{ name: 'A', bits: a }, { name: 'P', bits: outs }],
@@ -28,9 +28,9 @@
         w.replace('X1.Y-OUT:P1', 'X1.Y-OUT:P0').replace('X2.Y-OUT:P0', 'X2.Y-OUT:P1')))) }
     ],
     hints: [
-      '先关掉 E，把一包、两包、三包的节数写成四位二进制。每行末尾空出了几位？',
-      '参加活动时，多拿的电池最多有几节？用刚才空出的位，装得下吗？',
-      '固定包数，只拨 E。对照两次读数，找出哪些位始终没动，哪些位要听 E 的。'
+      '先把活动开关 E 关掉，分别把一包、两包、三包的电池节数写成四位二进制。看看每一行的末尾都空出了几位？',
+      '参加活动的时候，最多也就三包，所以多拿的赠品最多有几节？用刚才末尾空出来的那几位，装得下这些赠品吗？',
+      '把包数固定住，只来回拨动开关 E。对照前后两次的读数，找出哪些位一直没有动过，哪些位要跟着 E 的变化而变化。'
     ]
   }));
 })(typeof globalThis !== 'undefined' ? globalThis : this);

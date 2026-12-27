@@ -9,7 +9,7 @@
   SPICE._levelDefs.push(level({
     id: 'spi-4s1', tier: 'spi', num: 4.1, parent: 'spi-4', side: 1,
     title: '绿灯慢一步',
-    goal: '通电后 OUT 先保持低电平，到 40 µs 时仍不超过 0.5 V。从 90 µs 起要在 4.5 V 以上。',
+    goal: '通电后 OUT 先保持低电平，到 40 µs 时仍不超过 0.5 V；从 90 µs 起必须在 4.5 V 以上。',
     mode: 'analog', rails: true,
     inputs: [], outputs: ['OUT'], palette: ['R', 'C', 'INV'],
     sources: {  }, analysis: an,
@@ -25,9 +25,9 @@
       { why: '极性颠倒', circuit: circuit([comp('R1', 'R', 280, 160, 10000), comp('C1', 'C', 280, 430, 1e-8), comp('X1', 'INV', 510, 280)], ['VDD.P-R1.1', 'R1.2-C1.1', 'C1.2-GND.P', 'R1.2-X1.A', 'X1.Y-OUT:OUT.P']) }
     ],
     hints: [
-      '先让一个电压慢慢爬起来。你想要的绿灯和这个电压同向变化。',
-      '一只反相器能帮你越过中间那一段，但它的亮灭方向合适吗？',
-      '把翻转时间估在两条界线之间。看电容上升到供电电压的一半要花多久。'
+      '先搭一个能慢慢爬升起来的电压。你要的放行绿灯，变化方向和这个电压是相同的。',
+      '一只反相器能帮你干脆地跨过中间那段电压，不过它的亮灭方向符合你的要求吗？',
+      '把翻转时间估在 40 µs 和 90 µs 两条界线之间，算一算电容充电到供电电压的一半要花多久。'
     ]
   }));
 })(typeof globalThis !== 'undefined' ? globalThis : this);

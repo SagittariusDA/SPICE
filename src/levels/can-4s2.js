@@ -9,7 +9,7 @@
   SPICE._levelDefs.push(level({
     id: 'can-4s2', tier: 'can', num: 4.2, parent: 'can-4', side: 2,
     title: '差一小格',
-    goal: 'BAT 从 8 到 11 V，打孔钟相当于 1 kΩ。OUT 要保持在 5.6 到 6.0 V。',
+    goal: 'BAT 从 8 到 11 V，「打孔钟」相当于 1 kΩ 负载。OUT 要一直稳在 5.6 到 6.0 V 之间。',
     mode: 'analog', rails: 'gnd',
     inputs: ['BAT'], outputs: ['OUT'], palette: ['R', 'DZ', 'D'],
     sources: { BAT: { dc: 11 } }, analysis: an,
@@ -25,9 +25,9 @@
       { why: '少了普通管的压降', circuit: circuit([comp('R1', 'R', 300, 200, 220), comp('D1', 'DZ', 560, 200)], ['IN:BAT.P-R1.1', 'R1.2-OUT:OUT.P', 'R1.2-D1.K', 'D1.A-GND.P']) }
     ],
     hints: [
-      '先估一估，稳压管自己还差多少。',
-      '能不能让同一股电流经过两种不同的管子，让两段压降加起来？',
-      '别忘了电池电压会变。最高时多出的那几伏也得有去处。'
+      '先大致估一估，单靠这只 5.1 V 的稳压管，距离目标电压还差多少？',
+      '能不能让同一股电流先后经过两种不同的管子，把它们两段各自的压降加在一起？',
+      '别忘了电池电压还会跟着变。升到最高 11 V 的时候，多出来的那几伏电压也得有零件去分担。'
     ]
   }));
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -14,7 +14,7 @@
   SPICE._levelDefs.push(level({
     id: 'seq-7s1', tier: 'seq', num: 7.1, parent: 'seq-7', side: 1,
     title: '找零盘',
-    goal: 'CLK 上升沿，LD 优先把两位 B 装入 Q，否则 PAY 为 1 就加上 B。满 16 归零重数，Q 为 0 时 Z 亮。',
+    goal: 'CLK 上升沿，LD 优先把两位 B 装进 Q，否则 PAY 为 1 就加上 B。满 16 归零重数，Q 为 0 时 Z 亮。',
     mode: 'gate', sequence: true, clocks: ['CLK'], rails: true,
     inputs: ins, outputs: outs, palette: ['ACC'],
     layout: ioLayout(ins, [100, 200, 300, 400, 500], outs, [100, 200, 300, 400, 500]),
@@ -26,9 +26,9 @@
       { why: '漏掉收款许可', circuit: circuit(parts, ['VDD.P-X1.F1', 'IN:LD.P-X1.LD', 'IN:CLK.P-X1.CLK', 'X1.Q3-OUT:Q3.P', 'X1.Q2-OUT:Q2.P', 'X1.Q1-OUT:Q1.P', 'X1.Q0-OUT:Q0.P', 'X1.Z-OUT:Z.P', 'IN:B0.P-X1.B0', 'IN:B1.P-X1.B1', 'VDD.P-X1.EN']) }
     ],
     hints: [
-      '第一桌的钱也许在开摊前就放进盘里了。装入时别把昨天的数加进来。',
-      '先不收钱，试试 LD 和 PAY 同时按。再看哪种运算能让两个 3 变成 6。',
-      '芯片有一只脚专管报零。剩下两只功能脚，先在零件说明里找到加法那一行。'
+      '第一桌客人的钱，也许早在开摊之前就已经放进盘子里了。装入新底钱的时候，别不小心把昨天的数也加进来。',
+      '先别急着收钱，试一试把 LD 和 PAY 同时按下去会怎样。再看看芯片的哪一种运算模式，能让两个 3 加起来变成 6。',
+      'ACC 这块芯片有一只引脚专门负责报零。看剩下的两只功能脚，先去零件说明里找一找加法对应的那一行。'
     ]
   }));
 })(typeof globalThis !== 'undefined' ? globalThis : this);

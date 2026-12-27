@@ -14,7 +14,7 @@
   SPICE._levelDefs.push(level({
     id: 'cpu-2s1', tier: 'cpu', num: 2.1, parent: 'cpu-2', side: 1,
     title: '缺了一排孔',
-    goal: 'RST 时行号清零，每拍前进一行，把行号送给 ROM 和 LINE。把第 1 行补成 AND R0,#7，检查 R0 是否依次变为 13、5、7、6。行号从 0 数。',
+    goal: 'RST 清零行号，每拍前进一行并送给 ROM 和 LINE。把第 1 行补成 AND R0,#7，使 R0 依次为 13、5、7、6。行号从 0 数。',
     mode: 'gate', bus: true, sequence: true, clocks: ['CLK'],
     inputs: ['RST', 'CLK'], outputs: [...four('LINE'), ...four('Q')],
     groups: [bus('LINE'), bus('R0', four('Q'))],
@@ -31,9 +31,9 @@
       { why: '掩码少一个孔', circuit: board(parts, wires, words(0xD03)) }
     ],
     hints: [
-      '让行号每拍自己加一。它既要给你看，还要送到哪里去取指令？',
-      '把十二个孔分成三组。先找操作码，记得这次用的是常数。',
-      '中间那组留给寄存器。把末尾四位当成掩码，看 13 的哪一位该被挡住。'
+      '先让行号每一拍自己加一。算出来的行号除了要显示给你看，还得送到哪一个零件里去取指令？',
+      '把十二个孔分成三组，每组四个孔。先看最前面那组操作码，别忘了这一关里用的是常数指令。',
+      '中间那组孔用来选寄存器。把末尾四位当成一个掩码，看清楚 13 里的哪一位应该被它挡掉。'
     ]
   }));
 })(typeof globalThis !== 'undefined' ? globalThis : this);

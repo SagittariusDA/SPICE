@@ -15,7 +15,7 @@
   SPICE._levelDefs.push(level({
     id: 'vhdl-1s1', tier: 'vhdl', num: 1.1, parent: 'vhdl-1', side: 1,
     title: '零号也是人',
-    goal: '三块板共用一个接口。复位或 CODE 和 KEY 相等时 GO 亮，其余熄灭。编号 0 和别的编号一样。',
+    goal: '三块板共用同一个接口。按着复位，或者 CODE 和 KEY 相等时 GO 亮，其余熄灭。0 号和别的编号一样处理。',
     mode: 'stage', stage: 'vhdl',
     task: 'socket',
     lamp: 'badge',
@@ -88,9 +88,9 @@
       { why: '漏掉复位的作用', work: { port: port, body: [{ f: 'when', y: 'go', x: "'1'", a: 'code', c: '=', b: 'key', z: "'0'" }] } }
     ],
     hints: [
-      '先从灯往回找。它是板子给外面看的，端口方向该朝哪儿？',
-      '有两排线看起来一样宽。用各块板的脚注辨认，一排接收车号，一排留着站号。',
-      '单独试一下 0 号车遇到 6 号站。除非按着复位，否则不该亮。'
+      '先从指示灯 GO 往回找。它是板子专门输出给外面看的信号，想一想它的端口方向该朝哪边？',
+      '这里有两排信号线看起来一样宽。看各块板的脚注来辨认一下，哪一排负责接收车号，哪一排存着站号。',
+      '单独测试一下 0 号车遇到 6 号站的情况。除非正按着复位，否则 GO 不应该亮起来。'
     ]
   }));
 })(typeof globalThis !== 'undefined' ? globalThis : this);

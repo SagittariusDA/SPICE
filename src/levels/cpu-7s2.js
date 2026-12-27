@@ -7,7 +7,7 @@
   SPICE._levelDefs.push(level({
     id: 'cpu-7s2', tier: 'cpu', num: 7.2, parent: 'cpu-7', side: 2,
     title: '装不满一盒',
-    goal: '读零件数 a 和每盒容量 b。a 在 0 到 7 之间，b 在 1 到 7 之间。报出装完整盒后剩下几颗，接着收下一单。',
+    goal: '读零件数 a（0 到 7）和每盒容量 b（1 到 7）。报出装完整盒后剩下几颗，算完接着收下一单。',
     mode: 'stage', stage: 'asm',
     palette: ['MOV', 'ADD', 'SUB', 'AND', 'OR', 'IN', 'OUT', 'JZ', 'JMP'],
     pair: { say: '{a} 颗，每盒 {b} 颗' },
@@ -20,9 +20,9 @@
       { why: '拿走的数不够', work: asm("start: IN R0\nIN R1\nagain: SUB R0,#1\nMOV R2,R0\nAND R2,#8\nJZ again\nADD R0,R1\nOUT R0\nJMP start") }
     ],
     hints: [
-      '从一堆零件里一次拿走一盒。只有拿不出完整一盒时才该停。',
-      '拿 7 颗装每盒 3 颗试试。最后那次试拿之后，四位数看着反倒变大了。',
-      '越过零点说明刚试的那盒不算数。怎样才能还原试拿前的抽屉？恰好装完也要能报 0。'
+      '想象面前有一堆零件，每次从中拿走刚好一盒。什么时候该停下来？只有剩下的已经拿不出完整一盒时。',
+      '拿 7 颗零件去装每盒 3 颗的盒子试试。最后那次试着拿走一盒之后，四位数看起来反倒变大了。',
+      '减到越过零点，说明刚才试拿的那一盒并不算数。怎么才能把抽屉还原回试拿之前？另外，恰好装完时也要能报出 0。'
     ]
   }));
 })(typeof globalThis !== 'undefined' ? globalThis : this);

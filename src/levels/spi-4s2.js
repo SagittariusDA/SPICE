@@ -9,7 +9,7 @@
   SPICE._levelDefs.push(level({
     id: 'spi-4s2', tier: 'spi', num: 4.2, parent: 'spi-4', side: 2,
     title: '拔掉钥匙以后',
-    goal: 'IN 起初是 5 V，80 µs 时降到 0。OUT 从 30 到 90 µs 都不能超过 0.5 V，从 130 µs 起须高于 4.5 V。',
+    goal: 'IN 起初 5 V，80 µs 时降到 0。OUT 在 30 到 90 µs 间不超过 0.5 V，从 130 µs 起须高于 4.5 V。',
     mode: 'analog', rails: true,
     inputs: ['IN'], outputs: ['OUT'], palette: ['R', 'C', 'INV'],
     sources: { IN: { pulse: [5, 0, 0.00008, 1e-8] } }, analysis: an,
@@ -25,9 +25,9 @@
       { why: '钥匙拔走前就没准备好', circuit: circuit([comp('R1', 'R', 310, 250, 33000), comp('C1', 'C', 470, 440, 1e-8), comp('X1', 'INV', 680, 270)], wires) }
     ],
     hints: [
-      '别从上电那一刻开始算，钥匙拔出时才有变化。',
-      '试着找一只先充足电、再随着钥匙慢慢放电的电容。',
-      '想好锁舌在电压跌过门限前后各该做什么。若一开始也不合格，要回头检查充电所需的时间。'
+      '这一关别从刚通电那一刻开始算延迟，得等钥匙被拔出去的时候才开始发生变化。',
+      '试着找一只电容：插着钥匙时先把它充足电，等钥匙一拔掉，再让它慢慢把电放掉。',
+      '想清楚锁舌在电压跌过翻转门限前后各该做什么。要是开头 30 µs 就不合格，得回头查查最初充电需要多久。'
     ]
   }));
 })(typeof globalThis !== 'undefined' ? globalThis : this);

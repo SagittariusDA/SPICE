@@ -14,7 +14,7 @@
   SPICE._levelDefs.push(level({
     id: 'seq-6s1', tier: 'seq', num: 6.1, parent: 'seq-6', side: 1,
     title: '两张便签',
-    goal: 'A 选床号，Y 显示那张床的两位档位。WE 为 1 时，CLK 上升沿才把 D 写到这张床。',
+    goal: '开关 A 选择床号，灯 Y 显示那张床的两位档位。只有 WE 为 1 时，CLK 上升沿才把 D 写进这张床。',
     mode: 'gate', sequence: true, clocks: ['CLK'], rails: false,
     inputs: ins, outputs: outs, palette: ['RAM2'],
     layout: ioLayout(ins, [100, 200, 300, 400, 500], outs, [230, 370]),
@@ -26,9 +26,9 @@
       { why: '写入位序反了', circuit: circuit(parts, ['IN:A.P-X1.A', 'IN:WE.P-X1.WE', 'IN:CLK.P-X1.CLK', 'X1.DO1-OUT:Y1.P', 'X1.DO0-OUT:Y0.P', 'IN:D1.P-X1.DI0', 'IN:D0.P-X1.DI1']) }
     ],
     hints: [
-      '把两张床各写一次，别用同一个数。先填 1，再填 2。',
-      '只切换床号就该换显示，换档才要等时钟。哪个脚管选床？',
-      '芯片能存四位，这里只用两位。记下你把每一位送进的地方，读出时别串了。'
+      '试着把两张床各自写一次，不要写同一个数。比如先给第一张床填 1，再给第二张床填 2，这样才分得清有没有记串。',
+      '只是切换床号的时候就该立刻换显示，真正改档位才要等时钟来。看看芯片上哪一只引脚负责选床号？',
+      '这块存储器芯片其实能存四位，这一关只用上其中两位。记清楚你把每一位分别送进了哪里，读出来时可别接串了。'
     ]
   }));
 })(typeof globalThis !== 'undefined' ? globalThis : this);

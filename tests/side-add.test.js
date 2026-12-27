@@ -367,7 +367,7 @@ test('side add: no side level computes a later main level, and no reference hold
 test('side add: boarding at three and changing seats exercise distinct carry paths', () => {
   const bus = L('add-3s1'), stools = L('add-3s2');
   says(bus.id, 2, /一人和两人/);
-  says(bus.id, 3, /三人再上一人/);
+  says(bus.id, 3, /三个人再上一个人，一共有四个人/);
   const board = n => sim(bus.id, bus.solution, { A1: n >> 1, A0: n & 1, B: 1 });
   assert.deepEqual([1, 2, 3].map(n => board(n).pinValues['X1.C']), [1, 0, 1]);
   assert.deepEqual(board(3).outputs, { N2: 1, N1: 0, N0: 0 });

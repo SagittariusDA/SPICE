@@ -9,7 +9,7 @@
   SPICE._levelDefs.push(level({
     id: 'can-1s2', tier: 'can', num: 1.2, parent: 'can-1', side: 2,
     title: '两支温度计',
-    goal: '窗边 WIN 从 0 到 8 V，屋内 ROOM 固定 4 V。窗边算一份，屋里算三份。OUT 取这四份的平均值，允许偏差 0.1 V。',
+    goal: '窗边 WIN 从 0 扫到 8 V，屋内 ROOM 固定 4 V。窗边算一份、屋里算三份，OUT 取四份的平均值，偏差不超过 0.1 V。',
     mode: 'analog', rails: 'gnd',
     inputs: ['WIN', 'ROOM'], outputs: ['OUT'], palette: ['R'],
     sources: { WIN: { dc: 8 }, ROOM: { dc: 4 } }, analysis: an,
@@ -24,9 +24,9 @@
       { why: '窗边占了三份', circuit: circuit([comp('R1', 'R', 400, 160, 10000), comp('R2', 'R', 400, 430, 30000)], wires) }
     ],
     hints: [
-      '试着把窗边的读数从 0 调到 8 V。屋里没动，合成读数该挪多少？',
-      '这次分压的两端都有电压。别把两只探头的输出直接短接。',
-      '哪一支对读数影响更大，哪一支到测量点的路就该更好走。'
+      '试着把窗边探头 WIN 从 0 调到 8 V。屋里的温度没有动，想一想这时候合成出来的读数应该挪动多少伏？',
+      '这一回分压电路的两端都接着电压。记住，千万别把两只探头的输出直接短接在一起。',
+      '哪一支探头对最后读数的影响更大，从它连到测量点的那条路就应该让电流更好走才对。'
     ]
   }));
 })(typeof globalThis !== 'undefined' ? globalThis : this);

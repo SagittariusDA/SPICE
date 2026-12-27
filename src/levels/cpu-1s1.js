@@ -14,7 +14,7 @@
   SPICE._levelDefs.push(level({
     id: 'cpu-1s1', tier: 'cpu', num: 1.1, parent: 'cpu-1', side: 1,
     title: '口袋里的数',
-    goal: '译出四条带常数的指令。A 是原数，B 是票面常数。按表让 ALU4 算出 Y，只保留低四位。',
+    goal: '译出四条带常数的指令，其中 A 是原数，B 是票面常数。按表让 ALU4 算出 Y，只保留低四位。',
     mode: 'gate', bus: true,
     inputs: ['OP3', 'OP2', 'OP1', 'OP0', ...four('A'), ...four('B')], outputs: [...four('Y')],
     groups: [bus('OP', four('OP'), { split: true, labels: Object.fromEntries(ops.map(([code, name]) => [parseInt(code, 2), name])) }), bus('A'), bus('B'), bus('Y')],
@@ -30,9 +30,9 @@
       { why: '同组内颠倒了', circuit: board(parts, ['IN:OP2.P-X1.A', 'X1.Y-XALU.F1', 'IN:OP0.P-XALU.F0']) }
     ],
     hints: [
-      '四条操作码的第一位都是 1。要把四种运算分开，得看别的位。',
-      '把加减写成一组，与或写成一组。哪一列在每组里都不变？',
-      '再给减法和或运算画个圈。对照 ALU4 的 F1F0，留心哪一列需要反过来。'
+      '这四条指令的操作码第一位全都是 1。想要把这四种运算彼此区分开来，还得去看别的位。',
+      '试着把加法和减法分成一组，把与运算和或运算分成另一组。看看哪一列在这两组里各自都不变？',
+      '再分别给减法和或运算各画一个圈。对照 ALU4 的控制位 F1F0，留意一下哪一列需要反过来接。'
     ]
   }));
 })(typeof globalThis !== 'undefined' ? globalThis : this);

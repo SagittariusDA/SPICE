@@ -15,7 +15,7 @@
   SPICE._levelDefs.push(level({
     id: 'cpu-3s2', tier: 'cpu', num: 3.2, parent: 'cpu-3', side: 2,
     title: '两个寄存柜',
-    goal: 'W 为 1 时，把 N 存进 D 指的柜子。S 选择哪只柜子在 BUS 上报号。W 为 0 时两只都不能改，读写互不影响。',
+    goal: 'W 为 1 时把 N 存进 D 选中的柜子；S 选哪只柜子往 BUS 送数。W 为 0 时两只都不能改，读写互不影响。',
     mode: 'gate', bus: true, sequence: true, clocks: ['CLK'],
     inputs: ['S', 'D', 'W', ...four('N'), 'CLK'], outputs: [...four('BUS')],
     groups: [bus('N'), bus('BUS')],
@@ -30,9 +30,9 @@
       { why: '读写都由目的柜决定', circuit: board(parts, ['IN:D.P-X1.A', 'X1.Y-XR0.EN', 'IN:D.P-XR1.EN', 'IN:D.P-X2.A', 'X2.Y-X3.A', 'IN:W.P-X3.B', 'X3.Y-XR0.LD', 'IN:D.P-X4.A', 'IN:W.P-X4.B', 'X4.Y-XR1.LD']) }
     ],
     hints: [
-      '把问题拆成谁能说和谁要收。报号和写入的选择不一定相同。',
-      '两根 EN 只听 S 的。再列四种 W、D 的组合，看看有几种要写进 0 号柜。',
-      '拿先读后写的那一拍试试。两只柜子共用时钟，但关掉写入时，谁也不能装下新数。'
+      '把这件事拆成两部分来看：哪一只柜子负责往外送数，哪一只柜子负责往里存数。读写选中的不一定是同一只。',
+      '两根使能脚 EN 只听 S 的指挥。再列出 W 和 D 的四种组合，看看有几种情况要把数写进 0 号柜。',
+      '拿先读后写的那一拍来试一试。两只柜子共用同一个时钟，不过关掉写入时，哪一只柜子也不能装下新数。'
     ]
   }));
 })(typeof globalThis !== 'undefined' ? globalThis : this);

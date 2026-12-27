@@ -12,7 +12,7 @@
   SPICE._levelDefs.push(level({
     id: 'add-3s2', tier: 'adder', num: 3.2, parent: 'add-3', side: 2,
     title: '四张凳子',
-    goal: 'A、B、C、D 各管一张凳子，有人坐就报 1。用 N2N1N0 显示坐了几个人，四张坐满时显示 100。',
+    goal: 'A、B、C、D 各管一张凳子，有人坐就报 1。用 N2N1N0 显示一共坐了几个人，四张坐满时显示 100。',
     mode: 'gate', palette: ['HA', 'FA'],
     inputs: ins, outputs: outs,
     layout: ioLayout(ins, [120, 230, 340, 470], outs, [160, 280, 430]),
@@ -25,9 +25,9 @@
         first.concat(units, ['X1.COUT-OUT:N1.P', 'X2.C-OUT:N2.P'])) }
     ],
     hints: [
-      '先让 D 空着。前三张凳子坐了几个人，用几位就能写下？',
-      '现在让第四个人坐下。加进去的这个 1 和刚才写下的哪一位分量相同？',
-      '两个人坐 A、B 和坐 A、D，报数得一样。分别追一遍两次进位的去向，它们各代表几个人？'
+      '先让凳子 D 空着不坐人。想一想，前三张凳子最多能坐几个人，用几位二进制数就能写得下？',
+      '现在让第四个人坐到凳子 D 上。新加进来的这个 1，和刚才已经算出来的结果里哪一位的分量是相同的？',
+      '两个客人坐 A、B 和坐 A、D，报数牌显示的数必须一模一样。分别追一遍两次进位的去向，看看它们各自代表几个人？'
     ]
   }));
 })(typeof globalThis !== 'undefined' ? globalThis : this);

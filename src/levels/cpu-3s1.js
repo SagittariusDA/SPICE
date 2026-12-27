@@ -10,7 +10,7 @@
   SPICE._levelDefs.push(level({
     id: 'cpu-3s1', tier: 'cpu', num: 3.1, parent: 'cpu-3', side: 1,
     title: '两支话筒',
-    goal: '把两只 BUF4 接到共用的 BUS。SEL 为 0 送 A，SEL 为 1 送 B。两路不能同时驱动总线。',
+    goal: '把两只 BUF4 接到共用的总线 BUS。SEL 为 0 时送 A，SEL 为 1 时送 B，两路不能同时往总线上送数。',
     mode: 'gate', bus: true, sequence: true, clocks: [],
     inputs: ['SEL', ...four('A'), ...four('B')], outputs: [...four('BUS')],
     groups: [bus('A'), bus('B'), bus('BUS')],
@@ -25,9 +25,9 @@
       { why: '留下一支没接通', circuit: board(parts, ['IN:SEL.P-X1.A', 'X1.Y-XA.EN', 'IN:SEL.P-XB.EN', 'XA.Y-OUT:BUS.P']) }
     ],
     hints: [
-      '粗线送来四位数，细线只管这只门现在能不能说话。',
-      'EN 为 0 时输出会松手。只有一只门得到了许可信号，另一只应该是什么状态？',
-      '把两个输入拨成互不相同的数来试。若有冲突，先查是谁忘记松手。'
+      '那条粗线送来的是四位数据，细线只负责控制这只三态门现在能不能往总线上送数。',
+      '使能脚 EN 为 0 时，三态门的输出就会断开松手。只有一只门拿到许可信号，那另一只应该是什么状态？',
+      '把 A 和 B 拨成两个互不相同的数来测试。要是总线提示冲突，就先查一查是哪一只门忘记松手了。'
     ]
   }));
 })(typeof globalThis !== 'undefined' ? globalThis : this);

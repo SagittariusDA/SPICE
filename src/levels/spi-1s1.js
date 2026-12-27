@@ -9,7 +9,7 @@
   SPICE._levelDefs.push(level({
     id: 'spi-1s1', tier: 'spi', num: 1.1, parent: 'spi-1', side: 1,
     title: '尾灯别急着灭',
-    goal: 'IN 先保持 5 V，到 30 µs 降为 0。30 µs 时 OUT 至少 4.5 V，40 µs 时还有 1.5 到 2 V，到 60 µs 只剩 0.3 V 以内。',
+    goal: 'IN 先保持 5 V，30 µs 时降为 0。OUT 在 30 µs 至少 4.5 V，40 µs 在 1.5 到 2 V，60 µs 不超过 0.3 V。',
     mode: 'analog', rails: 'gnd',
     inputs: ['IN'], outputs: ['OUT'], palette: ['R', 'C'],
     sources: { IN: { pulse: [5, 0, 0.00003, 1e-8] } }, analysis: an,
@@ -24,9 +24,9 @@
       { why: '存得太慢也放得太慢', circuit: circuit([comp('R1', 'R', 360, 250, 10000), comp('C1', 'C', 600, 410, 1e-8)], wires) }
     ],
     hints: [
-      '灯亮的那段时间，想想哪个零件能先存下一点电荷。',
-      '断电后 IN 降到 0，原来的充电路也能用来放电。',
-      '从断电开始算。电压掉到原来的三分之一多一点，所用的时间约等于 R × C。'
+      '在尾灯还亮着的那段时间里，想一想哪个零件能提前存下一点电荷留着用？',
+      '断电以后 IN 降到 0 V，原本用来充电的那一条路，其实也可以反过来用来放电。',
+      '从断电那一刻开始算。电压掉到原来三分之一多一点所花的时间，大约等于 R × C。'
     ]
   }));
 })(typeof globalThis !== 'undefined' ? globalThis : this);

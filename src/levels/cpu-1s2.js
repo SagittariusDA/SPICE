@@ -14,7 +14,7 @@
   SPICE._levelDefs.push(level({
     id: 'cpu-1s2', tier: 'cpu', num: 1.2, parent: 'cpu-1', side: 2,
     title: '原封退回',
-    goal: '只看表上四种情况。空拍保留 A，MOV 取 B，AND 和 OR 取运算结果。接好两只选择器和 F0。',
+    goal: '只看表上的四种情况：空拍保留 A，MOV 取 B，AND 和 OR 取运算结果。接好两只选择器和 F0。',
     mode: 'gate', bus: true,
     inputs: ['OP3', 'OP2', 'OP1', 'OP0', ...four('A'), ...four('B')], outputs: [...four('Y')],
     groups: [bus('OP', four('OP'), { split: true, labels: Object.fromEntries(ops.map(([code, name]) => [parseInt(code, 2), name])) }), bus('A'), bus('B'), bus('Y')],
@@ -30,9 +30,9 @@
       { why: '只肯放过或运算', circuit: board(parts, ['IN:OP1.P-XALU.F0', 'IN:OP0.P-X1.A', 'IN:OP1.P-X1.B', 'X1.Y-XSEL.S', 'IN:OP1.P-XRET.S']) }
     ],
     hints: [
-      '顺着粗线看看，哪只选择器有本事直接退回 A？先把空拍单独挑出来。',
-      '剩下三种里面，有两种要算，有一种照抄。给操作码的低两位做个记号。',
-      '同一个开关在不同情况下可能无关紧要。比如已经退回 A 时，另一只选择器选什么都行。'
+      '顺着那组粗线往回看，哪一只选择器有本事直接把 A 退回去？先把空拍这一种情况单独挑出来。',
+      '剩下的三种情况里，有两种需要运算，还有一种直接照抄。给它们的操作码低两位分别做个记号看看。',
+      '同一个控制开关在不同情况下可能派不上用场。比如已经选了退回 A 时，另一只选择器选什么都无所谓。'
     ]
   }));
 })(typeof globalThis !== 'undefined' ? globalThis : this);

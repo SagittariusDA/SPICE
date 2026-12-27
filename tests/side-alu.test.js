@@ -368,10 +368,10 @@ test('side alu: alu-2s2, alu-3s2 and alu-4s2 hint claims hold and the hinted cir
 
 test('side alu: the gift switch leaves the high bits alone, two loaded crates carry into the top bit', () => {
   const packs = L('alu-5s1'), boxes = L('alu-5s2');
-  says(packs.id, 1, /关掉 E/);
-  says(packs.id, 3, /固定包数/);
+  says(packs.id, 1, /活动开关 E 关掉/);
+  says(packs.id, 3, /包数固定住，只来回拨动开关 E/);
   says(boxes.id, 1, /B 为 0/);
-  says(boxes.id, 3, /两只箱子，每只装 2 千克/);
+  says(boxes.id, 3, /两只箱子，每只里头各装 2 千克货/);
   for (const n of [1, 2, 3]) {
     const count = { A1: n >> 1, A0: n & 1 };
     const read = E => SPICE.simulate(packs, packs.solution, { ...count, E }).outputs;

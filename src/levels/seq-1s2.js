@@ -14,7 +14,7 @@
   SPICE._levelDefs.push(level({
     id: 'seq-1s2', tier: 'seq', num: 1.2, parent: 'seq-1', side: 2,
     title: '烟没散',
-    goal: '烟感 S 为 1 时 AL 一定亮。S 为 0 才准用 R 熄灯。两者都是 0 时保持。',
+    goal: '烟感 S 为 1 时警灯 AL 一定亮；只有 S 为 0 时才允许用静音键 R 熄灯。两者都是 0 时保持原状。',
     mode: 'gate', sequence: true, clocks: [], rails: false,
     inputs: ins, outputs: outs, palette: ['SR', 'NOT', 'AND'],
     layout: ioLayout(ins, [230, 370], outs, [300]),
@@ -25,9 +25,9 @@
       { why: '只在有烟时允许复位', circuit: circuit(parts, ['IN:S.P-X1.S', 'IN:S.P-X2.A', 'IN:R.P-X3.B', 'X3.Y-X1.R', 'X1.Q-OUT:AL.P', 'IN:S.P-X3.A']) }
     ],
     hints: [
-      '先盯住两个开关一起拨到 1 的那一行。烟感和复位，谁说了算？',
-      'SR 有一种输入组合会让状态变成未知。别把互相打架的请求一起送进去。',
-      '可以把静音键当成一份申请。列出哪几行准许申请通过，再挑门来管它。'
+      '先盯住两个开关同时拨到 1 的那一行。烟感报警和静音复位撞在一起时，应该由谁说了算？',
+      'SR 锁存器有一种输入组合会让存着的状态变成未知。千万别把互相冲突的两个请求同时送进它的引脚里。',
+      '你可以把静音键 R 当成一份申请。先列出来在哪些行里准许这份申请通过，再挑合适的门电路来替它把关。'
     ]
   }));
 })(typeof globalThis !== 'undefined' ? globalThis : this);

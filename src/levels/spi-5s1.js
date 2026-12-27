@@ -9,7 +9,7 @@
   SPICE._levelDefs.push(level({
     id: 'spi-5s1', tier: 'spi', num: 5.1, parent: 'spi-5', side: 1,
     title: '差半格',
-    goal: '只用反相器和电容。让 OUT 自己振荡，周期 0.39 到 0.44 µs，最高不低于 4.5 V，最低不超过 0.5 V。',
+    goal: '只用反相器和电容。让 OUT 自振，周期 0.39 到 0.44 µs，最高不低于 4.5 V，最低不超过 0.5 V。',
     mode: 'analog', rails: true,
     inputs: [], outputs: ['OUT'], palette: ['INV', 'C'],
     sources: {  }, analysis: an,
@@ -25,9 +25,9 @@
       { why: '取样点被电容拖住', circuit: circuit(parts, ['X1.Y-X2.A', 'X2.Y-X3.A', 'X3.Y-X1.A', 'X3.Y-OUT:OUT.P', 'X3.Y-C1.1', 'C1.2-GND.P']) }
     ],
     hints: [
-      '先搭一个比目标略快的环，看看差多少。',
-      '让环里某一处多背一点电容。每次翻转都得多搬一点电荷。',
-      '拖慢的那一级可能来不及走到高低两端。试试看，从环上不同位置读到的波形有什么区别。'
+      '先搭一个比目标频率略快一点的环，跑一遍看看现在差了多少时间。',
+      '让环里的某一个位置多背一点电容，这样每次翻转的时候，这一级都得多搬运一点电荷。',
+      '被拖慢的那一级，电压可能来不及走到最高或最低两端。试试看，从环上不同位置读出来的波形有什么区别？'
     ]
   }));
 })(typeof globalThis !== 'undefined' ? globalThis : this);
