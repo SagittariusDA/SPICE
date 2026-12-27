@@ -123,13 +123,13 @@ async function bundled(browser) {
       });
       check(width.need <= width.have + 1, id + ' fits the mobile language picker', width);
     }
-    // Check both paths in the partial packs. Gate-3 falls back to Chinese,
-    // while add-1 must change to the selected language on the same open board.
+    // The Turkish and Thai packs first shipped with adder and gate exercises only.
+    // Check a new pack, both expansions and the original translated chapters.
     await page.click(T('settings-close'));
     await page.evaluate(() => SPICE.UI.debug.gotoLevel('add-1'));
     await page.click(T('open-settings'));
     const adder = await board();
-    for (const id of ['id', 'th', 'tr', 'vi', 'it']) {
+    for (const id of ['id', 'th', 'tr', 'vi', 'it', 'hi']) {
       await select.selectOption(id);
       const title = packs[id].strings['level.add-1.title'];
       check(title && (await text(page, T('level-screen') + ' h1')).includes(title) &&
@@ -137,33 +137,43 @@ async function bundled(browser) {
         id + ' displays the translated adder title and goal');
       check(await board() === adder, id + ' keeps the adder on screen');
     }
+    for (const id of ['hi', 'tr', 'th']) {
+      await select.selectOption(id);
+      const goal = await page.evaluate(() => SPICE.LEVELS.find(l => l.id === 'mod-5').goal);
+      check(goal && goal === packs[id].strings['level.mod-5.goal'], id + ' translates the final task');
+    }
     await select.selectOption('pt-BR');
     await page.reload();
     await ready(page);
     check(await htmlLang(page) === 'pt-BR' && await stored(page) === 'pt-BR', 'a saved regional language wins over the browser locale after reload');
-    // The French ROM editor and the cache timeline leave only a few lines for
+    // The ROM editor and the cache timeline leave only a few lines for
     // their instructions. Check the actual targets after the bubble settles.
     await page.setViewportSize({ width: 375, height: 553 });
-    await page.evaluate(() => SPICE.UI.debug.setLanguage('fr'));
-    for (const [level, step] of [['cpu-2', 5], ['mc-2', 4]]) {
-      await page.evaluate(id => SPICE.UI.debug.gotoLevel(id, { tutorial: true }), level);
-      for (let n = 1; n < step; n++) await page.click(T('tutorial-next'));
-      await sleep(400);
-      const guide = await page.evaluate(async () => {
-        const bubble = document.querySelector('[data-testid=tutorial]');
-        const b = bubble.getBoundingClientRect(), txt = bubble.querySelector('.txt');
-        const covered = ['[data-testid=goal-chip]', '.tut-ring', '.toolbar'].filter(s => {
-          const r = document.querySelector(s)?.getBoundingClientRect();
-          return r?.width && r.height && b.left < r.right - 1 && b.right > r.left + 1 && b.top < r.bottom - 1 && b.bottom > r.top + 1;
+    for (const lang of ['fr', 'hi', 'th', 'tr']) {
+      // Closing a tutorial marks that level as seen. Start each language
+      // with a fresh test save so every guide runs on its first visit.
+      await open(page, DIST, 'fast=1&nostory=1&unlockall=1&lang=' + lang, { save: null });
+      check(await htmlLang(page) === lang, lang + ' is active for the tutorial');
+      for (const [level, step] of [['cpu-2', 5], ['mc-2', 4]]) {
+        await page.evaluate(id => SPICE.UI.debug.gotoLevel(id, { tutorial: true }), level);
+        for (let n = 1; n < step; n++) await page.click(T('tutorial-next'));
+        await sleep(400);
+        const guide = await page.evaluate(async () => {
+          const bubble = document.querySelector('[data-testid=tutorial]');
+          const b = bubble.getBoundingClientRect(), txt = bubble.querySelector('.txt');
+          const covered = ['[data-testid=goal-chip]', '.tut-ring', '.toolbar'].filter(s => {
+            const r = document.querySelector(s)?.getBoundingClientRect();
+            return r?.width && r.height && b.left < r.right - 1 && b.right > r.left + 1 && b.top < r.bottom - 1 && b.bottom > r.top + 1;
+          });
+          txt.scrollTop = txt.scrollHeight;
+          await new Promise(resolve => setTimeout(resolve, 300));
+          return { step: SPICE.UI.debug.state().tutorial.index + 1, covered,
+            visible: !!txt.clientHeight && txt.scrollHeight - txt.clientHeight - txt.scrollTop <= 1 };
         });
-        txt.scrollTop = txt.scrollHeight;
-        await new Promise(resolve => setTimeout(resolve, 300));
-        return { step: SPICE.UI.debug.state().tutorial.index + 1, covered,
-          visible: !!txt.clientHeight && txt.scrollHeight - txt.clientHeight - txt.scrollTop <= 1 };
-      });
-      check(guide.step === step && guide.visible && !guide.covered.length,
-        level + ' keeps the target clear and the last line of the instruction reachable', guide);
-      await page.click(T('tutorial-skip'));
+        check(guide.step === step && guide.visible && !guide.covered.length,
+          lang + ' ' + level + ' keeps the target clear and the last line of the instruction reachable', guide);
+        await page.click(T('tutorial-skip'));
+      }
     }
     // A long brief and a five-line instruction used to make the guide
     // cover the goal when the last truth-table row was near the scroll limit.

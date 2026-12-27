@@ -1,4 +1,4 @@
-// Exercise the language files that actually ship, including partially translated stories.
+// Exercise the language files that actually ship, including Chinese fallback for newly added exercises.
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -6,8 +6,7 @@ const B = require('../build.js');
 const I = require('../tools/i18n.js');
 const { packs, reports } = I.loadPacks(B.assemble());
 const game = B.assemble({ i18n: packs });
-const partial = ['tr', 'th'];
-const locales = ['en', 'es', 'fr', 'ja', 'ko', 'zh-TW', 'de', 'pt-BR', 'ru', 'it', 'vi', 'id', ...partial];
+const locales = ['en', 'es', 'fr', 'ja', 'ko', 'zh-TW', 'de', 'pt-BR', 'ru', 'it', 'vi', 'id', 'tr', 'th', 'hi'];
 const entries = game.I18N.entries();
 
 test('the shipped packs load and cover complete scenes and task instructions', () => {
@@ -17,7 +16,9 @@ test('the shipped packs load and cover complete scenes and task instructions', (
     assert.deepEqual(report.errors, [], id);
     assert.equal(report.unmarked, 0, id);
     const strings = packs[id].strings;
-    const chapters = partial.includes(id) ? [] : [
+    assert.equal(report.stale, 0, id);
+    assert.ok(report.used >= 4008, id + ' loses translated content');
+    const chapters = [
       'story.prologue.1', 'level.mos-1.title', 'level.mos-1.goal', 'level.mos-1.tutorial.1',
       'level.cpu-7.title', 'level.fpga-2.hints.6', 'level.mc-2.tutorial.4', 'level.mod-5.goal', 'story.epilogue.1'
     ];
@@ -26,17 +27,11 @@ test('the shipped packs load and cover complete scenes and task instructions', (
       'level.gate-6s1.title', 'level.gate-6s1.tutorial.1', 'story.tier.adder.intro.1', 'level.add-1.goal', ...chapters]) {
       assert.ok(strings[key], id + ' missing ' + key);
     }
-    const first = key => key.replace(/\.\d+$/, '.1');
     const translated = game.LEVELS.filter(l => strings['level.' + l.id + '.goal']);
-    const required = game.LEVELS.filter(l => partial.includes(id)
-      ? (l.tier === 'adder' && (l.side == null || l.parent !== 'add-3')) || (l.tier === 'gate' && l.side != null)
-      : l.side == null);
-    for (const l of required) assert.ok(translated.includes(l), id + ' missing ' + l.id);
-    assert.ok(translated.length >= (partial.includes(id) ? 24 : 107), id);
+    assert.equal(translated.filter(l => l.side == null).length, 65, id);
+    assert.ok(translated.filter(l => l.side != null).length >= 42, id);
     for (const e of entries) {
-      if (e.kind === 'story' && (strings[first(e.key)] || strings[e.key])) {
-        assert.ok(strings[e.key] && strings[first(e.key)], id + ' partial scene ' + e.scene);
-      }
+      if (e.kind === 'story') assert.ok(strings[e.key], id + ' missing ' + e.key);
       if (e.kind === 'level' && strings['level.' + e.level + '.goal'] &&
           ['title', 'client', 'brief', 'tutorial', 'hints', 'fact'].includes(e.field)) {
         assert.ok(strings[e.key], id + ' missing ' + e.key);
@@ -45,14 +40,14 @@ test('the shipped packs load and cover complete scenes and task instructions', (
   }
 });
 
-test('switching between full, partial, and Chinese packs never leaks the previous language', () => {
+test('switching languages keeps the correct text for translated and untranslated levels', () => {
   const get = id => game.LEVELS.find(l => l.id === id);
   for (const id of [...locales, 'zh-CN']) {
     assert.equal(game.I18N.setLang(id), id);
     const translated = packs[id]?.strings || {};
     const want = key => translated[key] || game.I18N.zh(key);
     assert.equal(game.STORY.prologue[0].text, want('story.prologue.1'));
-    for (const level of ['mos-1', 'mos-1s1', 'gate-6s1', 'add-1', 'add-3s1', 'alu-1', 'cpu-5', 'fpga-2', 'mod-5']) {
+    for (const level of ['mos-1', 'mos-1s1', 'gate-6s1', 'add-1', 'add-3s1', 'alu-1', 'cpu-5', 'fpga-2', 'mod-5', 'mod-5s2']) {
       for (const field of ['title', 'brief', 'goal']) {
         assert.equal(get(level)[field], want('level.' + level + '.' + field), [id, level, field].join(' '));
       }
