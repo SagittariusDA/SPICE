@@ -18,7 +18,7 @@
   SPICE._levelDefs.push(level({
     id: 'spi-3', tier: 'spi', num: 3,
     title: '停不下来的圈',
-    goal: '在没有任何输入的情况下，OUT 自己一直翻转：周期在 0.45–0.55 µs 之间，高过 4.5 V，低过 0.5 V。',
+    goal: '不接外部输入，让 OUT 自己一直翻转。周期为 0.45–0.55 µs，高电平至少为 4.5 V，低电平不超过 0.5 V。',
     mode: 'analog', rails: true,
     inputs: [], outputs: ['OUT'], palette: ['INV'],
     sources: {}, analysis: an, loads: PROBE,

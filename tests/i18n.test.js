@@ -290,6 +290,25 @@ test('check: marks, line breaks, markdown, Chinese left over, length — warning
   assert.ok(has(body('Options'), ref.key, /Settings/), msgs(body('Options')));
 });
 
+test('check: a quoted control belongs to the current exercise', () => {
+  const cases = [
+    ['level.cpu-5.tutorial.3', 'ui.prog.hear', 'To', 'asm.IN', 'Read', 'R2 + 3'],
+    ['level.mc-3.hints.1', 'mc.share.say.inv', 'Invalidate', 'mod.f.b.inv', 'Revoke', ''],
+    ['level.mod-3.hints.2', 'mod.b.op.copy', 'Copy', 'asm.MOV', 'Move', '']
+  ];
+  for (const [field, actual, label, other, unrelated, suffix] of cases) {
+    const warnings = text => check({
+      [key(field)]: text + ' ' + suffix, [key(actual)]: label, [key(other)]: unrelated
+    }).warnings.filter(w => w.key === field && w.message.includes('原文引用'));
+    assert.deepEqual(warnings(label), [], field);
+    assert.ok(warnings(unrelated).some(w => w.message.includes(actual)), field);
+  }
+  const pins = check({ [key('fpga.slice.io')]: 'Pins', [key('level.mos-1.tutorial.3')]: 'Connect pin A to pin Y.' });
+  assert.ok(!has(pins.warnings, 'level.mos-1.tutorial.3', /fpga\.slice\.io/));
+  const inv = check({ [key('mc.share.say.inv')]: '喊作廢', [key('level.mc-3.hints.1')]: '改數的時候要喊「作廢」。' }, { lang: 'zh-TW' });
+  assert.ok(!has(inv.warnings, 'level.mc-3.hints.1', /mc\.share\.say\.inv/));
+});
+
 test('check: an answer as a model gives it — code fences, several parts, text around the JSON', () => {
   const a = '好的，这是第 1 部分：\n```json\n' + JSON.stringify(pack({ [key('ui.title.start')]: 'Start' })) + '\n```\n';
   const b = '```json\n' + JSON.stringify(pack({ [key('ui.title.levels')]: 'Levels' }, { glossary: { 关卡: 'level' } })) + '\n```\n继续吗？';

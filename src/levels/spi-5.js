@@ -19,7 +19,7 @@
   SPICE._levelDefs.push(level({
     id: 'spi-5', tier: 'spi', num: 5,
     title: '自己的时钟',
-    goal: '搭出一个时钟电路：CLK 自己往复翻转，周期 12 µs（11–13 µs），高过 4.5 V，低过 0.5 V。',
+    goal: '搭出一个时钟电路，让 CLK 自己往复翻转。周期为 12 µs（11–13 µs），高电平至少为 4.5 V，低电平不超过 0.5 V。',
     mode: 'analog', rails: true,
     inputs: [], outputs: ['CLK'], palette: ['INV', 'R', 'C'],
     sources: {}, analysis: an, loads: PROBE,

@@ -137,6 +137,18 @@ const PLURAL_CATS = ['zero', 'one', 'two', 'few', 'many', 'other'];
 // keys where a lost technical word makes the game wrong, not only less clear
 const STRICT_TOKEN_KEYS = /^(level\.[^.]+\.(goal|hints|tutorial)\b|part\.[^.]+\.tip$|net\.|sim\.|run\.|logic\.|netlist\.|manual\.spice\.)/;
 
+// Some chapters use the same Chinese word for different controls.
+function quotedKeys(entry, label, quoted) {
+  if (entry.level === 'cpu-5' && label === '收') return ['ui.prog.hear'];
+  if (entry.level === 'mc-3' && label === '作废') return ['mc.share.say.inv'];
+  if (entry.level === 'mod-3' && label === '搬') return ['mod.b.op.copy'];
+  const keys = quoted[label] || [];
+  // The first exercise defines a pin. The FPGA panel title may be plural.
+  if (entry.level === 'mos-1' && label === '引脚') return keys.filter((k) => k !== 'fpga.slice.io');
+  if (/第 \d+ 条提示/.test(label)) return keys.concat(quoted['看第 {n} 条提示'] || []);
+  return keys;
+}
+
 // one pack (the parts of an answer, merged) against the source → a report
 // packObj: { lang, name, glossary, strings }; opts.lang: the language the file name gives
 function checkPack(packObj, src, opts) {
@@ -270,11 +282,11 @@ function checkPack(packObj, src, opts) {
     // the names of buttons and panels quoted in 「」
     (zh.match(/「[^「」]{1,14}」/g) || []).forEach((q) => {
       const label = q.slice(1, -1);
-      const variants = [label].concat(/第 \d+ 条提示/.test(label) ? ['看第 {n} 条提示'] : []);
-      const keys = [].concat.apply([], variants.map((v) => quoted[v] || [])).filter((k) => k !== key && used[k]);
+      const keys = quotedKeys(e, label, quoted).filter((k) => k !== key && used[k]);
       if (!keys.length) return;
       const ok = keys.some((k) => {
         let t = used[k].text;
+        if (k === 'mc.share.say.inv') t = t.replace(/^喊(?=作[廢废]$)/, ''); // 喊「作廢」
         if (k === 'ui.hint.next') { const num = /\d+/.exec(label); t = t.replace(/\{n(\?[^{}]*)?\}/, num ? num[0] : ''); }
         return norm(tr).indexOf(norm(t).replace(/[…。.:：]+$/, '')) >= 0;
       });

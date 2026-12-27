@@ -231,7 +231,7 @@ After bubble 8 the pencil line runs beside the band (10 k over 10 k: a half); on
 | OUT 接在稳压管上，三极管空着 E | 负载电流 = 42.5 mA 时 OUT 应在 4.2–4.7 V，实际 −0.73 V |
 
 ### 2.6 can-6 翻转点 (boss) → INV
-- **Goal** 「做出一只翻转点居中的反相器：IN 不超过 2.25 V 时 OUT 高于 4 V；从 2.75 V 起 OUT 低于 1 V。」 IN 0 → 5 V in
+- **Goal** 「做出一只翻转点居中的反相器。IN 不超过 2.25 V 时，OUT 至少为 4 V。IN 从 2.75 V 起，OUT 不超过 1 V。」 IN 0 → 5 V in
   0.25 V; VDD on the board; the line at 2.5 V is not checked.
 - **零件栏** **NMOS** 10u · 16u · 25u · 40u · 63u · 100u m (starts at 25u); **PMOS** 10u · 16u · 25u · 40u · 63u · 100u
   m (starts at 25u); **R** 1k · 4.7k · 10k · 47k · 100k · 470k Ω (starts at 10k).
@@ -313,7 +313,7 @@ After bubble 7 (10 kΩ, 10 nF) the line is far too flat; C alone reaches the ban
 | 用电阻代替二极管：正的负的都过来，平均是 0 | 通电后 40 µs 时 OUT 应在 7–8.5 V，实际 −1.97 V |
 
 ### 3.3 spi-3 停不下来的圈
-- **Goal** 「在没有任何输入的情况下，OUT 自己一直翻转：周期在 0.45–0.55 µs 之间，高过 4.5 V，低过 0.5 V。」 41 lines, 0
+- **Goal** 「不接外部输入，让 OUT 自己一直翻转。周期为 0.45–0.55 µs，高电平至少为 4.5 V，低电平不超过 0.5 V。」 41 lines, 0
   → 2 µs, without a band; below them three measured lines: 周期, 高电平, 低电平.
 - **零件栏** INV. **Reference** `X1 OUT N1 INV` `X2 N1 N2 INV` `X3 N2 N3 INV` `X4 N3 N4 INV` `X5 N4 OUT INV` → 5 parts,
   6.09 mW, period 494.1 ns. **Par 5 / 6.5 mW.**
@@ -330,7 +330,7 @@ After bubble 7 (10 kΩ, 10 nF) the line is far too flat; C alone reaches the ban
 | 七只围成圈：太慢 | OUT 的周期应在 0.45–0.55 µs，实际 0.69 µs |
 
 ### 3.4 spi-4 上电复位 → POR
-- **Goal** 「刚通电时 RST 先高于 4.5 V，至少保持 60 µs；最晚在 250 µs 时低于 0.5 V，往后不再变化。」 41 lines, 0 → 400 µs;
+- **Goal** 「通电后的前 60 µs，RST 不能低于 4.5 V。从 250 µs 起，RST 不能超过 0.5 V。」 41 lines, 0 → 400 µs;
   nothing is checked between 60 and 250 µs.
 - **零件栏** **R** 1k · 1.5k · 2.2k · 3.3k · 4.7k · 6.8k · 10k · 15k · 22k · 33k · 47k · 68k · 100k Ω (starts at 10k);
   **C** 100p · 150p · 220p · 330p · 470p · 680p · 1n · 1.5n · 2.2n · 3.3n · 4.7n · 6.8n · 10n · 15n · 22n · 33n · 47n ·
@@ -352,7 +352,7 @@ After bubble 7 (10 kΩ, 10 nF) the line is far too flat; C alone reaches the ban
 | 接了两只反相器：RST 从低变高 | 通电后 10 µs 时 RST 应高于 4.5 V，实际 0 V |
 
 ### 3.5 spi-5 自己的时钟 (boss) → CLKGEN
-- **Goal** 「搭出一个时钟电路：CLK 自己往复翻转，周期 12 µs（11–13 µs），高过 4.5 V，低过 0.5 V。」 41 lines, 0 → 50 µs,
+- **Goal** 「搭出一个时钟电路，让 CLK 自己往复翻转。周期为 12 µs（11–13 µs），高电平至少为 4.5 V，低电平不超过 0.5 V。」 41 lines, 0 → 50 µs,
   without a band; the same three measured lines.
 - **零件栏** INV; **R** 10k · 15k · 22k · 33k · 47k · 68k · 100k · 150k · 220k · 330k · 470k · 680k · 1meg Ω (starts at
   10k); **C** 22p · 33p · 47p · 68p · 100p · 150p · 220p · 330p · 470p · 680p · 1n · 1.5n · 2.2n · 3.3n · 4.7n · 6.8n ·
@@ -979,12 +979,12 @@ CPU throttling (4×, 6×) on a shared server; how the levels *feel* needs the ow
 | can-3 | 谁高听谁的 | 电网 GRID 从 0 升回 9 V，电池 BAT 保持在 6 V。谁电压高就由谁供电，OUT 只比它低约 0.7 V。 (58) |
 | can-4 | 稳压管 | 电池 BAT 新时 9 V、旧时 6 V。调谐板接在 OUT 上，不管电池新旧，OUT 都要留在 4.95–5.25 V 之间。 (62) |
 | can-5 | 小电流管大电流 | 收音机调大音量后，放大板的电流从 5 mA 涨到 50 mA。电池是 9 V，OUT 要一直保持在 4.2–4.7 V 之间。 (59) |
-| can-6 | 翻转点 | 做出一只翻转点居中的反相器：IN 不超过 2.25 V 时 OUT 高于 4 V；从 2.75 V 起 OUT 低于 1 V。 (63) |
+| can-6 | 翻转点 | 做出一只翻转点居中的反相器。IN 不超过 2.25 V 时，OUT 至少为 4 V。IN 从 2.75 V 起，OUT 不超过 1 V。 (68) |
 | spi-1 | 充电要时间 | 在 0 时刻让 IN 从 0 跳到 5 V，OUT 要慢慢爬升上去，大约 10 µs 时达到一半（2.5 V）。 (51) |
 | spi-2 | 滤掉嗡嗡声 | 线圈 AC 每 10 µs 在正负 9 V 之间来回一次。从第 3 µs 起，OUT 要稳稳留在 7–8.5 V 之间。 (58) |
-| spi-3 | 停不下来的圈 | 在没有任何输入的情况下，OUT 自己一直翻转：周期在 0.45–0.55 µs 之间，高过 4.5 V，低过 0.5 V。 (62) |
-| spi-4 | 上电复位 | 刚通电时 RST 先高于 4.5 V，至少保持 60 µs；最晚在 250 µs 时低于 0.5 V，往后不再变化。 (54) |
-| spi-5 | 自己的时钟 | 搭出一个时钟电路：CLK 自己往复翻转，周期 12 µs（11–13 µs），高过 4.5 V，低过 0.5 V。 (57) |
+| spi-3 | 停不下来的圈 | 不接外部输入，让 OUT 自己一直翻转。周期为 0.45–0.55 µs，高电平至少为 4.5 V，低电平不超过 0.5 V。 (63) |
+| spi-4 | 上电复位 | 通电后的前 60 µs，RST 不能低于 4.5 V。从 250 µs 起，RST 不能超过 0.5 V。 (53) |
+| spi-5 | 自己的时钟 | 搭出一个时钟电路，让 CLK 自己往复翻转。周期为 12 µs（11–13 µs），高电平至少为 4.5 V，低电平不超过 0.5 V。 (68) |
 
 No goal uses a screen position or a half-width `?` or `:`. Pin names: BAT, GRID, IN, AC, OUT, RST, CLK.
 

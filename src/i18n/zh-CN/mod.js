@@ -128,7 +128,7 @@
     'mod.f.j.sw': '物理开关', 'mod.f.j.vote': '三取二', 'mod.f.j.count': '数电池', 'mod.f.j.sum': '算余量', 'mod.f.j.clock': '自己的钟', 'mod.f.j.clamp': '限压', 'mod.f.j.hosp': '接急诊', 'mod.f.j.unlock': '解锁程序', 'mod.f.j.books': '双日志', 'mod.f.j.bank': '电池并网', 'mod.f.j.inv': '作废旧令', 'mod.f.j.patch': '降级',
     'mod.f.b.sw': '开关', 'mod.f.b.vote': '表决', 'mod.f.b.count': '数数', 'mod.f.b.sum': '余量', 'mod.f.b.clock': '时钟', 'mod.f.b.clamp': '限压', 'mod.f.b.hosp': '急诊', 'mod.f.b.unlock': '解锁', 'mod.f.b.books': '双账', 'mod.f.b.bank': '并网', 'mod.f.b.inv': '作废', 'mod.f.b.patch': '降级',
     'mod.f.sec': '{n} 秒', 'mod.f.s': '{n} 秒', 'mod.f.never': '没做成', 'mod.f.left': '还剩 {n} 件', 'mod.f.want': '做到',
-    'mod.f.due.clamp': '{n} 秒前压住电压', 'mod.f.due.hosp': '{n} 秒前接好急诊', 'mod.f.due.patch': '{n} 秒前把它降级', 'mod.f.r.all': '十二件活都在 60 秒内做完',
+    'mod.f.due.clamp': '{n} 秒内压住电压', 'mod.f.due.hosp': '{n} 秒内接好急诊', 'mod.f.due.patch': '{n} 秒内完成降级', 'mod.f.r.all': '十二件活都在 60 秒内做完',
     'mod.f.w.gen': '供电所照常发电', 'mod.f.w.send': '供电所照常送电', 'mod.f.w.total': '供电所看总用电量', 'mod.f.w.homes': '它去拨各家的开关', 'mod.f.w.hours': '它去翻作息记录', 'mod.f.w.screen': '它去占大家的屏幕',
     'mod.f.short': '干不了', 'mod.f.grab.w': '让它改成了', 'mod.f.grab.r': '让它看见了', 'mod.f.bounced': '弹回', 'mod.f.works': '照常',
     'mod.f.m.late.clamp': '到了 {n} 秒电压猛冲上来，限压还没做好，路灯先烧掉了。', 'mod.f.m.late.hosp': '急诊室的电池只撑得住 {n} 秒，没等到接电就断了。', 'mod.f.m.late.patch': '已经到 {n} 秒了，总调度机还没被降级，节点开始归零。',

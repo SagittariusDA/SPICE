@@ -17,7 +17,7 @@
   SPICE._levelDefs.push(level({
     id: 'can-6', tier: 'can', num: 6,
     title: '翻转点',
-    goal: '做出一只翻转点居中的反相器：IN 不超过 2.25 V 时 OUT 高于 4 V；从 2.75 V 起 OUT 低于 1 V。',
+    goal: '做出一只翻转点居中的反相器。IN 不超过 2.25 V 时，OUT 至少为 4 V。IN 从 2.75 V 起，OUT 不超过 1 V。',
     mode: 'analog', rails: true,
     inputs: ['IN'], outputs: ['OUT'], plot: { min: 0, max: 5, also: ['IN'] }, palette: ['NMOS', 'PMOS', 'R'],
     sources: { IN: { dc: 0 } }, analysis: an,

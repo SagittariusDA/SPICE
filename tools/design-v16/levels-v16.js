@@ -247,7 +247,7 @@ module.exports = function build(SPICE) {
     const ref = ['M1.S-VDD.P', 'M1.G-IN:IN.P', 'M1.D-OUT:OUT.P', 'M2.D-OUT:OUT.P', 'M2.G-IN:IN.P', 'M2.S-GND.P'];
     MAIN.push(level({
       id: 'can-6', tier: 'can', num: 6, title: '翻转点',
-      goal: '做出一只翻转点居中的反相器：IN 不超过 2.25 V 时 OUT 高于 4 V；从 2.75 V 起 OUT 低于 1 V。',
+      goal: '做出一只翻转点居中的反相器。IN 不超过 2.25 V 时，OUT 至少为 4 V。IN 从 2.75 V 起，OUT 不超过 1 V。',
       rails: true, inputs: ['IN'], outputs: ['OUT'], plot: { min: 0, max: 5, also: ['IN'] }, palette: ['NMOS', 'PMOS', 'R'],
       sources: { IN: { dc: 0 } }, analysis: an,
       layout: ioLayout(['IN'], [300], ['OUT'], [300]),
@@ -374,7 +374,7 @@ module.exports = function build(SPICE) {
     const ref = ['R1.1-VDD.P', 'R1.2-C1.1', 'C1.2-GND.P', 'R1.2-X1.A', 'X1.Y-OUT:RST.P'];
     MAIN.push(level({
       id: 'spi-4', tier: 'spi', num: 4, title: '上电复位',
-      goal: '刚通电时 RST 先高于 4.5 V，至少保持 60 µs；最晚在 250 µs 时低于 0.5 V，往后不再变化。',
+      goal: '通电后的前 60 µs，RST 不能低于 4.5 V。从 250 µs 起，RST 不能超过 0.5 V。',
       rails: true, inputs: [], outputs: ['RST'], palette: ['R', 'C', 'INV'],
       sources: {}, analysis: an, loads: probe('RST'),
       layout: ioLayout([], [], ['RST'], [300]),
@@ -413,7 +413,7 @@ module.exports = function build(SPICE) {
     const ring = (n) => { const c = [], w = []; for (let i = 1; i <= n; i++) { c.push(comp('X' + i, 'INV', at[i - 1][0], at[i - 1][1])); if (i > 1) w.push('X' + (i - 1) + '.Y-X' + i + '.A'); } w.push('X' + n + '.Y-X1.A', 'X' + n + '.Y-OUT:OUT.P'); return circuit(c, w); };
     MAIN.push(level({
       id: 'spi-3', tier: 'spi', num: 3, title: '停不下来的圈',
-      goal: '在没有任何输入的情况下，OUT 自己一直翻转：周期在 0.45–0.55 µs 之间，高过 4.5 V，低过 0.5 V。',
+      goal: '不接外部输入，让 OUT 自己一直翻转。周期为 0.45–0.55 µs，高电平至少为 4.5 V，低电平不超过 0.5 V。',
       rails: true, inputs: [], outputs: ['OUT'], palette: ['INV'],
       sources: {}, analysis: an, loads: probe('OUT'),
       layout: ioLayout([], [], ['OUT'], [300]),
@@ -447,7 +447,7 @@ module.exports = function build(SPICE) {
     const ref = ['X1.Y-X2.A', 'X2.Y-OUT:CLK.P', 'R1.1-X1.A', 'R1.2-X1.Y', 'C1.1-X1.A', 'C1.2-X2.Y'];
     MAIN.push(level({
       id: 'spi-5', tier: 'spi', num: 5, title: '自己的时钟',
-      goal: '搭出一个时钟电路：CLK 自己往复翻转，周期 12 µs（11–13 µs），高过 4.5 V，低过 0.5 V。',
+      goal: '搭出一个时钟电路，让 CLK 自己往复翻转。周期为 12 µs（11–13 µs），高电平至少为 4.5 V，低电平不超过 0.5 V。',
       rails: true, inputs: [], outputs: ['CLK'], palette: ['INV', 'R', 'C'],
       sources: {}, analysis: an, loads: probe('CLK'),
       layout: ioLayout([], [], ['CLK'], [220]),

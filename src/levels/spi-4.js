@@ -18,7 +18,7 @@
   SPICE._levelDefs.push(level({
     id: 'spi-4', tier: 'spi', num: 4,
     title: '上电复位',
-    goal: '刚通电时 RST 先高于 4.5 V，至少保持 60 µs；最晚在 250 µs 时低于 0.5 V，往后不再变化。',
+    goal: '通电后的前 60 µs，RST 不能低于 4.5 V。从 250 µs 起，RST 不能超过 0.5 V。',
     mode: 'analog', rails: true,
     inputs: [], outputs: ['RST'], palette: ['R', 'C', 'INV'],
     sources: {}, analysis: an, loads: PROBE,
