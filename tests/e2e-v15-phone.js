@@ -21,7 +21,7 @@ const { pathToFileURL } = require('url');
 const { chromium } = require('playwright');
 const D = require('./fixtures/board-driver.js');
 
-const DIST = path.resolve(process.env.SPICE_DIST || path.join(__dirname, '..', 'dist', 'SPICE-MVP.html'));
+const DIST = path.resolve(process.env.SPICE_DIST || path.join(__dirname, '..', 'dist', 'index.html'));
 const BASE = pathToFileURL(DIST).href;
 const VERBOSE = process.argv.includes('-v');
 const SHOTS = (process.argv.find(a => a.indexOf('--shots=') === 0) || '').slice(8);

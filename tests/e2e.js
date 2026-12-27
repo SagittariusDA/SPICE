@@ -2,7 +2,7 @@
 // SPICE — end-to-end browser playthrough (integration).
 //   node build.js && node tests/e2e.js
 // Plain node script (not a node:test suite): exits non-zero when any check fails.
-// Opens dist/SPICE-MVP.html?fast=1 in headless Chromium and:
+// Opens dist/index.html?fast=1 in headless Chromium and:
 //   1. title screen → manual → level select (lock state)
 //   2. mos-1 with REAL mouse input (dialogue, tutorial, toggle A, drag a wire A→Y, run, result)
 //   3. `next` flow into mos-2 (story + tutorial appear)
@@ -32,9 +32,9 @@ const { pathToFileURL } = require('url');
 const { chromium } = require('playwright');
 
 const ROOT = path.resolve(__dirname, '..');
-const DIST = process.env.SPICE_DIST || path.join(ROOT, 'dist', 'SPICE-MVP.html'); // SPICE_DIST: test another build
+const DIST = process.env.SPICE_DIST || path.join(ROOT, 'dist', 'index.html'); // SPICE_DIST: test another build
 const MAIN_COUNT = 65, LAST_MAIN = 'mod-5'; // the finale follows the last modern computer task
-const PAGE_URL = pathToFileURL(DIST).href + '?fast=1'; // file:///…/dist/SPICE-MVP.html?fast=1
+const PAGE_URL = pathToFileURL(DIST).href + '?fast=1'; // file:///…/dist/index.html?fast=1
 const SHOTS = path.join(ROOT, 'shots');
 const VERBOSE = process.argv.includes('-v');
 // --only=desktop|touch|regressions|round2|fixboard|round4|rows|row360|row345|row350|row667|row330 runs one part (for work

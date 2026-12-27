@@ -3,7 +3,7 @@
 const { chromium } = require('playwright');
 const path = require('node:path'), fs = require('node:fs');
 const assert = require('node:assert/strict');
-const url = require('node:url').pathToFileURL(process.env.SPICE_DIST || path.resolve(__dirname, '../dist/SPICE-MVP.html')).href + '?fast=1&unlockall=1&nostory=1';
+const url = require('node:url').pathToFileURL(process.env.SPICE_DIST || path.resolve(__dirname, '../dist/index.html')).href + '?fast=1&unlockall=1&nostory=1';
 const shots = path.resolve(__dirname, '../shots');
 const shot = async (p, name) => {
   if (!process.argv.includes('--shots')) return;

@@ -7,8 +7,8 @@
 
 ## 直接玩
 
-下载 [`SPICE-MVP.html`](SPICE-MVP.html)，用浏览器打开即可，不用联网、不用安装。
-（这是 `node build.js` 生成的单文件版本，每次发版时更新。）
+下载 [`index.html`](index.html)，用浏览器打开即可，不用联网、不用安装。
+根目录的 `index.html` 是完整的离线版。发布时用 `node build.js` 生成的 `dist/index.html` 更新它。
 
 **试玩版 v2.1 共 197 关**，其中主线 65 关，支线练习 132 关。跳过练习也能从序章玩到尾声。
 
@@ -66,7 +66,7 @@
 需要 Node.js 18 以上。
 
 ```
-node build.js          # 生成 dist/SPICE-MVP.html
+node build.js          # 生成 dist/index.html
 node --test tests/     # 单元测试
 node tests/e2e.js      # 浏览器测试（需要 Playwright 和 Chromium），其余见 tests/e2e-*.js
 ```

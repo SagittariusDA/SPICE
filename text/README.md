@@ -107,7 +107,7 @@ node tools/check-text.js --merge part1.json part2.json part3.json     # 分段�
 node build.js
 ```
 
-它会再检查一遍 `story.zh-CN.json`（有错误就停下），生成 `dist/SPICE-MVP.html`。用浏览器打开这个文件，就是换好文本的游戏。游戏进度存在浏览器里，换文本不影响它。
+它会再检查一遍 `story.zh-CN.json`（有错误就停下），生成 `dist/index.html`。用浏览器打开这个文件，就是换好文本的游戏。游戏进度存在浏览器里，换文本不影响它。
 
 **也可以交给这个项目里的 Claude。** 把模型的回答（文件或者整段文字）发给 Claude，说「把这份剧情文本放进游戏」。Claude 会照第 3 到第 5 步做，把报告里的错误和提醒告诉你。
 
@@ -150,7 +150,7 @@ node tools/check-text.js                                           # 不加文�
 node tools/check-text.js 新文件.json                               # 检查一份文本：完整的、只有一部分的、模型的原始回答都行
 node tools/check-text.js --merge part1.json part2.json part3.json  # 逐份检查，合并进 story.zh-CN.json（支线关写回它的 side-*.json）
 node tools/check-text.js --merge part1.json --out 试试.json        # 合并结果写到别处
-node build.js                                                      # 重新生成 dist/SPICE-MVP.html（会检查文本，有错误就停下）
+node build.js                                                      # 重新生成 dist/index.html（会检查文本，有错误就停下）
 node --test tests/                                                 # 单元测试也会检查剧情文本：禁用词、每句长度、keep 词、尾声最后一句
 ```
 

@@ -1,4 +1,4 @@
-// Inline src/ into a single self-contained HTML file: dist/SPICE-MVP.html
+// Inline src/ into a single self-contained HTML file: dist/index.html
 //   node build.js              the game
 //   node build.js --fixtures   the game plus the fixture side levels of tests/fixtures/side-levels/, written to
 //                              dist/SPICE-fixtures.html (for tests/e2e-side.js; never part of the normal build)
@@ -16,7 +16,7 @@ const STORY_TEXT = path.join(__dirname, 'text', 'story.zh-CN.json');
 const ART_DIR = path.join(__dirname, 'art');
 const ART_MIRROR_NAME = 'mirror.txt'; // slots whose picture the game shows mirrored (one name per line; # starts a comment)
 const ART_SKIP = ['README.md', 'PROMPT-portraits.md', ART_MIRROR_NAME]; // in art/ but not slot files (so is every folder, e.g. art/reference/)
-const OUT = path.join(__dirname, 'dist', 'SPICE-MVP.html');
+const OUT = path.join(__dirname, 'dist', 'index.html');
 const OUT_FIXTURES = path.join(__dirname, 'dist', 'SPICE-fixtures.html');
 // the fixture side levels (tests only): level files and their text, in the format of text/side-<group>.json
 const FIXTURE_DIR = path.join(__dirname, 'tests', 'fixtures', 'side-levels');

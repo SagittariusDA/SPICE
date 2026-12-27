@@ -8,7 +8,7 @@ const { pathToFileURL } = require('node:url');
 const { chromium } = require('playwright');
 const { views } = require('./fixtures/stage-sizes.js');
 const cuts = require('../cinematics/cuts.js');
-const url = pathToFileURL(process.env.SPICE_DIST || path.join(__dirname, '..', 'dist', 'SPICE-MVP.html')).href;
+const url = pathToFileURL(process.env.SPICE_DIST || path.join(__dirname, '..', 'dist', 'index.html')).href;
 
 async function play(browser, view) {
   const context = await browser.newContext({ locale: 'zh-CN', ...views[view], offline: true });

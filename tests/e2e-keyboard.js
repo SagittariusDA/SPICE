@@ -13,7 +13,7 @@ const { pathToFileURL } = require('url');
 const { chromium } = require('playwright');
 
 const ROOT = path.resolve(__dirname, '..');
-const DIST = process.env.SPICE_DIST || path.join(ROOT, 'dist', 'SPICE-MVP.html');
+const DIST = process.env.SPICE_DIST || path.join(ROOT, 'dist', 'index.html');
 const BASE = pathToFileURL(DIST).href;
 const SHOTS = process.env.SPICE_SHOTS || path.join(ROOT, 'shots');
 const VERBOSE = process.argv.includes('-v');

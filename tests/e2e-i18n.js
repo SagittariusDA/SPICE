@@ -14,7 +14,7 @@ const { pathToFileURL } = require('url');
 const { chromium } = require('playwright');
 
 const ROOT = path.resolve(__dirname, '..');
-const DIST = process.env.SPICE_DIST || path.join(ROOT, 'dist', 'SPICE-MVP.html');
+const DIST = process.env.SPICE_DIST || path.join(ROOT, 'dist', 'index.html');
 const DIST_ZH = path.join(ROOT, 'dist', 'SPICE-i18n-zh-test.html');
 const DIST_EN = path.join(ROOT, 'dist', 'SPICE-i18n-test.html');
 const FIX_DIR = path.join(__dirname, 'fixtures', 'i18n');

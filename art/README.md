@@ -45,7 +45,7 @@
 node build.js
 ```
 
-它会列出用了哪些图（镜像的那张后面带 `(mirrored)`），生成 `dist/SPICE-MVP.html`。用浏览器打开这个文件，就是换好图的游戏。
+它会列出用了哪些图（镜像的那张后面带 `(mirrored)`），生成 `dist/index.html`。用浏览器打开这个文件，就是换好图的游戏。
 
 **也可以交给这个项目里的 Claude。** 把画好的图片发给 Claude，说清哪张是谁（或者文件名就是位置名），说「把这些立绘打包进游戏」。Claude 会照上面的步骤放进这个文件夹，重新打包。
 
@@ -103,7 +103,7 @@ delta
 ```
 art/delta.webp  art/title.webp ……   # 每个位置一个文件：位置名 + .png .webp .jpg .jpeg .svg
 art/mirror.txt                       # 镜像显示的位置名
-node build.js                        # 把它们内嵌进 dist/SPICE-MVP.html
+node build.js                        # 把它们内嵌进 dist/index.html
 node --test tests/
 ```
 

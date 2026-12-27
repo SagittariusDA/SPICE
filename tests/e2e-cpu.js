@@ -12,7 +12,7 @@ const { chromium } = require('playwright');
 const { sleep, dbg, waitFor, pointer, hands, build } = require('./fixtures/board-driver.js');
 const SPICE = require('../src/logic.js'); require('../src/levels.js');
 
-const BASE = pathToFileURL(process.env.SPICE_DIST || path.join(__dirname, '..', 'dist', 'SPICE-MVP.html')).href + '?unlockall=1&nostory=1';
+const BASE = pathToFileURL(process.env.SPICE_DIST || path.join(__dirname, '..', 'dist', 'index.html')).href + '?unlockall=1&nostory=1';
 const ARG = process.argv.slice(2), VERBOSE = ARG.includes('-v'), opt = (n) => (ARG.find((a) => a.startsWith('--' + n + '=')) || '').split('=')[1];
 const ONLY = ARG.filter((a) => /^cpu-/.test(a)), SHOTS = opt('shots');
 const LEVELS = SPICE.LEVELS.filter((l) => l.tier === 'cpu' && (!ONLY.length || ONLY.includes(l.id)));

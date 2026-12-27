@@ -1,5 +1,5 @@
-// 把成品拆成网页和单独的音乐、影片文件，放到网上时加载更快。用法：node docs/handoff/tools/site.js dist/SPICE-MVP.html <新的空文件夹>（文件夹里原有的内容会被删掉）
-// site.js <SPICE-MVP.html> <out dir>: the page for the web link: music and films as files beside it (the single file has them inside)
+// 把成品拆成网页和单独的音乐、影片文件，放到网上时加载更快。用法：node docs/handoff/tools/site.js dist/index.html <新的空文件夹>（文件夹里原有的内容会被删掉）
+// site.js <index.html> <out dir>: the page for the web link: music and films as files beside it (the single file has them inside)
 const fs = require('fs'), path = require('path'); const [, , src, out] = process.argv;
 let html = fs.readFileSync(src, 'utf8'); fs.rmSync(out, { recursive: true, force: true }); fs.mkdirSync(out + '/media', { recursive: true });
 let n = 0;

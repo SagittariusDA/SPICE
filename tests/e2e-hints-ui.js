@@ -16,7 +16,7 @@ const { pathToFileURL } = require('url');
 const { chromium } = require('playwright');
 
 const ROOT = path.resolve(__dirname, '..');
-const DIST = process.env.SPICE_DIST || path.join(ROOT, 'dist', 'SPICE-MVP.html');
+const DIST = process.env.SPICE_DIST || path.join(ROOT, 'dist', 'index.html');
 // no ?fast=1: the real hover delay and the real run pacing are what is being checked
 const PAGE_URL = pathToFileURL(DIST).href + '?unlockall=1&nostory=1';
 const SHOTS = path.join(ROOT, 'shots');

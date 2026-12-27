@@ -7,7 +7,7 @@ const fs = require('fs');
 const { pathToFileURL } = require('url');
 const { chromium } = require('playwright');
 const ROOT = path.resolve(__dirname, '..');
-const URL0 = pathToFileURL(path.join(ROOT, 'dist', 'SPICE-MVP.html')).href + '?unlockall=1&nostory=1';
+const URL0 = pathToFileURL(path.join(ROOT, 'dist', 'index.html')).href + '?unlockall=1&nostory=1';
 const SHOTS = path.join(ROOT, 'shots');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const ONLY = process.argv[2] || '';

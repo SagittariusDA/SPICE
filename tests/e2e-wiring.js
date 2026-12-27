@@ -4,7 +4,7 @@ const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
-const file = process.env.SPICE_DIST || path.resolve(__dirname, '../dist/SPICE-MVP.html');
+const file = process.env.SPICE_DIST || path.resolve(__dirname, '../dist/index.html');
 const url = pathToFileURL(file).href + '?fast=1&unlockall=1&nostory=1';
 
 async function check(browser, width, height, touch) {

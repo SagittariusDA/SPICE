@@ -3,7 +3,7 @@
 'use strict';
 const path = require('path');
 const { chromium } = require('playwright');
-const PAGE = require('node:url').pathToFileURL(process.env.SPICE_DIST || path.join(__dirname, '..', 'dist', 'SPICE-MVP.html')).href + '?unlockall=1&nostory=1';
+const PAGE = require('node:url').pathToFileURL(process.env.SPICE_DIST || path.join(__dirname, '..', 'dist', 'index.html')).href + '?unlockall=1&nostory=1';
 const SHOTS = process.argv[2] !== '-' && process.argv[2], ONLY = process.argv.slice(3);
 let ok = 0, bad = 0;
 const check = (c, m) => { if (c) ok++; else { bad++; console.log('FAIL ' + m); } };

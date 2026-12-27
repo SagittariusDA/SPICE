@@ -3,7 +3,7 @@
  * Nothing is put into the page: every card is added, every word is chosen through the buttons a player has. The timed boards also run with a deliberate error for replay. */
 'use strict';
 const path = require('path'), { chromium } = require('playwright');
-const PAGE = require('node:url').pathToFileURL(process.env.SPICE_DIST || path.join(__dirname, '..', 'dist', 'SPICE-MVP.html')).href + '?unlockall=1&nostory=1', PICTURES = process.argv[2];
+const PAGE = require('node:url').pathToFileURL(process.env.SPICE_DIST || path.join(__dirname, '..', 'dist', 'index.html')).href + '?unlockall=1&nostory=1', PICTURES = process.argv[2];
 const VIEWS = require('./fixtures/stage-sizes.js').views;
 let bad = 0, n = 0;
 const check = (ok, what) => { n++; if (!ok) { bad++; console.log('  FAILS  ' + what); } };

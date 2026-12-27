@@ -32,7 +32,7 @@ const { chromium } = require('playwright');
 const { sleep, dbg, waitFor, pointer, hands } = require('./fixtures/board-driver.js');
 
 const arg = (name) => { const i = process.argv.findIndex((a) => a === '--' + name || a.indexOf('--' + name + '=') === 0); return i < 0 ? '' : process.argv[i].includes('=') ? process.argv[i].slice(name.length + 3) : process.argv[i + 1] || ''; };
-const DIST = process.env.SPICE_DIST || path.join(__dirname, '..', 'dist', 'SPICE-MVP.html');
+const DIST = process.env.SPICE_DIST || path.join(__dirname, '..', 'dist', 'index.html');
 const VERBOSE = process.argv.includes('-v'), SHOTS = arg('shots');
 const T = (id) => '[data-testid="' + id + '"]';
 const DESK = { name: 'desk', tag: '1440×900, mouse', w: 1440, h: 900 };

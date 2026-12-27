@@ -59,7 +59,7 @@ crossed by the player, including when loading a save from before films were adde
 | `src/paper.js`, `src/styles/paper.css` | programming (v1.6) | `SPICE.Paper`: draws the 打印纸 on a 2D context; no DOM, no state (§8 'The analog board') |
 | `src/ui-analog.js`, `src/styles/analog.css` | programming (v1.6) | `SPICE.UIAnalog`: the screen of an analog level: sheet, value strip, scan bar, star lines, printed run; ui.js only asks `isAnalog(level)` in short hooks |
 | `src/isa.js`, `src/bus.js`, `src/editor-bus.js`, `src/ui-program.js`, `src/stages/asm-*.js` | programming (v1.8) | tier 微处理器: instruction set, bus wires, program levels (§16) |
-| `build.js` | (exists) | inlines src into `dist/SPICE-MVP.html` |
+| `build.js` | (exists) | inlines src into `dist/index.html` |
 | `tests/logic.test.js` | logic agent | `node --test` unit tests |
 | `tests/levels.test.js` | levels agent | every reference solution passes, every wrong solution fails, data sanity |
 | `tests/e2e.js` | integration agent | Playwright browser checks across all 197 levels |
@@ -1387,7 +1387,7 @@ CSS tokens (`:root` in style.css; the editor reads them):
 
 ## 9. Commands
 
-- `node build.js` → `dist/SPICE-MVP.html`; `node build.js --fixtures` → `dist/SPICE-fixtures.html` (the game plus the
+- `node build.js` → `dist/index.html`; `node build.js --fixtures` → `dist/SPICE-fixtures.html` (the game plus the
   fixture side levels of `tests/fixtures/side-levels/`, for `tests/e2e-side.js`; never in the normal build)
 - `node --test tests/` → unit + level tests
 - `node tests/fixtures/ngspice-v16.js` (v1.6, needs ngspice; not part of the tests) → records `tests/fixtures/ngspice-v16.json`
@@ -1970,7 +1970,7 @@ named slot without a picture is noted. The build stops when a slot has two files
 what its extension says, when a slot file cannot be read (a dangling link), when `art/mirror.txt` names something that
 is no slot, or when it is not UTF-8; `node build.js` then prints one line, `build stopped: …`, and exits with 1. The
 redraw prompt is not inlined. v1.2 ships six 1024 px WebP pictures (delta, xiaofu, rewop, latot, order 1024×1024;
-title 1024×1280; 1.37 MB together), which makes `dist/SPICE-MVP.html` about 2.5 MB.
+title 1024×1280; 1.37 MB together), which made the v1.2 offline build about 2.5 MB.
 
 ## 13. Side levels (支线练习关, v1.2)
 

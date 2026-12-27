@@ -5,7 +5,7 @@
 const fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
 const { pointer } = require('./fixtures/board-driver.js');
-const PAGE = require('node:url').pathToFileURL(process.env.SPICE_DIST || path.join(__dirname, '..', 'dist', 'SPICE-MVP.html')).href + '?unlockall=1';
+const PAGE = require('node:url').pathToFileURL(process.env.SPICE_DIST || path.join(__dirname, '..', 'dist', 'index.html')).href + '?unlockall=1';
 const OPT = require('./fixtures/stage-sizes.js').views;
 const SHOTS = process.argv[2] && process.argv[2] !== '-' ? process.argv[2] : null, ONLY = (process.argv[3] || '1,1s1,1s2,2,2s1,2s2,3,3s1,3s2,4,4s1,4s2,5s1,5s2,5').split(',').map(x => x.includes('s') ? x : Number(x)), VIEWS = process.argv[4] ? process.argv[4].split(',') : Object.keys(OPT);
 if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });

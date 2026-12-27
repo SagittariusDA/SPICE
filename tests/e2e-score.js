@@ -8,7 +8,7 @@ const { chromium } = require('playwright');
 const Score = require('../src/score.js');
 const cuts = require('../cinematics/cuts.js');
 const root = path.resolve(__dirname, '..');
-const href = pathToFileURL(process.env.SPICE_DIST || path.join(root, 'dist/SPICE-MVP.html')).href;
+const href = pathToFileURL(process.env.SPICE_DIST || path.join(root, 'dist/index.html')).href;
 const full = process.argv.includes('--full');
 const problems = [];
 

@@ -407,7 +407,7 @@ test('build: `node build.js` reports a problem in art/ as one line, without a st
   const bad = spawnSync(process.execPath, ['build.js'], { cwd: dir, encoding: 'utf8', env });
   assert.equal(bad.status, 1);
   assert.match(bad.stderr.trim(), /^build stopped: art\/ has two files for the slot "delta": Delta\.webp and delta\.png\. Keep one\.$/);
-  assert.equal(fs.existsSync(path.join(dir, 'dist', 'SPICE-MVP.html')), false);
+  assert.equal(fs.existsSync(path.join(dir, 'dist', 'index.html')), false);
   fs.unlinkSync(path.join(dir, 'art', 'Delta.webp'));
   const ok = spawnSync(process.execPath, ['build.js'], { cwd: dir, encoding: 'utf8', env });
   assert.equal(ok.status, 0, ok.stderr);

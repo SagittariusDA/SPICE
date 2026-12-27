@@ -15,7 +15,7 @@ const { pathToFileURL } = require('url');
 const { chromium } = require('playwright');
 
 const ROOT = path.resolve(__dirname, '..');
-const DIST = process.env.SPICE_DIST || path.join(ROOT, 'dist', 'SPICE-MVP.html');
+const DIST = process.env.SPICE_DIST || path.join(ROOT, 'dist', 'index.html');
 const BASE = pathToFileURL(DIST).href;
 const URL_FAST = BASE + '?fast=1&unlockall=1&nostory=1';
 const VERBOSE = process.argv.includes('-v');

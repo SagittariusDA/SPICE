@@ -22,7 +22,7 @@ const { pathToFileURL } = require('url');
 const { chromium } = require('playwright');
 
 const ROOT = path.resolve(__dirname, '..');
-const NORMAL = path.join(ROOT, 'dist', 'SPICE-MVP.html');
+const NORMAL = path.join(ROOT, 'dist', 'index.html');
 const FIXTURES = path.join(ROOT, 'dist', 'SPICE-fixtures.html');
 const SHOTS = process.env.SPICE_SHOTS || path.join(ROOT, 'shots');
 const VERBOSE = process.argv.includes('-v');
@@ -131,7 +131,7 @@ async function main() {
   if (!process.env.SPICE_DIST) {
     let useFixtures = FORCE_FIXTURES;
     if (!useFixtures) {
-      if (!fs.existsSync(NORMAL)) { console.log('dist/SPICE-MVP.html is missing: run node build.js first'); process.exit(1); }
+      if (!fs.existsSync(NORMAL)) { console.log('dist/index.html is missing: run node build.js first'); process.exit(1); }
       const g = await readGame(NORMAL);
       if (!g.all.some(l => l.side != null)) { useFixtures = true; console.log('the game has no side levels yet: testing the fixture side levels (tests/fixtures/side-levels/)'); }
     }

@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { chromium } = require('playwright');
-const url = pathToFileURL(process.env.SPICE_DIST || path.resolve(__dirname, '../dist/SPICE-MVP.html')).href;
+const url = pathToFileURL(process.env.SPICE_DIST || path.resolve(__dirname, '../dist/index.html')).href;
 const get = (p, name) => p.getByTestId(name);
 const state = p => p.evaluate(() => SPICE.UI.debug.state());
 const board = p => p.evaluate(() => SPICE.UI.debug.getCircuit());

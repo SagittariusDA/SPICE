@@ -66,7 +66,7 @@
 ```
 git clone https://github.com/SagittariusDA/SPICE.git && cd SPICE
 git checkout levels
-node build.js                      # 生成 dist/SPICE-MVP.html
+node build.js                      # 生成 dist/index.html
 node --test tests/                 # 单元测试
 NODE_PATH=$(npm root -g) node docs/handoff/tools/smoke.js   # 需要 Playwright 和 Chromium
 git log --oneline levels..origin/Updates   # Updates 有没有更新的提交，有就先合进来
@@ -101,7 +101,7 @@ node tools/i18n.js export && node build.js
 4. cpu-5…cpu-7 的手机布局。
 5. seq、can、spi 的数字和旧剧情文字。
 
-**第四步：发 v2.1。** 改 `src/ui.js` 的 `VERSION`、`README.md` 里的版本号和写死版本号的测试，重新生成根目录的 `SPICE-MVP.html`，推送，告诉机主改了什么。
+**第四步：发 v2.1。** 改 `src/ui.js` 的 `VERSION`、`README.md` 里的版本号和写死版本号的测试，重新生成根目录的 `index.html`，推送，告诉机主改了什么。
 
 **第五步：测试收尾。** 机主说过，测试放在复核之后。
 

@@ -14,7 +14,7 @@ if (sizeTag && (!full || !sizes.some(s => s.tag === sizeTag))) {
 }
 const [prefix = '', shots] = args.filter(s => !s.startsWith('--'));
 const only = prefix.split(',').map(s => s.trim()).filter(Boolean);
-const file = process.env.SPICE_DIST || path.join(__dirname, '../../../dist/SPICE-MVP.html');
+const file = process.env.SPICE_DIST || path.join(__dirname, '../../../dist/index.html');
 const url = pathToFileURL(file).href + '?unlockall=1&nostory=1' + (full ? '' : '&fast=1');
 
 async function clickAndTime(page, touch) {

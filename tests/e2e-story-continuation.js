@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { chromium } = require('playwright');
-const file = process.env.SPICE_DIST || path.resolve(__dirname, '../dist/SPICE-MVP.html');
+const file = process.env.SPICE_DIST || path.resolve(__dirname, '../dist/index.html');
 const url = pathToFileURL(file).href + '?fast=1&unlockall=1';
 const game = require('../text/story.zh-CN.json');
 const boards = require('../text/story.full.zh-CN.json').levels;

@@ -9,7 +9,7 @@
 //   G7   tutorial: steps done through the 网表, bubbles on target, the 任务 tab under the dock, no ring in a run
 //   S    small things: part tooltip after a wire, no Ctrl+Enter on touch, the title footer's last line
 // Standalone Playwright script like tests/e2e.js: exits non-zero when any check fails. Every section fails on the
-// build before these fixes (ab2729b); SPICE_DIST=<path to that build's SPICE-MVP.html> shows it.
+// build before these fixes (ab2729b); SPICE_DIST=<path to that earlier build> shows it.
 'use strict';
 const path = require('path');
 const fs = require('fs');
@@ -17,7 +17,7 @@ const { pathToFileURL } = require('url');
 const { chromium } = require('playwright');
 
 const ROOT = path.resolve(__dirname, '..');
-const DIST = process.env.SPICE_DIST || path.join(ROOT, 'dist', 'SPICE-MVP.html');
+const DIST = process.env.SPICE_DIST || path.join(ROOT, 'dist', 'index.html');
 const BASE = pathToFileURL(DIST).href;
 const SHOTS = process.env.SPICE_SHOTS || path.join(ROOT, 'shots');
 const VERBOSE = process.argv.includes('-v');

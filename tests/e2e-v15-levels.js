@@ -21,7 +21,7 @@ const { chromium } = require('playwright');
 const { sleep, dbg, waitFor, pointer, hands, build } = require('./fixtures/board-driver.js');
 const { gameLevels, IDS } = require('./fixtures/v15-seq.js');
 
-const DIST = process.env.SPICE_DIST || path.join(__dirname, '..', 'dist', 'SPICE-MVP.html');
+const DIST = process.env.SPICE_DIST || path.join(__dirname, '..', 'dist', 'index.html');
 const BASE = pathToFileURL(DIST).href + '?unlockall=1&nostory=1';
 const LEVELS = gameLevels();
 const VERBOSE = process.argv.includes('-v'), ALL = process.argv.includes('--all');

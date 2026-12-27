@@ -7,7 +7,7 @@ const { pathToFileURL } = require('node:url');
 const { chromium } = require('playwright');
 const { sizes } = require('./fixtures/stage-sizes.js');
 const opt = key => (process.argv.find(a => a.startsWith('--' + key + '=')) || '').split('=')[1];
-const pageURL = pathToFileURL(process.env.SPICE_DIST || path.join(__dirname, '..', 'dist', 'SPICE-MVP.html')).href + '?unlockall=1&nostory=1&fast=1';
+const pageURL = pathToFileURL(process.env.SPICE_DIST || path.join(__dirname, '..', 'dist', 'index.html')).href + '?unlockall=1&nostory=1&fast=1';
 const test = x => '[data-testid="' + x + '"]';
 const shots = opt('shots') || process.env.SPICE_SHOTS;
 let n = 0, bad = 0;

@@ -2,7 +2,7 @@
 // tests/e2e-v14-board.js. The real alu level files are written in parallel; until they are in src/levels/ this puts
 // the design data of a few of them into a copy of the built game:
 //   const { build } = require('./fixtures/v14-board.js');  build() → dist/SPICE-v14-board.html
-// The copy is dist/SPICE-MVP.html with one more <script> before the level assembler. A level the game already
+// The copy is dist/index.html with one more <script> before the level assembler. A level the game already
 // has (same id) is left alone, so the suite keeps working once the real levels arrive. Where the game has no tier
 // `alu` yet, the fixture levels go to the end of the last tier (num 11 …): only the board is tested with them.
 'use strict';

@@ -6,7 +6,7 @@ const { chromium } = require('playwright');
 const { pathToFileURL } = require('node:url');
 const path = require('node:path');
 const { pointer, hands, sleep } = require('./fixtures/board-driver.js');
-const url = pathToFileURL(process.env.SPICE_DIST || path.join(__dirname, '..', 'dist', 'SPICE-MVP.html')).href;
+const url = pathToFileURL(process.env.SPICE_DIST || path.join(__dirname, '..', 'dist', 'index.html')).href;
 const args = process.argv.slice(2), only = args.filter(x => !x.startsWith('--'));
 
 async function build(page, input, id) {

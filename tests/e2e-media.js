@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { chromium } = require('playwright');
-const dist = process.env.SPICE_DIST || path.join(__dirname, '..', 'dist', 'SPICE-MVP.html');
+const dist = process.env.SPICE_DIST || path.join(__dirname, '..', 'dist', 'index.html');
 const url = pathToFileURL(dist).href + '?fast=1&unlockall=1&lang=zh-CN';
 
 async function main() {

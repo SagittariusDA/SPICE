@@ -2,7 +2,7 @@
 'use strict';
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
-const url = require('node:url').pathToFileURL(process.env.SPICE_DIST || require('node:path').resolve(__dirname, '../dist/SPICE-MVP.html')).href;
+const url = require('node:url').pathToFileURL(process.env.SPICE_DIST || require('node:path').resolve(__dirname, '../dist/index.html')).href;
 const elem = (p, id) => p.getByTestId(id);
 const state = p => p.evaluate(() => SPICE.UI.debug.state());
 const board = p => p.evaluate(() => SPICE.UI.debug.getCircuit());
