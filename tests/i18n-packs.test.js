@@ -1,4 +1,4 @@
-// Exercise the language files that actually ship, including Chinese fallback for newly added exercises.
+// Exercise the language files that actually ship, including side exercises and cinematic subtitles.
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -17,7 +17,7 @@ test('the shipped packs load and cover complete scenes and task instructions', (
     assert.equal(report.unmarked, 0, id);
     const strings = packs[id].strings;
     assert.equal(report.stale, 0, id);
-    assert.ok(report.used >= 4008, id + ' loses translated content');
+    assert.ok(report.used >= 4775, id + ' loses translated content');
     const chapters = [
       'story.prologue.1', 'level.mos-1.title', 'level.mos-1.goal', 'level.mos-1.tutorial.1',
       'level.cpu-7.title', 'level.fpga-2.hints.6', 'level.mc-2.tutorial.4', 'level.mod-5.goal', 'story.epilogue.1'
@@ -29,18 +29,19 @@ test('the shipped packs load and cover complete scenes and task instructions', (
     }
     const translated = game.LEVELS.filter(l => strings['level.' + l.id + '.goal']);
     assert.equal(translated.filter(l => l.side == null).length, 65, id);
-    assert.ok(translated.filter(l => l.side != null).length >= 42, id);
+    assert.ok(translated.filter(l => l.side != null).length >= 132, id);
     for (const e of entries) {
-      if (e.kind === 'story') assert.ok(strings[e.key], id + ' missing ' + e.key);
-      if (e.kind === 'level' && strings['level.' + e.level + '.goal'] &&
-          ['title', 'client', 'brief', 'tutorial', 'hints', 'fact'].includes(e.field)) {
+      if (e.kind === 'story' || /^ui\.(film|save)\./.test(e.key) || e.key === 'ui.net.copyInvalid') {
+        assert.ok(strings[e.key], id + ' missing ' + e.key);
+      }
+      if (e.kind === 'level' && strings['level.' + e.level + '.goal']) {
         assert.ok(strings[e.key], id + ' missing ' + e.key);
       }
     }
   }
 });
 
-test('switching languages keeps the correct text for translated and untranslated levels', () => {
+test('switching languages updates main and side levels and restores the Chinese source', () => {
   const get = id => game.LEVELS.find(l => l.id === id);
   for (const id of [...locales, 'zh-CN']) {
     assert.equal(game.I18N.setLang(id), id);

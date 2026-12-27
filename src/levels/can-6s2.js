@@ -9,7 +9,7 @@
   SPICE._levelDefs.push(level({
     id: 'can-6s2', tier: 'can', num: 6.2, parent: 'can-6', side: 2,
     title: '弱光先报警',
-    goal: 'IN 不超过 1 V 时 OUT 要高于 4.5 V；升到 2 V 时就得低于 0.5 V，并且一直保持到 5 V。',
+    goal: 'IN 不超过 1 V 时，OUT 至少为 4.5 V。IN 从 2 V 升到 5 V 的整段，OUT 都不能超过 0.5 V。',
     mode: 'analog', rails: true,
     inputs: ['IN'], outputs: ['OUT'], palette: ['NMOS', 'R'],
     sources: { IN: { dc: 0 } }, analysis: an,

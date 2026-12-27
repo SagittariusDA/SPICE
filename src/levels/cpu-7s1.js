@@ -1,4 +1,4 @@
-/* SPICE — cpu-7s1 · 两头一样长 */
+/* SPICE — cpu-7s1 · 两截差多少 */
 (function (root) {
   'use strict';
   const SPICE = root.SPICE;
@@ -6,7 +6,7 @@
   const compute = (a, b) => Math.abs(a - b);
   SPICE._levelDefs.push(level({
     id: 'cpu-7s1', tier: 'cpu', num: 7.1, parent: 'cpu-7', side: 1,
-    title: '两头一样长',
+    title: '两截差多少',
     goal: '每次读两段长度 a 和 b（都在 1 到 8 之间），报出两段相差多少，只报非负数。算完接着读下一对。',
     mode: 'stage', stage: 'asm',
     palette: ['MOV', 'ADD', 'SUB', 'AND', 'OR', 'IN', 'OUT', 'JZ', 'JMP'],

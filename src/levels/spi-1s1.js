@@ -9,7 +9,7 @@
   SPICE._levelDefs.push(level({
     id: 'spi-1s1', tier: 'spi', num: 1.1, parent: 'spi-1', side: 1,
     title: '尾灯别急着灭',
-    goal: 'IN 先保持 5 V，30 µs 时降为 0。OUT 在 30 µs 至少 4.5 V，40 µs 在 1.5 到 2 V，60 µs 不超过 0.3 V。',
+    goal: 'IN 先保持 5 V，30 µs 时降为 0。OUT 在 30 µs 时至少为 4.5 V，40 µs 时在 1.5 到 2 V 之间，从 60 µs 起不超过 0.3 V。',
     mode: 'analog', rails: 'gnd',
     inputs: ['IN'], outputs: ['OUT'], palette: ['R', 'C'],
     sources: { IN: { pulse: [5, 0, 0.00003, 1e-8] } }, analysis: an,

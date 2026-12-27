@@ -1,4 +1,4 @@
-/* SPICE — vhdl-2s1 · 一明一暗 */
+/* SPICE — vhdl-2s1 · 两盏灯各管各的 */
 (function (root) {
   'use strict';
   const SPICE = root.SPICE;
@@ -6,7 +6,7 @@
 
   SPICE._levelDefs.push(level({
     id: 'vhdl-2s1', tier: 'vhdl', num: 2.1, parent: 'vhdl-2', side: 1,
-    title: '一明一暗',
+    title: '两盏灯各管各的',
     goal: '输出为两盏灯的耗电相加。屋灯初始 1，巡逻机在则下一拍 0，否则 1。檐灯从 0 起每拍在 0、1 间翻转。',
     mode: 'stage', stage: 'vhdl',
     task: 'states',

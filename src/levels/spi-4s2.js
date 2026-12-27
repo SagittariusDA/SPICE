@@ -9,7 +9,7 @@
   SPICE._levelDefs.push(level({
     id: 'spi-4s2', tier: 'spi', num: 4.2, parent: 'spi-4', side: 2,
     title: '拔掉钥匙以后',
-    goal: 'IN 起初 5 V，80 µs 时降到 0。OUT 在 30 到 90 µs 间不超过 0.5 V，从 130 µs 起须高于 4.5 V。',
+    goal: 'IN 起初为 5 V，80 µs 时降到 0。OUT 在 30 到 90 µs 之间不超过 0.5 V，从 130 µs 起不低于 4.5 V。',
     mode: 'analog', rails: true,
     inputs: ['IN'], outputs: ['OUT'], palette: ['R', 'C', 'INV'],
     sources: { IN: { pulse: [5, 0, 0.00008, 1e-8] } }, analysis: an,

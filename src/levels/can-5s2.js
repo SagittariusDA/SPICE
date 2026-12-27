@@ -1,4 +1,4 @@
-/* SPICE — can-5s2 · 有人就熄灯 */
+/* SPICE — can-5s2 · 开映就熄灯 */
 (function (root) {
   'use strict';
   const SPICE = root.SPICE;
@@ -8,8 +8,8 @@
   const wires = ['IN:IN.P-R1.1', 'R1.2-Q1.B', 'Q1.E-GND.P', 'VDD.P-R2.1', 'R2.2-Q1.C', 'Q1.C-OUT:OUT.P'];
   SPICE._levelDefs.push(level({
     id: 'can-5s2', tier: 'can', num: 5.2, parent: 'can-5', side: 2,
-    title: '有人就熄灯',
-    goal: '供电 5 V。IN 不超过 0.4 V 时 OUT 要高于 4.5 V；IN 达到 1.2 V 后 OUT 要低于 0.5 V。',
+    title: '开映就熄灯',
+    goal: '供电 5 V。IN 不超过 0.4 V 时，OUT 至少为 4.5 V。IN 达到 1.2 V 后，OUT 不超过 0.5 V。',
     mode: 'analog', rails: true,
     inputs: ['IN'], outputs: ['OUT'], palette: ['NPN', 'R'],
     sources: { IN: { dc: 0 } }, analysis: an,

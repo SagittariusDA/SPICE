@@ -9,7 +9,7 @@
   SPICE._levelDefs.push(level({
     id: 'spi-2s1', tier: 'spi', num: 2.1, parent: 'spi-2', side: 1,
     title: '背面那一针',
-    goal: 'AC 每 10 µs 在 ±9 V 之间摆动，负载为 1 kΩ「验钞笔」。OUT 只保留负半周，导通时少约 0.7 V。',
+    goal: 'AC 每 10 µs 在 ±9 V 之间摆动，负载为 1 kΩ「验钞笔」。OUT 只保留负半周，导通时电压的绝对值比输入小约 0.7 V。',
     mode: 'analog', rails: 'gnd',
     inputs: ['AC'], outputs: ['OUT'], palette: ['D'],
     sources: { AC: { sin: [0, 9, 100000] } }, analysis: an,

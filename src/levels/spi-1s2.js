@@ -9,7 +9,7 @@
   SPICE._levelDefs.push(level({
     id: 'spi-1s2', tier: 'spi', num: 1.2, parent: 'spi-1', side: 2,
     title: '敲一下就够了',
-    goal: 'IN 在 5 µs 从 0 跳到 5 V 并保持。OUT 6 µs 高于 3.8 V，10 µs 在 1.4–2.1 V，20 µs 不超 0.3 V。',
+    goal: 'IN 在 5 µs 时从 0 跳到 5 V 并保持。OUT 在 6 µs 时至少为 3.8 V，10 µs 时在 1.4–2.1 V 之间，从 20 µs 起不超过 0.3 V。',
     mode: 'analog', rails: 'gnd',
     inputs: ['IN'], outputs: ['OUT'], palette: ['C', 'R'],
     sources: { IN: { pulse: [0, 5, 0.000005, 1e-8] } }, analysis: an,

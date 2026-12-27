@@ -9,7 +9,7 @@
   SPICE._levelDefs.push(level({
     id: 'spi-4s1', tier: 'spi', num: 4.1, parent: 'spi-4', side: 1,
     title: '绿灯慢一步',
-    goal: '通电后 OUT 先保持低电平，到 40 µs 时仍不超过 0.5 V；从 90 µs 起必须在 4.5 V 以上。',
+    goal: '通电后 OUT 先保持低电平，到 40 µs 时仍不超过 0.5 V。从 90 µs 起，OUT 不低于 4.5 V。',
     mode: 'analog', rails: true,
     inputs: [], outputs: ['OUT'], palette: ['R', 'C', 'INV'],
     sources: {  }, analysis: an,
