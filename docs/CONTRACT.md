@@ -1332,6 +1332,12 @@ Behaviour:
   - Tests: `debug.analog()` → `{ rows, printed, scan: { x, line }, volts, message, result: { passed, stars, power, named } }`, `null` on
     any other level; `debug.state().inputs` = what every source gives at the place of the scan bar, in volts and amperes.
 - Persistence: `localStorage['spice.save.v1']` = `{version:1, done:{[id]:{stars, metrics, last?:{stars, metrics}}}, circuits:{[id]: playerCircuit}, drafts:{[id]:string}, resumeSide:string|null, seen:{[key]:true}, hints:{[id]: revealedCount}, hintStats:{total,tiers}, settings:{sound:true, textSpeed:'normal', master:85, music:55, effects:85, resolution:'auto'}}` (settings since v1.1: see §11). The player's language is `localStorage['spice.lang.v1']` (§14), not part of the save: 清除进度 keeps it. Two sibling keys are not part of the save and survive 清除进度: `spice.text.v1` (an imported story text, §10) and `spice.art.v1` (imported art, §12).
+  A preference change writes just its JSON value under `spice.settings.v1.<key>` (`sound`, `textSpeed`, `master`,
+  `music`, `effects`, `resolution`). On load these keys override the v1 settings snapshot. A progress save includes
+  the latest preferences for compatibility. Clearing progress keeps them. Audio and display changes apply in the active tab.
+  Idle menus follow progress changes from other tabs. If another tab has written different progress, the editor keeps
+  local work in memory and asks before reloading. On a storage failure `save-alert` remains visible and `save-retry`
+  retries pending changes. The pass card still awards the result while showing that saving is pending.
   Each `hintStats.total` and `hintStats.tiers[tierId]` holds `{hints, answers}`. Rebuild from the current levels and saved reveal counts on load, reveal and reset.
   Include side levels and count a sixth reveal once in both columns. Reopening a panel or copying a reference costs nothing.
   Only the level selector displays the totals. The hint page shows the current level's step number.

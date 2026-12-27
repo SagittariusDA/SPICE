@@ -130,11 +130,17 @@
   function clampStars(n) { n = Number(n); return n >= 0 ? Math.min(3, Math.floor(n)) : 0; }
   // a count of revealed hints from the save: only a finite number counts (true, '2', [2], null, NaN read as 0)
   function hintCount(v) { return typeof v === 'number' && isFinite(v) && v > 0 ? Math.floor(v) : 0; }
-  function loadSave() {
+  // Only a progress writer may replace the board, scores or drafts. Keep the
+  // original on-disk image separate from S.save, which is edited in place.
+  let saveBase = null, progressPending = false, saveProblem = null;
+  const pendingSettings = new Set();
+  function readRecord(text) {
     let s = null;
-    try { s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) { s = null; }
-    const d = defaultSave();
-    if (!s || typeof s !== 'object' || s.version !== 1) return d;
+    try { s = JSON.parse(text); } catch (e) { /* damaged save */ }
+    return plainObj(s) && s.version === 1 ? s : defaultSave();
+  }
+  function loadSave(text) {
+    const s = readRecord(text), d = defaultSave();
     const out = {
       version: 1, done: {}, circuits: obj(s.circuits), seen: obj(s.seen), hints: {},
       drafts: obj(s.drafts), resumeSide: typeof s.resumeSide === 'string' ? s.resumeSide : null,
@@ -190,7 +196,140 @@
     countHints();
     if (changed) persist();
   }
-  function persist() { if (!S.save.hintStats) countHints(); try { localStorage.setItem(SAVE_KEY, JSON.stringify(S.save)); } catch (e) { /* storage full / private */ } }
+  // Ignore preferences and derived counts when checking for another tab's
+  // edits. Comparing the actual record also catches resets and older v1 saves.
+  function progressText(record) {
+    const { done, circuits, drafts, resumeSide, seen, hints } = record;
+    return JSON.stringify([obj(done), obj(circuits), obj(drafts), resumeSide || null, obj(seen), obj(hints)]);
+  }
+  function changedElsewhere(text) {
+    return text !== saveBase && progressText(readRecord(text)) !== progressText(readRecord(saveBase));
+  }
+  // One key per preference. Even a change in the same millisecond as a
+  // different tab's autosave cannot write an older circuit back to SAVE_KEY.
+  const PREF_KEY = 'spice.settings.v1.';
+  const PREFS = ['sound', 'textSpeed', 'master', 'music', 'effects', 'resolution'];
+  function validPreference(key, value) {
+    if (key === 'sound') return typeof value === 'boolean';
+    if (key === 'textSpeed') return typeof value === 'string' && Object.prototype.hasOwnProperty.call(TEXT_SPEEDS, value);
+    if (key === 'resolution') return SPICE.Display.modes.includes(value);
+    return Number.isInteger(value) && value >= 0 && value <= 100;
+  }
+  function latestSettings(fallback) {
+    const settings = { ...fallback };
+    for (const key of PREFS) {
+      const raw = localStorage.getItem(PREF_KEY + key);
+      if (raw === null) continue;
+      let value;
+      try { value = JSON.parse(raw); } catch (e) { continue; }
+      if (validPreference(key, value)) settings[key] = value;
+    }
+    return settings;
+  }
+  function persistSetting(key) {
+    pendingSettings.add(key);
+    writePending(true);
+  }
+  function persist() {
+    if (!S.save.hintStats) countHints();
+    progressPending = true;
+    return writePending();
+  }
+  function writePending(settingsOnly) {
+    try {
+      if (!settingsOnly && !progressPending && !pendingSettings.size) localStorage.getItem(SAVE_KEY); // retry a blocked initial read
+      if (!settingsOnly && progressPending) {
+        // A storage event may still be in flight. Compare before replacing a
+        // save, including when leaving the editor or undoing a reset.
+        const text = localStorage.getItem(SAVE_KEY);
+        if (changedElsewhere(text)) {
+          reportSaveProblem('conflict');
+          return false;
+        }
+        // Preserve a v1 snapshot for older builds. The per-key preferences
+        // always take precedence when a new tab opens.
+        const settings = latestSettings(S.save.settings);
+        pendingSettings.forEach(k => { settings[k] = S.save.settings[k]; });
+        const next = JSON.stringify({ ...S.save, settings });
+        localStorage.setItem(SAVE_KEY, next);
+        saveBase = next;
+        progressPending = false;
+      }
+      for (const key of pendingSettings) {
+        localStorage.setItem(PREF_KEY + key, JSON.stringify(S.save.settings[key]));
+        pendingSettings.delete(key);
+      }
+      if (!progressPending) reportSaveProblem(null);
+    } catch (e) {
+      // Keep both the live game and the exact pending preference keys for retry.
+      const full = e.name === 'QuotaExceededError';
+      reportSaveProblem(full ? (progressPending ? 'full' : 'settingsFull') : 'unavailable');
+    }
+    return !saveProblem;
+  }
+  function refreshProgress() {
+    if (progressPending) return false;
+    let text;
+    try { text = localStorage.getItem(SAVE_KEY); } catch (e) { return false; }
+    if (text === saveBase) return false;
+    const changed = changedElsewhere(text);
+    saveBase = text;
+    if (!changed) return false;
+    // Keep this tab's audio and display controls as they are. Never hot-swap
+    // an active editor or keep an undo that predates a different tab's game.
+    const settings = S.save.settings;
+    S.save = loadSave(text);
+    S.save.settings = settings;
+    repairSavedProgress();
+    const undo = S.overlays.querySelector('.reset-undo');
+    if (undo) undo.remove();
+    return true;
+  }
+  function refreshIdleMenu() {
+    if (modalOpen() || (S.screen !== 'title' && S.screen !== 'select') || !refreshProgress()) return;
+    const el = document.activeElement, id = el && el.getAttribute('data-testid');
+    const top = window.scrollY;
+    if (S.screen === 'title') showTitle();
+    else showSelect();
+    window.scrollTo(0, top);
+    const back = id && S.app.querySelector('[data-testid="' + id + '"]');
+    if (back) back.focus({ preventScroll: true });
+  }
+  function reportSaveProblem(problem) {
+    if (saveProblem === problem) return;
+    saveProblem = problem;
+    renderSaveProblem();
+  }
+  function renderSaveProblem() {
+    if (!S.host) return; // a migration may write before the UI is mounted
+    if (S.saveAlert) S.saveAlert.remove();
+    S.saveAlert = null;
+    if (!saveProblem) return;
+    const conflict = saveProblem === 'conflict', message = tx('ui.save.' + saveProblem);
+    const reason = tx(conflict ? 'ui.save.newer' : saveProblem === 'unavailable' ? 'ui.save.blocked' : 'ui.save.noSpace');
+    const action = h('button', { class: 'btn btn-sm btn-amber', testid: 'save-retry', 'data-reason': reason, title: message,
+      text: tx(conflict ? 'ui.save.load' : 'ui.save.retry'), onclick: () => {
+        if (conflict) {
+          if (window.confirm(tx('ui.save.confirmLoad'))) window.location.reload();
+          return;
+        }
+        flushCircuitSave();
+        if (saveProblem && writePending()) refreshIdleMenu();
+      } });
+    S.saveAlert = h('div', { class: 'save-alert', testid: 'save-alert', role: 'alert' },
+      h('span', { text: message }), action);
+    placeSaveAlert();
+  }
+  function placeSaveAlert() {
+    if (!S.saveAlert) return;
+    const settings = S.setEl && S.setEl.querySelector('.man-head');
+    const stars = S.resultEl && S.resultEl.querySelector('.res-stars');
+    const header = S.host.querySelector('.lv-head');
+    if (settings) settings.after(S.saveAlert);
+    else if (stars) stars.after(S.saveAlert);
+    else if (header && !S.dlg) header.appendChild(S.saveAlert);
+    else S.app.appendChild(S.saveAlert);
+  }
   // a main level is open when it is the first one or the main level before it is passed; a side level when its
   // home is passed. ?unlockall=1 opens everything.
   function isOpen(l) {
@@ -254,12 +393,14 @@
   // ------------------------------------------------------------------ sound
   // Select once at the end of a screen/scene change. A dialogue closing and its
   // successor opening should never slip a beat of the underlying board between them.
-  let musicFrame = 0;
+  let musicFrame = 0, landingToken = null;
   function syncScore() {
     if (musicFrame) return;
     musicFrame = requestAnimationFrame(() => {
       musicFrame = 0;
-      if (S.film) return;
+      // The next board is mounted behind the part animation. Keep the current
+      // cue until we know whether a scene or the playable board comes next.
+      if (S.film || landingToken === S.levelToken) return;
       const line = S.dlg && S.dlg.queue[S.dlg.i];
       let track, level = .79;
       if (line) {
@@ -609,6 +750,7 @@
   // ------------------------------------------------------------------ mounting
   function mount(el) {
     S.host.replaceChildren(el);
+    placeSaveAlert();
     window.scrollTo(0, 0);
   }
   function clearTitleTimers() { S.titleTimers.forEach(t => clearTimeout(t)); S.titleTimers = []; }
@@ -633,7 +775,7 @@
   }
   function toggleMute() {
     S.save.settings.sound = !S.save.settings.sound;
-    persist(); updateMute(); Sound.mix();
+    persistSetting('sound'); updateMute(); Sound.mix();
     Sound.unlock(); Sound.play('click');
   }
 
@@ -704,7 +846,7 @@
       restore.settings = S.save.settings;
       S.save = restore;
       persist(); updateMute();
-    }
+    } else refreshProgress();
     S.screen = 'title'; syncScore();
     const side = unfinishedSide(), next = nextPlayable();
     const anyProgress = side || Object.keys(S.save.done).length > 0 || S.save.seen.prologue;
@@ -751,6 +893,7 @@
   function showSelect() {
     const left = S.level;   // the level the player comes from, if any
     teardownLevel(); closeAllOverlays(); clearTitleTimers();
+    refreshProgress();
     S.screen = 'select'; syncScore();
     const L = mainLevels(), SL = sideLevels();
     const total = L.length * 3;
@@ -882,7 +1025,7 @@
     leaveNet: () => {
       const ta = S.ref.nlInput;
       if (!ta || document.activeElement !== ta) return;
-      if (S.ref.nlStatus.classList.contains('busy')) flushNetlistEdit();
+      commitPendingNetlist();
       ta.blur();
     },
   });
@@ -925,8 +1068,11 @@
 
     // v1.1: the board of the level just solved shrinks into a part and lands in this level's 零件栏
     if (opts.transition) {
+      landingToken = token;
       await playTransition(opts.transition, token);
       if (S.levelToken !== token) return;
+      landingToken = null;
+      syncScore();
     }
     // a side level plays no scene: no dialogue of its own, and none of the main path's is started by it
     if (opts.story !== false && !isSide(level)) {
@@ -1013,6 +1159,7 @@
     flushCircuitSave(); // parse text in the language in which it was typed
     I18N.setLang(id, { save: true });
     applyDocLang();
+    renderSaveProblem();
     const settingsOpen = !!S.setEl;
     const fromTitle = settingsOpen && S.setOpener !== S.gearBtn;
     closeSettings(true); closeManual(true); closeStoryLog(true);
@@ -1755,6 +1902,10 @@
     const under = isBus(level) ? UP.under(level) : null;
     const mid = isAnalog(level) ? h('div', { class: 'an-mid' }, wrap, UA.tools()) : under ? h('div', { class: 'pg-mid' }, wrap, under) : wrap;
     const panel = h('section', { class: 'panel p-main', 'aria-label': tx('ui.tab.main') }, pal, mid, tb);
+    // Apply the typed circuit before the editor takes a drag snapshot or a
+    // program card reads its list. Keyboard activation can skip pointerdown.
+    panel.addEventListener('pointerdown', commitPendingNetlist, true);
+    panel.addEventListener('click', commitPendingNetlist, true);
     R.main = panel;
     return panel;
   }
@@ -1774,20 +1925,23 @@
     ta.addEventListener('focus', () => { S.nl.focused = true; });
     ta.addEventListener('blur', () => {
       S.nl.focused = false;
-      if (!S.nl.dirty && S.level) refreshNetlist(true);
+      if (S.nl.timer) commitPendingNetlist();
+      else if (!S.nl.dirty && S.level) refreshNetlist(true);
     });
     ta.addEventListener('scroll', () => { R.nlLines.style.transform = 'translateY(' + (-ta.scrollTop) + 'px)'; });
     // Tab is not captured here: Tab and Shift+Tab always leave the box (the parser takes any white space, so a
     // space does the same job as a tab character)
     R.nlStatus = h('div', { class: 'nl-status', testid: 'netlist-status', role: 'status', 'aria-live': 'polite' });
+    // The button stays under the pointer when leaving the field expands the
+    // error list. On short phones both controls share a single bottom row.
+    const footer = isAnalog(level) ? h('div', { class: 'nl-export' }, R.nlStatus,
+      h('div', { class: 'nl-copy' }, h('button', { class: 'btn btn-ghost btn-sm', testid: 'copy-deck',
+        html: icon('copy') + '<span>' + esc(tx('ui.net.copyAll')) + '</span>', onclick: copyDeck }))) : R.nlStatus;
     R.hintCard = h('div', { class: 'hint-card', testid: 'hint-card', hidden: true });
     const panel = h('section', { class: 'panel p-net', testid: 'netlist', 'aria-label': tx('ui.net.title') },
       h('div', { class: 'panel-h' }, h('span', { class: 'net-name', text: isStage(level) ? tx(stageKey(level, 'title.net')) : tx('ui.net.title') }), h('span', { class: 'sub', text: tx(isStage(level) ? 'stage.live' : isAnalog(level) ? 'ui.net.analog' : level.mode === 'switch' ? 'ui.net.switch' : 'ui.net.gate') }),
         isStage(level) ? null : h('button', { class: 'btn btn-ghost btn-sm nl-help', html: icon('help') + '<span>' + esc(tx('ui.net.syntax')) + '</span>', 'aria-label': tx('ui.net.syntaxAria'), onclick: () => { Sound.play('click'); openManual('spice'); } })),
-      h('div', { class: 'nl' }, R.nlHead, h('div', { class: 'nl-code' }, gutter, ta), R.nlFoot,
-        // v1.7: the deck of a level in volts is a real one, from the title to .END: it can be taken along
-        isAnalog(level) ? h('div', { class: 'nl-copy' }, h('button', { class: 'btn btn-ghost btn-sm', testid: 'copy-deck', html: icon('copy') + '<span>' + esc(tx('ui.net.copyAll')) + '</span>', onclick: copyDeck })) : null,
-        R.nlStatus), R.hintCard);
+      h('div', { class: 'nl' }, R.nlHead, h('div', { class: 'nl-code' }, gutter, ta), R.nlFoot, footer), R.hintCard);
     R.net = panel;
     return panel;
   }
@@ -1809,7 +1963,7 @@
   }
   function isPhone() { return layoutMode() === 'tabs'; }
   function setTab(t) {
-    if (S.nl.timer && t !== 'net') flushNetlistEdit();
+    if (t !== 'net') commitPendingNetlist();
     if (t !== 'main' && isPhone() && S.ref.fail.parentNode !== S.ref.canvasWrap) S.ref.canvasWrap.appendChild(S.ref.fail);
     UST.closeGoal(S.ref.goalChip);
     if (t === 'info' || t === 'net' || t === 'hint') S.side = t;
@@ -2371,7 +2525,7 @@
   // The parser and the board autosave have independent timers. Run them in order
   // before tearing down the editor, switching language, hiding or unloading the page.
   function flushCircuitSave() {
-    if (S.level && S.nl.timer) flushNetlistEdit();
+    if (S.level) commitPendingNetlist();
     if (S.saveTimer) { clearTimeout(S.saveTimer); saveCircuitNow(); }
   }
 
@@ -2397,11 +2551,19 @@
   }
   // 「复制整份网表」: header, body and footer as one text, which a real SPICE runs without a change (.cir)
   async function copyDeck() {
+    commitPendingNetlist();
+    if (S.nl.dirty) {
+      showNetlistErrors(tx('ui.net.copyInvalid'));
+      return;
+    }
+    const request = {};
+    S.nl.copyRequest = request;
     let nl = null;
     try { nl = SPICE.toNetlist(S.level, S.circuit || emptyCircuit()); } catch (e) { warn('toNetlist failed', e); }
     const ok = !!nl && await copyText([nl.header, nl.body, nl.footer].map(s => String(s || '').replace(/\n+$/, '')).filter(Boolean).join('\n') + '\n');
+    if (S.nl.copyRequest !== request || !S.level) return; // edited or left while waiting for clipboard access
     Sound.play(ok ? 'click' : 'error');
-    // said in the status line right under the button (a toast would lie on the button on a phone); the next edit clears it
+    // Keep feedback next to the button. The next edit clears it.
     setNlStatus(ok ? 'ok' : 'err', tx(ok ? 'ui.net.copied' : 'ui.net.copyFailed'));
   }
   async function copyText(text) {
@@ -2463,9 +2625,11 @@
   }
   function setNlStatus(kind, content) {
     const st = S.ref.nlStatus; if (!st) return;
+    S.nl.copyRequest = null;
     st.className = 'nl-status' + (kind ? ' ' + kind : '');
     st.replaceChildren();
     append(st, content);
+    st.scrollTop = 0;
   }
   function onNetlistInput(e) {
     if (!S.level) return;
@@ -2477,6 +2641,13 @@
     tutEvent('netlist', {});
     clearTimeout(S.nl.timer);
     S.nl.timer = setTimeout(parseNetlistNow, 400);
+  }
+  function commitPendingNetlist() {
+    if (S.nl.timer) flushNetlistEdit();
+  }
+  function showNetlistErrors(message) {
+    const errors = h('ul', null, S.nl.errors.map(e => h('li', { class: 'e', text: lineMsg(e) })));
+    setNlStatus('err', [message, errors]);
   }
   // A button can beat the 400 ms text timer. Do not let a late parse undo a clear
   // or leave the newest edit out of the history used by the toolbar.
@@ -2512,7 +2683,7 @@
       S.nl.errLines = errors.map(e => e.line).filter(n => n != null);
       renderGutter();
       if (!restoring) Sound.play('error');
-      setNlStatus('err', h('ul', null, S.nl.errors.map(e => h('li', { class: 'e', text: lineMsg(e) }))));
+      showNetlistErrors();
       return;
     }
     S.nl.errLines = []; S.nl.errors = [];
@@ -3671,6 +3842,7 @@
     const el = h('div', { class: 'overlay res', testid: 'result-pass' }, h('div', { class: 'backdrop' }), card);
     S.overlays.appendChild(el);
     S.resultEl = el; syncScore();
+    placeSaveAlert();
     fitRise();
     if (riseBy > 0 && typeof requestAnimationFrame === 'function') requestAnimationFrame(fitRise);
     // the backstop: a slow device starts the entrance well after that first frame (the card's first paint is
@@ -3716,6 +3888,7 @@
     if (el._ro) { try { el._ro.disconnect(); } catch (e) { /* ignore */ } }
     if (el._off) el._off();
     el.remove(); S.resultEl = null; syncScore();
+    if (S.saveAlert && el.contains(S.saveAlert)) placeSaveAlert();
     if (S.hud) S.hud.classList.remove('under-card');
   }
 
@@ -4035,6 +4208,7 @@
       next.addEventListener('click', e => { e.stopPropagation(); dialogueNext(); });
       log.addEventListener('click', e => { e.stopPropagation(); Sound.play('click'); openDialogueLog(); });
       S.dlg = D;
+      placeSaveAlert();
       dismissToast();
       S.overlays.appendChild(el);
       if (S.tut) S.tut.layer.hidden = true;
@@ -4182,6 +4356,7 @@
     if (D.logRo) D.logRo.disconnect();
     D.el.remove();
     S.dlg = null; syncScore();
+    placeSaveAlert();
     if (S.tut) { S.tut.layer.hidden = false; placeTutorial(); }
     fx('setMood', S.sim && S.sim.status === 'short' ? 'tense' : 'calm');
     D.resolve();
@@ -4264,7 +4439,7 @@
     const speedBtns = {};
     const seg = h('div', { class: 'seg', role: 'group', 'aria-label': tx('ui.settings.speed') });
     const setSpeed = k => {
-      S.save.settings.textSpeed = k; persist();
+      S.save.settings.textSpeed = k; persistSetting('textSpeed');
       for (const key in speedBtns) speedBtns[key].setAttribute('aria-pressed', String(key === k));
       typePreview();
     };
@@ -4291,7 +4466,7 @@
       }
       slider.addEventListener('input', () => {
         settings[key] = slider.valueAsNumber;
-        paint(); Sound.mix(); persist();
+        paint(); Sound.mix(); persistSetting(key);
       });
       slider.addEventListener('change', () => { if (key !== 'music') Sound.play('wire'); });
       paint();
@@ -4305,7 +4480,7 @@
       settings.resolution = resolution.value;
       SPICE.Display.set(settings.resolution);
       resolutionInfo.textContent = resolutionDescription();
-      fx('resize'); edCall('resize'); persist(); Sound.play('click');
+      fx('resize'); edCall('resize'); persistSetting('resolution'); Sound.play('click');
     });
 
     // 剧情回顾 is not offered while a dialogue is on screen (回看 is there; a replay would cut the scene short)
@@ -4352,6 +4527,7 @@
     const el = h('div', { class: 'overlay set', testid: 'settings', role: 'dialog', 'aria-modal': 'true', 'aria-label': tx('ui.settings.title') }, h('div', { class: 'backdrop', onclick: () => closeSettings() }), card);
     S.overlays.appendChild(el);
     S.setEl = el; S.setPreview = P;
+    placeSaveAlert();
     typePreview();
     try { close.focus({ preventScroll: true }); } catch (e) { /* ignore */ }
   }
@@ -4360,8 +4536,10 @@
     if (!noFocus && S.setEl._cancelReset) { S.setEl._cancelReset(); return; }
     if (S.setPreview) clearTimeout(S.setPreview.timer);
     S.setEl.remove(); S.setEl = null; S.setPreview = null; S.soundSwitch = null;
+    placeSaveAlert();
     guardDialogueEsc();
     if (noFocus) return;
+    refreshIdleMenu();
     // back to what is on top now: the dialogue (Space / Enter must carry on with it, not reopen 设置), else the gear
     const D = S.dlg;
     const back = D ? (D.logEl ? D.logEl.querySelector('[data-testid="dialogue-log-close"]') : D.next) : S.setOpener;
@@ -5742,6 +5920,7 @@
     // The HUD (说明 · 设置 · 声音) stays on screen above a dialogue and can be clicked there, so Tab reaches it
     // from the dialogue too: the text speed can be changed in the middle of a scene by keyboard.
     if (S.dlg && root === S.dlg.el && S.hud) list = list.concat(focusables(S.hud));
+    if (S.saveAlert && S.saveAlert.parentNode === S.app) list = list.concat(focusables(S.saveAlert));
     if (!list.length) return true;
     const a = document.activeElement, back = e.shiftKey, i = list.indexOf(a);
     let to;
@@ -5834,7 +6013,9 @@
     if (S.started) return;
     S.started = true;
     S.app = appEl || document.getElementById('app');
-    S.save = loadSave();
+    try { saveBase = localStorage.getItem(SAVE_KEY); } catch (e) { reportSaveProblem('unavailable'); }
+    S.save = loadSave(saveBase);
+    try { S.save.settings = latestSettings(S.save.settings); } catch (e) { reportSaveProblem('unavailable'); }
     repairSavedProgress();
     SPICE.Display.configure(S.save.settings);
     Sound.mix();
@@ -5845,6 +6026,7 @@
     S.overlays = h('div', { class: 'overlay-host' });
     S.hud = buildHud();
     S.app.replaceChildren(S.host, S.hud, S.overlays);
+    renderSaveProblem();
     try {
       if (SPICE.FX && typeof SPICE.FX.init === 'function') SPICE.FX.init(document.getElementById('fx-bg'), document.getElementById('fx-top'));
     } catch (e) { warn('FX.init failed', e); }
@@ -5864,6 +6046,7 @@
     document.addEventListener('keydown', onKey);
     window.addEventListener('resize', onResize);
     window.addEventListener('scroll', selectScrolled, { passive: true });
+    window.addEventListener('storage', e => { if (e.key === SAVE_KEY || e.key === null) refreshIdleMenu(); });
     window.addEventListener('pagehide', flushCircuitSave);
     document.addEventListener('visibilitychange', () => { if (document.hidden) flushCircuitSave(); });
     // a picture of the art pack that cannot be shown: forget the portrait nodes kept for it (artDied, CONTRACT §12)

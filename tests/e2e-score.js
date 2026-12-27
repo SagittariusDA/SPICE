@@ -46,14 +46,14 @@ function listen() {
     },
   };
 }
-async function page(browser, w = 1366, h = 768, settings = null) {
+async function page(browser, w = 1366, h = 768, settings = null, fast = true) {
   const p = await browser.newPage({ viewport: { width: w, height: h }, isMobile: w < 800, hasTouch: w < 800, locale: 'zh-CN' });
   p.setDefaultTimeout(8000);
   p.on('pageerror', e => problems.push(e.message.slice(0, 190)));
   p.on('request', r => { if (!/^(file|blob|data):/.test(r.url())) problems.push(r.url().slice(0, 110)); });
   await p.addInitScript(listen);
   if (settings) await p.addInitScript(s => localStorage.setItem('spice.save.v1', JSON.stringify({ version: 1, settings: s })), settings);
-  await p.goto(href + '?fast=1&unlockall=1');
+  await p.goto(href + '?unlockall=1' + (fast ? '&fast=1' : ''));
   return p;
 }
 async function hear(p, key, video = false) {
@@ -188,6 +188,47 @@ async function music(browser) {
   console.log('Six masters audible, independent sliders, continuity, visibility, finale and resource cleanup passed.');
 }
 
+// FAST bypasses the actual part hand-off. Check the stream across that gap,
+// including the replay path where both surrounding scenes have been seen.
+async function handoff(browser) {
+  const p = await page(browser, 1366, 768, null, false), get = id => p.getByTestId(id);
+  const advance = async () => {
+    await p.evaluate(async () => {
+      const d = SPICE.UI.debug, level = SPICE.LEVELS.find(l => l.id === 'spi-4');
+      await d.gotoLevel(level.id);
+      d.setCircuit(structuredClone(level.solution));
+    });
+    await get('run').click();
+    await get('result-pass').waitFor({ timeout: 15000 });
+    await hear(p, 'tense');
+    await get('next').click();
+  };
+  await advance();
+  await get('dialogue').waitFor();
+  await hear(p, 'tense');
+  const before = await p.evaluate(() => [soundTest.attempts.length, soundTest.streams[0].currentTime]);
+  await get('dialogue-skip').click();
+  await get('transition').waitFor({ state: 'attached' });
+  await p.waitForFunction(() => {
+    const s = SPICE.UI.debug.state();
+    return s.level === 'spi-5' && s.dialogue;
+  });
+  await hear(p, 'tense');
+  assert.equal(await p.evaluate(() => soundTest.attempts.length), before[0], 'no boss music between dialogue segments');
+  assert.ok(await p.evaluate(t => soundTest.streams[0].currentTime > t, before[1]), 'the scene music kept playing');
+  await get('dialogue-skip').click();
+  await hear(p, 'boss');
+
+  await advance();
+  await get('transition').waitFor({ state: 'attached' });
+  await p.keyboard.press('Escape');
+  await get('transition').waitFor({ state: 'detached' });
+  assert.ok(await get('dialogue').isHidden());
+  await hear(p, 'boss');
+  await p.close();
+  console.log('Part hand-off keeps the scene music until the boss board is playable, including replay.');
+}
+
 async function films(browser) {
   const p = await page(browser, 390, 844), get = id => p.getByTestId(id);
   // A pre-film save that has finished the game. Movies are unlocked right away.
@@ -256,6 +297,7 @@ async function films(browser) {
   const browser = await chromium.launch();
   try {
     await music(browser);
+    await handoff(browser);
     await films(browser);
     assert.deepEqual(problems, []);
   } finally { await browser.close(); }

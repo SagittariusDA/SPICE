@@ -656,6 +656,17 @@
     'run.analog.low': '低电平',
     'run.analog.still': '输出 {out} 一直停在 {v} V 不动，没有持续翻转下去',
     'run.analog.slow': '输出 {out} 在 {span} 里没有翻满两个来回，可能是翻得太慢，也可能是正在停下来',
+    'ui.net.copyInvalid': '网表有错，这次没有复制。',
+    'ui.save.full': '存储空间不足，进度未保存。请别关游戏，腾出空间后重试。',
+    'ui.save.settingsFull': '存储空间不足，设置未保存。',
+    'ui.save.unavailable': '无法保存，请检查浏览器的存储权限。',
+    'ui.save.conflict': '另一页已更新进度，本页改动未保存。',
+    'ui.save.noSpace': '空间不足',
+    'ui.save.newer': '进度冲突',
+    'ui.save.blocked': '存储受限',
+    'ui.save.retry': '重试保存',
+    'ui.save.load': '载入最新进度',
+    'ui.save.confirmLoad': '丢弃本页未保存的改动，载入最新进度吗？',
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = SPICE;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

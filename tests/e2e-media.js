@@ -117,6 +117,8 @@ async function main() {
 
     // An existing v1 save has no newly introduced mixer fields.
     await page.evaluate(() => {
+      // An older install has no per-control preferences to override the snapshot.
+      for (const key of Object.keys(localStorage)) if (key.startsWith('spice.settings.v1.')) localStorage.removeItem(key);
       const old = JSON.parse(localStorage.getItem('spice.save.v1'));
       old.settings = { sound: false, textSpeed: 'instant' };
       localStorage.setItem('spice.save.v1', JSON.stringify(old));

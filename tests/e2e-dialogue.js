@@ -182,7 +182,12 @@ const noHScroll = page => page.evaluate(() => document.documentElement.scrollWid
       check(await pressed(page, 'text-speed-fast') === 'true', 'the settings show the stored speed after the reload');
       await page.click(T('settings-close'));
       // 清除进度 keeps the settings (the button is there only with progress: a seen prologue here)
-      await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('spice.save.v1')); s.seen.prologue = true; localStorage.setItem('spice.save.v1', JSON.stringify(s)); });
+      await page.evaluate(() => {
+        // A settings-only visit doesn't create progress.
+        const s = SPICE.UI.debug.state().save;
+        s.seen.prologue = true;
+        localStorage.setItem('spice.save.v1', JSON.stringify(s));
+      });
       await page.reload();
       await page.waitForSelector(T('title-screen'));
       await page.click(T('title-settings'));
@@ -191,7 +196,12 @@ const noHScroll = page => page.evaluate(() => document.documentElement.scrollWid
       await sleep(100);
       check((await state(page)).save.settings.textSpeed === 'fast', '清除进度 keeps textSpeed');
       // a broken value falls back to normal
-      await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('spice.save.v1')); s.settings.textSpeed = 'warp'; localStorage.setItem('spice.save.v1', JSON.stringify(s)); });
+      await page.evaluate(() => {
+        localStorage.removeItem('spice.settings.v1.textSpeed');
+        const s = JSON.parse(localStorage.getItem('spice.save.v1'));
+        s.settings.textSpeed = 'warp';
+        localStorage.setItem('spice.save.v1', JSON.stringify(s));
+      });
       await page.reload();
       await page.waitForSelector(T('title-screen'));
       check((await state(page)).save.settings.textSpeed === 'normal', "an unknown stored speed falls back to 'normal'");

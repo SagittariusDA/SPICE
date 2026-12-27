@@ -32,6 +32,72 @@ const input = (p, value) => p.evaluate(value => {
 const cpuLong = 'MOV R1,#5\nback: OUT #5\nOUT #5\nOUT #5\nOUT #5\nSUB R1,#1\nJZ end\nJMP back\nend: OUT #9';
 const cpuShort = 'MOV R3,#10\nback: OUT #5\nOUT #5\nSUB R3,#1\nJZ end\nJMP back\nend: OUT #9';
 const high = 'R1 BAT OUT 2k\nR2 OUT 0 1k', low = 'R1 BAT OUT 20k\nR2 OUT 0 10k';
+// Dispatch input and the next control in a single task. This hits the 400 ms
+// window even when the test runner is slow, without hiding the timer afterwards.
+async function editThen(p, value, id) {
+  await p.evaluate(([value, id]) => {
+    const ta = document.querySelector('[data-testid=netlist-input]');
+    ta.value = value;
+    ta.dispatchEvent(new Event('input', { bubbles: true }));
+    document.querySelector('[data-testid="' + id + '"]').click();
+  }, [value, id]);
+}
+async function quickEdits(p) {
+  await enter(p, 'can-1');
+  const ta = get(p, 'netlist-input');
+  await editThen(p, low, 'palette-R');
+  await p.waitForTimeout(460);
+  const withPart = await ta.inputValue();
+  assert.match(withPart, /20k[\s\S]*10k[\s\S]*R3 /);
+  assert.equal((await board(p)).comps.length, 3);
+  await press(p, 'delete');
+  assert.equal((await ta.inputValue()).trim(), low, 'delete targets the newly added resistor');
+  await p.keyboard.press('Control+z');
+  assert.equal(await ta.inputValue(), withPart);
+  await enter(p, 'cpu-5');
+  await get(p, 'asm-card-ADD').waitFor();
+  await editThen(p, 'MOV R0,#2\nOUT R0', 'asm-card-ADD');
+  await p.waitForTimeout(460);
+  assert.match(await ta.inputValue(), /MOV R0,#2\s+OUT R0\s+ADD /);
+  await press(p, 'undo');
+  assert.equal((await board(p)).work.rom.length, 2, 'undo the card, keep the program');
+  await press(p, 'redo');
+  await enter(p, 'can-1');
+  assert.equal(await ta.inputValue(), withPart);
+  await enter(p, 'cpu-5');
+  assert.equal((await board(p)).work.rom.length, 3);
+}
+async function copyCurrent(p) {
+  await enter(p, 'can-1');
+  if (p.viewportSize().width < 800) await p.tap('.tab-net');
+  await p.evaluate(() => {
+    // Never touch the machine's clipboard.
+    window.copies = [];
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: {
+      writeText: str => { copies.push(str); return new Promise(done => { window.finishCopy = done; }); },
+    } });
+  });
+  await input(p, high);
+  await p.waitForFunction(() => !SPICE.UI.debug.state().netlistDirty);
+  const button = get(p, 'copy-deck');
+  const before = await button.boundingBox();
+  await editThen(p, low, 'copy-deck');
+  const copies = await p.evaluate(() => window.copies);
+  assert.equal(copies.length, 1);
+  assert.ok(copies[0].includes(low) && copies[0].trim().endsWith('.END'));
+  const bad = low + '\nR3 OUT';
+  await editThen(p, bad, 'copy-deck');
+  await p.evaluate(() => window.finishCopy());
+  const after = await button.boundingBox();
+  assert.ok(Math.abs(before.y - after.y) <= 1 && after.y + after.height <= p.viewportSize().height,
+    'error text cannot move the copy target out from under the pointer');
+  await press(p, 'copy-deck');
+  assert.deepEqual(await p.evaluate(() => window.copies), copies, 'invalid draft never copies the older board');
+  assert.match(await text(p, 'netlist-status'), /没有复制[\s\S]*第 3 行/);
+  assert.equal(await get(p, 'netlist-input').inputValue(), bad);
+  assert.equal((await state(p)).save.drafts['can-1'], bad);
+  await p.evaluate(() => { delete navigator.clipboard; });
+}
 async function edits(p) {
   for (const [id, value, match] of [['can-1', low, /20k/], ['cpu-5', cpuLong, /MOV R1,#5/], ['mos-1', 'V1 A Y DC 0', /A Y DC 0/]]) {
     await enter(p, id);
@@ -257,11 +323,99 @@ async function resumeAndReset(p) {
   assert.equal((await state(p)).level, 'mos-2', 'a completed practice no longer overrides Continue');
 }
 
+const disk = p => p.evaluate(() => JSON.parse(localStorage.getItem('spice.save.v1')));
+const flush = p => p.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+async function sharedSave(browser) {
+  const context = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+  context.setDefaultTimeout(8000);
+  const a = await context.newPage(), b = await context.newPage();
+  for (const p of [a, b]) {
+    p.on('pageerror', e => errors.push(e.message));
+    await p.goto(url + '?fast=1&nostory=1&lang=zh-CN&unlockall=1');
+  }
+  await press(b, 'title-settings'); // keep an old settings overlay open across the win
+  await enter(a, 'mos-1');
+  await pass(a, 'V1 A Y DC 0', 3);
+  await enter(a, 'can-1');
+  await input(a, low + '\nR3 OUT');
+  await flush(a);
+  const won = await disk(a);
+  assert.equal(won.done['mos-1'].stars, 3);
+  assert.ok(won.drafts['can-1']);
+  await press(b, 'settings-sound');
+  await get(b, 'volume-music').fill('23');
+  await press(b, 'text-speed-fast');
+  await get(b, 'resolution').selectOption('720');
+  assert.deepEqual(await disk(a), won, 'settings never write the progress record');
+  await press(b, 'settings-close');
+  assert.match(await text(b, 'start'), /继续游戏/);
+  await enter(b, 'can-1'); // this board must survive in memory, not replace the reset
+  await a.reload();
+  assert.deepEqual((await state(a)).save.settings, { ...won.settings, sound: false, music: 23, textSpeed: 'fast', resolution: '720' });
+  await press(a, 'title-settings');
+  await press(a, 'reset-progress');
+  await press(a, 'reset-confirm');
+  const empty = await disk(a);
+  assert.deepEqual(empty.done, {});
+  await press(b, 'mute');
+  assert.deepEqual(await disk(b), empty, 'a stale board cannot resurrect cleared progress');
+  await input(b, low);
+  await flush(b);
+  assert.match(await text(b, 'save-alert'), /另一页/);
+  assert.deepEqual(await disk(a), empty, 'the stale autosave is held for the player');
+  assert.equal((await board(b)).comps.length, 2);
+  b.once('dialog', d => d.dismiss());
+  await press(b, 'save-retry');
+  assert.equal((await board(b)).comps.length, 2);
+  b.once('dialog', d => d.accept());
+  await press(b, 'save-retry');
+  await get(b, 'start').waitFor();
+  assert.deepEqual((await state(b)).save.done, {});
+  await enter(a, 'mos-1');
+  await pass(a, 'V1 A Y DC 0', 3);
+  assert.equal((await disk(a)).settings.sound, true, 'new progress preserves the other tab’s setting');
+  await b.waitForFunction(() => SPICE.UI.debug.state().save.done['mos-1']?.stars === 3);
+  await context.close();
+}
+async function saveRetry(browser) {
+  const p = await open(browser, 375, 667);
+  await enter(p, 'mos-1');
+  await p.evaluate(() => {
+    const write = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, data) {
+      if (key === 'spice.save.v1' && !window.freeSpace) throw new DOMException('full', 'QuotaExceededError');
+      return write.call(this, key, data);
+    };
+  });
+  await press(p, 'mute');
+  await pass(p, 'V1 A Y DC 0', 3);
+  await flush(p);
+  assert.equal((await disk(p))?.done?.['mos-1'], undefined);
+  assert.match(await text(p, 'save-alert'), /空间不足/);
+  assert.ok(await get(p, 'result-pass').getByTestId('save-alert').isVisible());
+  await press(p, 'save-retry');
+  assert.ok(await get(p, 'save-alert').isVisible(), 'a failed retry keeps the warning');
+  await p.evaluate(() => { window.freeSpace = true; });
+  await press(p, 'save-retry');
+  assert.equal(await get(p, 'save-alert').count(), 0);
+  await p.reload();
+  const save = (await state(p)).save;
+  assert.equal(save.done['mos-1'].stars, 3);
+  assert.equal(save.circuits['mos-1'].wires.length, 1);
+  assert.equal(save.settings.sound, false);
+  await p.close();
+}
+
 (async () => {
   const browser = await chromium.launch();
   try {
+    await sharedSave(browser);
+    await saveRetry(browser);
+    console.log('Shared save, reset, conflicting autosave and quota recovery passed');
     for (const [w, h] of [[1366, 650], [375, 553]]) {
       const p = await open(browser, w, h);
+      if (w >= 800) await quickEdits(p);
+      await copyCurrent(p);
       await safeFailure(p);
       if (w < 800) await longError(p);
       await edits(p);
@@ -269,6 +423,9 @@ async function resumeAndReset(p) {
       console.log(w, 'edits, drafts, scores and failure messages passed');
       await p.close();
     }
+    const landscape = await open(browser, 568, 320);
+    await copyCurrent(landscape);
+    await landscape.close();
     const narrow = await open(browser, 320, 568);
     await compareEveryLevel(narrow);
     await narrow.close();

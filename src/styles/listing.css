@@ -21,7 +21,22 @@
 .lst-out .btn { min-width:150px; }
 @media (prefers-reduced-motion:reduce) { .lst-tail { transition:none; } }
 
-/* 「复制整份网表」 (v1.7): a row of its own between the end of the deck and the status line */
-.nl-copy { flex:none; display:flex; justify-content:flex-end; padding:0 12px 8px; background:rgba(0,0,0,.12); }
+/* 「复制整份网表」 (v1.7): keep a fixed target below the variable-height status line */
+.nl-copy { flex:none; display:flex; justify-content:flex-end; padding:8px 12px; background:rgba(0,0,0,.12); }
 .nl-copy .btn { min-height:36px; gap:8px; }
 .nl-copy svg { width:16px; height:16px; }
+/* Leave space for parser errors and keep at least three lines at 568 × 320. */
+.lv.analog .nl-code { min-height:min(150px, 28%); grid-template-rows:minmax(0,1fr); }
+.lv.analog .nl-pre { flex-shrink:1; min-height:35px; }
+.nl-export { display:contents; }
+@media (max-height:500px) {
+  .lv.analog .p-net .panel-h { padding-block:3px; min-height:44px; }
+  .lv.analog .nl-code { min-height:33%; }
+  .lv.analog .nl-pre { padding-block:2px; line-height:15px; min-height:20px; }
+  .lv.analog .nl-pre .ln { min-height:15px; }
+  .lv.analog .nl-input, .lv.analog .nl-gutter { padding-block:4px; }
+  .nl-export { display:flex; flex:none; max-height:32%; border-top:1px solid var(--line); align-items:stretch; }
+  .nl-export .nl-status { flex:1; min-height:0; min-width:0; max-height:none; padding-block:4px; border-top:none; line-height:18px; }
+  .nl-export .nl-status li { padding-block:0; }
+  .nl-export .nl-copy { align-items:flex-end; max-width:44%; min-width:0; padding:4px 8px; }
+}
