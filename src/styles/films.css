@@ -56,8 +56,14 @@
   .film .film-glow { display:block; position:absolute; left:-10%; top:-10%; width:120%; height:120%;
     filter:blur(50px); opacity:.36; pointer-events:none; }
   .film-view { height:auto; aspect-ratio:16/9; top:43%; bottom:auto; transform:translateY(-50%); }
-  .film-caption { top:calc(43% + 28.125vw + min(4vh,32px)); bottom:auto; background:transparent; text-shadow:0 1px 5px #020511;
-    padding:0; max-width:89%; line-height:1.65; }
+  /* Keep the first line just below the picture on tall phones. Grow upward
+     from the controls if the translated caption needs more than that space. */
+  .film-caption {
+    --cc-bottom:calc(max(var(--edge), env(safe-area-inset-bottom)) + var(--ctrl) + 10px);
+    bottom:var(--cc-bottom); min-height:calc(57% - 28.125vw - min(4vh, 32px) - var(--cc-bottom));
+    background:transparent; text-shadow:0 1px 5px #020511;
+    padding:0; max-width:89%; line-height:1.65;
+  }
   .film-caption b { display:block; margin:0 0 5px; }
 }
 @media (max-width:550px) { .film-bottom { gap:7px; } .film-time { font-size:11px; } .film-progress { margin-inline:0; } }
@@ -66,5 +72,10 @@
   .film-top, .film-bottom { gap:7px; }
   .film-title { gap:2px; }
   .film-title small { font-size:10px; }
-  .film-caption { font-size:15px; line-height:1.45; bottom:calc(8px + var(--ctrl) + max(var(--edge),env(safe-area-inset-bottom))); }
+}
+@media (max-height:480px) and (orientation:landscape) {
+  .film-caption { bottom:calc(8px + var(--ctrl) + max(var(--edge),env(safe-area-inset-bottom))); }
+}
+@media (max-height:480px), (orientation:portrait) and (max-height:550px) {
+  .film-caption { font-size:15px; line-height:1.45; }
 }

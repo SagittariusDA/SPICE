@@ -171,6 +171,15 @@ const PARTS = {
       check(s.pw === s.cw && s.ph === s.ch, id + ': one pixel of the canvas for one of the screen', [s.pw, s.cw]);
       if (s.rows <= 21) { await lastRow(P, id + ' legend', '.an-legend'); await lastRow(P, id + ' tip', '.an-sheet .tt-tip span'); }
     }
+    // Translated briefs may need several more lines than the Chinese one.
+    for (const lang of ['fr', 'de', 'ru']) {
+      await ev(P, id => SPICE.UI.debug.setLanguage(id), lang);
+      await go(P, 'spi-5', 'ref');
+      const p = await panel(), s = await sheet(P, 'paper');
+      check(p.over <= 0 && p.side <= 0 && p.inside && s.rowH >= 10.45,
+        '1440×900 spi-5 (' + lang + '): all samples and measurements fit', [p, s.rowH]);
+    }
+    await ev(P, () => SPICE.UI.debug.setLanguage('zh-CN'));
     for (const [w, h] of [[1280, 720], [1024, 768], [1920, 1080]]) {
       await P.page.setViewportSize({ width: w, height: h });
       for (const id of ['can-1', 'can-4', 'can-6']) {

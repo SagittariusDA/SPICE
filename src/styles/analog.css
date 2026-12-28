@@ -27,6 +27,19 @@
   .lv.analog .an-sheet .sec-h { margin-bottom:4px; }
 }
 
+/* A measured waveform has three extra result rows below its 41 samples.
+   Let the brief share the width of the portrait and keep every row at full size. */
+@media (min-width:1200px) and (min-height:860px) {
+  .lv.analog .lv-body:has(.an-measured) {
+    grid-template-columns:clamp(300px, 100vw - 1040px, 400px) minmax(0, 1fr) clamp(340px, 100vw - 1200px, 400px);
+  }
+  .lv.analog .p-info .scroll:has(.an-measured) {
+    gap:4px; padding-inline:8px;
+  }
+  .lv.analog .p-info:has(.an-measured) :is(.brief, .brief p, .goal, .goal .txt) { text-wrap:pretty; line-height:1.32; }
+  .lv.analog .p-info:has(.an-measured) .goal { padding:4px 6px; }
+}
+
 /* ---------- 电路 ----------
    .an-mid is everything between the 零件栏 and the toolbar. Its three ways to stand (--an-lay: under, column, side) are set by
    the media queries at the end; the classes tall, text and flat come from ui-analog.js arrange(), which knows the room.
@@ -206,6 +219,32 @@
     .an-scan.above .sc-t { left:6px; right:6px; gap:4px; font-size:11px; }
     .an-scan.above .sc-b { padding-top:16px; }
     .an-scan.above .sc-b::before { top:15px; }
+  }
+  /* The two controls share the same 52px row. Use its full width for the
+     instruction until a component is selected; the tap icon is decorative. */
+  @container strip (width < 300px) {
+    .vs-none { padding-inline:4px; font-size:12px; line-height:1.28; text-align:center; }
+    .vs-none svg { display:none; }
+    .vs-none span { word-break:normal; text-wrap:pretty; }
+  }
+  @container strip (width < 175px) {
+    .vs-none { font-size:11.5px; line-height:1.08; }
+  }
+  /* On the narrowest boards use the space under the parts rail for the
+     instruction and value slider. Leave two lines for the scan readings. */
+  @container main (width < 475px) {
+    .lv.analog .palette { margin-bottom:52px; }
+    .an-mid { grid-template-columns:calc(50% - 22px) minmax(0, 1fr) 50%; }
+    .an-mid > .an-strip { margin-left:-65px; } /* one 54px part, two 5px gaps and a border */
+  }
+  @container main (width < 550px) {
+    .an-scan.above .sc-t {
+      top:1px; left:1px; right:1px; height:24px; gap:0;
+      flex-direction:column; align-items:center; line-height:12px;
+    }
+    .an-scan.above .sc-b { padding-top:22px; }
+    .an-scan.above .sc-b::before { top:20px; }
+    .an-scan.above .an-r { --rt:24px; }
   }
   @container strip (width < 166px) {
     .an-strip[data-kind="value"] .vs-t b { display:none; }

@@ -64,11 +64,18 @@
   const minus = (s) => String(s).replace('-', '−');
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
+  let thaiWords;
   /** A text in rows of at most `width` px, as even as they can be, so one or two characters never stand alone on the last one.
    *  measure(s) -> px. A row ends at a space or between two Chinese characters; never before ，。：）」, never inside a word,
    *  never at a space that does not break (\u00a0). more: so many rows more than it needs. */
   function wrap(text, width, measure, more) {
-    const bits = String(text).match(/[（「《“]*(?:[^ \n\u2e80-\uffef]+|[\u2e80-\uffef])[，。、；：！？）」》”…]*[ \n]*/g) || [];
+    let bits = String(text).match(/[（「《“]*(?:[^ \n\u2e80-\uffef]+|[\u2e80-\uffef])[，。、；：！？）」》”…]*[ \n]*/g) || [];
+    // Spaces separate phrases in Thai. Use word boundaries within the
+    // phrases too, so a short chart doesn't compress one into a few pixels.
+    if (/[ก-๙]/.test(text) && typeof Intl !== 'undefined' && Intl.Segmenter) {
+      if (!thaiWords) thaiWords = new Intl.Segmenter('th', { granularity: 'word' });
+      bits = bits.flatMap(b => /[ก-๙]/.test(b) ? Array.from(thaiWords.segment(b), p => p.segment) : [b]);
+    }
     const n = bits.length, said = (a, b) => bits.slice(a, b).join('').replace(/[ \n]+$/, ''), len = (a, b) => measure(said(a, b)) / width;
     let rows = 1;
     for (let a = 0, b = 2; b <= n; b++) if (len(a, b) > 1) { rows++; a = b - 1; }
@@ -396,9 +403,35 @@
           }
         }
       }
+      // If even the shortest wrapping is too tall, use tighter spacing.
+      // Only the smallest previews need the area normally reserved for axes.
+      let inset = 10, step = 18;
+      if (small && (at.h > y1 - y0 || at.lines.some(s => width(s) > at.w - 19))) {
+        inset = 4;
+        const compact = (x, y, w, h, pt, last = false) => {
+          font(pt, true);
+          const inner = Math.max(1, w - 2 * inset);
+          let lines = wrap(text, inner, width);
+          const rows = Math.max(1, Math.floor((h - 4) / (pt + 1)));
+          if (!last && (lines.length > rows || lines.some(s => width(s) > inner + 1))) return null;
+          // For unusually long warnings let fillText condense each line a
+          // little, keeping the original word boundaries and a readable pitch.
+          for (let span = inner; lines.length > rows;) {
+            span *= 1.15;
+            lines = wrap(text, span, width);
+          }
+          step = Math.min(17, Math.floor((h - 4) / lines.length));
+          const height = lines.length * step + 4;
+          return { x, y: snap(y + (h - height) / 2), w, h: height, lines };
+        };
+        at = compact(g.x0, y0, room, y1 - y0, 12) ||
+          compact(g.x0, y0, room, y1 - y0, 11) ||
+          compact(box.x + 1, box.y + 1, box.w - 2, box.h - 2, 12) ||
+          compact(box.x + 1, box.y + 1, box.w - 2, box.h - 2, 11, true);
+      }
       fill(COLORS.slip, at.x, at.y, at.w, at.h);
       ctx.strokeStyle = color; ctx.lineWidth = 1; ctx.setLineDash([]); ctx.strokeRect(at.x + 0.5, at.y + 0.5, at.w - 1, at.h - 1);
-      at.lines.forEach((s, i) => write(s, at.x + 10, at.y + 15 + 18 * i, ink, 'left', true, at.w - 20));
+      at.lines.forEach((s, i) => write(s, at.x + inset, at.y + at.h / 2 + (i - (at.lines.length - 1) / 2) * step, ink, 'left', true, at.w - 2 * inset));
       return at;
     }
 

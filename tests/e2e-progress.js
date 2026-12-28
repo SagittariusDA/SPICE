@@ -349,6 +349,59 @@ async function checkWorkbench(p, where, warning = false) {
   assert.deepEqual(issues, [], where);
 }
 
+// On a small landscape screen an unobscured centre is not enough: the
+// right side of the hint tab used to fall under the manual button.
+async function compactLabels(browser) {
+  const p = await open(browser, 448, 300);
+  const session = await p.context().newCDPSession(p);
+  for (const [width, lang, right] of [[414, 'fr', 0], [448, 'zh-CN', 0], [480, 'ru', 0],
+    [448, 'zh-CN', 44], [507, 'fr', 59], [540, 'ru', 59]]) {
+    await session.send('Emulation.setSafeAreaInsetsOverride', { insets: { right } });
+    await p.setViewportSize({ width, height: 300 });
+    await p.evaluate(id => SPICE.UI.debug.setLanguage(id), lang);
+    await enter(p, 'can-1');
+    const hint = get(p, 'hint-tab-hint'), a = await hint.boundingBox();
+    const b = await p.locator('.hud button').first().boundingBox();
+    assert.ok(a && b && (a.x + a.width <= b.x || a.y >= b.y + b.height), lang + ' hint clear of manual');
+    assert.ok(await p.locator('.lv-title h1').evaluate(el => el.clientWidth >= 32), 'keep space for the title');
+    await p.touchscreen.tap(Math.floor(a.x + a.width / 2), Math.floor(a.y + a.height / 2));
+    assert.equal(await get(p, 'level-screen').getAttribute('data-tab'), 'hint');
+    assert.equal(await get(p, 'manual').count(), 0);
+  }
+  await session.send('Emulation.setSafeAreaInsetsOverride', { insets: {} });
+  await session.detach();
+
+  for (const lang of ['fr', 'es', 'ru']) {
+    await p.evaluate(id => SPICE.UI.debug.setLanguage(id), lang);
+    await enter(p, 'can-1');
+    for (const width of [540, 448, 390]) {
+      await p.setViewportSize({ width, height: 300 });
+      const fits = await p.locator('.vs-none').evaluate(el => {
+        const r = document.createRange();
+        r.selectNodeContents(el.querySelector('span'));
+        const text = r.getBoundingClientRect(), strip = el.getBoundingClientRect();
+        return text.height > 0 && text.top >= strip.top - 1 && text.bottom <= strip.bottom + 1 &&
+          text.left >= strip.left - 1 && text.right <= strip.right + 1;
+      });
+      assert.ok(fits, lang + ' value instruction at ' + width);
+    }
+  }
+  await p.setViewportSize({ width: 667, height: 375 });
+  for (const lang of ['de', 'ru', 'id']) {
+    await p.evaluate(id => SPICE.UI.debug.setLanguage(id), lang);
+    await enter(p, 'spi-4s2');
+    await press(p, 'palette-R');
+    const before = await board(p);
+    await press(p, 'delete');
+    const undo = p.locator('.toast-delete button');
+    assert.ok(await undo.evaluate(el => el.scrollWidth <= el.clientWidth + 1 &&
+      el.scrollHeight <= el.clientHeight + 1), lang + ' translated undo fits');
+    await undo.tap();
+    assert.deepEqual(await board(p), before, lang + ' undo restores the part');
+  }
+  await p.close();
+}
+
 async function compactTools(browser) {
   const p = await open(browser, 568, 320);
   for (const [lang, level] of [['zh-CN', 'seq-1'], ['en', 'seq-1'], ['ru', 'cpu-5s1'], ['pt-BR', 'mc-1s1']]) {
@@ -478,6 +531,7 @@ async function saveRetry(browser) {
 (async () => {
   const browser = await chromium.launch();
   try {
+    await compactLabels(browser);
     await compactTools(browser);
     console.log('Compact toolbars, long level names and quota recovery after rotation passed');
     await sharedSave(browser);

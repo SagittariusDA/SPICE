@@ -257,6 +257,25 @@ async function localizedCaptions(p) {
       return samples;
     });
     assert.deepEqual(result, lang === 'fr' ? [1, 1, null, 2, 2, null, 3] : [null, null, null, null, null, null, 3], lang);
+    if (lang === 'fr') {
+      // The second cue wraps to three lines on short portrait phones.
+      await get('film-video').evaluate(async video => {
+        const seeked = new Promise(resolve => video.addEventListener('seeked', resolve, { once: true }));
+        video.currentTime = 5;
+        await seeked;
+      });
+      for (const [width, height] of [[375, 500], [360, 490], [390, 844]]) {
+        await p.setViewportSize({ width, height });
+        const gap = await get('film-caption').evaluate(el => {
+          const range = document.createRange();
+          range.selectNodeContents(el.querySelector('span'));
+          const text = range.getBoundingClientRect();
+          const skip = document.querySelector('[data-testid=film-skip]').getBoundingClientRect();
+          return text.height && skip.top - text.bottom;
+        });
+        assert.ok(gap >= 6, width + '×' + height + ' caption clears the controls');
+      }
+    }
     await get('film-skip').click();
     await get('story-log-close').click();
   }

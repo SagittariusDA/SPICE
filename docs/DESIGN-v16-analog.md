@@ -566,15 +566,15 @@ Mock-ups were drawn into the real game at 1440 × 900 and 390 × 844 with `paper
 
 ### 5.1 What stands where
 
-**1440 × 900.** 任务 panel (300 px, 270 inside): goal card, then **two short star lines** in the place of the star card
-(「★★ 零件数 ≤ 4 现在 4」, 「★★★ 平均功率 ≤ 1.1 mW 现在 913 µW」: the 现在 follows every edit), then the sheet where the
-真值表 is today. Middle column: 零件栏, board (745 × 452), value strip (70 px), scan bar (44 px), toolbar. Right: the
-netlist.
-- Height of the sheet: 40 px + lines × line height + (6 + 15 per measured line). Rule:
-  **line height = clamp((free height − the rest) ÷ lines, 10.5, 13)**. In the mock-ups: 209 px (can-4) to 313 px
-  (can-6) at 13 px a line; the 41-line sheets fill the panel's 772 px exactly, at 12.2 px (spi-2) and 11 px
-  (spi-5). Nothing scrolls. When the briefs are written (§10) the 41-line sheets will scroll by about a brief's
-  height: fold the brief after its first reading (Q4).
+**1440 × 900.** The 任务 panel shows the brief, goal, two live star criteria and the full sheet.
+It is normally 300 px wide. On boards with measurement rows, it can grow to 400 px so that longer
+translations leave enough height for the graph. The middle column holds the parts, board, value
+strip, scan bar and toolbar. The netlist stays on the right.
+
+The sheet reserves 40 px plus the sample rows. Measured waveforms also need 6 px and 15 px per
+measurement. Each sample uses **clamp((free height − the rest) ÷ lines, 10.5, 13)** pixels.
+When space is tight, the optional tip and then the legend give way first. All 41 samples and the
+three measurements of `spi-5` fit at 1440 × 900, with the full brief visible.
 
 **390 × 844**, tab 电路: 零件栏 66 px, goal chip + board (371 × 226), value strip (70), scan bar (44),
 **the sheet without its numbers** (195 px: 8 px a line at 21 lines, 4 px at 41), toolbar 57. So the finger moves a
@@ -588,6 +588,12 @@ numbers. Tab 网表 as today.
 | 820–1199 px wide, landscape (one side panel) | strip and bar under the board as on the desktop; the sheet in the side panel's 任务 tab |
 | upright phone too short for a sheet of 110 px (360 × 640) | board, strip without its text line, bar. While a finger is on the value slider the sheet without numbers lies over the board, and leaves half a second after the finger: the value slider is about the curve, the scan bar about the board |
 | phone on its side (844 × 390, about 700 × 330 px beside the two rails) | board on the left (448 × 269), the sheet without numbers on the right of it (240 px wide), strip and bar side by side in one row under both |
+
+On a short landscape phone the preview gets up to half the available width. The value selector
+can use the space below the parts rail, and the scan readings can stack above the slider. If the
+warning would run past the last sample, the renderer reduces padding and line spacing. On very
+small screens the warning may use the entire preview until the player fixes the circuit.
+The full sheet remains in the 任务 tab.
 
 ### 5.2 打印纸 (`paper.js` draws it; the mock-ups and `check.js` use the same function)
 - A canvas in the place of the 真值表 (`testid="paper"`), head 「打印纸」 and 「21 行」. Paper: dark, pale bars every

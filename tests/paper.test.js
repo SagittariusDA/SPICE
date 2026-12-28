@@ -379,6 +379,24 @@ describe('打印纸: what is wrong stands on the paper', () => {
     assert.ok(n > 500);
   });
 
+  it('keeps the whole warning legible on short landscape plots', () => {
+    const level = lvOf('can-1');
+    const messages = [T('run.analog.floating', { out: 'OUT' }), T('sim.analog.shortGnd', { a: 'BAT' }),
+      'La sortie OUT est flottante : aucun chemin conducteur de courant ne lui est relié',
+      'Выход OUT в плавающем состоянии: к нему нет ни одного пути для прохождения тока'];
+    for (const [w, h] of [[123, 153], [189, 113], [145, 153], [100, 99]]) for (const message of messages) {
+      const { g, calls } = sheet(level, SPICE.emptyCircuit(), [w, h, true, 2], () => ({ message }));
+      const m = g.message, ink = texts(calls.slice(calls.findIndex(c => c.color === C.slip)));
+      const where = [w, h, message].join(' ');
+      assert.ok(m.x >= 0 && m.y >= 0 && m.x + m.w <= w && m.y + m.h <= h, where);
+      assert.equal(ink.map(c => c.s).join('').replace(/\s/g, ''), message.replace(/\s/g, ''), where);
+      ink.forEach((c, i) => {
+        assert.ok(c.size >= 11 && c.box[0] >= m.x && c.box[1] >= m.y &&
+          c.box[2] <= m.x + m.w && c.box[3] <= m.y + m.h, where);
+        if (i) assert.ok(c.box[1] >= ink[i - 1].box[3], where);
+      });
+    }
+  });
   it('a slip that has room beside the green does not lie on it', () => {
     const lv = lvOf('can-1'), { g, calls, message } = sheet(lv, SPICE.emptyCircuit(), [W, P.height(lv, 13), false, 1]), m = g.message;
     assert.equal(message, T('run.analog.floating', { out: 'OUT' }));

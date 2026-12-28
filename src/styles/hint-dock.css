@@ -14,9 +14,6 @@
   color:var(--warn); border-color:rgba(255,209,102,.52); background:rgba(255,209,102,.10);
 }
 .hint-card:focus-visible { outline:1px solid var(--warn); outline-offset:-2px; }
-@media (max-height:500px) and (orientation:landscape) {
-  .lv-tabs .tab { min-width:46px; padding:0 5px; }
-}
 @media (max-width:374px) {
   .lv-tabs { gap:4px; padding-inline:6px; }
   .lv-tabs .tab { padding-inline:3px; font-size:14px; }
@@ -69,7 +66,10 @@
     top:50px; transform:translateX(-50%); flex-direction:column; width:calc(100% - 6px); max-width:none;
     height:92px; padding:3px; gap:4px; font-size:13px;
   }
-  .toolbar .toast-delete > .btn { width:100%; padding:0; }
+  .toolbar .toast-delete > .btn {
+    width:100%; min-width:0; padding:0; font-size:12px; line-height:1.2;
+    white-space:normal; overflow-wrap:anywhere; text-wrap:balance; hyphens:auto;
+  }
   @container main (height < 304px) {
     .toolbar .toast-delete { grid-area:2 / 1 / 4 / -1; top:50%; transform:translate(-50%, -50%); max-height:100%; }
   }

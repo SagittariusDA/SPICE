@@ -88,7 +88,8 @@
       E.paper = canvas('paper');
       E.legend = h('p', { class: 'an-legend', text: tx('ui.paper.legend').replace('* ', '*\u00a0') });
       E.tip = h('p', { class: 'tt-tip', html: icon('tap') + '<span>' + esc(tx('ui.paper.tip')) + '</span>' });
-      E.sheet = h('div', { class: 'truth an-sheet' },
+      const measured = U.level.tests.some(t => t.measure);
+      E.sheet = h('div', { class: 'truth an-sheet' + (measured ? ' an-measured' : '') },
         h('div', { class: 'sec-h' }, h('span', { class: 'pad' }), tx('ui.paper.title'), h('span', { class: 'grow' }), h('span', { class: 'note', text: tx('ui.paper.rows', { n: P.rowsOf(U.level).length }) })),
         E.paper, E.legend, E.tip);
       return E.sheet;
@@ -225,7 +226,13 @@
       const target = palette || S.ref.chipRow;
       if (live.parentNode !== target) target.insertBefore(live, palette ? null : S.ref.runChip);
       m.style.setProperty('--sheet-h', Math.max(SHEET_MIN, over - U.band) + 'px');
-      if (lay === 'side') m.style.setProperty('--sheet-w', Math.round(Math.max(Math.min(170, w * 0.33), Math.min(320, w - ((all - FLAT_BAR - 12) / 0.6 + 12)))) + 'px');
+      if (lay === 'side') {
+        // Keep the board at its natural aspect ratio where possible. Reserve
+        // up to 170px for the warning, without using more than half the row.
+        const boardWidth = (all - FLAT_BAR - 12) / 0.6 + 12;
+        const sheetWidth = Math.min(w / 2, Math.max(170, Math.min(320, w - boardWidth)));
+        m.style.setProperty('--sheet-w', Math.round(sheetWidth) + 'px');
+      }
       if (!hasPeek()) peek(false, 0); else if (U.guide) peek(true);
       renderNote(true);
       ctx.insets();

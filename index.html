@@ -905,7 +905,15 @@ button { cursor:pointer; }
    beside the canvas, so the canvas keeps the whole remaining height */
 @media (max-height:500px) and (orientation:landscape) {
   /* Keep enough space for the level name. Long stage tabs share the remaining width. */
-  .lv { display:grid; grid-template-columns:minmax(min(30vw, 172px),1fr) minmax(0,max-content); grid-template-rows:auto auto minmax(0,1fr); }
+  .lv {
+    /* The HUD width already includes 10px of right margin. Measure the
+       remaining space after cutouts to choose one or two header rows. */
+    container:level / inline-size;
+    padding-inline:env(safe-area-inset-left) max(0px, env(safe-area-inset-right) - 10px);
+    --tab-space:calc(4 * 44px + 3 * 2px + 8px + var(--hud-w));
+    display:grid; grid-template-columns:minmax(min(30%, 172px, 100% - var(--tab-space)), 1fr) minmax(0, max-content);
+    grid-template-rows:auto auto auto minmax(0, 1fr);
+  }
   .lv-head { grid-column:1; grid-row:1; min-height:48px; padding:4px 8px; gap:8px; }
   .lv-head .back-label { display:none; }
   .lv-title .crumb { font-size:11px; }
@@ -916,8 +924,9 @@ button { cursor:pointer; }
     padding:4px calc(var(--hud-w) + 10px) 4px 4px;
     border-bottom:1px solid var(--line); background:linear-gradient(180deg, rgba(7,11,24,.92), rgba(7,11,24,.7));
   }
-  .lv-tabs .tab { flex:0 1 auto; min-width:58px; min-height:40px; padding:0 10px; font-size:14px; overflow-wrap:anywhere; line-height:1.15; }
-  .lv-body { grid-column:1 / -1; grid-row:3; }
+  .lv-tabs .tab { flex:0 1 auto; min-width:46px; min-height:40px; padding:0 5px; font-size:14px; overflow-wrap:anywhere; line-height:1.15; }
+  .lv > .save-alert { grid-row:3; }
+  .lv-body { grid-column:1 / -1; grid-row:4; }
 
   .p-main { flex-direction:row; container-type:size; }
   .palette {
@@ -985,6 +994,21 @@ button { cursor:pointer; }
   }
 }
 
+/* Four tab targets must end before the fixed manual/settings/sound buttons.
+   Give up title width first. If even a short title won't fit, use a second row. */
+@container level (width < 507px) {
+  .lv-head { padding-inline:2px 4px; gap:2px; }
+  .lv-head > .btn-ghost { flex:0 0 44px; min-width:44px; padding-inline:0; }
+  .lv-tabs { gap:2px; padding-inline:2px calc(var(--hud-w) + 6px); }
+  .lv-tabs .tab { min-width:44px; padding-inline:3px; font-size:13px; }
+}
+@container level (width < 420px) {
+  .lv-head { grid-column:1 / -1; padding-right:calc(var(--hud-w) + 6px); padding-block:2px; min-height:50px; }
+  .lv-tabs { grid-area:2 / 1 / 3 / -1; padding:2px 4px; }
+  .lv-tabs .tab { flex:1 1 0; }
+  .lv-body { padding-block:2px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration:.001ms !important; animation-iteration-count:1 !important; transition-duration:.001ms !important; }
   .logo .electrons { display:none; }
@@ -1024,6 +1048,19 @@ button { cursor:pointer; }
   .lv.analog .goal .txt { display:inline; font-size:inherit; }
   .lv.analog .an-goals { gap:2px; line-height:1.35; }
   .lv.analog .an-sheet .sec-h { margin-bottom:4px; }
+}
+
+/* A measured waveform has three extra result rows below its 41 samples.
+   Let the brief share the width of the portrait and keep every row at full size. */
+@media (min-width:1200px) and (min-height:860px) {
+  .lv.analog .lv-body:has(.an-measured) {
+    grid-template-columns:clamp(300px, 100vw - 1040px, 400px) minmax(0, 1fr) clamp(340px, 100vw - 1200px, 400px);
+  }
+  .lv.analog .p-info .scroll:has(.an-measured) {
+    gap:4px; padding-inline:8px;
+  }
+  .lv.analog .p-info:has(.an-measured) :is(.brief, .brief p, .goal, .goal .txt) { text-wrap:pretty; line-height:1.32; }
+  .lv.analog .p-info:has(.an-measured) .goal { padding:4px 6px; }
 }
 
 /* ---------- 电路 ----------
@@ -1205,6 +1242,32 @@ button { cursor:pointer; }
     .an-scan.above .sc-t { left:6px; right:6px; gap:4px; font-size:11px; }
     .an-scan.above .sc-b { padding-top:16px; }
     .an-scan.above .sc-b::before { top:15px; }
+  }
+  /* The two controls share the same 52px row. Use its full width for the
+     instruction until a component is selected; the tap icon is decorative. */
+  @container strip (width < 300px) {
+    .vs-none { padding-inline:4px; font-size:12px; line-height:1.28; text-align:center; }
+    .vs-none svg { display:none; }
+    .vs-none span { word-break:normal; text-wrap:pretty; }
+  }
+  @container strip (width < 175px) {
+    .vs-none { font-size:11.5px; line-height:1.08; }
+  }
+  /* On the narrowest boards use the space under the parts rail for the
+     instruction and value slider. Leave two lines for the scan readings. */
+  @container main (width < 475px) {
+    .lv.analog .palette { margin-bottom:52px; }
+    .an-mid { grid-template-columns:calc(50% - 22px) minmax(0, 1fr) 50%; }
+    .an-mid > .an-strip { margin-left:-65px; } /* one 54px part, two 5px gaps and a border */
+  }
+  @container main (width < 550px) {
+    .an-scan.above .sc-t {
+      top:1px; left:1px; right:1px; height:24px; gap:0;
+      flex-direction:column; align-items:center; line-height:12px;
+    }
+    .an-scan.above .sc-b { padding-top:22px; }
+    .an-scan.above .sc-b::before { top:20px; }
+    .an-scan.above .an-r { --rt:24px; }
   }
   @container strip (width < 166px) {
     .an-strip[data-kind="value"] .vs-t b { display:none; }
@@ -1658,8 +1721,14 @@ button { cursor:pointer; }
   .film .film-glow { display:block; position:absolute; left:-10%; top:-10%; width:120%; height:120%;
     filter:blur(50px); opacity:.36; pointer-events:none; }
   .film-view { height:auto; aspect-ratio:16/9; top:43%; bottom:auto; transform:translateY(-50%); }
-  .film-caption { top:calc(43% + 28.125vw + min(4vh,32px)); bottom:auto; background:transparent; text-shadow:0 1px 5px #020511;
-    padding:0; max-width:89%; line-height:1.65; }
+  /* Keep the first line just below the picture on tall phones. Grow upward
+     from the controls if the translated caption needs more than that space. */
+  .film-caption {
+    --cc-bottom:calc(max(var(--edge), env(safe-area-inset-bottom)) + var(--ctrl) + 10px);
+    bottom:var(--cc-bottom); min-height:calc(57% - 28.125vw - min(4vh, 32px) - var(--cc-bottom));
+    background:transparent; text-shadow:0 1px 5px #020511;
+    padding:0; max-width:89%; line-height:1.65;
+  }
   .film-caption b { display:block; margin:0 0 5px; }
 }
 @media (max-width:550px) { .film-bottom { gap:7px; } .film-time { font-size:11px; } .film-progress { margin-inline:0; } }
@@ -1668,7 +1737,12 @@ button { cursor:pointer; }
   .film-top, .film-bottom { gap:7px; }
   .film-title { gap:2px; }
   .film-title small { font-size:10px; }
-  .film-caption { font-size:15px; line-height:1.45; bottom:calc(8px + var(--ctrl) + max(var(--edge),env(safe-area-inset-bottom))); }
+}
+@media (max-height:480px) and (orientation:landscape) {
+  .film-caption { bottom:calc(8px + var(--ctrl) + max(var(--edge),env(safe-area-inset-bottom))); }
+}
+@media (max-height:480px), (orientation:portrait) and (max-height:550px) {
+  .film-caption { font-size:15px; line-height:1.45; }
 }
 
 /* ==== styles/hint-dock.css ==== */
@@ -1688,9 +1762,6 @@ button { cursor:pointer; }
   color:var(--warn); border-color:rgba(255,209,102,.52); background:rgba(255,209,102,.10);
 }
 .hint-card:focus-visible { outline:1px solid var(--warn); outline-offset:-2px; }
-@media (max-height:500px) and (orientation:landscape) {
-  .lv-tabs .tab { min-width:46px; padding:0 5px; }
-}
 @media (max-width:374px) {
   .lv-tabs { gap:4px; padding-inline:6px; }
   .lv-tabs .tab { padding-inline:3px; font-size:14px; }
@@ -1743,7 +1814,10 @@ button { cursor:pointer; }
     top:50px; transform:translateX(-50%); flex-direction:column; width:calc(100% - 6px); max-width:none;
     height:92px; padding:3px; gap:4px; font-size:13px;
   }
-  .toolbar .toast-delete > .btn { width:100%; padding:0; }
+  .toolbar .toast-delete > .btn {
+    width:100%; min-width:0; padding:0; font-size:12px; line-height:1.2;
+    white-space:normal; overflow-wrap:anywhere; text-wrap:balance; hyphens:auto;
+  }
   @container main (height < 304px) {
     .toolbar .toast-delete { grid-area:2 / 1 / 4 / -1; top:50%; transform:translate(-50%, -50%); max-height:100%; }
   }
@@ -32954,11 +33028,18 @@ html .title-screen .title-foot {
   const minus = (s) => String(s).replace('-', '−');
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
+  let thaiWords;
   /** A text in rows of at most `width` px, as even as they can be, so one or two characters never stand alone on the last one.
    *  measure(s) -> px. A row ends at a space or between two Chinese characters; never before ，。：）」, never inside a word,
    *  never at a space that does not break (\u00a0). more: so many rows more than it needs. */
   function wrap(text, width, measure, more) {
-    const bits = String(text).match(/[（「《“]*(?:[^ \n\u2e80-\uffef]+|[\u2e80-\uffef])[，。、；：！？）」》”…]*[ \n]*/g) || [];
+    let bits = String(text).match(/[（「《“]*(?:[^ \n\u2e80-\uffef]+|[\u2e80-\uffef])[，。、；：！？）」》”…]*[ \n]*/g) || [];
+    // Spaces separate phrases in Thai. Use word boundaries within the
+    // phrases too, so a short chart doesn't compress one into a few pixels.
+    if (/[ก-๙]/.test(text) && typeof Intl !== 'undefined' && Intl.Segmenter) {
+      if (!thaiWords) thaiWords = new Intl.Segmenter('th', { granularity: 'word' });
+      bits = bits.flatMap(b => /[ก-๙]/.test(b) ? Array.from(thaiWords.segment(b), p => p.segment) : [b]);
+    }
     const n = bits.length, said = (a, b) => bits.slice(a, b).join('').replace(/[ \n]+$/, ''), len = (a, b) => measure(said(a, b)) / width;
     let rows = 1;
     for (let a = 0, b = 2; b <= n; b++) if (len(a, b) > 1) { rows++; a = b - 1; }
@@ -33286,9 +33367,35 @@ html .title-screen .title-foot {
           }
         }
       }
+      // If even the shortest wrapping is too tall, use tighter spacing.
+      // Only the smallest previews need the area normally reserved for axes.
+      let inset = 10, step = 18;
+      if (small && (at.h > y1 - y0 || at.lines.some(s => width(s) > at.w - 19))) {
+        inset = 4;
+        const compact = (x, y, w, h, pt, last = false) => {
+          font(pt, true);
+          const inner = Math.max(1, w - 2 * inset);
+          let lines = wrap(text, inner, width);
+          const rows = Math.max(1, Math.floor((h - 4) / (pt + 1)));
+          if (!last && (lines.length > rows || lines.some(s => width(s) > inner + 1))) return null;
+          // For unusually long warnings let fillText condense each line a
+          // little, keeping the original word boundaries and a readable pitch.
+          for (let span = inner; lines.length > rows;) {
+            span *= 1.15;
+            lines = wrap(text, span, width);
+          }
+          step = Math.min(17, Math.floor((h - 4) / lines.length));
+          const height = lines.length * step + 4;
+          return { x, y: snap(y + (h - height) / 2), w, h: height, lines };
+        };
+        at = compact(g.x0, y0, room, y1 - y0, 12) ||
+          compact(g.x0, y0, room, y1 - y0, 11) ||
+          compact(box.x + 1, box.y + 1, box.w - 2, box.h - 2, 12) ||
+          compact(box.x + 1, box.y + 1, box.w - 2, box.h - 2, 11, true);
+      }
       fill(COLORS.slip, at.x, at.y, at.w, at.h);
       ctx.strokeStyle = color; ctx.lineWidth = 1; ctx.setLineDash([]); ctx.strokeRect(at.x + 0.5, at.y + 0.5, at.w - 1, at.h - 1);
-      at.lines.forEach((s, i) => write(s, at.x + 10, at.y + 15 + 18 * i, ink, 'left', true, at.w - 20));
+      at.lines.forEach((s, i) => write(s, at.x + inset, at.y + at.h / 2 + (i - (at.lines.length - 1) / 2) * step, ink, 'left', true, at.w - 2 * inset));
       return at;
     }
 
@@ -33431,7 +33538,8 @@ html .title-screen .title-foot {
       E.paper = canvas('paper');
       E.legend = h('p', { class: 'an-legend', text: tx('ui.paper.legend').replace('* ', '*\u00a0') });
       E.tip = h('p', { class: 'tt-tip', html: icon('tap') + '<span>' + esc(tx('ui.paper.tip')) + '</span>' });
-      E.sheet = h('div', { class: 'truth an-sheet' },
+      const measured = U.level.tests.some(t => t.measure);
+      E.sheet = h('div', { class: 'truth an-sheet' + (measured ? ' an-measured' : '') },
         h('div', { class: 'sec-h' }, h('span', { class: 'pad' }), tx('ui.paper.title'), h('span', { class: 'grow' }), h('span', { class: 'note', text: tx('ui.paper.rows', { n: P.rowsOf(U.level).length }) })),
         E.paper, E.legend, E.tip);
       return E.sheet;
@@ -33568,7 +33676,13 @@ html .title-screen .title-foot {
       const target = palette || S.ref.chipRow;
       if (live.parentNode !== target) target.insertBefore(live, palette ? null : S.ref.runChip);
       m.style.setProperty('--sheet-h', Math.max(SHEET_MIN, over - U.band) + 'px');
-      if (lay === 'side') m.style.setProperty('--sheet-w', Math.round(Math.max(Math.min(170, w * 0.33), Math.min(320, w - ((all - FLAT_BAR - 12) / 0.6 + 12)))) + 'px');
+      if (lay === 'side') {
+        // Keep the board at its natural aspect ratio where possible. Reserve
+        // up to 170px for the warning, without using more than half the row.
+        const boardWidth = (all - FLAT_BAR - 12) / 0.6 + 12;
+        const sheetWidth = Math.min(w / 2, Math.max(170, Math.min(320, w - boardWidth)));
+        m.style.setProperty('--sheet-w', Math.round(sheetWidth) + 'px');
+      }
       if (!hasPeek()) peek(false, 0); else if (U.guide) peek(true);
       renderNote(true);
       ctx.insets();
