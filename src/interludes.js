@@ -19,6 +19,9 @@
     let closed = false, started = false, showCaptions = true, manual = reduced, resume = false;
     let src, raf, watchdog, timer, lastCue = -2, lastGlow = -1, lastStamp = '';
     const title = label(cut, tx);
+    // Resolve once per playback. Replays in another language reuse the original cues.
+    const times = cut.timings?.[S.I18N.lang];
+    const timeline = cut.cues.map((cue, i) => times?.[i + 1] || cue);
     const video = h('video', { class: 'film-video', testid: 'film-video', playsinline: true, preload: 'auto', 'aria-label': title, disablepictureinpicture: true });
     const glow = h('canvas', { class: 'film-glow', width: '32', height: '18', 'aria-hidden': 'true' });
     const name = h('b'), words = h('span');
@@ -64,7 +67,7 @@
     function draw() {
       if (closed) return;
       const t = video.currentTime;
-      const i = cut.cues.findIndex(q => q[0] <= t && t < q[1]);
+      const i = timeline.findIndex(q => q[0] <= t && t < q[1]);
       if (i !== lastCue) {
         const line = i < 0 ? null : subtitle(cut, i, tx);
         name.textContent = line ? line.who : '';

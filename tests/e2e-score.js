@@ -229,6 +229,40 @@ async function handoff(browser) {
   console.log('Part hand-off keeps the scene music until the boss board is playable, including replay.');
 }
 
+// Scrub paused replays across both edges of the extended French cues. Switching
+// back to Chinese in the same page must restore the gaps in the source timeline.
+async function localizedCaptions(p) {
+  const get = id => p.getByTestId(id);
+  const id = 'film:' + cuts[0].id;
+  await p.emulateMedia({ reducedMotion: 'reduce' });
+  await p.reload();
+  await get('open-levels').click();
+  for (const lang of ['fr', 'zh-CN']) {
+    await p.evaluate(id => SPICE.UI.debug.setLanguage(id), lang);
+    await get('open-story-log').click();
+    await get('story-scene-' + id).locator('.slog-head').click();
+    await get('story-replay-' + id).click();
+    await p.waitForFunction(() => document.querySelector('video')?.readyState >= 2);
+    const result = await get('film-video').evaluate(async video => {
+      const caption = document.querySelector('.film-caption span');
+      const cut = SPICE.CUTS[0];
+      const lines = cut.cues.map((_, i) => SPICE.I18N.t('ui.film.' + cut.id + '.' + (i + 1) + '.text'));
+      const samples = [];
+      for (const time of [0.50, 3.60, 3.80, 3.92, 6.96, 7.05, 7.50]) {
+        const seeked = new Promise(resolve => video.addEventListener('seeked', resolve, { once: true }));
+        video.currentTime = time;
+        await seeked;
+        samples.push(caption.textContent ? lines.indexOf(caption.textContent) + 1 : null);
+      }
+      return samples;
+    });
+    assert.deepEqual(result, lang === 'fr' ? [1, 1, null, 2, 2, null, 3] : [null, null, null, null, null, null, 3], lang);
+    await get('film-skip').click();
+    await get('story-log-close').click();
+  }
+  console.log('Localized subtitle extensions, gaps, seeking and language switch passed.');
+}
+
 async function films(browser) {
   const p = await page(browser, 390, 844), get = id => p.getByTestId(id);
   // A pre-film save that has finished the game. Movies are unlocked right away.
@@ -287,8 +321,9 @@ async function films(browser) {
   await get('story-log').waitFor();
   await hear(p, 'theme');
   assert.equal(await p.evaluate(() => soundTest.live), 1);
-  await p.close();
   console.log('Esc and missing movie returned to the log without a stalled screen.');
+  await localizedCaptions(p);
+  await p.close();
 }
 (async () => {
   await startup();

@@ -41,6 +41,30 @@ test('the shipped packs load and cover complete scenes and task instructions', (
   }
 });
 
+test('translated subtitles have valid cue numbers and only extend the original display windows', () => {
+  let count = 0;
+  for (const cut of game.CUTS) {
+    for (const [lang, times] of Object.entries(cut.timings || {})) {
+      const tag = lang + ' ' + cut.id;
+      for (const key of Object.keys(times)) {
+        assert.ok(packs[lang]?.strings['ui.film.' + cut.id + '.' + key + '.text'], tag + ' cue ' + key);
+      }
+      let last = 0;
+      cut.cues.forEach(([from, to], i) => {
+        const range = times[i + 1];
+        const [start, end] = range || [from, to];
+        assert.ok(last <= start && start < end && end <= cut.duration, tag + ' order ' + (i + 1));
+        if (range) {
+          assert.ok(start <= from && end >= to && (start < from || end > to), tag + ' extension ' + (i + 1));
+          count++;
+        }
+        last = end;
+      });
+    }
+  }
+  assert.equal(count, 39);
+});
+
 test('switching languages updates main and side levels and restores the Chinese source', () => {
   const get = id => game.LEVELS.find(l => l.id === id);
   for (const id of [...locales, 'zh-CN']) {
