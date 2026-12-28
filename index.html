@@ -657,18 +657,25 @@ button { cursor:pointer; }
   background:var(--panel-solid); border:1px solid var(--amber); border-radius:var(--r);
   box-shadow:0 4px 18px rgba(0,0,0,.4); font-size:13px; line-height:1.45;
 }
-.res-card .save-alert, .set-card .save-alert, .lv-head .save-alert {
+.res-card .save-alert, .set-card .save-alert, .lv-head .save-alert, .lv > .save-alert {
   position:static; transform:none; width:auto; max-width:none; flex:none; pointer-events:auto;
 }
 .res-card .save-alert { margin:12px 0; }
 .set-card .save-alert { margin:8px 12px 0; }
 .lv-head .save-alert { max-width:52%; padding:2px 4px 2px 10px; }
-@media (max-width:960px), (max-height:500px) {
+@media (max-width:960px), (max-height:500px), (max-width:1199px) and (orientation:portrait) {
   .lv-head .save-alert { max-width:none; padding:0; border:none; }
-  .lv-head .save-alert > span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
   .lv-head .save-alert .btn { display:block; min-height:38px; padding:2px 5px; font-size:12px; line-height:1.3; }
-  .lv-head .save-alert .btn::before { content:attr(data-reason); display:block; font-weight:700; }
+  .lv .save-alert > span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+  .lv .save-alert .btn::before { content:attr(data-reason); display:block; font-weight:700; }
 }
+/* In tab mode the warning gets its own row, clear of the header, tabs and workbench. */
+.lv > .save-alert { grid-area:2 / 1 / 3 / -1; justify-content:center; margin:0 6px; padding:0; border:none; }
+.lv > .save-alert .btn {
+  justify-content:space-between; gap:12px; width:min(100%, 600px); min-height:40px; padding:3px 10px;
+  font-size:13px; line-height:1.25; white-space:normal; overflow-wrap:anywhere; text-align:right;
+}
+.lv > .save-alert .btn::before { text-align:left; }
 .save-alert span { text-wrap:pretty; overflow-wrap:anywhere; }
 .save-alert .btn { flex:none; pointer-events:auto; }
 @media (max-width:640px) {
@@ -744,6 +751,8 @@ button { cursor:pointer; }
   .lv-title { line-height:1.12; }
   .lv-title .crumb { font-size:11px; line-height:1.15; }
   .lv-best { display:none; }
+  /* Even a wide tablet in portrait may not fit all six translated labels. */
+  .toolbar .btn:not(.repower, .run) .lbl { display:none; }
   /* six parts to a row at 390 px (five at 320 px): add-3's eleven parts take two rows, not three */
   .palette { display:grid; grid-template-columns:repeat(auto-fill, minmax(50px, 1fr)); padding:6px; gap:6px; min-height:66px; }
   .pal-btn { width:auto; height:52px; }
@@ -895,7 +904,8 @@ button { cursor:pointer; }
 /* short landscape (phones on their side): header + tabs share one row; palette and toolbar become rails
    beside the canvas, so the canvas keeps the whole remaining height */
 @media (max-height:500px) and (orientation:landscape) {
-  .lv { display:grid; grid-template-columns:minmax(0,1fr) auto; grid-template-rows:auto minmax(0,1fr); }
+  /* Keep enough space for the level name. Long stage tabs share the remaining width. */
+  .lv { display:grid; grid-template-columns:minmax(min(30vw, 172px),1fr) minmax(0,max-content); grid-template-rows:auto auto minmax(0,1fr); }
   .lv-head { grid-column:1; grid-row:1; min-height:48px; padding:4px 8px; gap:8px; }
   .lv-head .back-label { display:none; }
   .lv-title .crumb { font-size:11px; }
@@ -906,10 +916,10 @@ button { cursor:pointer; }
     padding:4px calc(var(--hud-w) + 10px) 4px 4px;
     border-bottom:1px solid var(--line); background:linear-gradient(180deg, rgba(7,11,24,.92), rgba(7,11,24,.7));
   }
-  .lv-tabs .tab { flex:0 0 auto; min-width:58px; min-height:40px; padding:0 10px; font-size:14px; }
-  .lv-body { grid-column:1 / -1; grid-row:2; }
+  .lv-tabs .tab { flex:0 1 auto; min-width:58px; min-height:40px; padding:0 10px; font-size:14px; overflow-wrap:anywhere; line-height:1.15; }
+  .lv-body { grid-column:1 / -1; grid-row:3; }
 
-  .p-main { flex-direction:row; }
+  .p-main { flex-direction:row; container-type:size; }
   .palette {
     /* one column while the parts fit it (six; five on a very short screen), then two columns filled row by
        row: reading order, the new part last */
@@ -937,7 +947,7 @@ button { cursor:pointer; }
   .toolbar { flex-direction:column; align-items:stretch; width:70px; gap:5px; padding:5px; border-top:0; border-left:1px solid var(--line); }
   .toolbar .grow { display:block; flex:1 1 0; min-height:0; }
   .toolbar .btn { flex:0 0 auto; width:100%; min-width:0; min-height:42px; padding:0; }
-  .toolbar .btn .lbl { display:none; }
+  .toolbar .btn .lbl, .toolbar .btn.repower .lbl { display:none; }
   .toolbar .hint { flex-direction:column; gap:0; min-height:48px; }
   .toolbar .run { flex:0 0 auto; flex-direction:column; gap:2px; min-width:0; min-height:62px; padding:4px 2px; }
   .toolbar .run .lbl { display:block; font-size:12px; line-height:1.2; white-space:normal; }
@@ -946,6 +956,33 @@ button { cursor:pointer; }
   .toolbar.has-repower .grow { display:none; }
   .toolbar.has-repower .repower { min-height:44px; }
   .toolbar.has-repower .run { min-height:56px; }
+
+  /* Measure the actual panel below the header and any save warning. Six buttons need
+     two columns first. With five, keep the extra width for the board and analog sliders. */
+  @container main (height < 304px) {
+    .toolbar {
+      padding-block:3px; gap:3px 4px;
+      grid-template-columns:repeat(2,minmax(0,1fr));
+      grid-template-rows:repeat(2,minmax(40px,1fr)) repeat(2,minmax(44px,1fr));
+    }
+    .toolbar > .btn:first-child, .toolbar:not(.has-repower) .hint, .toolbar .run { grid-column:1 / -1; }
+    .toolbar .btn:not(.run, .hint, .repower) { min-height:40px; }
+    .toolbar .hint { min-height:44px; }
+    .toolbar.has-repower { display:grid; width:104px; }
+    .toolbar.has-repower .run { flex-direction:row; gap:4px; min-height:44px; padding:2px; }
+  }
+  @container main (height < 253px) {
+    .toolbar { display:grid; width:104px; overflow-y:auto; }
+    .toolbar .grow { display:none; }
+    .toolbar .run { flex-direction:row; gap:4px; min-height:44px; padding:2px; }
+  }
+  /* Browser chrome or a recovery banner can leave less than four rows of touch targets. */
+  @container main (height < 185px) {
+    .toolbar { grid-template-rows:repeat(3,minmax(44px,1fr)); }
+    .toolbar > .btn:first-child, .toolbar:not(.has-repower) .hint, .toolbar.has-repower .run { grid-column:auto; }
+    .toolbar.has-repower .run .lbl { display:none; }
+    .toolbar.has-repower .run svg { display:block; }
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1110,8 +1147,11 @@ button { cursor:pointer; }
 /* the status line stands in the corner of the board and never reaches its middle, where GND is. Beside the small sheet, which
    has the same words, it only speaks to a screen reader */
 .lv.analog .live-chip { max-width:calc(50% - 30px); font-family:var(--font-ui); font-size:13px; line-height:18px; padding:4px 9px; text-wrap:balance; }
-.lv.analog .palette:has(> .live-chip) { display:flex; flex-wrap:nowrap; gap:4px; }
-.lv.analog .palette:has(> .live-chip) .pal-btn { flex:0 0 clamp(44px, 13vw, 56px); }
+/* On rotation the status can still be in the palette until the next resize observer. */
+@media (orientation:portrait), (height > 500px) {
+  .lv.analog .palette:has(> .live-chip) { display:flex; flex-wrap:nowrap; gap:4px; }
+  .lv.analog .palette:has(> .live-chip) .pal-btn { flex:0 0 clamp(44px, 13vw, 56px); }
+}
 .lv.analog .palette > .live-chip {
   position:static; flex:1; max-width:none; background:none; border:0; padding:0 2px;
   font-size:12.5px; line-height:17px; text-align:center; text-wrap:balance;
@@ -1149,11 +1189,27 @@ button { cursor:pointer; }
 }
 /* a phone on its side: the small sheet beside the board, strip and bar in one row */
 @media (max-height:500px) and (orientation:landscape) {
-  .an-mid { --an-lay:side; display:grid; grid-template-columns:45% minmax(0,1fr) var(--sheet-w, 240px); grid-template-rows:minmax(0,1fr) 52px; }
+  /* Keep the scan slider inside its column even before arrange() updates --sheet-w. */
+  .an-mid { --an-lay:side; display:grid; grid-template-columns:clamp(45%, 196px, 50%) minmax(0,1fr) min(50%, var(--sheet-w, 240px)); grid-template-rows:minmax(0,1fr) 52px; }
   .an-mid > .canvas-wrap { grid-area:1 / 1 / 2 / 3; }
   .an-mid > .an-strip { grid-area:2 / 1; }
   .an-mid > .an-scan { grid-area:2 / 2 / 3 / 4; border-left:1px solid var(--line); }
   .an-mid > .an-small { display:block; grid-area:1 / 3; min-width:0; min-height:0; padding:4px 4px 4px 0; }
+  /* On the shortest rails put the readings above both Play and the slider.
+     Keep the play target at 44px and the component's value between the step buttons. */
+  @container main (width < 650px) {
+    .an-mid.flat .an-strip { padding-inline:2px; }
+    .an-mid.flat .vs-c { gap:1px; }
+    .an-mid.flat .vs-t { left:51px; right:51px; gap:4px; }
+    .an-scan.above { padding-inline:4px; gap:4px; }
+    .an-scan.above .sc-t { left:6px; right:6px; gap:4px; font-size:11px; }
+    .an-scan.above .sc-b { padding-top:16px; }
+    .an-scan.above .sc-b::before { top:15px; }
+  }
+  @container strip (width < 166px) {
+    .an-strip[data-kind="value"] .vs-t b { display:none; }
+    .an-mid.flat .vs-t { font-size:11px; }
+  }
   .lv.analog .goal-chip, .lv.analog[data-side="info"] .goal-chip { display:block; }
   .lv.analog .live-chip { position:absolute; clip-path:inset(50%); }
   .sc-p { display:none; }
@@ -1688,6 +1744,13 @@ button { cursor:pointer; }
     height:92px; padding:3px; gap:4px; font-size:13px;
   }
   .toolbar .toast-delete > .btn { width:100%; padding:0; }
+  @container main (height < 304px) {
+    .toolbar .toast-delete { grid-area:2 / 1 / 4 / -1; top:50%; transform:translate(-50%, -50%); max-height:100%; }
+  }
+  @container main (height < 185px) {
+    .toolbar .toast-delete { grid-row:2 / 3; padding:1px; }
+    .toolbar .toast-delete > span { position:absolute; clip-path:inset(50%); }
+  }
 }
 
 /* ==== styles/hints-ui.css ==== */
@@ -3493,6 +3556,10 @@ button.ln-chip:active, button.ln-opt:active:not(:disabled) { background:rgba(83,
   .lv-head > .btn-ghost { flex:0 0 44px; min-width:44px; padding-inline:0; }
   .lv-title h1 { font-size:clamp(16px,4.6vw,17px); letter-spacing:normal; }
   .lv-title .crumb .crumb-no { font-family:var(--font-ui); white-space:normal; word-break:keep-all; text-wrap:balance; }
+}
+/* A landscape rail shares its height with the header. Never turn the crumb into a column of letters. */
+@media (max-height:500px) and (orientation:landscape) {
+  .lv .lv-title .crumb > span:is(.crumb-no, .crumb-client), .lv .lv-title h1 { white-space:nowrap; }
 }
 .panel { border-color:#294563; box-shadow:0 5px 22px #02091742; }
 .panel-h { color:#f1f8ff; }
@@ -37105,8 +37172,11 @@ html .title-screen .title-foot {
     const header = S.host.querySelector('.lv-head');
     if (settings) settings.after(S.saveAlert);
     else if (stars) stars.after(S.saveAlert);
-    else if (header && !S.dlg) header.appendChild(S.saveAlert);
-    else S.app.appendChild(S.saveAlert);
+    else if (header && !S.dlg) {
+      // A translated recovery action can be wider than the whole title on a phone.
+      if (isPhone()) header.after(S.saveAlert);
+      else header.appendChild(S.saveAlert);
+    } else S.app.appendChild(S.saveAlert);
   }
   // a main level is open when it is the first one or the main level before it is passed; a side level when its
   // home is passed. ?unlockall=1 opens everything.
@@ -38768,6 +38838,8 @@ html .title-screen .title-foot {
     R.root.setAttribute('data-tab', S.tab);
     R.root.setAttribute('data-side', S.side);
     const mode = layoutMode(), wide = mode === 'wide', showHint = S.side === 'hint';
+    // Only move the level's own alert when crossing the tabs/split breakpoint.
+    if (S.saveAlert && R.root.contains(S.saveAlert) && (S.saveAlert.parentNode === R.root) !== (mode === 'tabs')) placeSaveAlert();
     if (R.boardBar) {
       const split = mode === 'split', container = split ? R.boardBar : R.canvasWrap;
       if (R.goalChip.parentNode !== container) {
@@ -41964,7 +42036,7 @@ html .title-screen .title-foot {
     const R = S.ref;
     if (!R.root || !R.root.isConnected) return 0;
     let b = 0;
-    R.root.querySelectorAll('.lv-head, .lv-tabs').forEach(e => { const r = e.getBoundingClientRect(); if (r.height > 0) b = Math.max(b, r.bottom); });
+    R.root.querySelectorAll('.lv-head, .lv-tabs, .lv > .save-alert').forEach(e => { const r = e.getBoundingClientRect(); if (r.height > 0) b = Math.max(b, r.bottom); });
     return b;
   }
   // screen rects of the parts on the board (IO, rails, locked and player parts): the bubble avoids them

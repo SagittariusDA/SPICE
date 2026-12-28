@@ -70,4 +70,11 @@
     height:92px; padding:3px; gap:4px; font-size:13px;
   }
   .toolbar .toast-delete > .btn { width:100%; padding:0; }
+  @container main (height < 304px) {
+    .toolbar .toast-delete { grid-area:2 / 1 / 4 / -1; top:50%; transform:translate(-50%, -50%); max-height:100%; }
+  }
+  @container main (height < 185px) {
+    .toolbar .toast-delete { grid-row:2 / 3; padding:1px; }
+    .toolbar .toast-delete > span { position:absolute; clip-path:inset(50%); }
+  }
 }

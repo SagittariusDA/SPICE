@@ -148,8 +148,11 @@
 /* the status line stands in the corner of the board and never reaches its middle, where GND is. Beside the small sheet, which
    has the same words, it only speaks to a screen reader */
 .lv.analog .live-chip { max-width:calc(50% - 30px); font-family:var(--font-ui); font-size:13px; line-height:18px; padding:4px 9px; text-wrap:balance; }
-.lv.analog .palette:has(> .live-chip) { display:flex; flex-wrap:nowrap; gap:4px; }
-.lv.analog .palette:has(> .live-chip) .pal-btn { flex:0 0 clamp(44px, 13vw, 56px); }
+/* On rotation the status can still be in the palette until the next resize observer. */
+@media (orientation:portrait), (height > 500px) {
+  .lv.analog .palette:has(> .live-chip) { display:flex; flex-wrap:nowrap; gap:4px; }
+  .lv.analog .palette:has(> .live-chip) .pal-btn { flex:0 0 clamp(44px, 13vw, 56px); }
+}
 .lv.analog .palette > .live-chip {
   position:static; flex:1; max-width:none; background:none; border:0; padding:0 2px;
   font-size:12.5px; line-height:17px; text-align:center; text-wrap:balance;
@@ -187,11 +190,27 @@
 }
 /* a phone on its side: the small sheet beside the board, strip and bar in one row */
 @media (max-height:500px) and (orientation:landscape) {
-  .an-mid { --an-lay:side; display:grid; grid-template-columns:45% minmax(0,1fr) var(--sheet-w, 240px); grid-template-rows:minmax(0,1fr) 52px; }
+  /* Keep the scan slider inside its column even before arrange() updates --sheet-w. */
+  .an-mid { --an-lay:side; display:grid; grid-template-columns:clamp(45%, 196px, 50%) minmax(0,1fr) min(50%, var(--sheet-w, 240px)); grid-template-rows:minmax(0,1fr) 52px; }
   .an-mid > .canvas-wrap { grid-area:1 / 1 / 2 / 3; }
   .an-mid > .an-strip { grid-area:2 / 1; }
   .an-mid > .an-scan { grid-area:2 / 2 / 3 / 4; border-left:1px solid var(--line); }
   .an-mid > .an-small { display:block; grid-area:1 / 3; min-width:0; min-height:0; padding:4px 4px 4px 0; }
+  /* On the shortest rails put the readings above both Play and the slider.
+     Keep the play target at 44px and the component's value between the step buttons. */
+  @container main (width < 650px) {
+    .an-mid.flat .an-strip { padding-inline:2px; }
+    .an-mid.flat .vs-c { gap:1px; }
+    .an-mid.flat .vs-t { left:51px; right:51px; gap:4px; }
+    .an-scan.above { padding-inline:4px; gap:4px; }
+    .an-scan.above .sc-t { left:6px; right:6px; gap:4px; font-size:11px; }
+    .an-scan.above .sc-b { padding-top:16px; }
+    .an-scan.above .sc-b::before { top:15px; }
+  }
+  @container strip (width < 166px) {
+    .an-strip[data-kind="value"] .vs-t b { display:none; }
+    .an-mid.flat .vs-t { font-size:11px; }
+  }
   .lv.analog .goal-chip, .lv.analog[data-side="info"] .goal-chip { display:block; }
   .lv.analog .live-chip { position:absolute; clip-path:inset(50%); }
   .sc-p { display:none; }

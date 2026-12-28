@@ -327,8 +327,11 @@
     const header = S.host.querySelector('.lv-head');
     if (settings) settings.after(S.saveAlert);
     else if (stars) stars.after(S.saveAlert);
-    else if (header && !S.dlg) header.appendChild(S.saveAlert);
-    else S.app.appendChild(S.saveAlert);
+    else if (header && !S.dlg) {
+      // A translated recovery action can be wider than the whole title on a phone.
+      if (isPhone()) header.after(S.saveAlert);
+      else header.appendChild(S.saveAlert);
+    } else S.app.appendChild(S.saveAlert);
   }
   // a main level is open when it is the first one or the main level before it is passed; a side level when its
   // home is passed. ?unlockall=1 opens everything.
@@ -1990,6 +1993,8 @@
     R.root.setAttribute('data-tab', S.tab);
     R.root.setAttribute('data-side', S.side);
     const mode = layoutMode(), wide = mode === 'wide', showHint = S.side === 'hint';
+    // Only move the level's own alert when crossing the tabs/split breakpoint.
+    if (S.saveAlert && R.root.contains(S.saveAlert) && (S.saveAlert.parentNode === R.root) !== (mode === 'tabs')) placeSaveAlert();
     if (R.boardBar) {
       const split = mode === 'split', container = split ? R.boardBar : R.canvasWrap;
       if (R.goalChip.parentNode !== container) {
@@ -5186,7 +5191,7 @@
     const R = S.ref;
     if (!R.root || !R.root.isConnected) return 0;
     let b = 0;
-    R.root.querySelectorAll('.lv-head, .lv-tabs').forEach(e => { const r = e.getBoundingClientRect(); if (r.height > 0) b = Math.max(b, r.bottom); });
+    R.root.querySelectorAll('.lv-head, .lv-tabs, .lv > .save-alert').forEach(e => { const r = e.getBoundingClientRect(); if (r.height > 0) b = Math.max(b, r.bottom); });
     return b;
   }
   // screen rects of the parts on the board (IO, rails, locked and player parts): the bubble avoids them

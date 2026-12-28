@@ -159,6 +159,10 @@
   .lv-title h1 { font-size:clamp(16px,4.6vw,17px); letter-spacing:normal; }
   .lv-title .crumb .crumb-no { font-family:var(--font-ui); white-space:normal; word-break:keep-all; text-wrap:balance; }
 }
+/* A landscape rail shares its height with the header. Never turn the crumb into a column of letters. */
+@media (max-height:500px) and (orientation:landscape) {
+  .lv .lv-title .crumb > span:is(.crumb-no, .crumb-client), .lv .lv-title h1 { white-space:nowrap; }
+}
 .panel { border-color:#294563; box-shadow:0 5px 22px #02091742; }
 .panel-h { color:#f1f8ff; }
 .panel-h .sub { color:#b7cae4; }

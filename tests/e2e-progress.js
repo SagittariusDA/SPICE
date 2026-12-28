@@ -325,6 +325,65 @@ async function resumeAndReset(p) {
 
 const disk = p => p.evaluate(() => JSON.parse(localStorage.getItem('spice.save.v1')));
 const flush = p => p.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+// Playwright can scroll a clipped control into view before a tap. Check the actual
+// touch targets first, including the workbench behind a save warning.
+async function checkWorkbench(p, where, warning = false) {
+  const issues = await p.evaluate(warning => {
+    const q = sel => document.querySelector(sel), bad = [];
+    const canvas = q('.canvas-host'), tools = q('.toolbar').getBoundingClientRect();
+    if (canvas.clientWidth < 100 || canvas.clientHeight < 80) bad.push('canvas collapsed');
+    if (!q('.lv-title').clientWidth) bad.push('title collapsed');
+    const check = (el, box) => {
+      const b = el.getBoundingClientRect();
+      const hit = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2);
+      if (!hit || !el.contains(hit) || b.left < 0 || b.top < 0 || b.right > innerWidth + .5 || b.bottom > innerHeight + .5 ||
+          (box && (b.left < box.left - .5 || b.top < box.top - .5 || b.right > box.right + .5 || b.bottom > box.bottom + .5))) {
+        bad.push(el.dataset.testid || el.dataset.tab || el.title);
+      }
+    };
+    document.querySelectorAll('.toolbar button').forEach(el => check(el, tools));
+    document.querySelectorAll('.lv-tabs .tab').forEach(el => check(el));
+    if (warning) check(q('[data-testid=save-retry]'));
+    return bad;
+  }, warning);
+  assert.deepEqual(issues, [], where);
+}
+
+async function compactTools(browser) {
+  const p = await open(browser, 568, 320);
+  for (const [lang, level] of [['zh-CN', 'seq-1'], ['en', 'seq-1'], ['ru', 'cpu-5s1'], ['pt-BR', 'mc-1s1']]) {
+    await p.evaluate(id => SPICE.UI.debug.setLanguage(id), lang);
+    await enter(p, level);
+    await checkWorkbench(p, lang + ' ' + level);
+  }
+  await p.setViewportSize({ width: 768, height: 1024 });
+  await p.evaluate(() => SPICE.UI.debug.setLanguage('ru'));
+  await enter(p, 'seq-1');
+  await checkWorkbench(p, 'tablet with six translated controls');
+
+  await p.setViewportSize({ width: 320, height: 568 });
+  await p.evaluate(() => SPICE.UI.debug.setLanguage('fr'));
+  await enter(p, 'spi-4s2');
+  await blockSaves(p);
+  await press(p, 'palette-R');
+  await get(p, 'save-alert').waitFor();
+  await checkWorkbench(p, 'French quota warning', true);
+  await p.setViewportSize({ width: 568, height: 320 });
+  await checkWorkbench(p, 'rotate with a pending circuit', true);
+  await p.setViewportSize({ width: 540, height: 300 });
+  await checkWorkbench(p, 'short landscape with warning', true);
+  await p.setViewportSize({ width: 568, height: 280 });
+  await press(p, 'delete');
+  const toast = await p.locator('.toast-delete').boundingBox(), run = await get(p, 'run').boundingBox();
+  assert.ok(toast && toast.y + toast.height <= run.y, 'undo leaves Run free even with a save warning');
+  await p.locator('.toast-delete button').tap();
+  await p.evaluate(() => { window.freeSpace = true; });
+  await press(p, 'save-retry');
+  assert.equal(await get(p, 'save-alert').count(), 0);
+  assert.equal((await disk(p)).circuits['spi-4s2'].comps.length, 1);
+  await p.close();
+}
+
 async function sharedSave(browser) {
   const context = await browser.newContext({ viewport: { width: 1366, height: 768 } });
   context.setDefaultTimeout(8000);
@@ -362,6 +421,13 @@ async function sharedSave(browser) {
   await input(b, low);
   await flush(b);
   assert.match(await text(b, 'save-alert'), /另一页/);
+  await b.setViewportSize({ width: 390, height: 844 });
+  await b.evaluate(() => SPICE.UI.debug.setLanguage('fr'));
+  await b.locator('.tab-main').click(); // the edited netlist is still the active tab
+  await checkWorkbench(b, 'French conflict warning on a stale tab', true);
+  await b.setViewportSize({ width: 1366, height: 768 });
+  await b.locator('.lv-head [data-testid=save-retry]').waitFor();
+  await b.evaluate(() => SPICE.UI.debug.setLanguage('zh-CN'));
   assert.deepEqual(await disk(a), empty, 'the stale autosave is held for the player');
   assert.equal((await board(b)).comps.length, 2);
   b.once('dialog', d => d.dismiss());
@@ -377,9 +443,7 @@ async function sharedSave(browser) {
   await b.waitForFunction(() => SPICE.UI.debug.state().save.done['mos-1']?.stars === 3);
   await context.close();
 }
-async function saveRetry(browser) {
-  const p = await open(browser, 375, 667);
-  await enter(p, 'mos-1');
+async function blockSaves(p) {
   await p.evaluate(() => {
     const write = Storage.prototype.setItem;
     Storage.prototype.setItem = function (key, data) {
@@ -387,6 +451,11 @@ async function saveRetry(browser) {
       return write.call(this, key, data);
     };
   });
+}
+async function saveRetry(browser) {
+  const p = await open(browser, 375, 667);
+  await enter(p, 'mos-1');
+  await blockSaves(p);
   await press(p, 'mute');
   await pass(p, 'V1 A Y DC 0', 3);
   await flush(p);
@@ -409,6 +478,8 @@ async function saveRetry(browser) {
 (async () => {
   const browser = await chromium.launch();
   try {
+    await compactTools(browser);
+    console.log('Compact toolbars, long level names and quota recovery after rotation passed');
     await sharedSave(browser);
     await saveRetry(browser);
     console.log('Shared save, reset, conflicting autosave and quota recovery passed');
